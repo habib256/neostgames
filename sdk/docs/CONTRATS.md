@@ -2,7 +2,7 @@
 
 Les tampons et les écrans sont fournis par le programme. Aligner les mots et les longs sur des adresses paires.
 
-- **Depart** appelle Demarre en superviseur puis termine le programme via GEMDOS. Définir EtatSysteme sur 64 octets. Appeler SauveSysteme avant toute modification des vecteurs, puis RendSysteme en sortie. Sauvegarder séparément les registres supplémentaires utilisés par le programme.
+- **Depart** appelle Demarre en superviseur puis termine le programme via GEMDOS. Définir `EtatSysteme ds.b NG_SYSTEM_BYTES` sur une adresse paire. Appeler SauveSysteme avant toute modification des vecteurs, puis RendSysteme en sortie. Sauvegarder séparément les registres supplémentaires utilisés par le programme.
 - **Silhouette** reçoit en a0 le début de la ligne écran, en a1 les seize variantes par défaut, en d0.w l'abscisse modulo 512, en d1.w la largeur en groupes de seize avec débordement et en d2.w la hauteur positive. Limiter les sprites à la fenêtre de découpe prévue, par défaut de −112 à 319. Le programme contrôle la hauteur et le bas d'écran. Prévoir dix octets par groupe et par ligne par phase, masque de transparence puis quatre plans. Registres de travail d0 à d5, d7, a0 et a1.
 - **NgCopie160** utilise quatre MOVEM de dix registres par ligne. Adresses source et destination en a1 et a0, supplément de pas source signé en a6.w, nombre de lignes moins un en d7.w. Zones distinctes. Aucun tampon. Registres détruits en tête du module.
 - **DecompacteSur** reçoit a0 et d0.l pour la source et sa longueur, a1 et a4 pour la destination et sa fin exclusive. d0.l vaut zéro en cas de succès et −1 en cas d'erreur. Le contenu partiel doit alors être abandonné. La variante Decompacte est réservée aux flux internes validés à la construction. Le compresseur hôte vérifie systématiquement le retour aux octets originaux.
@@ -63,7 +63,7 @@ Activer NG_YM ou inclure ym.i avant l’emploi de la macro `NgYm11 Ports`. A0 po
 
 NG_PAL et NG_IKBD définissent des macros. NG_SYSTEME fournit les routines auxquelles elles font appel. Les macros sont développées sur place sans saut supplémentaire. Le [diagnostic des entrées](../examples/entrees/pad.s) illustre la séquence complète.
 
-- `NgEntreePAL Retour,Prepare` teste le mode monochrome et saute à Retour si nécessaire. Le second argument est facultatif. En mode couleur, la macro empile D2–D7 et A2–A6, appelle la préparation éventuelle, empile SR et masque les interruptions. Elle appelle SauveSysteme et CoupeIkbd puis sélectionne la basse résolution à 50 Hz. Réserver 64 octets pour EtatSysteme et conserver la pile superviseur. Les registres D0, D1, A0, A1 et CCR servent de travail.
+- `NgEntreePAL Retour,Prepare` teste le mode monochrome et saute à Retour si nécessaire. Le second argument est facultatif. En mode couleur, la macro empile D2–D7 et A2–A6, appelle la préparation éventuelle, empile SR et masque les interruptions. Elle appelle SauveSysteme et CoupeIkbd puis sélectionne la basse résolution à 50 Hz. Réserver NG_SYSTEM_BYTES octets pour EtatSysteme et conserver la pile superviseur. Les registres D0, D1, A0, A1 et CCR servent de travail.
 - `NgAligneEcran Pixels,Dos` arrondit l’adresse vers le haut à 256 octets et la met dans D0.L et dans le long Dos. Prévoir 32 000 octets par page et 255 octets de marge pour l’ensemble. `NgAfficheEcran` programme la base depuis D0.L et utilise A0. `NgPalette Palette` transfère les seize mots en utilisant D0–D7.
 - `NgInstalleRaster Balise,Vertical` prend le timer B en acquittement automatique et branche la VBL. La macro réactive les interruptions. Dans la VBL, `NgArmeRaster 152` lance le décompte en mode événement. Le gestionnaire `NgSignaleRaster Pret` arrête le timer, écrit $FF dans l’octet Pret et finit par RTE. La ligne choisie et la remise à zéro du drapeau restent à la charge de la scène.
 - Revenir à SR=$2700 avant de débrancher les extensions. Utiliser `NgStopRaster` pour le timer B. Pour les lecteurs de musique, `NgSauveMix Ancien,Ports` lit R7 avant lecture et `NgRendMix Ancien` coupe les volumes puis rétablit le mélangeur. Terminer avec `NgSortiePAL` puis RTS. Le chemin de refus monochrome saute directement au RTS.
@@ -378,3 +378,277 @@ Chaque pavé transfère 64 octets. Le banc mesure 6 632 cycles pour
 13 pavés sur ST et STE émulés. L'exemple utilise dix pavés par trame
 et une seule page visible. Avec plusieurs pages, suivre la progression
 de chaque destination séparément.
+
+## NG_RESTORE
+
+Sélectionner NG_SYSTEME, NG_PAL et NG_RESTORE avant l'inclusion de
+`include/asm/neost.i`. Ajouter NG_IKBD pour le clavier sur interruption.
+Deux réserves paires appartiennent à l'appelant, sans allocation en jeu.
+
+```asm
+    section bss
+EtatSysteme    ds.b NG_SYSTEM_BYTES
+EtatExtensions ds.b NG_RESTORE_BYTES
+```
+
+[systeme.i](../asm/common/systeme.i) déduit NG_SYSTEM_USED des deux listes
+d'adresses, sentinelles exclues. Les 13 longs et 11 octets occupent 63 octets.
+NG_SYSTEM_BYTES arrondit à 64 pour aligner la suite. Une vérification
+d'assemblage protège les productions qui réservent encore 64 octets en dur.
+Les 18 octets de [l'extension](../asm/common/restore.i) contiennent deux
+adresses de rappel, l'indicateur STE et trois octets vidéo, le vecteur
+clavier, son masque et son indicateur. Sans NG_RESTORE, les macros PAL
+conservent leur chemin d'origine.
+
+Sur le diagnostic PAD.PRG assemblé avec VASM 1.9d sans optimisation,
+l'activation de NG_RESTORE fait passer le texte de 910 à 1 116 octets
+et la BSS de 32 462 à 32 476 octets. Le PRG complet passe de 976 à
+1 200 octets, ou de 806 à 998 octets avec RaidPack sans enveloppe.
+Les appels ajoutés interviennent à l'entrée et à la sortie du programme.
+La boucle de lecture du joystick est inchangée.
+
+### Prise de contrôle
+
+1. Appeler `NgEntreePAL Retour` une seule fois depuis le superviseur. Le
+   monochrome rejoint directement Retour sans initialisation ni dépilement.
+   En couleur, la macro réinitialise les rappels sous SR=$2700. NgEstSTE
+   lit le cookie vidéo. Sur STE, la macro conserve la base basse, la largeur
+   supplémentaire et le décalage fin, puis neutralise ces deux derniers.
+2. Installer la VBL avant `NgRestoreIkbd Reception`. Cette macro facultative
+   utilise NgBrancheIkbd, réactive les interruptions et arme la restitution
+   automatique de $118 et IMRB. L'appeler une fois au plus. Omettre le
+   débranchement manuel dans ce mode. Les autres paramètres d'IKBD sont
+   ceux du contrat NgBrancheIkbd.
+3. Chaque pilote détecte son matériel et conserve ses propres registres.
+   Sous SR=$2700, après sauvegarde et avant modification, enregistrer si
+   nécessaire `NgRestoreDma RoutineDMA` ou `NgRestoreBlitter RoutineBLT`.
+   Chaque macro mémorise une adresse longue et modifie CCR. Un seul rappel
+   par périphérique. Les routines et leurs données doivent rester résidentes.
+   Le cookie vidéo ne prouve pas la disponibilité de ces périphériques.
+
+### Sortie commune
+
+Toutes les sorties après entrée en couleur, y compris les erreurs partielles,
+rejoignent le même chemin. Masquer les interruptions avec SR=$2700,
+arrêter les effets raster et rétablir le mélangeur YM si utilisés.
+`NgSortiePAL` désarme et appelle les rappels DMA puis Blitter enregistrés,
+débranche l'IRQ clavier si installée, rend IKBD et l'état commun. Sur STE,
+la restitution du registre bas $820D suit celle de $8201 et $8203.
+La macro rétablit ensuite SR et les registres empilés à l'entrée.
+
+Les rappels sont des sous-programmes superviseur sans argument terminés
+par RTS. Ils conservent SR=$2700 et la pile équilibrée, sans appel GEMDOS.
+D0–D7 et A0–A6 peuvent servir de temporaires dans les rappels. Au retour
+de NgSortiePAL, D2–D7 et A2–A6 ont retrouvé leurs valeurs d'entrée.
+Prévoir les 46 octets empilés par NgEntreePAL et jusqu'à 8 octets
+d'adresses de retour pour ces appels imbriqués, en plus de la pile des
+pilotes, des interruptions et de l'appelant. Aucun emboîtement de sessions.
+
+### Vérification
+
+`make test-restore` relève les vecteurs, les couleurs, la configuration
+vidéo, les masques et commandes MFP et les directions des ports YM sur
+ST et STE. [La liste indépendante](../tests/restore.s) exclut les compteurs
+libres et les lectures ACIA. [Le comparateur](../tests/restore.rb) masque
+les bits non significatifs et vérifie une corruption simulée du vecteur
+VBL et du bit faible rouge STE. Le test modifie aussi les trois registres
+de défilement STE juste avant restitution. Des routines témoins vérifient
+les rappels, sans piloter le Blitter ou le DMA. Le test compare également la zone centrale du bureau après les trois
+sorties couleur. Les tests de la visionneuse et du diagnostic de manette contrôlent séparément le retour visuel au bureau.
+
+## NG_BLITTER
+
+Activer NG_SYSTEME, NG_PAL, NG_RESTORE et NG_BLITTER avant `neost.i`.
+NG_TRACES est inclus automatiquement. Ajouter en BSS paire, en plus de
+l'état système et des extensions, un bloc résident pour la session PAL.
+
+```asm
+EtatBlitter ds.b NG_BLITTER_BYTES
+```
+
+`NgEntreePAL` interroge [Blitmode](https://freemint.github.io/tos.hyp/en/xbios_special.html)
+avec −1 avant la préparation, à partir de TOS 1.02. Le mot
+`NgBlitterStatus` conserve le résultat (bit 1 présent, bit 0 activé,
+−1 si non interrogé). Seule la valeur 3 autorise le contrôle du matériel.
+Si le Blitter est libre, le pilote sauvegarde les quinze mots de $8A20 à
+$8A3C, arme lui-même le rappel et marque l'octet `NgBlitterReady` à $FF.
+Conserver ce rappel et l'accès exclusif au Blitter jusqu'à NgSortiePAL.
+La sortie attend la fin de la copie avant de rendre les registres, même
+lors d'un abandon. Le réglage GEM reste inchangé.
+
+Après l'entrée, écrire dans l'octet `NgBlitterMode` pour choisir le chemin.
+0 utilise le 68000, 1 sélectionne automatiquement le Blitter pour une
+seule colonne d'un groupe sur au moins 64 lignes, 2 le demande pour toute
+liste non vide, y compris la saturation. Le 68000 prend le relais pour
+tout autre mode ou matériel indisponible. Le mot `NgBlitterLast` donne
+le nombre de lancements matériels du dernier appel, zéro en logiciel.
+
+```asm
+    ; A0 page hors affichage, A1 fond stable, A2 liste de cette page
+    bsr NgBlitBegin
+    ; Enregistrer les nouvelles traces, préparer la pose avec NgPose
+    bsr NgBlitWait
+    ; Dessiner sur la page, puis autoriser l'échange à la VBL
+```
+
+Les deux images distinctes restent en RAM ST, paires, 32 000 octets
+chacune. Utiliser uniquement des listes valides de NgTrace. NgBlitBegin
+sérialise les lancements et les rectangles en
+[mode partagé](https://www.atari-wiki.com/index.php?title=The_Atari_ST%28E%29_BLiTTER_in_brief_by_The_Paranoid_of_Paradox_2012).
+La liste vidée est immédiatement réutilisable. Le dernier rectangle peut
+encore être en cours. Attendre avec NgBlitWait avant de modifier le fond,
+de lire, écrire ou afficher la page, ou de libérer les tampons.
+`NgBlitTraces` enchaîne les deux appels pour une restauration synchrone.
+
+Les deux entrées de copie préservent A0–A2, A6 et D5–D7. Elles modifient
+D0–D4, A3–A5 et CCR. NgBlitWait ne modifie que CCR. Prévoir jusqu'à
+28 octets de pile pour la copie synchrone, appel compris (saturation
+logicielle), en plus des interruptions. La détection utilise la pile
+système XBIOS. La sortie ajoute une adresse de retour de quatre octets
+dans le rappel. Aucun tampon temporaire. Voir les [mesures](TRACES.md).
+
+## NG_DMA
+
+Sélectionner NG_SYSTEME, NG_PAL, NG_RESTORE et NG_DMA avant `neost.i`.
+Ajouter `EtatDma ds.b NG_DMA_BYTES` en BSS paire pour toute la session PAL.
+Le [pilote mono](../asm/ste/dma.i) prend dix octets. Sur un PRG minimal
+qui entre et sort du mode PAL, sélectionner le pilote fait passer la BSS
+de 82 à 92 octets et le fichier de 548 à 900 octets (491 à 814 après
+RaidPack). Aucun tampon audio supplémentaire pour la lecture directe.
+
+NgEntreePAL réserve le périphérique sur STE si la lecture est arrêtée.
+Il sauvegarde contrôle, début, fin et mode et arme NgRestoreDma.
+L'octet NgDmaReady vaut $FF en cas de succès, zéro sur ST ou si le DMA
+est occupé. Garder l'accès exclusif au pilote pendant cette session.
+NgSortiePAL arrête la lecture et rétablit les registres sauvegardés.
+Le pilote ne modifie ni le mélangeur Microwire ni les registres YM.
+
+```asm
+    lea Son,a0
+    move.l #FinSon-Son,d0
+    bsr NgDmaPlay
+    tst.l d0
+    bmi Erreur
+    beq EffetYm
+```
+
+A0 pointe sur le début pair d'un NGP1 résident en RAM ST accessible au
+DMA, D0.L donne la taille exacte incluant l'en-tête. Le dernier octet
+doit avoir une adresse de fin exclusive inférieure à $400000.
+L'appelant garantit que la plage est allouée. D0.L renvoie 1 après
+lancement, 0 si le matériel est indisponible et −1 en cas de rejet.
+Une entrée invalide préserve le son en cours. Un nouveau lancement valide
+remplace immédiatement le son précédent. Conserver les données jusqu'à
+la fin de lecture, au remplacement ou à `NgDmaStop`. Ce dernier est
+sans effet sur un pilote indisponible. Sérialiser ces appels en superviseur.
+NgDmaPlay modifie D0–D3, A1 et CCR, utilise huit octets de pile appels
+compris. NgDmaStop modifie CCR et utilise quatre octets. L'appelant
+déclenche lui-même le repli NG_YMFX comme dans [le test](../tests/dma.s).
+
+### NGP1
+
+| Décalage | Taille | Donnée |
+| ---: | ---: | --- |
+| 0 | 4 | Signature ASCII NGP1 |
+| 4 | 1 | Format 1, PCM signé 8 bits mono |
+| 5 | 1 | Indice de fréquence de 0 à 3 |
+| 6 | 2 | Fréquence nominale 6 258, 12 517, 25 033 ou 50 066 Hz |
+| 8 | 4 | Longueur paire en octets, de 2 à 524 288, silence de fin compris |
+| 12 | variable | Échantillons de −128 à 127 |
+
+Les entiers NGP1 sont en grand-boutiste. Les fréquences suivent le
+[mode audio du STE](https://alive.atari.org/alive6/ste4.php).
+NGTool accepte les WAV RIFF PCM mono et stéréo, 8 bits non signés ou
+16 bits signés. Il moyenne les canaux, interpole linéairement, arrondit
+la durée au nombre supérieur d'échantillons et ajoute si nécessaire un
+octet nul. Pour une forte réduction de fréquence, filtrer la source au
+préalable. La conversion ne comporte pas de filtre anti-repliement.
+
+`make test-dma` vérifie le convertisseur, le modèle d'avance sur l'hôte
+et le lecteur sur ST et STE émulés. Il compare le journal YM6, mesure
+la fréquence du signal dans le WAV à 48 kHz et vérifie le silence après
+arrêt et sortie. Le mixeur optionnel est testé séparément dans la même cible.
+
+## NG_DMA_MIX
+
+Activer NG_DMA_MIX en plus de [NG_DMA](#ng_dma). Réserver en RAM ST
+paire `EtatMix ds.b NG_MIX_BYTES`. Les 1 056 octets comprennent 32 octets
+d'état et un tampon circulaire de 1 024 octets. Les deux NGP1 restent
+résidents, en dehors de ce tampon. Le [mixeur](../asm/ste/mix.i) vise
+le PAL à 50 Hz et le mono à 6 258 Hz. Le lecteur direct conserve les
+quatre fréquences. Sur le même PRG minimal que NG_DMA, la BSS passe de
+92 à 1 148 octets, le fichier de 900 à 1 444 octets et sa compression
+RaidPack de 814 à 1 276 octets.
+
+```asm
+    lea SonA,a0
+    move.l #FinA-SonA,d0
+    lea SonB,a2
+    move.l #FinB-SonB,d4
+    bsr NgMixStart
+    tst.l d0
+    bmi Erreur
+    beq EffetYm
+    move.l Vbl,Derniere
+    ; À chaque pas de la boucle principale, après la VBL
+PasAudio
+    move.l Vbl,d0
+    move.l d0,d1
+    sub.l Derniere,d0
+    move.l d1,Derniere
+    bsr NgMixUpdate
+    tst.l d0
+    bmi Rupture
+```
+
+Le gestionnaire VBL incrémente le long Vbl. L'appelant réserve le long
+Derniere. Sérialiser les appels au pilote en superviseur, hors interruption.
+NgMixStart vérifie les deux sources avant de remplacer le son. Il renvoie
+1 après amorçage de 378 octets, 0 si le DMA est indisponible ou −1 en cas
+de rejet. NgMixUpdate reçoit le nombre réel de VBL écoulées depuis le
+lancement ou l'appel précédent. Il renvoie le nombre d'octets produits,
+zéro sans travail ou −1 après arrêt sur rupture. Les deux routines
+peuvent modifier D0–D7, A0–A2 et CCR. Prévoir dix octets de pile,
+appel compris, hors interruptions.
+
+La sortie vaut la somme signée des deux échantillons divisée par deux
+avec arrondi vers le bas. Une voix terminée contribue zéro. Le gain de
+l'autre voix reste constant. Continuer les mises à jour pour produire le
+silence après la fin des deux voix. NgDmaStop, une lecture directe valide
+et NgSortiePAL désactivent le mixeur. Arrêter avant de libérer les sources.
+
+Le pilote lit deux fois les octets médian et bas du curseur jusqu'à
+concordance. La différence modulo 1 024 suffit pour retrouver les octets
+lus entre deux appels rapprochés. Les longs NgMixRead et NgMixWrite
+comptent les octets consommés et produits modulo 2³². Le remplissage vise
+378 octets d'avance, avec un maximum de 252 par appel. NgMixMinimum
+mémorise la plus petite avance avant production. NgMixLate compte les appels
+espacés de plusieurs VBL. Une avance épuisée ou plus de trois VBL sans
+mise à jour incrémentent NgMixUnderruns et arrêtent le DMA au prochain
+appel. Ces trois compteurs sont des mots remis à zéro ou réinitialisés au
+lancement. Le pilote ne peut empêcher une relecture si le programme cesse
+complètement de l'appeler.
+
+### Mesures du mixeur
+
+`make test-mix` compare chaque octet produit à une référence Ruby et
+contrôle les gardes. La voix longue dure 3 072 octets. La courte change
+de canal dans le deuxième essai. La trame 6 saute la production DMA
+pendant que la musique YM continue. Le graphique `out/dma-mix.svg`
+affiche les deux positions modulo 1 024 après chaque mise à jour.
+
+| Voix courte | Cycles moyens par mise à jour | Maximum | Avance minimale |
+| ---: | ---: | ---: | ---: |
+| 1 022 octets | 5 091,2 | 11 024 | 128 octets |
+| 1 024 octets | 5 085,3 | 10 796 | 128 octets |
+| 1 026 octets | 5 093,4 | 11 112 | 128 octets |
+
+Sur STE émulé à 1 Mio, les 117 mises à jour incluent le relevé des
+compteurs, hors comparaison des octets et amorçage. Le maximum représente
+6,9 % d'une trame PAL. À 6 258 octets par seconde, la marge minimale
+équivaut à environ 20 ms. Aucune rupture pendant les trois lectures.
+Une pause volontaire de quatre trames après chaque essai vérifie l'alarme
+et l'arrêt. Le WAV confirme le passage de deux voix à une, puis au silence.
+Le journal YM6 contrôle les 40 trames de chaque essai. Sur ST le test
+vérifie l'indisponibilité, et `make test-dma` exerce le repli YM.
+Les mesures physiques, la stéréo et le remplacement des voix restent à faire.

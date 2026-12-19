@@ -148,7 +148,7 @@ Orders incbin "orders.bin"
 Day incbin "day.bin"
 Night incbin "night.bin"
     section bss
-EtatSysteme ds.b 64
+EtatSysteme ds.b NG_SYSTEM_BYTES
 Page ds.l 1
 Order ds.l 1
 Next ds.l 1

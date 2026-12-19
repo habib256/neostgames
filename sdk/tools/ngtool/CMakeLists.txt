@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.15)
 project(ngtool VERSION 0.4.0 LANGUAGES C)
-add_executable(ngtool main.c planar.c anim.c budget.c bank.c motion.c vendor/lodepng.c)
+add_executable(ngtool main.c planar.c anim.c budget.c bank.c motion.c sample.c vendor/lodepng.c)
 target_compile_features(ngtool PRIVATE c_std_99)
 target_compile_definitions(ngtool PRIVATE LODEPNG_NO_COMPILE_ENCODER
   LODEPNG_NO_COMPILE_ANCILLARY_CHUNKS _CRT_SECURE_NO_WARNINGS)

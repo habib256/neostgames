@@ -1,8 +1,9 @@
 # Feuille de route du SDK
 
-**Prochain chantier : NG_RESTORE.** Vérifier que le programme rend la machine
-dans l'état attendu avant de lui confier le Blitter ou le DMA. Les travaux
-jusqu'à 0.6 figurent dans les [jalons réalisés](#jalons-réalisés).
+**Prochain chantier — NG_DMA.** Mesurer le délai des impacts et les priorités
+avec le [mixeur à deux voix](docs/CONTRATS.md#ng_dma_mix). Voir la
+[troisième lecture de Reservoir Gods](docs/RESERVOIR.md#troisième-lecture-pendant-ng_dma).
+Les travaux jusqu'à 0.6 figurent dans les [jalons réalisés](#jalons-réalisés).
 
 Le [dossier Reservoir Gods](docs/RESERVOIR.md) relie chaque piste aux sources
 de GODLIB, GODLIB.SPL, TOOLS.RG et HotPot. Les noms de modules et de cibles
@@ -27,33 +28,39 @@ de GODLIB, GODLIB.SPL, TOOLS.RG et HotPot. Les noms de modules et de cibles
 ### 0.7.1 — NG_RESTORE et mesures de référence
 
 Première étape inspirée de COCOON. Voir [la table actuelle](asm/common/systeme.i)
-et les [essais de sortie](tests/coast.rb).
+et les [essais de restitution](tests/restore.rb).
 
-- [ ] Dériver la taille de l'état système des listes d'adresses VASM. Vérifier les appelants et poser des témoins après les tampons. La visionneuse réserve 64 octets dont 63 utilisés.
-- [ ] Séparer les états IKBD, défilement STE, Blitter et DMA. Restaurer uniquement les extensions prises en charge, y compris si l'initialisation s'arrête à mi-chemin.
-- [ ] Créer `test-restore` avec deux relevés avant prise de contrôle et après restitution. Comparer vecteurs VBL, clavier et timers, masques MFP, configuration vidéo, palette et directions YM. Définir les bits stables par machine et exclure les lectures à effet de bord.
-- [ ] Tester fin normale, Échap pendant un effet, erreur de chargement et refus monochrome. Injecter une différence dans la copie d'un relevé pour prouver que le test la signale. Conserver aussi les captures du bureau.
-- [ ] Étendre [la sonde](tests/probe.rb) pour conserver machine, graine, pas logique, trame, cycles et retard maximal d'interruption. Comparer à pas fixes l'état d'un même rejeu sur ST et STE.
+- [x] Dériver la taille de l'état système des listes d'adresses VASM. Vérifier les appelants et poser des témoins après les tampons. La visionneuse réserve 64 octets dont 63 utilisés.
+- [x] Séparer les états IKBD et défilement STE. Prévoir des rappels indépendants pour les pilotes Blitter et DMA, vérifiés avec des routines témoins. Restaurer uniquement les extensions prises en charge, y compris si l'initialisation s'arrête à mi-chemin.
+- [x] Créer `test-restore` avec deux relevés avant prise de contrôle et après restitution. Comparer vecteurs VBL, clavier et timers, masques MFP, configuration vidéo, palette et directions YM. Définir les bits stables par machine et exclure les lectures à effet de bord.
+- [x] Tester fin normale, Échap pendant un effet, erreur de chargement et refus monochrome. Injecter une différence dans la copie d'un relevé pour prouver que le test la signale. Conserver aussi les captures du bureau.
+- [x] Étendre [la sonde](tests/probe.rb) pour conserver machine, graine, pas logique, trame, cycles et retard maximal des interruptions de timer. Comparer à pas fixes l'état d'un même rejeu sur ST et STE.
 
 ### 0.7.2 — NG_BLITTER
 
-Après NG_RESTORE, les travaux vidéo et audio peuvent avancer séparément.
-La [référence 68000](docs/TRACES.md) doit rester sélectionnable.
+Le [pilote](docs/CONTRATS.md#ng_blitter) offre une copie bloquante et une
+copie avec préparation simultanée de la pose. Voir les [mesures](docs/TRACES.md#copie-et-travail-en-parallèle).
+Le seuil automatique reste provisoire en attendant les essais physiques.
 
-- [ ] Interroger `Blitmode(-1)` lorsque disponible. Distinguer présence, activation et choix effectif. Revenir au 68000 si le matériel est absent, désactivé ou incertain.
-- [ ] Reprendre la bascule interactive de BLITTER1 pour comparer les chemins sur la même scène. Conserver l'état des traces par page et contrôler les changements de page.
-- [ ] Commencer par les rectangles alignés de NgRestaureTraces, quatre plans contigus. Mesurer programmation, transfert et attente de fin. Comparer ensuite effacement, page entière et sprites masqués séparément.
-- [ ] Étendre `bench-traces` aux géométries 1 × 32 et 16 × 2 groupes × lignes, aux huit bandes, aux objets qui se croisent puis disparaissent et à la saturation de liste. Vérifier les 32 000 octets et les gardes.
-- [ ] Mesurer les seuils par opération et géométrie, avec YM et joystick actifs. Pour la diagonale actuelle, comparer la copie des huit bandes aux 4 425 cycles du 68000, puis le total aux 9 273 cycles. Conserver le chemin le plus fiable si le gain est incertain.
+- [x] Interroger `Blitmode(-1)` lorsque disponible. Distinguer présence, activation et choix effectif. Revenir au 68000 si le matériel est absent, désactivé ou incertain.
+- [x] Reprendre la bascule interactive de BLITTER1 pour comparer les chemins sur la même scène. Conserver l'état des traces par page et contrôler les changements de page.
+- [x] Raccorder le pilote réel à NgRestoreBlitter. Vérifier la fin de la copie et la restitution après abandon.
+- [x] Commencer par les rectangles alignés de NgRestaureTraces, quatre plans contigus. Mesurer programmation, transfert et attente de fin. Comparer ensuite effacement, page entière et sprites masqués séparément.
+- [x] Étendre `bench-traces` aux géométries 1 × 32 et 16 × 2 groupes × lignes, aux huit bandes, aux objets qui se croisent puis disparaissent et à la saturation de liste. Vérifier les 32 000 octets et les gardes.
+- [x] Mesurer les seuils par opération et géométrie, avec YM et joystick actifs. Pour la diagonale actuelle, comparer la copie des huit bandes aux 4 425 cycles du 68000, puis le total aux 9 273 cycles. Conserver le chemin le plus fiable si le gain est incertain.
 
 ### 0.7.3 — NG_DMA
 
-- [ ] Ajouter à NGTool une conversion d'échantillons avec format, fréquence et longueur explicites. Vérifier silence, crêtes, signe et longueurs limites sur l'hôte.
-- [ ] Jouer un échantillon mono sur STE. Tester arrêt, redémarrage, sortie anticipée, restitution et rejet d'un échantillon invalide. Sur ST, rejouer les mêmes événements avec [NG_YMFX](docs/YM.md).
-- [ ] Construire un tampon circulaire avec compteurs de production et de lecture. Visualiser les curseurs comme dans MIXER. Relever avance minimale, retards, sous-alimentations et cycles par bloc.
-- [ ] Mixer deux sources de longueurs différentes. Découper aux limites du tampon et de chaque source, puis remplacer les voix terminées par du silence. Tester les trois positions autour du bouclage et un remplissage retardé d'une trame.
-- [ ] Comparer les octets à une référence hôte, puis vérifier la capture WAV et le silence final. Contrôler simultanément le journal YM6 pour la musique.
-- [ ] Évaluer les priorités, l'expiration des demandes et le panoramique de HotPot pour les sons différables. Mesurer la latence des impacts et conserver leur déclenchement immédiat. Comparer le coût mono et stéréo.
+- [x] Ajouter à NGTool une conversion d'échantillons avec format, fréquence et longueur explicites. Vérifier silence, crêtes, signe et longueurs limites sur l'hôte.
+- [x] Jouer un échantillon mono sur STE. Raccorder le pilote réel à NgRestoreDma. Tester arrêt, redémarrage, sortie anticipée, restitution et rejet d'un échantillon invalide. Sur ST, rejouer les mêmes événements avec [NG_YMFX](docs/YM.md).
+- [x] Simuler sur l’hôte la dérive du quota fixe, le rattrapage sur curseur et une rupture volontaire aux quatre fréquences.
+- [x] Construire un tampon circulaire avec compteurs de production et de lecture. Visualiser les curseurs comme dans MIXER. Relever avance minimale, retards, sous-alimentations et cycles par bloc.
+- [x] Mixer deux sources de longueurs différentes. Découper aux limites du tampon et de chaque source, puis remplacer les voix terminées par du silence. Tester les trois positions autour du bouclage et un remplissage retardé d'une trame.
+- [x] Comparer les octets à une référence hôte, puis vérifier la capture WAV et le silence final. Contrôler simultanément le journal YM6 pour la musique.
+- [ ] Comparer la file de HotPot aux impacts immédiats. Expirer les ambiances périmées, préférer une voix libre, puis à priorité égale la durée restante la plus courte. Rejouer une rafale à deux voix occupées.
+- [ ] Mesurer du déclenchement au premier échantillon audible, avance du tampon comprise. Comparer l'impact YM immédiat et le remplacement DMA sous musique.
+- [ ] Comparer coût mono et stéréo, mémoire et débit. Tester cinq panoramiques, la symétrie, l’énergie au centre et deux crêtes simultanées dans le WAV.
+- [ ] Étendre les mesures du mixeur aux autres fréquences STE selon le budget PAL. Mesurer la prélecture, les retards et la marge sur matériel physique.
 
 ## 0.8 — Ressources, scènes et menus
 
@@ -63,7 +70,9 @@ La [référence 68000](docs/TRACES.md) doit rester sélectionnable.
 - [ ] Valider l'index une fois au chargement. Associer les ressources partagées à des masques de sections comme dans HotPot. Définir quand les pointeurs deviennent invalides.
 - [ ] Journaliser les accès sur plusieurs rejeux. Comparer ressources déclarées et observées. Signaler les données jamais vues et les dépendances manquantes sans supprimer les branches rares.
 - [ ] Étendre `ngtool budget` au pic de transition A vers B. Compter une fois les banques communes, puis A et B propres, écrans, audio, pile et espace de décompression. Comparer à un compteur de pic réel.
+- [ ] Produire un relevé par banque inspiré de PACKCHEK avec tailles disque, décompressée et temporaire. Refuser une taille réellement produite différente du manifeste.
 - [ ] Charger et valider B dans un tampon libre avant la bascule. Conserver A sur lecture courte, mauvais type, erreur d'intégrité ou manque de place. Attendre la fin des accès vidéo et audio avant réutilisation.
+- [ ] Invalider les références par génération après la dernière lecture DMA ou Blitter. Tester la réutilisation de la même adresse et les gardes autour des banques.
 - [ ] Tester A → B → A, annulation pendant un son et ressource commune à trois sections. Vérifier les transitions avec un budget de 1 Mio.
 
 ### 0.8.2 — NG_CUTSCENE
@@ -79,11 +88,15 @@ La [référence 68000](docs/TRACES.md) doit rester sélectionnable.
 - [ ] Distinguer visibilité et verrouillage. Utiliser NG_FONT et NgActions pour les entrées clavier et joystick. Préserver la sélection au retour d'une sous-page.
 - [ ] Tester page vide ou entièrement verrouillée, option indisponible sur ST, maintien des directions, impulsion brève, validation et retour. Vérifier le même parcours avec NG_REPLAY.
 - [ ] Éprouver le format sur un écran de réglages et un sélecteur de scènes avant de le figer.
+- [ ] Essayer un classement borné dans Coastal Radio, scores décroissants et chronos croissants, égalités stables et refus hors classement. Attendre un deuxième usage avant extraction.
 
 ## 0.9 — Diagnostic et optimisations à mesurer
 
 ### 0.9.1 — NG_PROFILE
 
+- [ ] Séparer les tirages logiques et visuels issus de la graine NGR1. Vérifier le même rejeu avec et sans particules.
+- [ ] Fixer à l’assemblage l’ordre vidéo, relevé DMA et YM en VBL. Mesurer le retard maximal du timer B avec défilement, Blitter et musique. Garder le mixage dans la boucle principale.
+- [ ] Si des commandes analogiques ou multijoueurs arrivent, comparer NGR1 à un journal des octets modifiés sur les mêmes parcours, en taille et en cycles.
 - [ ] Associer les traces de la sonde 0.7 aux symboles VASM sur l'hôte, comme PROST associe profil et programme. Gérer la relocalisation et les appels imbriqués.
 - [ ] Rapporter par routine appels, temps propre, sous-appels, interruptions, médiane, maximum et dépassements de trame. Conserver le numéro et la graine permettant de rejouer le pire cas.
 - [ ] Réunir profil, pic mémoire et taille comprimée dans un rapport comparable entre deux versions. Tester un appel rare et long face à une routine courte et fréquente.

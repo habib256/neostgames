@@ -17,5 +17,7 @@ Bank make_bank(int argc, char **argv, const char **output);
 void inspect_bank(const uint8_t *data, size_t size);
 void validate_anim(const uint8_t *p, size_t size, uint8_t *bounds);
 Bank visible_rects(const char *path);
+Bank sample(const uint8_t *src, size_t size, unsigned rate);
+void inspect_sample(const uint8_t *p, size_t size);
 Bank timeline(const char *path, const char *anim, int loop, int fx);
 #endif

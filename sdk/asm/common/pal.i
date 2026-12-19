@@ -6,12 +6,24 @@ NgEntreePAL macro
     btst #1,$ffff8260.w
     bne \1
     movem.l d2-d7/a2-a6,-(sp)
+    ifd NG_BLITTER
+    bsr NgBlitterProbe
+    endc
     ifnb \2
     bsr \2
     endc
     move.w sr,-(sp)
     move.w #$2700,sr
     bsr SauveSysteme
+    ifd NG_RESTORE
+    bsr NgRestoreInit
+    ifd NG_DMA
+    bsr NgDmaOpen
+    endc
+    endc
+    ifd NG_BLITTER
+    bsr NgBlitterOpen
+    endc
     bsr CoupeIkbd
     clr.b $fffffa07.w
     clr.b $fffffa09.w
@@ -22,8 +34,14 @@ NgEntreePAL macro
 
 ; Masquer les IRQ et débrancher les extensions avant cet appel.
 NgSortiePAL macro
+    ifd NG_RESTORE
+    bsr NgRestoreRelease
+    endc
     bsr RendIkbd
     bsr RendSysteme
+    ifd NG_RESTORE
+    bsr NgRestoreVideo
+    endc
     move.w (sp)+,sr
     movem.l (sp)+,d2-d7/a2-a6
     endm

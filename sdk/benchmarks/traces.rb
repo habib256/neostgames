@@ -156,7 +156,7 @@ def measure(w,name,rows)
     TableLines incbin "#{w}/Lines"
     TableBands incbin "#{w}/Bands"
         section bss
-    EtatSysteme ds.b 64
+    EtatSysteme ds.b NG_SYSTEM_BYTES
     X ds.w 1
     List ds.b NG_TRACE_BYTES
     Page ds.b 32000

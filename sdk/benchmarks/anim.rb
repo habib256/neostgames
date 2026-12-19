@@ -53,7 +53,7 @@ Dir.mktmpdir do |w|
         section data
     Pose incbin "#{w}/frame.bin"
         section bss
-    EtatSysteme ds.b 64
+    EtatSysteme ds.b NG_SYSTEM_BYTES
     Phase ds.w 1
     Pixels ds.b 32000
   ASM

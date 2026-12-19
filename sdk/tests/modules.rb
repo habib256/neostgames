@@ -72,7 +72,7 @@ Dir.mktmpdir do |w|
     Demarre
         rts
         section bss
-    EtatSysteme ds.b 64
+    EtatSysteme ds.b NG_SYSTEM_BYTES
   ASM
   system(ENV.fetch('VASM','vasmm68k_mot'),'-quiet','-m68000','-Ftos','-nosym','-no-opt','-o',File.join(w,'test.prg'),s,exception:true)
 end
@@ -124,3 +124,38 @@ Dir.mktmpdir do |w|
   end
 end
 puts 'SDK: 320/512 scrolling, 8/16 sprite phases and YM macros OK'
+
+# Le module de restitution fonctionne aussi sans clavier installé et peut
+# cohabiter avec le défilement STE dans les deux ordres d'inclusion.
+Dir.mktmpdir do |w|
+  includes = ['include/asm/neost.i','asm/ste/scroll.i']
+  [includes,includes.reverse].each do |order|
+    File.write("#{w}/restore.s",<<~ASM)
+      NG_SYSTEME equ 1
+      NG_PAL equ 1
+      NG_RESTORE equ 1
+          section text
+          bra Depart
+          include "#{order.first}"
+          include "#{order.last}"
+      Demarre
+          NgEntreePAL Retour
+          NgSortiePAL
+      Retour
+          rts
+          section bss
+      EtatSysteme ds.b NG_SYSTEM_BYTES
+      EtatExtensions ds.b NG_RESTORE_BYTES
+          ifd NG_DMA_MIX
+      EtatBlitter ds.b NG_BLITTER_BYTES
+      EtatDma ds.b NG_DMA_BYTES
+      EtatMix ds.b NG_MIX_BYTES
+          endc
+    ASM
+    [[],%w[-DNG_DMA=1 -DNG_DMA_MIX=1 -DNG_BLITTER=1]].each do |flags|
+      system(ENV.fetch('VASM','vasmm68k_mot'),'-quiet','-m68000','-Ftos','-nosym','-no-opt',*flags,
+             '-o',"#{w}/restore.prg","#{w}/restore.s",exception:true)
+    end
+  end
+end
+puts 'SDK: restore with STE scroll, optional DMA mixer and Blitter OK'

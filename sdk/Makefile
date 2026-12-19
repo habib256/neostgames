@@ -9,7 +9,7 @@ c:
 test: all
 	ruby tests/modules.rb
 	ruby tests/ui.rb
-test-video: test-inputs
+test-video: test-inputs test-restore
 	sh tests/scroll.sh
 bench:
 	ruby benchmarks/pack.rb
@@ -32,6 +32,7 @@ test-ngtool: ngtool
 	ruby tests/assets.rb
 	ruby tests/bank.rb
 	ruby tests/motion.rb
+	ruby tests/sample.rb
 
 test-sparse: test-ngtool
 	ruby tests/sparse.rb
@@ -57,8 +58,11 @@ test-scenes: test-ngtool
 test-motion: ngtool
 	ruby tests/motion.rb --video
 
-.PHONY: bench-traces
-bench-traces: ngtool
+.PHONY: bench-traces bench-blitter
+bench-blitter:
+	ruby benchmarks/blitter.rb
+
+bench-traces: ngtool bench-blitter
 	ruby benchmarks/traces.rb
 
 .PHONY: bench-ym
@@ -72,3 +76,17 @@ ui:
 test-ui: ui
 	ruby tests/ui.rb --video
 	ruby tests/coast.rb
+
+.PHONY: test-restore
+test-restore:
+	ruby tests/restore.rb
+
+.PHONY: test-dma
+test-dma: ngtool test-mix
+	ruby benchmarks/dma_margin.rb
+	ruby tests/sample.rb
+	ruby tests/dma.rb
+
+.PHONY: test-mix
+test-mix: ngtool
+	ruby tests/mix.rb
