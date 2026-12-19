@@ -8,21 +8,76 @@ D2 = demos/neostmegademo2
 V = games/valbrume
 E = games/etincelle
 .PHONY: all sdk c demos games megademo belier megademo2 scrolling etincelle valbrume prototypes run-valbrume run-etincelle test-sdk test-valbrume test-etincelle test-demos test test-long test-changed check bench release
+.PHONY: forge run-forge test-forge bake-forge kaykit run-kaykit hybrid run-hybrid hybrid-disk
+.PHONY: update-valbrume animations run-animations test-animations import-animations
+.PHONY: vibe run-vibe test-vibe help
 all: sdk demos games
+help:
+	@printf '%s\n' \
+	  'Run       make run-valbrume | run-etincelle | run-vibe' \
+	  'Forge     make run-forge | test-forge | bake-forge | run-kaykit | run-hybrid | hybrid-disk' \
+	  'Studio    make animations | run-animations | test-animations' \
+	  'Games     make games | valbrume | update-valbrume | etincelle | prototypes' \
+	  'Demos     make demos | megademo | belier | megademo2 | scrolling | vibe' \
+	  'SDK       make sdk | c | test-sdk | bench' \
+	  'Check     make check (rebuild and compare all seven disks)' \
+	  'Tests     make test | test-long | test-changed | test-valbrume | test-etincelle | test-vibe | test-demos' \
+	  'Package   make release (update local releases/ only)'
+vibe:
+	sh demos/vibedemo/build.sh
+run-vibe: vibe
+	sh tools/run.sh demos/vibedemo/out/VibeDemo.st
+test-vibe: vibe
+	python3 demos/vibedemo/test.py
 sdk:
 	$(MAKE) -C sdk all
 c:
 	$(MAKE) -C sdk c
-demos: megademo belier megademo2 scrolling
+demos: megademo belier megademo2 scrolling vibe
 games: valbrume etincelle
 megademo:
 	sh $(D1)/build.sh
 belier:
 	sh $(D1)-belier/build.sh
-megademo2:
-	sh $(D2)/build.sh
+megademo2: scrolling vibe etincelle
+	sh $(D2)/build.sh --ready
 scrolling:
 	sh $(D2)/scrolling/build.sh
+hybrid: animations
+	node $(V)/animations/kaykit/build.js --hybrid
+	node $(V)/animations/test.js $(V)/out/hybrid-edits.json
+	ruby $(V)/animations/apply.rb $(V)/out/hybrid-edits.json
+run-hybrid: hybrid
+	@if command -v open >/dev/null; then open $(V)/out/Hybrid.html; else xdg-open $(V)/out/Hybrid.html; fi
+hybrid-disk: hybrid
+	sh $(V)/animations/hybrid/disk.sh
+kaykit: animations
+	node $(V)/animations/kaykit/build.js
+	node $(V)/animations/test.js $(V)/out/kaykit-edits.json
+	ruby $(V)/animations/apply.rb $(V)/out/kaykit-edits.json
+run-kaykit: kaykit
+	@if command -v open >/dev/null; then open $(V)/out/KayKit.html; else xdg-open $(V)/out/KayKit.html; fi
+forge:
+	node $(V)/animations/forge/build.js
+run-forge: forge
+	@if command -v open >/dev/null; then open $(V)/out/Forge.html; else xdg-open $(V)/out/Forge.html; fi
+test-forge: forge
+	node $(V)/animations/forge/test.js
+bake-forge: test-forge animations
+	node $(V)/animations/forge/bake.js "$(RIG)"
+	node $(V)/animations/test.js $(V)/out/forge-edits.json
+	ruby $(V)/animations/apply.rb $(V)/out/forge-edits.json
+animations:
+	ruby $(V)/animations/build.rb
+test-animations: animations
+	node $(V)/animations/test.js
+import-animations: animations
+	@test -n "$(EDITS)" || { echo 'Set EDITS to the exported project path'; exit 1; }
+	node $(V)/animations/test.js "$(EDITS)"
+	ruby $(V)/animations/apply.rb "$(EDITS)"
+	ruby -rfileutils -e 'FileUtils.cp(ARGV[0],ARGV[1]) unless File.identical?(*ARGV)' -- "$(EDITS)" $(V)/animations/edits.json
+run-animations: animations
+	@if command -v open >/dev/null; then open $(V)/out/Animations.html; else xdg-open $(V)/out/Animations.html; fi
 valbrume:
 	sh $(V)/raid/build.sh
 etincelle:
@@ -36,12 +91,21 @@ run-valbrume:
 run-etincelle: etincelle
 	sh tools/run.sh $(E)/out/Etincelle.st
 test-sdk:
-	$(MAKE) -C sdk test test-video
+	$(MAKE) -C sdk test test-disk test-video
+# Les retouches locales priment. Ne remplacer la disquette distribuée
+# qu'après la validation des banques et le parcours des trois actes.
+update-valbrume: hybrid-disk migration prototypes test-valbrume
+	CAMPAGNE=1 ruby $(V)/raid/epreuve.rb
+	mkdir -p releases
+	cp $(V)/out/Raid.st releases/.Valbrume.st.tmp
+	mv releases/.Valbrume.st.tmp releases/Valbrume.st
 test-valbrume: valbrume
+	ruby $(V)/animations/hybrid/check.rb
 	ruby $(V)/raid/manette.rb
 test-etincelle: etincelle
 	sh $(E)/test.sh
-test-demos: demos
+test-demos: demos test-vibe
+	sh $(D2)/verify-menu.sh
 	sh $(D1)/verifie-image.sh
 	ruby tools/disks.rb demos
 test: test-sdk test-valbrume test-etincelle test-demos
@@ -58,3 +122,7 @@ check: all
 	ruby tools/disks.rb check
 release: all
 	ruby tools/disks.rb release
+
+.PHONY: migration
+migration: animations
+	node $(V)/animations/hybrid/migration.js

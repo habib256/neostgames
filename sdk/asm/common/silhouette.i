@@ -1,18 +1,30 @@
 ; d0 = origine horizontale modulo 512, d1 = groupes de 16 pixels,
-; d2 = hauteur, a0 = écran à la bonne ligne, a1 = seize variantes.
+; d2 = hauteur, a0 = écran à la bonne ligne, a1 = 16 variantes (8 si NG_SPRITE_PAIRS).
+; Détruit D0-D5/D7/A0-A1. La hauteur est déjà cadrée par l’appelant.
+    ifnd NG_SPRITE_GAUCHE
+NG_SPRITE_GAUCHE equ 112
+    endc
 Silhouette
     and.w #511,d0
     cmp.w #320,d0
     blo.s .visible
     sub.w #512,d0
-    cmp.w #-112,d0
+    cmp.w #-NG_SPRITE_GAUCHE,d0
     blt .retour
 .visible
     move.w d0,d3
+    ifd NG_SPRITE_PAIRS
+    and.w #14,d3
+    else
     and.w #15,d3
+    endc
     mulu d1,d3
     mulu d2,d3
+    ifd NG_SPRITE_PAIRS
+    mulu #5,d3
+    else
     mulu #10,d3
+    endc
     adda.l d3,a1
     asr.w #4,d0
     move.w d1,d4
@@ -47,7 +59,16 @@ Silhouette
     move.w (a1)+,d0
     beq.s .plein
     cmp.w #-1,d0
+    ifd NG_SPRITE_SAUT_VIDE
+    bne.s .partiel
+    addq.l #8,a0
+    addq.l #8,a1
+    dbra d5,.groupe
+    bra.s .finLigne
+.partiel
+    else
     beq.s .vide
+    endc
     swap d0
 
     move.w -2(a1),d0
@@ -57,16 +78,24 @@ Silhouette
     or.l (a1)+,d7
     move.l d7,(a0)+
     endr
+    ifd NG_SPRITE_SAUT_VIDE
+    dbra d5,.groupe
+    bra.s .finLigne
+    else
     bra.s .suite
+    endc
 .plein
     move.l (a1)+,(a0)+
     move.l (a1)+,(a0)+
+    ifnd NG_SPRITE_SAUT_VIDE
     bra.s .suite
 .vide
     addq.l #8,a0
     addq.l #8,a1
 .suite
+    endc
     dbra d5,.groupe
+.finLigne
 
     adda.w d1,a1
     adda.w d3,a0

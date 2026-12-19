@@ -1,9 +1,9 @@
+    include "../../sdk/asm/common/ikbd.i"
+    include "../../sdk/asm/common/ym.i"
+    include "../../sdk/asm/common/pal.i"
     section text
     ifd RAID
 Campagne
-    ifd DISQUETTE
-    bsr DecaleDecor
-    endc
 .acte
     ; Revenir en mode utilisateur pour les lectures GEMDOS entre les actes.
     pea Demarre
@@ -21,21 +21,8 @@ Campagne
     endc
     include "../../sdk/asm/common/systeme.i"
 Demarre
-    btst #1,$ffff8260.w
-    bne Retour
-    movem.l d2-d7/a2-a6,-(sp)
-    move.w sr,-(sp)
-    move.w #$2700,sr
-    bsr SauveSysteme
-    bsr CoupeIkbd
-    clr.b $fffffa07.w
-    clr.b $fffffa09.w
-    clr.b $fffffa1b.w
-    clr.b $ffff8260.w
-    move.b #2,$ffff820a.w
-    move.l #Ecran+255,d0
-    clr.b d0
-    move.l d0,Dos
+    NgEntreePAL Retour
+    NgAligneEcran Ecran,Dos
     move.w #160,X
     ifd ROUTE
     st Solo
@@ -56,7 +43,7 @@ Demarre
     move.w Meilleur,Record
     bra.s SuiteDepart
 .accueil
-    include "raid/essai.i"
+    include "raid/asm/essai.i"
 SuiteDepart
     endc
     move.w HorlogeRoute+2,DernierPas
@@ -72,25 +59,20 @@ SuiteDepart
     dbra d1,.copie
     dbra d2,.page
     endc
-    movem.l Palette,d0-d7
-    movem.l d0-d7,$ffff8240.w
+    NgPalette Palette
     move.l #Vertical,$70.w
-    move.l $118.w,Vecteur
-    move.b $fffffa15.w,Masque
-    move.l #Reception,$118.w
-    bset #6,$fffffa15.w
-    bset #6,$fffffa09.w
-    move.w #$2300,sr
-    moveq #$14,d0
-    bsr EnvoieIkbd
     ifd RAID
-    ; Saisir aussi une direction maintenue pendant la lecture du disque.
-    moveq #$16,d0
-    bsr EnvoieIkbd
+NG_IKBD_ETAT equ 1
+    endc
+    NgBrancheIkbd Vecteur,Masque,Reception
+    ifd DISQUETTE
+    tst.w Port
+    bne.s Boucle
+    bsr Prologue
     endc
 Boucle
     ifd RAID
-    include "raid/cadence.i"
+    include "raid/asm/cadence.i"
     else
     ifd ROUTE
     ; Deux trames logiques au plus par dessin, y compris pendant
@@ -126,6 +108,9 @@ Boucle
     endc
 .joue
     bsr Mouvement
+    ifd RAID
+    bsr ReposNain
+    endc
     bsr Plongeon
     bsr Fente
     bsr ReculG
@@ -213,6 +198,10 @@ Vertical
     include "salle/saut.i"
     include "salle/duelliste.i"
 Mouvement
+    ifd RAID
+    cmp.w #6,Action
+    beq PoseEcu
+    endc
     tst.w Canal
     bne Incante
     cmp.w #42,Action
@@ -302,10 +291,7 @@ Mouvement
 .duel
     cmp.w Sens,d0
     bne.s .avance
-    cmp.w #18,Elan
-    bhs.s .course
-    move.b $2a(a0),d1
-    or.b $36(a0),d1
+    tst.w Elan
     beq.s .avance
 .course
     add.w d0,d0
@@ -328,8 +314,16 @@ Mouvement
     bne.s .controle
     tst.b Amorti
     beq.s .freine
+    ifd RAID
+    ; Deux tops par pose de réception, interrompus dès une commande.
+    moveq #8,d0
+    sub.b Amorti,d0
+    lsr.w #1,d0
+    add.w #60,d0
+    else
     moveq #64,d0
     sub.b Amorti,d0
+    endc
     move.w d0,Pose
     subq.b #1,Amorti
     clr.w Etat
@@ -367,7 +361,12 @@ Mouvement
     lsr.w #1,d0
     tst.w d3
     bne.s .pas
+    ifd RAID
+    ; Respiration sur 128 tops. Le pas reste lié au déplacement.
+    lsr.w #2,d0
+    else
     lsr.w #1,d0
+    endc
 .pas
     cmp.w #1,d3
     beq.s .intercale
@@ -459,7 +458,7 @@ plan set plan+1
     endm
 
     ifd RAID
-    include "raid/marque.i"
+    include "raid/asm/marque.i"
     endc
     include "salle/orbe.i"
 Affiche
@@ -498,6 +497,15 @@ Affiche
     dbra d7,.efface
     endc
     move.w X,d6
+    cmp.w #27,Etat
+    bne.s .ancre
+    bsr Allonge
+    tst.w Sens
+    bpl.s .avance
+    neg.w d0
+.avance
+    add.w d0,d6
+.ancre
     sub.w #29,d6
     tst.w Sens
     bpl.s .origine
@@ -520,6 +528,9 @@ Affiche
     ifd ROUTE
     tst.w d6
     bne.s .decale
+    ; Le cache commun sait aussi retourner les blocs rares au décalage zéro.
+    tst.w Sens
+    bmi.s .decale
     bsr Aligne
     bra .decor
 .decale
@@ -547,6 +558,7 @@ Affiche
     bsr Etincelles
     bsr Sorties
     bsr Statut
+    bsr JaugeRoyale
     bsr Palmares
     bsr PoseArc
     endc
@@ -602,34 +614,30 @@ Affiche
 
 Fin
     move.w #$2700,sr
-    clr.b $fffffa1b.w
-    clr.b $fffffa07.w
-    move.l Vecteur,$118.w
-    move.b Masque,$fffffa15.w
+    NgStopRaster
+    NgDebrancheIkbd Vecteur,Masque
     ifd ROUTE
-    bsr YmMuet
-    move.b #7,$ffff8800.w
-    move.b Registre,$ffff8802.w
+    NgRendMix Registre
     endc
-    bsr RendIkbd
-    bsr RendSysteme
-    move.w (sp)+,sr
-    movem.l (sp)+,d2-d7/a2-a6
+    NgSortiePAL
 Retour
     rts
     ifd ROUTE
     include "traversee/route.i"
     ifd RAID
-    include "raid/combat.i"
-    include "raid/memoire.i"
-    include "raid/nain.i"
-    include "raid/envol.i"
-    include "raid/legende.i"
-    include "raid/sons.i"
-    include "raid/regne.i"
-    include "raid/roi.i"
-    include "raid/campagne.i"
-    include "raid/kraken.i"
+    include "raid/asm/combat.i"
+    include "raid/asm/memoire.i"
+    include "raid/asm/nain.i"
+    include "raid/asm/envol.i"
+    include "raid/asm/legende.i"
+    include "raid/asm/sons.i"
+    include "raid/asm/regne.i"
+    include "raid/asm/roi.i"
+    include "raid/asm/campagne.i"
+    ifd DISQUETTE
+    include "raid/asm/prologue.i"
+    endc
+    include "raid/asm/kraken.i"
     include "../../sdk/asm/common/pack.i"
     endc
 SolNain equ 140
@@ -637,7 +645,7 @@ SolNain equ 140
 Palette incbin "out/route.pal"
 Horizon incbin "out/horizon.dat"
     ifd RAID
-    include "raid/donnees.i"
+    include "raid/asm/donnees.i"
     else
 Arches incbin "out/arches-route.dat"
 Village incbin "out/village.dat"
@@ -645,7 +653,7 @@ Berges incbin "out/berges.dat"
     endc
     ifd DISQUETTE
 Muret incbin "out/rempart.dat",0,1632
-    dcb.b 15*1632,0
+ListeC incbin "out/scenes.dat",9000,24480
     else
 Muret incbin "out/rempart.dat"
     endc
@@ -658,6 +666,7 @@ SolNain equ 122
 NomOrbe incbin "out/orbe-nom.dat"
 Orbes incbin "out/orbes.dat"
     endc
+FerLourd incbin "out/lourd.dat"
 Fers incbin "out/fers.dat"
     ifnd ROUTE
 Palette incbin "out/salle.pal"
@@ -669,10 +678,12 @@ LignesReserve incbin "out/reserve.lig"
     endc
 Actifs incbin "out/actifs.dat"
     ifd ROUTE
+Inverse incbin "out/inverse.dat"
+Reflets incbin "out/reflets.blc"
 BlocsActifs incbin "out/route.blc"
     section bss
     ifd RAID
-    include "raid/variables.i"
+    include "raid/asm/variables.i"
     endc
 HorlogeRoute ds.l 1
 Camera ds.l 1
@@ -694,6 +705,9 @@ BlocsG incbin "out/garde.blc"
     endc
 TracesOrbe ds.w 4
 Etape ds.w 1
+    ifd RAID
+Inactif ds.w 1
+    endc
 QuartTemps ds.w 1
 Canal ds.w 1
 Energie ds.w 1
@@ -750,7 +764,7 @@ Choix ds.w 1
 Masque ds.b 1
 Paquet ds.b 1
 Manche ds.b 1
-Direction ds.b 1
+    even
 Haut ds.b 1
 Bas ds.b 1
 Gauche ds.b 1

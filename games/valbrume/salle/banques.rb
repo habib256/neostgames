@@ -21,26 +21,48 @@ raise 'Guard mismatch' unless REPRISE.last.l==NAIN[12].first.l
 
 # Les deux sens utilisent la même table de lignes. Pour regarder à gauche,
 # le lecteur inverse l'ordre des quatre blocs et lit leur version miroir.
+require_relative '../animations/apply'
+BANQUES_NAIN = ValbrumeEdits.banks(CYCLES,ORDRE)
+# Les indices logiques 528 à 552 prolongent directement la boule de feu.
+# Les poses répétées ne coûtent qu'un index de lignes.
+%w[Idle Hello].each do |nom|
+  clip=ValbrumeEdits.forge_project.fetch('clips').find{|c|c['action']==nom}
+  BANQUES_NAIN << clip.fetch('frames').map.with_index do |frame,k|
+    pixels=ValbrumeEdits.pixels(nom,k) || ValbrumeEdits.decode(frame)
+    Toile.new(64,48).tap{|t|t.l.replace(pixels)}
+  end
+end
 def banque(nom,rangs)
   blocs={}
   lignes={}
-  File.open("out/#{nom}.dat",'wb') do |f|
-    rangs.each do |i|
-      CYCLES[i].each do |pose|
-        pose.l.each do |ligne|
-          raise 'Bad sprite width' unless ligne.size==64
-          f.write([(lignes[ligne] ||= lignes.size*8)-32768].pack('n'))
-        end
+  poses=[]
+  rangs.each do |i|
+    BANQUES_NAIN[i].each do |pose|
+      pose.l.each do |ligne|
+        raise 'Bad sprite width' unless ligne.size==64
+        poses << (lignes[ligne] ||= lignes.size)
       end
     end
   end
-  raise 'Row overflow' if lignes.size>8192
-  File.open("out/#{nom}.lig",'wb') do |f|
-    lignes.each_key do |ligne|
-      indices=ligne.each_slice(16).map{|b|blocs[b] ||= blocs.size*5}
-      f.write(indices.pack('n4'))
-    end
+  rows=lignes.each_key.map { |ligne| ligne.each_slice(16).map { |b| blocs[b] ||= blocs.size*5 } }
+  if nom=='actifs'
+    # Les premiers indices ont un miroir résident sur la route.
+    # Compter les occurrences réelles, y compris les lignes répétées.
+    poids=Array.new(blocs.size,0)
+    poses.each{|i|rows[i].each{|v|poids[v/5]+=1}}
+    blocs=blocs.sort_by{|_,v|[-poids[v/5],v]}.to_h
+    rang={}
+    blocs.each_value.with_index{|v,i|rang[v]=i*5}
+    rows.each{|row|row.map!{|v|rang.fetch(v)}}
+    require_relative '../animations/compact'
+    words,index=RowPacking.pack(rows)
+  else
+    raise 'Row overflow' if lignes.size>8192
+    words=rows.flatten
+    index=rows.each_index.map { |i| i*4 }
   end
+  File.binwrite("out/#{nom}.dat",poses.map { |i| index[i]*2-32768 }.pack('n*'))
+  File.binwrite("out/#{nom}.lig",words.pack('n*'))
   raise 'Bank overflow' if (blocs.size-1)*5>65535
   File.open("out/#{nom}.blc",'wb') do |f|
     blocs.each_key do |bloc|
@@ -52,7 +74,7 @@ def banque(nom,rangs)
       end
     end
   end
-  puts "#{nom}: #{lignes.size} rows, #{blocs.size} blocks, #{File.size("out/#{nom}.dat")+blocs.size*20+lignes.size*8} bytes"
+  puts "#{nom}: #{lignes.size} rows, #{blocs.size} blocks, #{File.size("out/#{nom}.dat")+blocs.size*20+words.size*2} bytes"
 end
-banque('actifs',(0..6).to_a+(13..31).to_a+[42])
+banque('actifs',(0..6).to_a+(13..31).to_a+[42,43,44])
 banque('reserve',(7..12).to_a+(32..41).to_a)

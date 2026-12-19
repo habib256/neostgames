@@ -1,4 +1,17 @@
 require_relative 'catalogue'
+require_relative '../animations/apply'
+
+# L'atelier conserve seize cases par geste. Pour les deux foulées il
+# montre une image sur deux, comme la première moitié de la banque ST.
+groupes=ValbrumeEdits::BASICS.zip(NAIN).to_h
+sources=Hybrid.dwarf(groupes.reject{|nom,_|%w[Guard Walk Run].include?(nom)})
+groupes.each_with_index do |(nom,poses),i|
+  cycle=poses.map.with_index do |t,k|
+    pixels=ValbrumeEdits.pixels(nom,%w[Walk Run].include?(nom) ? 2*k : k)
+    pixels ? Toile.new(64,48).tap{|f|f.l.replace(pixels)} : sources.fetch(nom,poses)[k]
+  end
+  NAIN[i]=TOUS[i]=cycle
+end
 
 def arene
   t=Toile.new(160,48,1)

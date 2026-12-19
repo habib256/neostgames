@@ -3,12 +3,12 @@ Pays
     lea Ciel+7*160,a2
     lea Lointain+7*160,a0
     moveq #44,d7
-    bsr Bloc
+    bsr NgBloc
     lea Cretes,a1
     move.l d6,d0
     divu #24,d0
     moveq #27,d7
-    bsr Bande
+    bsr NgBande
     bra Pont
 Brume
     bsr Bourg
@@ -17,7 +17,7 @@ Brume
     move.l d6,d0
     divu #12,d0
     moveq #19,d7
-    bsr Bande
+    bsr NgBande
     lea Lointain+100*160,a0
     moveq #3,d7
     bsr BandeBas
@@ -83,7 +83,7 @@ Brume
     rts
 BandeBas
     lea Lointain+96*160,a2
-    bra Bloc
+    bra NgBloc
 Ailes dc.l VolA,VolB,VolC,VolB
 Chateau
     lea Lointain+8*160,a0
@@ -132,7 +132,7 @@ Bourg
     move.l d6,d0
     lsr.l #1,d0
     moveq #19,d7
-    bra Bande
+    bra NgBande
 Pont
     move.l Dos,a0
     lea 124*160(a0),a0
@@ -159,11 +159,11 @@ Berge
     add.l d0,d0
     divu #3,d0
     moveq #12,d7
-    bsr Bande
+    bsr NgBande
     lea Muret,a1
     move.w d6,d0
     moveq #16,d7
-    bsr Bande
+    bsr NgBande
     move.l Dos,a0
     lea 170*160(a0),a0
     lea Vasque,a1
@@ -174,27 +174,7 @@ Berge
     moveq #30,d2
     bra Silhouette
 
-Bande
-    move.w d0,d2
-    and.w #15,d2
-    move.w d7,d1
-    addq.w #1,d1
-    mulu #288,d1
-    mulu d1,d2
-    bsr Fenetre
-    bra Copie
-
-; Copies sans bouclage pour le ciel et la publication du fond.
-Bloc
-i set 0
-    rept 4
-    movem.l (a2)+,d0-d5/a3-a6
-    movem.l d0-d5/a3-a6,i(a0)
-i set i+40
-    endr
-    lea 160(a0),a0
-    dbra d7,Bloc
-    rts
+    include "../../sdk/asm/common/bande.i"
 Prepare
     lea Sources,a3
     lea Cretes,a4
@@ -205,118 +185,12 @@ Prepare
     move.w (a5)+,d3
     bmi.s .fin
     moveq #15,d4
-    bsr Cylindre
+    bsr NgCylindre
     bra.s .bande
 .fin
     rts
 Hauteurs dc.w 27,19,19,12,16,-1
-Cylindre
-    move.l a4,a2
-    move.w d3,d5
-.brut
-    move.l a4,a0
-    move.w d2,d6
-    lsl.w #3,d6
-    subq.w #1,d6
-.source
-    move.l (a3)+,(a4)+
-    dbra d6,.source
-    bsr Raccord
-    dbra d5,.brut
-    ; Pour chaque plan, le mot suivant fournit les pixels entrants.
-
-.phase
-    move.w d3,d5
-.ligne
-    move.l a4,a0
-    move.w d2,d6
-    lsl.w #4,d6
-    subq.w #1,d6
-.mot
-    move.w (a2),d0
-    swap d0
-    move.w 0(a2,d2.w),d0
-    lsl.l d1,d0
-    swap d0
-    move.w d0,(a4)+
-    addq.l #2,a2
-    dbra d6,.mot
-    bsr Raccord
-    adda.w d6,a2
-    dbra d5,.ligne
-    subq.w #1,d4
-    bne.s .phase
-    rts
-Raccord
-    ; d6 rend le nombre d’octets supplémentaires à sauter à la lecture.
-    moveq #32,d6
-    move.w d6,d0
-    lsr.w #2,d0
-    subq.w #1,d0
-.double
-    move.l (a0)+,(a4)+
-    dbra d0,.double
-    rts
-
-Fenetre
-    and.w #496,d0
-    lsr.w #1,d0
-    lea 0(a1,d0.w),a2
-    adda.l d2,a2
-    rts
-; Un transfert MOVEM couvre cinq groupes. Quatre copies en bout de ligne
-; suffisent donc pour le dernier transfert commençant au groupe 31.
-; Choisir une seule fois par bande le transfert après lequel reboucler.
-Tranche macro
-    movem.l (a2)+,d0-d5/a3-a6
-    movem.l d0-d5/a3-a6,\1(a0)
-    endm
-Copie
-    cmp.w #17*8,d0
-    blo.s .direct
-    cmp.w #22*8,d0
-    blo .apres3
-    cmp.w #27*8,d0
-    blo .apres2
-.apres1
-    Tranche 0
-    lea -256(a2),a2
-    Tranche 40
-    Tranche 80
-    Tranche 120
-    lea 160(a0),a0
-    lea 384(a2),a2
-    dbra d7,.apres1
-    rts
-.direct
-    Tranche 0
-    Tranche 40
-    Tranche 80
-    Tranche 120
-    lea 160(a0),a0
-    lea 128(a2),a2
-    dbra d7,.direct
-    rts
-.apres2
-    Tranche 0
-    Tranche 40
-    lea -256(a2),a2
-    Tranche 80
-    Tranche 120
-    lea 160(a0),a0
-    lea 384(a2),a2
-    dbra d7,.apres2
-    rts
-.apres3
-    Tranche 0
-    Tranche 40
-    Tranche 80
-    lea -256(a2),a2
-    Tranche 120
-    lea 160(a0),a0
-    lea 384(a2),a2
-    dbra d7,.apres3
-    rts
+    include "../../sdk/asm/common/cylindre.i"
 
 Riviere
     move.l Dos,a0

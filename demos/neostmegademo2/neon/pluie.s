@@ -1,38 +1,16 @@
+    include "../../sdk/asm/common/pal.i"
+    include "../../sdk/asm/common/ym.i"
     section text
     include "../../sdk/asm/common/systeme.i"
+    include "scrolling/tour.i"
 Demarre
-    btst #1,$ffff8260.w
-    bne Retour
-    movem.l d2-d7/a2-a6,-(sp)
-    bsr Prepare
-    move.w sr,-(sp)
-    move.w #$2700,sr
-    bsr SauveSysteme
-    bsr CoupeIkbd
-    clr.b $fffffa07.w
-    clr.b $fffffa09.w
-    clr.b $fffffa1b.w
-    clr.b $ffff8260.w
-    move.b #2,$ffff820a.w
-    move.b #7,$ffff8800.w
-    move.b $ffff8800.w,d0
-    move.b d0,Ancien
-    and.b #$c0,d0
-    move.b d0,Ports
-    move.l #Ecrans+255,d0
-    clr.b d0
-    move.l d0,Dos
-    lsr.l #8,d0
-    lea $ffff8201.w,a0
-    movep.w d0,0(a0)
+    NgEntreePAL Retour,Prepare
+    NgSauveMix Ancien,Ports
+    NgAligneEcran Ecrans,Dos
+    NgAfficheEcran
     ; Dessiner après le passage du faisceau sur les enseignes.
     clr.b $fffffa1b.w
-    bclr #3,$fffffa17.w
-    bset #0,$fffffa13.w
-    bset #0,$fffffa07.w
-    move.l #Balise,$120.w
-    move.l #Vertical,$70.w
-    move.w #$2300,sr
+    NgInstalleRaster Balise,Vertical
 Boucle
     tst.b Quitte
     bne Fin
@@ -56,8 +34,8 @@ Boucle
     and.w #15,d2
     mulu #288*16,d2
     moveq #15,d7
-    bsr Fenetre
-    bsr Copie
+    bsr NgFenetre
+    bsr NgCopie
 .toits
     move.l Dos,a0
     lea 16*160(a0),a0
@@ -87,8 +65,8 @@ Boucle
     lea 22*288(a1),a1
     moveq #47,d7
 .complet
-    bsr Fenetre
-    bsr Copie
+    bsr NgFenetre
+    bsr NgCopie
     ; La coque doit être tracée avant le retour du faisceau en haut.
     move.l (sp),a3
     cmp.b #16,7(a3)
@@ -131,8 +109,8 @@ Facades
     and.w #15,d2
     mulu #288*41,d2
     moveq #40,d7
-    bsr Fenetre
-    bsr Copie
+    bsr NgFenetre
+    bsr NgCopie
     lea Grains+32*48*6,a1
     moveq #20*6,d5
     moveq #19,d7
@@ -151,8 +129,8 @@ Bas
     and.w #14,d2
     mulu #288*16,d2
     moveq #31,d7
-    bsr Fenetre
-    bsr Copie
+    bsr NgFenetre
+    bsr NgCopie
     lea Quai,a1
     move.w d6,d0
     add.w d0,d0
@@ -160,8 +138,8 @@ Bas
     and.w #12,d2
     mulu #288*22/4,d2
     moveq #12,d7
-    bsr Fenetre
-    bsr Copie
+    bsr NgFenetre
+    bsr NgCopie
     lea 19*160(a0),a0
     ; Repartir du début du quai, quelle que soit la variante de copie.
     lea Quai+13*288,a1
@@ -171,8 +149,8 @@ Bas
     and.w #12,d2
     mulu #288*22/4,d2
     moveq #8,d7
-    bsr Fenetre
-    bsr Copie
+    bsr NgFenetre
+    bsr NgCopie
     bsr Reflets
     bsr Mobilier
     lea Grains+32*(48+20)*6,a1
@@ -182,9 +160,7 @@ Bas
     bra Boucle
 
 Balise
-    clr.b $fffffa1b.w
-    st Pret
-    rte
+    NgSignaleRaster Pret
 
 Prepare
     lea Originaux,a3
@@ -193,132 +169,23 @@ Prepare
     moveq #15,d3
     moveq #15,d4
     moveq #1,d1
-    bsr Cylindre
+    bsr NgCylindre
     moveq #69,d3
     moveq #15,d4
-    bsr Cylindre
+    bsr NgCylindre
     moveq #40,d3
     moveq #15,d4
-    bsr Cylindre
+    bsr NgCylindre
     moveq #31,d3
     moveq #7,d4
     moveq #2,d1
-    bsr Cylindre
+    bsr NgCylindre
     moveq #21,d3
     moveq #3,d4
     moveq #4,d1
 
-Cylindre
-    move.l a4,a2
-    move.w d3,d5
-.brut
-    move.l a4,a0
-    move.w d2,d6
-    lsl.w #3,d6
-    subq.w #1,d6
-.source
-    move.l (a3)+,(a4)+
-    dbra d6,.source
-    bsr Raccord
-    dbra d5,.brut
-    ; Pour chaque plan, le mot suivant fournit les pixels entrants.
-
-.phase
-    move.w d3,d5
-.ligne
-    move.l a4,a0
-    move.w d2,d6
-    lsl.w #4,d6
-    subq.w #1,d6
-.mot
-    move.w (a2),d0
-    swap d0
-    move.w 0(a2,d2.w),d0
-    lsl.l d1,d0
-    swap d0
-    move.w d0,(a4)+
-    addq.l #2,a2
-    dbra d6,.mot
-    bsr Raccord
-    adda.w d6,a2
-    dbra d5,.ligne
-    subq.w #1,d4
-    bne.s .phase
-    rts
-Raccord
-    ; d6 rend le nombre d’octets supplémentaires à sauter à la lecture.
-    moveq #32,d6
-    cmp.w #8,d2
-    beq.s .plans
-    move.w #200,d6
-.plans
-    move.w d6,d0
-    lsr.w #2,d0
-    subq.w #1,d0
-.double
-    move.l (a0)+,(a4)+
-    dbra d0,.double
-    rts
-
-Fenetre
-    and.w #496,d0
-    lsr.w #1,d0
-    lea 0(a1,d0.w),a2
-    adda.l d2,a2
-    rts
-; Un transfert MOVEM couvre cinq groupes. Quatre copies en bout de ligne
-; suffisent donc pour le dernier transfert commençant au groupe 31.
-; Choisir une seule fois par bande le transfert après lequel reboucler.
-Tranche macro
-    movem.l (a2)+,d0-d5/a3-a6
-    movem.l d0-d5/a3-a6,\1(a0)
-    endm
-Copie
-    cmp.w #17*8,d0
-    blo.s .direct
-    cmp.w #22*8,d0
-    blo .apres3
-    cmp.w #27*8,d0
-    blo .apres2
-.apres1
-    Tranche 0
-    lea -256(a2),a2
-    Tranche 40
-    Tranche 80
-    Tranche 120
-    lea 160(a0),a0
-    lea 384(a2),a2
-    dbra d7,.apres1
-    rts
-.direct
-    Tranche 0
-    Tranche 40
-    Tranche 80
-    Tranche 120
-    lea 160(a0),a0
-    lea 128(a2),a2
-    dbra d7,.direct
-    rts
-.apres2
-    Tranche 0
-    Tranche 40
-    lea -256(a2),a2
-    Tranche 80
-    Tranche 120
-    lea 160(a0),a0
-    lea 384(a2),a2
-    dbra d7,.apres2
-    rts
-.apres3
-    Tranche 0
-    Tranche 40
-    Tranche 80
-    lea -256(a2),a2
-    Tranche 120
-    lea 160(a0),a0
-    lea 384(a2),a2
-    dbra d7,.apres3
-    rts
+NG_PANO_GARDE_200 equ 1
+    include "../../sdk/asm/common/cylindre.i"
 
 ; Réfléchir le train et les lumières après composition. Les rides
 ; perturbent la hauteur échantillonnée et atténuent les plans de couleur.
@@ -357,79 +224,9 @@ Ondes
 
 ; d0 = origine horizontale modulo 512, d1 = groupes de 16 pixels,
 ; d2 = hauteur, a0 = écran à la bonne ligne, a1 = huit variantes.
-Silhouette
-    and.w #511,d0
-    cmp.w #320,d0
-    blo.s .visible
-    sub.w #512,d0
-    cmp.w #-48,d0
-    blt .retour
-.visible
-    move.w d0,d3
-    and.w #14,d3
-    mulu d1,d3
-    mulu d2,d3
-    mulu #5,d3
-    adda.l d3,a1
-    asr.w #4,d0
-    move.w d1,d4
-    tst.w d0
-    bpl.s .droite
-    add.w d0,d4
-    ble .retour
-    neg.w d0
-    mulu #10,d0
-    adda.w d0,a1
-    bra.s .copie
-.droite
-    moveq #20,d3
-    sub.w d0,d3
-    cmp.w d3,d4
-    ble.s .place
-    move.w d3,d4
-.place
-    lsl.w #3,d0
-    adda.w d0,a0
-.copie
-    sub.w d4,d1
-    mulu #10,d1
-    moveq #20,d3
-    sub.w d4,d3
-    lsl.w #3,d3
-    subq.w #1,d4
-    subq.w #1,d2
-.ligne
-    move.w d4,d5
-.groupe
-    move.w (a1)+,d0
-    beq.s .plein
-    cmp.w #-1,d0
-    beq.s .vide
-    swap d0
-
-    move.w -2(a1),d0
-    rept 2
-    move.l (a0),d7
-    and.l d0,d7
-    or.l (a1)+,d7
-    move.l d7,(a0)+
-    endr
-    bra.s .suite
-.plein
-    move.l (a1)+,(a0)+
-    move.l (a1)+,(a0)+
-    bra.s .suite
-.vide
-    addq.l #8,a0
-    addq.l #8,a1
-.suite
-    dbra d5,.groupe
-
-    adda.w d1,a1
-    adda.w d3,a0
-    dbra d2,.ligne
-.retour
-    rts
+NG_SPRITE_GAUCHE equ 48
+NG_SPRITE_PAIRS equ 1
+    include "../../sdk/asm/common/silhouette.i"
 
 ; Les tours défilent deux fois plus vite que l’horizon.
 Tour
@@ -592,11 +389,8 @@ Pluie
 
 Vertical
     movem.l d0-d7/a0-a2,-(sp)
-    clr.b $fffffa1b.w
-    move.b #128,$fffffa21.w
-    move.b #8,$fffffa1b.w
-    movem.l Palette,d0-d7
-    movem.l d0-d7,$ffff8240.w
+    NgArmeRaster 128
+    NgPalette Palette
     ; Le front rose retombe sur une noire, sans toucher aux phares.
     moveq #0,d0
     move.w Phase,d0
@@ -607,17 +401,7 @@ Vertical
     move.w 0(a0,d0.w),$ffff8252.w
     include "Son.i"
 
-    lea $ffff8800.w,a1
-r set 0
-    rept 11
-    move.b #r,(a1)
-    move.b (a0)+,d0
-    ifeq r-7
-    or.b Ports,d0
-    endc
-    move.b d0,2(a1)
-r set r+1
-    endr
+    NgYm11 Ports
     addq.w #1,Orbite
     cmp.w #6144,Orbite
     blo.s .musique
@@ -629,7 +413,7 @@ r set r+1
     blo.s .lit
     clr.w Phase
 .lit
-    bsr LitClavier
+    bsr Commande
     beq.s .fin
     st Quitte
 .fin
@@ -637,14 +421,10 @@ r set r+1
     rte
 Fin
     move.w #$2700,sr
-    bsr YmMuet
-    move.b #7,$ffff8800.w
-    move.b Ancien,$ffff8802.w
-    bsr RendIkbd
-    bsr RendSysteme
-    move.w (sp)+,sr
-    movem.l (sp)+,d2-d7/a2-a6
+    NgRendMix Ancien
+    NgSortiePAL
 Retour
+    move.w Duree,d0
     rts
 Neon dc.w $757,$747,$737,$726,$726,$716,$716,$716,$716,$716,$616,$616
 Palette

@@ -84,8 +84,8 @@ prg=File.binread('out/RAID.PRG')
 texte,donnees,bss=prg.byteslice(2,12).unpack('N3')
 banques={
   'scenery'=>%w[route.pal horizon.dat rue.dat rive.dat pont.dat rempart.dat torche.dat],
-  'dwarf'=>%w[fers.dat actifs.lig actifs.dat route.blc sort.dat],
-  'enemies'=>%w[horde.dat horde.blc horde.idx pleins.dat roi.dat onde.dat],
+  'dwarf'=>%w[lourd.dat fers.dat actifs.lig actifs.dat route.blc reflets.blc inverse.dat sort.dat],
+  'enemies'=>%w[horde.dat horde.blc horde.idx pleins.dat roi.dat onde.dat hache.dat fuite.idx],
   'falls'=>%w[envol.dat chute.dat chute.blc],
   'interface'=>%w[raid-hud.dat arcade.dat orage.dat titre.dat conseils.dat],
   'music'=>%w[ballade.ym]
@@ -102,7 +102,7 @@ banques.each do |nom,fichiers|
     bloc
   end
   data=originaux.zip(fichiers).map do |bloc,f|
-    next bloc unless %w[route.blc chute.blc].include?(f)
+    next bloc unless %w[chute.blc].include?(f)
     compact=sans_miroir(bloc)
     raise "Mirror mismatch #{f}" unless avec_miroir(compact)==bloc
     compact

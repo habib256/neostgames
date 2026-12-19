@@ -25,6 +25,11 @@ Lance
     ; a6 base du programme, a1 cible, a0 source. Le flux inclut la
     ; table de relogement du PRG après le texte et les données.
     bsr Decompacte
+    ifd PREDICTION
+    lea TablePrediction(pc),a0
+    move.l a6,a1
+    bsr NgRestaurePredictions
+    endc
     move.l a6,a0
     adda.l #TailleImage,a0
     move.l (a0)+,d1
@@ -59,6 +64,10 @@ Lance
     jmp (sp)
 STUB equ 1
     include "pack.i"
+    ifd PREDICTION
+    include "prediction.i"
+TablePrediction incbin "prediction.bin"
+    endc
 .boucle
     clr.w (a0)+
     cmpa.l a1,a0

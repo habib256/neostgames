@@ -1,9 +1,14 @@
+    include "../../sdk/asm/common/ym.i"
     section text
     include "../../sdk/asm/common/systeme.i"
     ifd SUITE
 Ecart equ 65536
     else
 Ecart equ 32000
+    endc
+    ifd COLLECTION
+    dc.b "MDII"
+Chapitre dc.w 0
     endc
 Demarre
     btst #1,$ffff8260.w
@@ -34,6 +39,17 @@ Demarre
     move.l d0,Reserve
     move.l sp,Pile
     lea FinPile,sp
+    ifd COLLECTION
+    tst.w Chapitre
+    bpl.s .manuel
+    st Visite
+    clr.w Chapitre
+.manuel
+    tst.w Chapitre
+    beq.s .complet
+    bsr ChoisitTableau
+.complet
+    endc
     ifd DEBUT
     move.w #DEBUT,Phase
     endc
@@ -68,7 +84,22 @@ Fin
     move.l Pile,sp
     move.w (sp)+,sr
 Retour
+    ifd COLLECTION
+    move.w Enchaine,d0
+    endc
     rts
+    ifd COLLECTION
+; Les dates sont celles du montage et de la partition. D1/A0 temporaires.
+ChoisitTableau
+    move.w Chapitre,d1
+    subq.w #1,d1
+    add.w d1,d1
+    lea Debuts,a0
+    move.w (a0,d1.w),Phase
+    move.w Phase,Reprise
+    move.w 2(a0,d1.w),LimitePhase
+    rts
+    endc
 Publie
     move.l Face,d1
     move.l Dos,d0
@@ -130,6 +161,17 @@ Vertical
     tst.w Fixe
     bne.s .actif
     addq.w #1,Phase
+    ifd COLLECTION
+    move.w Phase,d0
+    cmp.w LimitePhase,d0
+    blo.s .actif
+    tst.b Visite
+    beq.s .reprise
+    move.w #1,Enchaine
+    st Quitte
+.reprise
+    move.w Reprise,Phase
+    else
     ifd SUITE
     cmp.w #30000,Phase
     else
@@ -137,6 +179,7 @@ Vertical
     endc
     blo.s .actif
     clr.w Phase
+    endc
 .actif
     move.w Vitesse,d0
     add.w d0,Decale
@@ -152,17 +195,7 @@ Vertical
     else
     move.l Note,a0
     endc
-    lea $ffff8800.w,a1
-r set 0
-    rept 11
-    move.b #r,(a1)
-    move.b (a0)+,d0
-    ifeq r-7
-    or.b Ports,d0
-    endc
-    move.b d0,2(a1)
-r set r+1
-    endr
+    NgYm11 Ports
     ifnd SUITE
     cmp.l #FinPartition,a0
     blo.s .note
@@ -179,12 +212,31 @@ r set r+1
     cmp.b #$31,d0
     bne.s .manuel
 .suivant
+    ifd COLLECTION
+    tst.w Chapitre
+    beq.s .avance
+    addq.w #1,Chapitre
+    cmp.w #18,Chapitre
+    bls.s .choisi
+    move.w #1,Chapitre
+.choisi
+    bsr ChoisitTableau
+    bra.s .recentre
+.avance
+    endc
     move.l Face,a0
     adda.l #64032,a0
     move.w (a0),d1
     add.w d1,d1
     lea Suivants,a0
     move.w 0(a0,d1.w),Phase
+    ifd COLLECTION
+    ; La VBL suivante franchira la borne et rendra la main au chargeur.
+    cmp.w #30000,Phase
+    bne.s .recentre
+    move.w #29999,Phase
+    endc
+.recentre
     clr.w Decale
     clr.w Fixe
     bra.s .fin
@@ -209,8 +261,13 @@ r set r+1
     bne.s .quitte
     not.w Fixe
 .quitte
+    ifd COLLECTION
+    cmp.b #1,d0
+    beq.s .retour
+    endc
     cmp.b #$39,d0
     bne.s .fin
+.retour
     st Quitte
 .fin
     movem.l (sp)+,d0-d7/a0-a2
@@ -315,7 +372,19 @@ Teintes
 FinTeintes
     section data
     ifd SUITE
-Suivants dc.w 1536,4608,6144,7680,9216,10752,12288,13824,15360,16896,18480,20016,21552,23088,24624,26160,28464,0
+    ifd COLLECTION
+Visite dc.w 0
+Enchaine dc.w 0
+Reprise dc.w 0
+LimitePhase dc.w 30000
+Debuts dc.w 0
+    endc
+Suivants dc.w 1536,4608,6144,7680,9216,10752,12288,13824,15360,16896,18480,20016,21552,23088,24624,26160,28464
+    ifd COLLECTION
+    dc.w 30000
+    else
+    dc.w 0
+    endc
 Notes incbin "out/notes"
 Partition incbin "out/partition2"
 Art incbin "out/art"

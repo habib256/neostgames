@@ -18,8 +18,7 @@ class Brasiers < Assaillant
     appui(bx,by,15,43,false)
     marteau(bx-5,by-4,bx-14,by-16)
     membre(bx,by-3,sx,sy,7,0);membre(bx,by-3,sx,sy,6,2)
-    r(bx-7,by-3,16,4,0);r(bx-6,by-2,14,1,7)
-    r(bx+4,by-3,3,3,9);p(bx+5,by-2,6)
+    piece(:buckle,bx-7,by-3)
     visage(sx,sy,false,0,false)
     [-1,1].each do |s|
       u=x-3;v=y+s*(k<3 ? 4 : 6)
@@ -28,8 +27,7 @@ class Brasiers < Assaillant
       membre(ex,ey,u,v,2,7);fil(ex,ey-2,u,v-2,9)
       poing(u,v)
     end
-    disque(sx-3,sy,5,0);disque(sx-3,sy,4,3)
-    r(sx-5,sy-3,5,1,5);r(sx-7,sy+1,9,2,2);p(sx-3,sy,9)
+    epauliere(sx-3,sy)
     if k.between?(1,9)
       coeur(x,y,[0,1,2,3,4,5,6,6,6,6][k],k)
     elsif k.between?(10,12)
@@ -49,30 +47,12 @@ end
 BRAISE=16.times.map{|k|Brasiers.new.sort(k)}
 
 # Trois groupes affichés, avec les mêmes décalages que pour le héros.
+orbes=Hybrid.render('orb',Array.new(8){Toile.new(32,16)})
 File.open('out/orbes.dat','wb') do |f|
   2.times do |sens|
-    8.times do |k|
-      t=Brasiers.new
-      if k<4
-        7.times do |j|
-          y=2+j*2
-          t.fil(2+(k*5+j*3)%10,y,19,y,15)
-          t.fil(11+(k+j)%5,y,19,y,5)
-        end
-        t.coeur(18,8,k<2 ? 4 : 6,k)
-      else
-        a=k-4
-        12.times do |j|
-          angle=j*Math::PI/6
-          x=16+((6+2*a)*Math.cos(angle)).round
-          y=8+((4+a)*Math.sin(angle)).round
-          t.fil(x,y,x+(2*Math.cos(angle)).round,y, j.even? ? 10 : 15)
-        end
-        t.disque(16,8,6-a*2,10) if a<3
-      end
-      t.l.first(16).each do |l|
-        pixels=l.first(32)
-        pixels.reverse! if sens==1
+    orbes.each do |t|
+      t.l.each do |l|
+        pixels=sens==1 ? l.reverse : l
         (-1..3).each do |plan|
           mots=pixels.each_slice(16).map{|b|b.reduce(0){|m,c|m*2+(c<0 ? 0 : (plan<0 ? 1 : c[plan]))}}
           f.write([0,*mots,0,0,0].pack('n6'))

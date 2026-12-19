@@ -27,10 +27,15 @@ class Toile
       end
     end
   end
-  def decalages(f)
-    t=Toile.new(w+16,h)
-    16.times do |x|
-      l.each_with_index{|ligne,j|t.l[j]=(ligne+[-1]*16).rotate(-x)}
+  # Un groupe supplémentaire absorbe les pixels décalés. Pour une fenêtre
+  # plus courte que la toile, conserver le retour circulaire de la source.
+  def decalages(f,pas: 1,largeur: w)
+    raise ArgumentError,'Expected pixel step 1 or 2' unless [1,2].include?(pas)
+    raise ArgumentError,'Invalid sprite width' unless largeur.between?(1,w) && largeur%16==0 && (largeur==w || largeur+16<=w)
+    t=Toile.new(largeur+16,l.size)
+    lignes=largeur==w ? l.map{|ligne|ligne+[-1]*16} : l
+    0.step(15,pas) do |x|
+      lignes.each_with_index{|ligne,j|t.l[j]=ligne.rotate(-x).take(largeur+16)}
       t.export(f,true)
     end
   end

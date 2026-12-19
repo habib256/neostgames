@@ -1,8 +1,10 @@
+require_relative 'reference'
 require_relative 'pierre'
 require_relative 'position'
 require_relative 'coups'
 require_relative 'puissance'
 require_relative 'assaut'
+lourd=reference_nain('Charged smash',LOURD)
 rgb=PALETTE.map{|m|m.chars.map{|c|34*c.to_i}.pack('C*')}
 fond=Toile.new(320,200,0).salle.l.map{|l|l.map{|c|rgb[c]}.join}
 %w[st ste].each do |m|
@@ -25,5 +27,5 @@ fond=Toile.new(320,200,0).salle.l.map{|l|l.map{|c|rgb[c]}.join}
       raise "Projectile trail #{m}" unless images[n][y*960+145*3,40*3]==fond[y][145*3,40*3]
     end
   end
-  raise "Hammer charge #{m}" unless (210..240).any?{|n|position(images[n],LOURD[5],rgb)}
+  raise "Hammer charge #{m}" unless (210..240).any?{|n|position(images[n],lourd[5],rgb)}
 end

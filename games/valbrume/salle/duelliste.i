@@ -51,25 +51,34 @@ Esquive
     ext.w d0
     move.w MancheAvant,d1
     move.w d0,MancheAvant
-    move.w Action,d2
-    or.w Charge,d2
+    ; Un maintien seul ne déclenche jamais la course. Le verrou
+    ; tombe au neutre, à l'inversion ou si la cible passe derrière.
+    cmp.w d1,d0
+    bne.s .stop
+    tst.b Solo
+    bne.s .armes
+    cmp.w Sens,d0
+    beq.s .armes
+.stop
+    clr.w Elan
+.armes
+    move.w Charge,d2
     or.w Echelle,d2
     or.w Duree,d2
     or.b Haut,d2
-    or.b Bas,d2
     or.b $39(a0),d2
     or.b $1d(a0),d2
     or.b $1c(a0),d2
     tst.w d2
-    bne.s .annule
+    bne .annule
     btst #7,d6
-    bne.s .annule
+    bne .annule
     tst.w Delai
     beq.s .front
     subq.w #1,Delai
 .front
     tst.w d1
-    bne.s .fin
+    bne .fin
     tst.w d0
     beq.s .fin
     tst.w Delai
@@ -77,18 +86,28 @@ Esquive
     cmp.w Appui,d0
     bne.s .premier
     clr.w Delai
-    moveq #25,d1
     tst.b Solo
-    beq.s .duel
-    move.w d0,Sens
-.duel
+    bne.s .avant
     cmp.w Sens,d0
-    beq.s .lance
+    bne.s .retrait
+.avant
+    tst.b Bas
+    bne.s .basse
+    move.w #1,Elan
+    rts
+.basse
+    moveq #25,d1
+    bra.s .lance
+.retrait
     moveq #24,d1
 .lance
+    tst.w Action
+    bne.s .fin
     clr.w Elan
     bra Lance
 .premier
+    tst.b Bas
+    bne.s .annule
     move.w d0,Appui
     move.w #12,Delai
     rts

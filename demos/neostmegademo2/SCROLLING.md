@@ -1,6 +1,6 @@
 # Scrolling — Megademo II
 
-Disquette 720 Kio pour ST et STE 1 Mio, en couleurs. Le titre reste en
+Dans Megademo II, les quatre scènes sont accessibles directement aux pages 5 et 6 de la disquette principale. La version autonome Scrolling.st conserve son menu à vignettes sur ST et STE couleur 1 Mio. Le titre reste en
 place. Les quatre vignettes défilent verticalement tandis que le texte
 du bas défile à l’horizontale. Les flèches désignent la scène centrale.
 
@@ -12,7 +12,9 @@ du bas défile à l’horizontale. Les flèches désignent la scène centrale.
 | 2 | Valbrume |
 | 3 | Les Forges des profondeurs |
 | 4 | Givre |
-| Espace dans une scène | Revenir au menu |
+| A | Enchaîner les quatre scènes à raison de 1 536 trames par scène |
+| Espace dans une scène | Revenir au menu ou avancer pendant la visite automatique |
+| Échap pendant la visite | Interrompre la visite |
 | Échap dans le menu | Quitter |
 
 Depuis le menu initial, Haut puis Entrée ouvre directement Givre. Attendre la

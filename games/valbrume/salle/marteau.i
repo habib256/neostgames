@@ -11,6 +11,10 @@ Armer
     beq.s .etat
     subq.w #1,Fenetre
 .etat
+    ifd RAID
+    cmp.w #6,Action
+    beq MaintienEcu
+    endc
     tst.w Echelle
     bne .fin
     tst.w Action
@@ -159,12 +163,22 @@ Armer
     bne .lance
     moveq #29,d1
     cmp.w #2,Etat
+    beq.s .epaule
+    ifd RAID
+    ; En duel contre le roi, la course d’élan est facultative.
+    tst.w Port
     bne .lance
+    tst.w Couronne
+    beq .lance
+    else
+    bra .lance
+    endc
+.epaule
     moveq #23,d1
     bra .lance
 .charge
     ; Depuis le neutre, convertir la charge en cours à tout instant
-    ; sans perdre sa puissance. Avant + Feu simultanés gardent la botte.
+    ; sans perdre sa puissance. Avant + Feu simultanés gardent leur attaque.
     tst.w Charge
     beq.s .hauteur
     tst.b d5
@@ -177,10 +191,17 @@ Armer
     sub.b Droite,d0
     ext.w d0
     beq.s .hauteur
+    ifd RAID
+    ; Sens est figé depuis le début de l'armé, même hors combat.
+    cmp.w Sens,d0
+    bne LeveEcu
+    bra Sort
+    else
     tst.b Solo
     bne Sort
     cmp.w Sens,d0
     beq Sort
+    endc
 .hauteur
     cmp.w #10,Charge
     bhs.s .maintien
@@ -239,6 +260,14 @@ Lance
     beq.s .sans
     cmp.w #42,d1
     beq.s .sans
+    cmp.w #27,d1
+    beq.s .lame
+    cmp.w #28,d1
+    bne.s .lourd
+.lame
+    move.w #18,Bruit
+    bra.s .sans
+.lourd
     move.w #2,Bruit
 .sans
     endc
@@ -253,28 +282,37 @@ Lance
 
 ; La pose d'armé est suivie directement par l'abattement au relâchement.
 Arme
-    cmp.w #10,Charge
-    bhs.s .lourd
     clr.w Hauteur
     clr.w Etat
     move.w Charge,d0
-    ; Parcourir tout le nouvel armé avant le maintien au-dessus du casque.
-    lsr.w #1,d0
-    add.w #336,d0
-    move.w d0,Pose
-    rts
-.lourd
-    addq.w #1,Vibration
-    clr.w Hauteur
+    cmp.w #10,d0
+    blo.s .dessin
     move.w #20,Etat
-    move.w Charge,d0
+.dessin
+    ifd RAID
+    ; Une impulsion brève va chercher la lame à la ceinture. Garder la
+    ; masse au harnais pendant ces cinq tops évite un faux départ.
+    cmp.w #5,d0
+    bhi.s .marteau
+    move.w #528,Pose
+    rts
+.marteau
+    ; Dissocier la préparation visuelle du seuil de puissance (10 tops).
+    ; La main se lève plus lentement et se fixe au bout de 17 tops.
+    cmp.w #17,d0
+    bhs.s .max
+    lea .tempsArme(pc),a1
+    move.b (a1,d0.w),d0
+    bra.s .pose
+.tempsArme dc.b 0,0,0,1,1,1,2,2,2,3,3,3,3,4,4,4,4
+    even
+    else
     lsr.w #1,d0
     cmp.w #5,d0
     bls.s .pose
+    endc
+.max
     moveq #5,d0
-    btst #2,Vibration+1
-    beq.s .pose
-    addq.w #1,d0
 .pose
     add.w #336,d0
     move.w d0,Pose
@@ -354,6 +392,30 @@ Fente
 .fin
     rts
 
+; Projection temporaire du corps dans la direction de l'estoc.
+; D0 = pixels disponibles jusqu'au bord, D4 détruit. X reste le pivot
+; du retour, même après un gel d'impact ou une interruption du combo.
+Allonge
+    move.w Pose,d4
+    and.w #7,d4
+    moveq #0,d0
+    move.b PasEstoc(pc,d4.w),d0
+    move.w #284,d4
+    sub.w X,d4
+    tst.w Sens
+    bpl.s .borne
+    move.w X,d4
+    sub.w #35,d4
+.borne
+    cmp.w d4,d0
+    ble.s .fin
+    move.w d4,d0
+    bpl.s .fin
+    moveq #0,d0
+.fin
+    rts
+PasEstoc dc.b 0,0,1,5,10,10,5,0
+
 ; Distance entre le fer et la rondache. Un seul choc par geste.
 ; d1 = distance entre les deux personnages. Ne pas altérer d2 (sens).
 Contact
@@ -379,25 +441,43 @@ Contact
     add.w d4,d3
     bra.s .fer
 .ancien
+    cmp.w #20,d4
+    bne.s .vertical
+    cmp.w #10,Puissance
+    blo.s .vertical
+    lea FerLourd,a0
+    bra.s .mesure
+.vertical
     sub.w #17,d4
     lsl.w #4,d4
     add.w d4,d3
 .fer
     lea Fers,a0
+.mesure
     add.w d3,d3
     moveq #0,d4
     move.b (a0,d3.w),d4
     sub.w #29,d4
     add.w #15,d4
     sub.w d1,d4
+    ; La portée de l'estoc est déjà bornée par Allonge avant Contact.
+    ; À bout portant le tranchant reste actif pendant la projection.
+    cmp.w #27,Etat
+    beq.s .lame
     cmp.w #-13,d4
     blt .fin
+    bra.s .manche
+.lame
+    cmp.w #27,d4
+    bra.s .limite
+.manche
     ifd RAID
     ; L'intérieur du marteau touche aussi à bout portant.
     cmp.w #20,d4
     else
     cmp.w #15,d4
     endc
+.limite
     bgt .fin
     moveq #0,d4
     move.b 1(a0,d3.w),d4

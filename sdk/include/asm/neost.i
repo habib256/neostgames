@@ -12,3 +12,28 @@
     ifd NG_PACK
     include "asm/common/pack.i"
     endc
+    ifd NG_LIGNE
+    include "asm/common/ligne.i"
+    endc
+    ifd NG_NUAGE
+    include "asm/common/nuage.i"
+    endc
+    ifd NG_VAGUE
+    include "asm/common/vague.i"
+    endc
+    ifd NG_RUBAN
+    include "asm/common/ruban.i"
+    endc
+    ifd NG_PANORAMA
+    include "asm/common/bande.i"
+    include "asm/common/cylindre.i"
+    endc
+    ifd NG_YM
+    include "asm/common/ym.i"
+    endc
+    ifd NG_PAL
+    include "asm/common/pal.i"
+    endc
+    ifd NG_IKBD
+    include "asm/common/ikbd.i"
+    endc

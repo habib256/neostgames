@@ -3,7 +3,9 @@
 set -eu
 cd "$(dirname "$0")"
 base=../neostmegademo
-stage=../build-belier${SUFFIXE:-}
+# Même profondeur que la démo pour garder les chemins SDK et outils.
+stage=../../.build/iron-dawn${SUFFIXE:-}
+edition="$PWD/edition.patch"
 mkdir -p "$stage" out
 cp "$base"/*.[sch] "$base"/*.py "$base"/*.sh "$base"/*.i "$base"/*.txt "$stage/"
 cp -R "$base/polices" "$stage/"
@@ -20,5 +22,5 @@ magick guerrier-du-belier.png manta-evasion.png -resize '785x488!' +append "$sta
 magick "$stage/nuit2.png" "$stage/nuit3.png" +append "$stage/fin.png"
 magick "$stage/duo.png" "$stage/fin.png" -append "$stage/retour.png"
 mkdir -p "$stage/tests"
-(cd "$stage" && patch -p0 < ../neostmegademo-belier/edition.patch && sh build.sh)
+(cd "$stage" && patch -p0 < "$edition" && sh build.sh)
 cp "$stage/out/NeoST Megademo.st" 'out/NeoST - Iron Dawn.st'

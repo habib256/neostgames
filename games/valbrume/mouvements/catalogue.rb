@@ -8,7 +8,7 @@ NAIN=POSES+[:aventure,:combat,:metier,:aventure].each_with_index.flat_map do |no
   3.times.map{|r|16.times.map{|k|Forgeron.new.tap{|t|t.public_send(nom,r+(i==3 ? 3 : 0),k)}}}
 end
 NAIN[12]=16.times.map{|k|Forgeron.new.combat(3,k)}
-VERTS=6.times.map{|r|16.times.map{|k|Gobelin.new.pose(r,k)}}
+VERTS=Gobelin.hybride(6.times.flat_map{|r|16.times.map{|k|Gobelin.new.pose(r,k)}}).each_slice(16).to_a
 TOUS=NAIN+VERTS
 NOMS=%w[STRIKE WALK RUN JUMP DUCK CLIMB SWING BLOCK HURT MINE LIFT DRINK GUARD TORCH WIN READY WALK SLASH GUARD HURT KO]
 

@@ -125,17 +125,7 @@ Ballade
     mulu #11,d0
     lea Musique,a0
     adda.w d0,a0
-    lea $ffff8800.w,a1
-r set 0
-    rept 11
-    move.b #r,(a1)
-    move.b (a0)+,d0
-    ifeq r-7
-    or.b Ports,d0
-    endc
-    move.b d0,2(a1)
-r set r+1
-    endr
+    NgYm11 Ports
     ifd RAID
     bsr JoueBruit
     endc
@@ -150,5 +140,5 @@ Flamme dc.w $742,$752,$763,$753,$742,$763,$752,$732
 Eau dc.w $123,$234,$235,$346,$235,$224,$124,$123
 
     ifd RAID
-    include "raid/braises.i"
+    include "raid/asm/braises.i"
     endc

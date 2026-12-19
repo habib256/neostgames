@@ -36,7 +36,7 @@ class Garde < Gobelin
   end
 end
 
-DEFENSE=[0,1,3].to_h{|rang|[rang,16.times.map{|k|Garde.new.pose(rang,k)}]}
+DEFENSE=[0,1,3].to_h{|rang|[rang,Gobelin.hybride(16.times.map{|k|Garde.new.pose(rang,k)})]}
 
 # Le coude plie sous le choc, la tête suit en retard et la jambe
 # arrière cherche un nouvel appui. L'ennemi reste derrière la rondache.
@@ -66,4 +66,4 @@ class Amorti < Garde
     disque(x,y,3,10)
   end
 end
-AMORTI=3.times.map{|i|Amorti.new(i).pose(3,8)}
+AMORTI=Gobelin.hybride(3.times.map{|i|Amorti.new(i).pose(3,8)})

@@ -15,9 +15,5 @@ ruby scrolling/menu.rb
 ruby scrolling/pack.rb
 "$asm" -m68000 -Ftos -nosym -no-opt -o out/SCROLL.PRG scrolling/charge.s
 disk=out/Scrolling.st
-dd if=/dev/zero of="$disk" bs=1024 count=720 2>/dev/null
-mformat -i "$disk" -a -t 80 -h 2 -s 9 -v SCROLLING ::
-mmd -i "$disk" ::AUTO
-mcopy -i "$disk" out/SCROLL.PRG ::AUTO/
-mcopy -i "$disk" out/MENU.LZ out/NEON.LZ out/VALBRUME.LZ out/FORGES.LZ out/GIVRE.LZ ::
+sh ../../sdk/tools/disque.sh "$disk" SCROLLING out/SCROLL.PRG out/MENU.LZ out/NEON.LZ out/VALBRUME.LZ out/FORGES.LZ out/GIVRE.LZ
 mdir -i "$disk" ::

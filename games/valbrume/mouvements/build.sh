@@ -8,10 +8,11 @@ asm=${VASM:-../../tools/bin/vasmm68k_mot}
 if ! test -x "$asm"; then asm=${VASM:-vasmm68k_mot}; fi
 "$asm" -m68000 -Ftos -nosym -no-opt -o out/NAIN.PRG mouvements/atelier.s
 disk="out/Nain.st"
-dd if=/dev/zero of="$disk" bs=1024 count=720 2>/dev/null
-mformat -i "$disk" -a -t 80 -h 2 -s 9 -v NAIN ::
-mmd -i "$disk" ::AUTO
-mcopy -i "$disk" out/NAIN.PRG ::AUTO/
+# Conserver le PRG brut pour le débogueur. Le chargeur du SDK déplie
+# la version disquette dans la mémoire déjà réservée par le programme.
+mkdir -p out/packed
+ruby ../../sdk/tools/pack.rb "$asm" out/NAIN.PRG out/packed/NAIN.PRG
+sh ../../sdk/tools/disque.sh "$disk" NAIN out/packed/NAIN.PRG
 mdir -i "$disk" ::AUTO
 if command -v magick >/dev/null 2>&1; then
   magick out/nain.ppm -transparent magenta out/Nain.png

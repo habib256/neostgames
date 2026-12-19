@@ -26,12 +26,11 @@ class FrappeSalle
       membre(ux,sy,ex,ey,3,0);membre(ex,ey,gx,gy,3,0)
       membre(ux,sy,ex,ey,2,3);membre(ex,ey,gx,gy,2,7)
       fil(ex,ey-2,gx,gy-2,9)
-      disque(ux,sy,5,0);disque(ux,sy,4,3)
-      r(ux-2,sy-3,5,1,5);r(ux-4,sy+1,9,2,2);p(ux,sy,9)
+      epauliere(ux,sy)
       co,si=marteau(gx,gy,hx,hy)
       [-1,3].each do |i|
         u=gx+(co*i).round;v=gy+(si*i).round
-        disque(u,v,2,0);r(u-1,v-1,3,2,8);p(u+1,v-1,9)
+        piece(:grip,u-2,v-2)
       end
     end
     # Reflets sur les biseaux, arc de lumière et poussière aux pieds.

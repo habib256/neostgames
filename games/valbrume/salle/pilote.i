@@ -1,76 +1,16 @@
-; Réception sur interruption : un mouvement du manche arrive en deux
-; octets. Conserver l'en-tête entre deux passages dans le gestionnaire.
 Reception
-    movem.l d0/a0,-(sp)
-    lea Touches,a0
-.lit
-    btst #0,$fffffc00.w
-    beq.s .fin
-    moveq #0,d0
-    move.b $fffffc02.w,d0
-    tst.b Paquet
-    beq.s .entete
     ifd RAID
-    cmp.b #$fd,Paquet
-    bne.s .evenement
-    ; Réponse à $16, écarter le port zéro puis lire le port un.
-    move.b #$ff,Paquet
-    bra.s .lit
-.evenement
-    endc
-    cmp.b #$ff,Paquet
-    bne.s .ignore
-    ifd RAID
-    ; Conserver le front de feu même si le relâchement arrive
-    ; avant le prochain tour de logique.
-    tst.b d0
-    bpl.s .manche
-    tst.b Manche
-    bmi.s .manche
-    move.b d0,FrontFeu
-.manche
-    endc
-    move.b d0,Manche
-.ignore
-    clr.b Paquet
-    bra.s .lit
-.entete
-    ifd RAID
-    cmp.b #$fd,d0
+    NgReceptionIkbd Touches,Paquet,Manche,FrontFeu
     else
-    cmp.b #$fe,d0
+    NgReceptionIkbd Touches,Paquet,Manche
     endc
-    blo.s .touche
-    move.b d0,Paquet
-    bra.s .lit
-.touche
-    tst.b d0
-    bmi.s .relache
-    st (a0,d0.w)
-    bra.s .lit
-.relache
-    and.w #127,d0
-    clr.b (a0,d0.w)
-    bra.s .lit
-.fin
-    bclr #6,$fffffa11.w
-    movem.l (sp)+,d0/a0
-    rte
 
 Commandes
     lea Touches,a0
     ifd RAID
-    move.w sr,-(sp)
-    ori.w #$0700,sr
-    move.b FrontFeu,d6
-    clr.b FrontFeu
-    tst.b d6
-    bne.s .lu
-    move.b Manche,d6
-.lu
-    move.w (sp)+,sr
+    NgLisManche Manche,FrontFeu
     else
-    move.b Manche,d6
+    NgLisManche Manche
     endc
     btst #0,d6
     sne Haut
@@ -88,28 +28,6 @@ Commandes
     or.b d0,Gauche
     move.b $4d(a0),d0
     or.b d0,Droite
-    ifd RAID
-    move.b Gauche,d0
-    sub.b Droite,d0
-    else
-    move.b d6,d0
-    and.b #12,d0
-    endc
-    beq.s .repos
-    cmp.b Direction,d0
-    beq.s .suite
-.repos
-    clr.w Elan
-.suite
-    move.b d0,Direction
-    cmp.w #18,Elan
-    bhs.s .vite
-    ifd ROUTE
-    addq.w #2,Elan
-    else
-    addq.w #1,Elan
-    endc
-.vite
     bsr Esquive
     bsr DemandeSaut
     bra Armer

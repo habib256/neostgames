@@ -1,8 +1,36 @@
 require_relative '../../../assets/valbrume/nain'
 
+require_relative '../animations/hybrid/render'
+
+# Mémoriser aussi les pixels masqués. Lors d'une rotation, le raster
+# peut alors faire repasser la lame sous la visière sans trou.
+module PlansGobelin
+  attr_reader :plans, :joints
+
+  def pivot(nom,x,y,z)
+    (@joints ||={})[nom]={x:x,y:y,z:z}
+  end
+
+  def plan(nom,x,y,z)
+    pivot(nom,x,y,z)
+    @plan={}
+    (@plans ||={})[nom]=@plan
+  end
+
+  def p(x,y,c)
+    @plan[y*w+x%w]=c if @plan && y.between?(0,h-1)
+    super
+  end
+end
+
 # Brisecroc. Le bandeau rouge et la boucle de cuivre restent visibles
 # même quand la rondache protège le torse.
 class Gobelin < Toile
+  include PlansGobelin
+  def self.hybride(poses)
+    Hybrid.render('goblin',poses,poses.map{|p|{plans:p.plans,joints:p.joints}})
+  end
+
   attr_reader :centre
   def initialize
     super(64,48)
@@ -44,6 +72,7 @@ class Gobelin < Toile
     ' 0000000000'
   ]
   def tete(x,y,k,ko,oreille,vent,angle)
+    plan(:head,x,y,-1)
     # Les deux pans de tissu passent derrière l’oreille.
     [0,6,11,7].each_with_index do |c,i|
       fil(x+4,y-6+i,x+11,y-6+i+vent/3,c)
@@ -71,6 +100,8 @@ class Gobelin < Toile
     flexion=Math.sqrt([8.5**2-distance**2/4,0].max)
     u=((x+b)/2.0-dy*flexion/distance).round
     j=[((v+y-3)/2.0+dx*flexion/distance).round,39].min
+    plan(loin ? :farKnee : :nearKnee,u,j,loin ? -6 : -4)
+    pivot(loin ? :farFoot : :nearFoot,x,y,loin ? -5 : -3)
     membre(b,v,u,j,3,0);membre(u,j,x,y-3,2,0)
     membre(b,v,u,j,2,loin ? 1 : 3)
     membre(u,j,x,y-3,1,loin ? 12 : 13)
@@ -88,6 +119,7 @@ class Gobelin < Toile
         [19,24,1,24],[20,25,3,31],[22,27,7,37],[25,28,11,39],
         [26,29,9,35],[26,30,8,29],[25,30,8,24],[24,29,9,20]]
   def lame(x,y,u,v)
+    pivot(:tip,u,v,u>x ? -2 : 5)
     dx=u-x;dy=v-y
     membre(x,y,[u,2].max,v,1,0)
     # Dos sombre et tranchant poli du coutelas.
@@ -107,6 +139,7 @@ class Gobelin < Toile
   end
 
   def ecu(x,y,largeur)
+    plan(:shield,x,y,6+largeur/3.0)
     if largeur<9
       (-9..9).each do |j|
         a=(Math.sqrt(81-j*j)*largeur/9).round
@@ -124,6 +157,10 @@ class Gobelin < Toile
     disque(x,y,3,0);disque(x,y,2,7);r(x-1,y-1,2,1,10)
   end
 
+  # Fuite vers la gauche dans la banque source. Le titre la retourne.
+  # Pied au sol pendant six poses de deux pixels puis suspension.
+  FUITE=[[-6,0],[-4,0],[-2,0],[0,0],[2,0],[4,0],[6,1],[9,4],
+         [11,7],[10,9],[7,10],[3,9],[-2,8],[-7,6],[-10,4],[-9,2]]
   def pose(rang,k)
     a=k*Math::PI/8
     b=34+Math.sin(a).round;v=30+Math.sin(a).round
@@ -133,6 +170,18 @@ class Gobelin < Toile
     angle=pas=leve=arriere=0
     retard=Math.sin(a-0.9).round
     case rang
+    when 6
+      # Désarmé, tête en avant, les bras lancés en opposition.
+      v=[30,31,31,30,29,28,27,28][k%8]
+      sx=29;sy=v-9
+      x=29+(12*Math.cos(a-0.4)).round
+      y=sy+4+(8*Math.sin(a)).round
+      retard=Math.sin(a*2-0.5).round
+      angle=-1
+      plan(:support,sx,sy,-7)
+      membre(sx,sy,59-x,sy*2+8-y,3,0)
+      membre(sx,sy,59-x,sy*2+8-y,2,12)
+      disque(59-x,sy*2+8-y,3,7)
     when 1
       v=[30,31,31,30,29,28,28,29][k%8];sy=v-9
       sx=31+(1.5*Math.sin(a)).round
@@ -181,38 +230,51 @@ class Gobelin < Toile
     @centre=[sx-1,sy-15]
     [1,0].each do |j|
       dx,h=rang==1 ? PAS[(k+j*8)%16] : [j==1 ? 8 : -8,0]
+      dx,h=FUITE[(k+j*8)%16] if rang==6
       pied=34+dx+(j==0 ? pas : arriere)
       h+=leve if j==0
       h+=1 if j==1 && rang==4 && [3,4,5,10,11,12].include?(k)
       pied-=([k,7].min*2) if rang==5
       jambe(b,v,pied,43-h,j==1)
     end
+    plan(:hip,b,v,-2)
     membre(b,v-2,sx,sy,7,0)
     membre(b,v-2,sx,sy,6,6)
     3.times{|i|fil(sx-5+i,sy+3,sx+3+i,sy-4,7)}
     r(b-7,v-2,15,3,0);r(b-6,v-1,13,1,7);r(b-5,v-2,4,3,9);p(b-3,v-1,6)
     oreille=(1.5*Math.sin(2*a-1)).round+retard
     vent=(2.5*Math.sin(a-0.5)).round+retard
-    tete([sx-3+retard,43].min,[[sy-6+retard,34].min,12].max,k,rang>=4,oreille,vent,angle)
+    tete([sx-3+retard,43].min,[[sy-6+retard,34].min,12].max,k,[4,5].include?(rang),oreille,vent,angle)
     # Coude indépendant du poignet, replié à l’armé puis déployé à l’impact.
     ex=(sx+x)/2+4;ey=[(sy+y)/2+5,40].min
     if rang==2
       ex+=[0,0,1,2,3,3,2,0,-3,-3,-2,-1,0,0,0,0][k]
       ey-=[0,0,1,2,3,4,4,3,3,2,1,0,0,0,0,0][k]
     end
+    plan(:elbow,ex,ey,1)
     [3,2].each do |rayon|
       c=rayon==3 ? 0 : 13
       membre(sx+1,sy+1,ex,ey,rayon,c);membre(ex,ey,x,y,rayon,c)
     end
     disque(ex,ey,2,7);r(ex-1,ey-1,3,1,9)
+    plan(:shoulder,sx,sy,2)
     EPAULE.each_with_index do |ligne,j|
       ligne.chars.each_with_index{|c,i|p(sx+i-1,sy+j-6,c.hex) unless c==' '}
     end
+    if rang==6
+      plan(:fist,x,y,3)
+      disque(x,y,4,0);disque(x,y,3,7)
+      r(x-2,y-2,5,2,8);r(x-2,y-2,3,1,9)
+      return self
+    end
+    plan(:grip,x,y,3)
     lame(x,y,u,z)
     if rang==3
+      plan(:support,sx,sy+3,4)
       membre(sx,sy+3,29-d,30-d/2,2,13)
       ecu(29-d,30-d/2,[k,15-k,3].min*3) unless d==0
     elsif rang==5 && k>=6
+      plan(:stars,45,19,7)
       3.times do |i|
         phase=a+i*2*Math::PI/3
         px=45+(11*Math.cos(phase)).round;py=19+(3*Math.sin(phase)).round

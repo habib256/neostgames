@@ -6,7 +6,7 @@ class Forgeron
     v=(y-4+by)/2-1
     membre(bx,by,j,v,3,0);membre(j,v,x,y-3,3,0)
     membre(bx,by,j,v,2,loin ? 1 : 3);membre(j,v,x,y-3,2,6)
-    r(x-3,y-3,9,4,0);r(x-2,y-2,7,2,2);r(x-2,y-5,5,1,8)
+    soleret(x,y,0,loin)
     r(j-1,v-1,4,2,loin ? 2 : 4)
   end
   def manche(sx,sy,gx,gy,loin)
@@ -16,8 +16,7 @@ class Forgeron
     fil(ex,ey-1,gx,gy-1,8)
     disque(gx,gy,3,0);r(gx-1,gy-1,4,3,7);r(gx-1,gy-1,3,1,9)
     return if loin
-    disque(sx,sy,5,0);disque(sx,sy,4,3)
-    r(sx-2,sy-3,5,1,5);r(sx-4,sy+1,9,2,2);p(sx,sy,9)
+    epauliere(sx,sy)
   end
   def aventure(n,k)
     a=k*Math::PI/8
@@ -58,8 +57,7 @@ class Forgeron
     botte(*pieds[1],bx,by,true);botte(*pieds[0],bx,by,false)
     manche(sx+3,sy,*bras[0],true)
     membre(bx,by-3,sx,sy,7,0);membre(bx,by-3,sx,sy,6,2)
-    r(bx-7,by-3,16,4,0);r(bx-6,by-2,14,1,7)
-    r(bx+4,by-3,3,3,9);p(bx+5,by-2,6)
+    piece(:buckle,bx-7,by-3)
     visage(sx,sy,false,l/2,k==11)
     if n==4
       x,y=bras[0]

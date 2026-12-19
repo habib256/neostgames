@@ -1,0 +1,63 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Valbrume · Sprite migration</title>
+<style>
+*{box-sizing:border-box}body{background:#10141c;color:#f8efdf;font:16px system-ui;margin:4vh auto;max-width:1050px;padding:20px}
+h1{font:bold 36px Georgia;margin:12px 0 24px}small,output,figcaption{color:#ffcb84;font:14px monospace}
+header,nav,main{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{justify-content:space-between}
+button,select{background:#202939;color:inherit;padding:9px;border:1px solid #53627a;border-radius:6px;font:inherit}
+main{align-items:stretch;margin:16px 0}figure{background:#1b2432;flex:1;min-width:260px;margin:0;border-radius:10px;overflow:hidden}
+figcaption{padding:12px}canvas{display:block;width:100%;image-rendering:pixelated;background:#283747}
+input{flex:1;accent-color:#ffcb84}p{color:#b3c4d6;font:14px monospace;line-height:1.6}
+</style>
+<header><small>NEOSTGAMES / VALBRUME</small><output id="total"></output></header>
+<h1>Sprite migration</h1>
+<nav><select id="actor" aria-label="Character"></select><select id="action" aria-label="Motion"></select><output id="status"></output></nav>
+<main><figure><figcaption>01 · Current atlas</figcaption><canvas></canvas></figure><figure><figcaption id="caption"></figcaption><canvas></canvas></figure></main>
+<nav><button id="toggle">Pause</button><button id="back">◀</button><button id="forward">▶</button><input id="frame" type="range" min="0" aria-label="Frame"><output id="number"></output><label><input id="mirror" type="checkbox">Mirror</label></nav>
+<p id="info"></p>
+<script>
+const clips=/*CLIPS*/, el=id=>document.getElementById(id)
+const actors=[...new Set(clips.map(c=>c.actor))],actor=el('actor'),action=el('action')
+let motion,k,playing=true,time=0,last=0
+el('total').textContent=actors.length+' actors · '+clips.length+' motions · '+clips.filter(c=>c.bank).length+' hybrid'
+for(const a of actors)actor.add(new Option(a,a))
+function draw(){
+ const {w,h,n,palette,frames,next}=motion
+ document.querySelectorAll('canvas').forEach((canvas,i)=>{
+  canvas.width=w+8;canvas.height=h+8
+  const ctx=canvas.getContext('2d'),image=(i&&next?next:frames)[k]
+  for(let j=0;j<image.length;j++)if(image[j]!=='.'){
+   ctx.fillStyle=i&&!next?'#ffcb84':palette[parseInt(image[j],16)]
+   ctx.fillRect(4+(el('mirror').checked?w-1-j%w:j%w),4+Math.floor(j/w),1,1)
+  }
+ })
+ el('frame').value=k;el('number').textContent=(k+1)+' / '+n
+}
+function select(){
+ motion=clips.find(c=>c.actor===actor.value&&c.action===action.value)
+ k=time=0;el('frame').max=motion.n-1
+ el('status').textContent=motion.status+' · '+motion.w+' × '+motion.h
+ el('caption').textContent=motion.next?'02 · Trial · '+motion.changed+' changed frames':'02 · Silhouette · '+motion.engine+'.js'
+ el('info').textContent=motion.family+' · '+motion.sources.join(' · ')+(motion.edited?' · Local edits':'')
+ draw()
+}
+function list(){
+ action.replaceChildren()
+ for(const c of clips)if(c.actor===actor.value)action.add(new Option(c.action,c.action))
+ select()
+}
+function play(v){playing=v;el('toggle').textContent=v?'Pause':'Play'}
+function step(i){play(false);time=0;k=(i+motion.n)%motion.n;draw()}
+actor.onchange=list;action.onchange=select;el('mirror').onchange=draw
+el('toggle').onclick=()=>play(!playing);el('frame').oninput=e=>step(+e.target.value)
+el('back').onclick=()=>step(k-1);el('forward').onclick=()=>step(k+1)
+function tick(t){
+ if(playing){
+  time+=Math.min(100,t-last)
+  const duration=motion.ticks*40
+  if(time>=duration){time%=duration;k=(k+1)%motion.n;draw()}
+ }
+ last=t;requestAnimationFrame(tick)
+}
+if(location.hash==='#bat')actor.value='Bat';list();requestAnimationFrame(tick)
+</script></html>

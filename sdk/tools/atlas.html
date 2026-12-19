@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Motion studio</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--line:#373b45;--gold:#ffbf69;--mint:#83d6be;--muted:#a3aabc}
+body{margin:0;background:#101116;color:#edece7;font:15px system-ui,sans-serif}
+header,nav,footer,.row{display:flex;align-items:center;gap:12px}
+header{height:74px;padding:0 3vw;background:#181920;border-bottom:1px solid var(--line)}
+h1,h2{margin:0;font:small-caps bold 30px Georgia,serif;letter-spacing:1px}
+h1,.gold{color:var(--gold)}
+small,label,.meta,footer{font:12px monospace;color:var(--muted);letter-spacing:1px}
+small,.meta{text-transform:uppercase}
+.push{margin-left:auto}
+main{width:min(1480px,94%);margin:auto}
+nav{overflow:auto;padding:17px 0;gap:6px}
+button,input,select,a{border:1px solid var(--line);border-radius:6px;padding:9px 12px;color:inherit;background:#20212a;font:inherit;text-decoration:none}
+button,select,a{cursor:pointer}
+button:hover,a:hover{background:#333642}
+button[aria-pressed=true]{border-color:#d4934d;color:var(--gold);background:#372b23}
+button:disabled{opacity:.42;cursor:default}
+canvas{image-rendering:pixelated}
+nav button{display:grid;place-items:center;gap:6px;min-width:80px;flex:1;padding:6px 3px;font-size:12px;line-height:14px;grid-template-rows:48px 28px}
+nav canvas{width:64px;height:48px}
+section{display:grid;grid-template-columns:235px minmax(0,1fr);gap:18px}
+aside,article{background:#191b22;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+aside{min-height:0;display:flex;flex-direction:column;padding:14px;gap:12px}
+#moves{overflow:auto;flex:1 1 0px;min-height:0;height:0;scrollbar-color:#555865 transparent}
+#moves button{display:flex;align-items:center;justify-content:space-between;width:100%;text-align:left;padding:9px;border-color:transparent;background:none}
+#moves button:hover{background:#272934}
+#moves button[aria-pressed=true]{background:#372b23;border-color:#805d38}
+#moves small{font-size:11px}
+article>.row{padding:14px 18px;flex-wrap:wrap}
+#stage{height:clamp(280px,40vh,620px);position:relative;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 70%,#36535c,#182530 63%,#111821);border-block:1px solid #49515d}
+#stage.grid{background-color:#1b2a34;background-image:linear-gradient(#ffffff0c 1px,transparent 1px),linear-gradient(90deg,#ffffff0c 1px,transparent 1px);background-size:16px 16px;background-position:center}
+#stage:before{content:"";position:absolute;inset:0 50%;border-left:1px dashed #ffffff22}
+#stage canvas{position:absolute;max-width:100%;max-height:100%}
+#stamp,#legend{position:absolute;top:16px;left:18px;color:var(--mint);font:13px monospace}
+#legend{top:auto;bottom:14px}
+#play{background:var(--gold);color:#271c0c;font-weight:bold;min-width:92px}
+#strip{display:flex;gap:6px;overflow:auto;padding:0 18px 14px;scrollbar-color:#555865 transparent}
+#strip button{padding:6px 3px;background:#12161e;font:11px monospace;color:var(--muted)}
+#strip button[aria-pressed=true]{background:#463323;color:var(--gold)}
+#strip canvas{display:block;width:60px;height:45px;margin-bottom:4px}
+footer{padding:16px 0 25px;flex-wrap:wrap}
+@media(max-width:850px){section{grid-template-columns:1fr}#moves{display:flex;flex:auto;height:auto}#moves button{white-space:nowrap;width:auto;gap:10px}header .push,aside>.row{display:none}aside{padding:8px}article>.row{padding:10px;gap:6px}button,a,select{font-size:13px;padding:8px}h2{font-size:23px}nav{padding:8px 0}}
+
+header{height:auto;min-height:60px;flex-wrap:wrap;padding-block:8px}
+#studio{padding:10px 16px;border-bottom:1px solid var(--line);background:#13161e}
+#studio .row{flex-wrap:wrap;gap:7px}
+#studio .row+.row{margin-top:8px}
+#studio button,#studio select,#studio input{font-size:13px;padding:6px 9px}
+#studio #ticks{width:62px}
+#palette{display:flex;flex-wrap:wrap;gap:3px}
+#palette button{width:23px;height:23px;border:1px solid #67697a}
+#palette button[aria-pressed=true]{outline:2px solid white;outline-offset:1px}
+#sprite{touch-action:none}
+#stamp,#legend{pointer-events:none}
+#strip button.key{box-shadow:inset 0 3px var(--mint)}
+#strip button.target{outline:2px solid var(--gold);outline-offset:-3px}
+#edit{color:var(--gold);border-color:#b9824b}
+#notice{font:12px monospace;color:var(--mint)}
+#stage.comparing{grid-template-columns:1fr 1fr}
+#stage.comparing canvas{position:relative;grid-row:1}
+#stage.comparing #original{grid-column:1}
+#stage.comparing #sprite{grid-column:2}
+#editorHelp{color:var(--muted);font-size:12px}
+#bank{color:var(--mint)}
+body.editing nav{padding:6px 0}
+body.editing nav button{grid-template-rows:auto;padding:7px}
+body.editing nav canvas{display:none}
+body.editing article>.row{padding-block:8px}
+@media(min-width:1000px){body.editing #stage{height:clamp(280px,44vh,600px)}}
+</style>
+<header><h1 id="title"></h1><small>Motion studio</small><button id="edit">Edit motion</button>
+<button id="load">Open edits</button><input id="file" type="file" accept=".json" hidden>
+<button id="project">Save edits</button><span id="notice" role="status"></span><span class="push meta" id="stats"></span></header>
+<main>
+<nav aria-label="Characters" id="actors"></nav>
+<section>
+<aside>
+<div class="row"><small>Motions</small><small class="push gold" id="total"></small></div>
+<input type="search" id="search" aria-label="Filter motions" placeholder="Filter motions…">
+<div id="moves"></div>
+</aside>
+<article>
+<div class="row"><h2 id="action"></h2><span class="meta" id="size"></span>
+<button class="push" id="mirror">Mirror</button><button id="ghost">Onion skin</button><button id="boxes">Hitboxes</button><button id="grid">Grid</button></div>
+<div id="studio" hidden>
+<div class="row">
+<select id="tool" aria-label="Tool"><option value="pose">Pose rig</option><option value="anchor">Set anchors</option><option value="paint">Pixel pencil</option><option value="erase">Eraser</option></select>
+<select id="joint" aria-label="Joint"></select>
+<button id="chain" aria-pressed="true" title="Move children with the selected joint">Chain</button>
+<button id="path">Path</button><button id="compare">Compare</button>
+<button id="undo" class="push">Undo</button><button id="redo">Redo</button><button id="reset">Reset pose</button>
+</div>
+<div class="row">
+<button id="key">◆ Key</button><select id="curve" aria-label="Outgoing curve"></select>
+<label for="ticks">PAL ticks</label><input id="ticks" type="number" min="1" max="99">
+<span id="bank" class="meta"></span><span id="editorHelp"></span>
+</div>
+<div class="row"><div id="palette"></div><span class="meta" id="ink"></span></div>
+</div>
+<div id="stage"><canvas id="original" hidden></canvas><canvas id="sprite"></canvas><span id="stamp"></span><span id="legend" hidden>Body · <b style="color:#ff8585">Attack</b> · <b style="color:#ffcb54">Shield</b></span></div>
+<div class="row">
+<button id="back" aria-label="Previous frame">◀</button><button id="play">Ⅱ Pause</button><button id="next" aria-label="Next frame">▶</button>
+<select id="speed" aria-label="Speed"><option value=".125">⅛×</option><option value=".25">¼×</option><option value=".3333333333">⅓×</option><option selected value=".5">½×</option><option value=".75">¾×</option><option value="1">1×</option><option value="2">2×</option></select>
+<button id="loop" aria-pressed="true">Loop</button>
+<span class="push meta" id="rate"></span>
+<button id="save">Frame ↓</button><a id="sheet">Strip ↓</a>
+</div>
+<div id="strip"></div>
+</article>
+</section>
+<footer>SPACE &nbsp;Play / pause　 ← → &nbsp;Frame　 ↑ ↓ &nbsp;Motion　 [ ] &nbsp;Character<span class="push">PNG export · Native resolution</span></footer>
+</main>
+<script>
+'use strict'
+const data=/*ATLAS*/
+const $=id=>document.getElementById(id)
+/*pose*/
+/*studio*/
+const actors=[...new Set(data.clips.map(c=>c.actor))]
+const clipsFor=name=>data.clips.filter(c=>c.actor===name)
+const pad=n=>String(n).padStart(2,'0')
+const pressed=id=>$(id).getAttribute('aria-pressed')==='true'
+const mark=(el,value)=>el.setAttribute('aria-pressed',value)
+let clip,frame=0,playing=true,last=0,elapsed=0
+document.title=$('title').textContent=data.title
+document.title+=' · Motion studio'
+$('stats').textContent=actors.length+' characters　 '+data.clips.length+' motions　 '+data.clips.reduce((n,c)=>n+c.n,0)+' frames'
+function button(parent,text,fn){
+  const b=document.createElement('button')
+  b.textContent=text
+  b.onclick=fn
+  $(parent).append(b)
+  return b
+}
+function draw(ctx,c,k,x,y,w,h){
+  ctx.imageSmoothingEnabled=false
+  ctx.drawImage(c.sheet||c.img,k*c.w,0,c.w,c.h,x,y,w,h)
+}
+function thumb(b,c,k){
+  const canvas=document.createElement('canvas')
+  canvas.width=c.w;canvas.height=c.h
+  draw(canvas.getContext('2d'),c,k,0,0,c.w,c.h)
+  b.prepend(canvas)
+}
+function reveal(el){
+  const p=el.parentElement,r=el.getBoundingClientRect(),v=p.getBoundingClientRect()
+  if(r.left<v.left||r.right>v.right)p.scrollLeft+=r.left-v.left+(r.width-v.width)/2
+  if(r.top<v.top||r.bottom>v.bottom)p.scrollTop+=r.top-v.top+(r.height-v.height)/2
+}
+function render(){
+  const {w,h,n,boxes}=clip,canvas=$('sprite'),stage=$('stage')
+  const s=Math.max(1,Math.floor(Math.min(stage.clientWidth/(comparing()?2*w:w),stage.clientHeight/h)))
+  canvas.width=w*s;canvas.height=h*s
+  const ctx=canvas.getContext('2d')
+  if(pressed('mirror')){ctx.translate(canvas.width,0);ctx.scale(-1,1)}
+  if(pressed('ghost')){
+    ctx.globalAlpha=.25
+    draw(ctx,clip,(frame+n-1)%n,0,0,w*s,h*s)
+    ctx.globalAlpha=1
+  }
+  draw(ctx,clip,frame,0,0,w*s,h*s)
+  $('legend').hidden=!(boxes&&pressed('boxes'))
+  if(!$('legend').hidden){
+    for(const [type,[x,y,a,b]] of Object.entries(boxes[frame])){
+      ctx.strokeStyle={attack:'#ff8585',shield:'#ffcb54',body:'#83d6be'}[type]
+      ctx.lineWidth=2;ctx.strokeRect(x*s,y*s,a*s,b*s)
+    }
+  }
+  overlay(ctx,s)
+  $('stamp').textContent=(comparing()?'Original / Edit　':'')+pad(frame+1)+' / '+pad(n)+'　'+s+'×'
+  const strip=$('strip')
+  mark(strip.querySelector('[aria-pressed=true]')||strip.children[0],false)
+  mark(strip.children[frame],true)
+  reveal(strip.children[frame])
+}
+function motions(){
+  $('moves').replaceChildren()
+  const matches=clipsFor(clip.actor).filter(c=>c.action.toLowerCase().includes($('search').value.toLowerCase().trim()))
+  $('total').textContent=matches.length
+  for(const c of matches){
+    const b=button('moves',c.action,()=>select(c))
+    b.append(document.createElement('small'))
+    b.lastChild.textContent=pad(c.n)
+    mark(b,c===clip)
+  }
+  if(!matches.length)$('moves').textContent='No matches'
+  const current=$('moves').querySelector('[aria-pressed=true]')
+  if(current)reveal(current)
+}
+function select(c){
+  if(!clip||clip.actor!==c.actor)$('search').value=''
+  clip=c;frame=0;elapsed=0
+  Array.from($('actors').children).forEach((b,i)=>{
+    mark(b,actors[i]===c.actor)
+    if(actors[i]===c.actor)reveal(b)
+  })
+  $('action').textContent=c.action
+  $('size').textContent=c.w+' × '+c.h
+  $('boxes').disabled=!c.boxes
+  $('boxes').title=c.boxes?'Workshop collision boxes':'No collision data for this motion'
+  $('sheet').href=c.src;$('sheet').download=c.actor+' - '+c.action+'.png'
+  $('strip').replaceChildren()
+  for(let k=0;k<c.n;k++)thumb(button('strip',pad(k+1),()=>step(k)),c,k)
+  setupMotion();motions();rate();render()
+}
+function pause(value){
+  playing=!value
+  $('play').textContent=playing?'Ⅱ Pause':'▶ Play'
+}
+function step(k){
+  pause(true);elapsed=0
+  frame=(k+clip.n)%clip.n;render()
+}
+function rate(){
+  $('rate').textContent=(50/duration(frame)*Number($('speed').value)).toFixed(1)+' fps'
+}
+function tick(now){
+  if(playing){
+    elapsed+=Math.min(now-last,100)*Number($('speed').value)
+    const before=frame
+    while(elapsed>=20*duration(frame)){
+      elapsed-=20*duration(frame);frame++
+      if(frame>=clip.n&&!pressed('loop')){frame=clip.n-1;elapsed=0;pause(true)}
+      frame%=clip.n
+    }
+    if(before!==frame)render()
+  }
+  last=now;requestAnimationFrame(tick)
+}
+async function start(){
+  await Promise.all(data.clips.map(c=>{
+    c.img=new Image();c.img.src=c.src
+    return c.img.decode()
+  }))
+  for(const name of actors){
+    const c=clipsFor(name)[0]
+    thumb(button('actors',name,()=>select(c)),c,0)
+  }
+  const speedKey='motion-studio-speed-'+data.title
+  try{
+    const value=localStorage.getItem(speedKey)
+    if(Array.from($('speed').options).some(o=>o.value===value))$('speed').value=value
+  }catch{}
+  initStudio()
+  select(data.clips[0])
+  $('search').oninput=motions
+  $('speed').onchange=()=>{
+    rate()
+    try{localStorage.setItem(speedKey,$('speed').value)}catch{}
+  }
+  $('back').onclick=()=>step(frame-1)
+  $('next').onclick=()=>step(frame+1)
+  $('play').onclick=()=>{
+    if(!playing&&frame===clip.n-1&&!pressed('loop'))step(0)
+    pause(playing);render()
+  }
+  for(const id of ['loop','mirror','ghost','grid','boxes'])$(id).onclick=()=>{
+    mark($(id),!pressed(id));$('stage').classList.toggle('grid',pressed('grid'));render()
+  }
+  $('save').onclick=()=>{
+    const canvas=document.createElement('canvas'),a=document.createElement('a')
+    canvas.width=clip.w;canvas.height=clip.h
+    draw(canvas.getContext('2d'),clip,frame,0,0,clip.w,clip.h)
+    a.href=canvas.toDataURL();a.download=clip.actor+' - '+clip.action+' '+pad(frame+1)+'.png';a.click()
+  }
+  window.onresize=render
+  window.onkeydown=e=>{
+    if(gesture)return
+    if(e.ctrlKey||e.metaKey||e.altKey||e.target.matches('input,select'))return
+    const list=Array.from($('moves').children),i=list.findIndex(b=>b.getAttribute('aria-pressed')==='true')
+    if(e.key===' ')$('play').click()
+    else if(e.key==='ArrowRight'||e.key==='ArrowLeft')step(frame+(e.key==='ArrowLeft'?-1:1))
+    else if(list.length&&(e.key==='ArrowUp'||e.key==='ArrowDown'))list[(i+(e.key==='ArrowUp'?-1:1)+list.length)%list.length].click()
+    else if(['[',']'].includes(e.key))$('actors').children[(actors.indexOf(clip.actor)+(e.key==='['?-1:1)+actors.length)%actors.length].click()
+    else return
+    e.preventDefault()
+  }
+  last=performance.now();requestAnimationFrame(tick)
+}
+start().catch(e=>{$('stamp').textContent=e.message;console.error(e)})
+</script>
+</html>

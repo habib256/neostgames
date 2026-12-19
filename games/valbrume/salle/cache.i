@@ -1,5 +1,6 @@
 ; Un mot signé indexe une ligne de quatre blocs. Les indices sont
-; multipliés par cinq à la construction, puis par quatre à la lecture.
+; multipliés par cinq à la construction. En salle chaque orientation
+; occupe dix octets consécutifs, sur la route elles sont séparées.
 Deplie macro
     moveq #47,d7
 .ligne\@
@@ -9,7 +10,11 @@ col set \1
     rept 4
     moveq #0,d1
     move.w (a4)+,d1
+    ifd ROUTE
+    add.l d1,d1
+    else
     lsl.l #2,d1
+    endc
     lea (a3,d1.l),a0
 mot set col
     rept 5
@@ -21,6 +26,35 @@ col set col+\2
     lea 60(a5),a5
     dbra d7,.ligne\@
     endm
+
+    ifd ROUTE
+MiroirBloc macro
+    moveq #0,d1
+    move.w (a4)+,d1
+    add.l d1,d1
+    lea (a3,d1.l),a0
+    cmp.l #BlocsActifs-Reflets,d1
+    bhs.s .rareG\@
+mot set col
+    rept 5
+    move.w (a0)+,mot(a5)
+mot set mot+12
+    endr
+    bra .suiteG\@
+.rareG\@
+    adda.l #BlocsActifs-Reflets,a0
+    moveq #0,d2
+mot set col
+    rept 5
+    move.b (a0)+,d2
+    move.b (a1,d2.w),mot+1(a5)
+    move.b (a0)+,d2
+    move.b (a1,d2.w),mot(a5)
+mot set mot+12
+    endr
+.suiteG\@
+    endm
+    endc
 
 Prepare
     move.w Pose,d0
@@ -104,8 +138,28 @@ Prepare
     Deplie 2,2
     bra .retour
 .gauche
+    ifd ROUTE
+    ; A1 retrouve la pose à la sortie. D6 reste le décalage écran.
+    ; Hors banque miroir, lire les octets à rebours dans chaque mot.
+    move.l a1,-(sp)
+    lea Inverse,a1
+    lea Reflets,a3
+    moveq #47,d7
+.ligneG
+    move.w (a2)+,d1
+    lea (a6,d1.w),a4
+col set 8
+    rept 4
+    MiroirBloc
+col set col-2
+    endr
+    lea 60(a5),a5
+    dbra d7,.ligneG
+    move.l (sp)+,a1
+    else
     lea 10(a3),a3
     Deplie 8,-2
+    endc
 .retour
     move.l (sp)+,a0
 .pret

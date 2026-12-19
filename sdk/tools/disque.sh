@@ -1,0 +1,28 @@
+#!/bin/sh
+# Disquette ST 720 Kio. Le premier programme va dans AUTO, les banques
+# suivantes à la racine, dans l’ordre indiqué. Ne publier qu’après succès.
+set -eu
+if [ "$#" -lt 3 ]; then
+    echo "Usage: sh disque.sh image.st LABEL program.PRG [files ...]" >&2
+    exit 2
+fi
+dest=$1
+label=$2
+prg=$3
+shift 3
+case "$dest" in
+    *.[sS][tT]) ;;
+    *) echo "Expected .st destination" >&2; exit 2 ;;
+esac
+test ! -d "$dest"
+work=$(mktemp -d "$(dirname "$dest")/.disque.XXXXXX")
+disk="$work/image.st"
+trap 'rm -f "$disk"; rmdir "$work"' EXIT
+dd if=/dev/zero of="$disk" bs=1024 count=720 2>/dev/null
+mformat -i "$disk" -a -t 80 -h 2 -s 9 -v "$label" ::
+mmd -i "$disk" ::AUTO
+mcopy -i "$disk" "$prg" ::AUTO/
+if [ "$#" -gt 0 ]; then
+    mcopy -i "$disk" "$@" ::
+fi
+mv "$disk" "$dest"

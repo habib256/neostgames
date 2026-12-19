@@ -93,7 +93,7 @@ end
 
 if __FILE__==$PROGRAM_NAME
   require 'tmpdir'
-  asm,source,cible=ARGV
+  asm,source,cible,*zones=ARGV
   asm=File.absolute_path(asm) if asm.include?('/')
   original=File.binread(source)
   magic,texte,donnees,bss,symboles,_,options,absolu=original.unpack('nN6n')
@@ -104,10 +104,32 @@ if __FILE__==$PROGRAM_NAME
   # Les littéraux ajoutent au plus un octet pour 255, plus un jeton.
   # Pour une suite de petites copies, chacune récupère au moins un octet.
   raise 'Unsafe BSS margin' unless image.even? && bss.even? && memoire-charge.size>4096+charge.size/255
+  table=nil
   flux=RaidPack.compresse(charge)
+  unless zones.empty?
+    require_relative 'prediction'
+    filtre=Prediction.new(charge)
+    zones.each do |zone|
+      # Les positions partent du début de TEXT, sans les 28 octets TOS.
+      valeurs=zone.split(':').map { |v| Integer(v,10) }
+      raise 'Expected offset:length:stride:neighbor' unless valeurs.size==4
+      raise 'Predictor outside TEXT/DATA' if valeurs[0]+valeurs[1]>image
+      filtre.ajouter(*valeurs)
+    end
+    essai=RaidPack.compresse(filtre.encoder)
+    # Réserver également le coût du décodeur et de la table embarquée.
+    if essai.size+filtre.table.size+128<flux.size
+      flux=essai
+      table=filtre.table
+    end
+  end
   Dir.mktmpdir do |w|
     File.binwrite("#{w}/flux.bin",flux)
     File.write("#{w}/tailles.i","Memoire equ #{memoire}\nTailleImage equ #{image}\nTailleFlux equ #{flux.size}\n")
+    if table
+      File.binwrite("#{w}/prediction.bin",table)
+      File.open("#{w}/tailles.i",'a') { |f| f.puts 'PREDICTION equ 1' }
+    end
     system(asm,'-m68000','-Fbin','-no-opt',"-I#{__dir__}","-I#{__dir__}/../asm/common",'pack.s',
            '-o','stub.bin',chdir:w,out:File::NULL,exception:true)
     stub=File.binread("#{w}/stub.bin")

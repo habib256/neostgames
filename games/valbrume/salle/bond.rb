@@ -37,13 +37,7 @@ class Sauteur < Forgeron
       membre(bx,by+dy-1,u,v,3,0);membre(u,v,x,cheville,3,0)
       membre(bx,by+dy-1,u,v,2,i.zero? ? 1 : 3)
       membre(u,v,x,cheville,2,i.zero? ? 2 : 6)
-      (-3..5).each do |j|
-        y=sol-[pente,0].max+((j+3)*pente/8.0).round
-        a=j<3 ? 5 : 3
-        r(x+j,y-a+1,1,a,0)
-        p(x+j,y-1,2);p(x+j,y-2,4) if j>=2
-        p(x+j,y-5,i.zero? ? 6 : 8) if j<3
-      end
+      soleret(x,sol,pente,i.zero?)
       r(u-2,v-1,5,2,3);p(u+1,v-1,5)
     end
     # Recopier les lignes du casque à la boucle de ceinture, y compris

@@ -1,6 +1,9 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")"
+if [ "${1:-}" != --ready ]; then
+    make -C ../.. scrolling vibe etincelle
+fi
 ./voyage-build.sh
 cc -O2 -Wall -Wextra musique.c -lm -o out/musique
 cc -O2 -Wall -Wextra decors.c -lm -o out/decors

@@ -1,6 +1,10 @@
 require_relative '../../../assets/valbrume/nain'
 
+require_relative 'armure'
+require_relative '../animations/hybrid/dwarf'
 class Forgeron < Toile
+  include Armure
+  prepend DwarfLayers
   # Écarter le bord du cadre des étincelles et du marteau levé.
   def initialize
     super(64,48)
@@ -31,13 +35,7 @@ class Forgeron < Toile
     membre(genou,v,x,cheville,3,0)
     membre(@bassin,@by-1,genou,v,2,loin ? 1 : 3)
     membre(genou,v,x,cheville,2,loin ? 2 : 6)
-    (-3..5).each do |i|
-      j=y-[0,pente].max+(pente*(i+3)/8.0).round
-      r(x+i,j-(i<2 ? 4 : 2),1,i<2 ? 5 : 3,0)
-      p(x+i,j-1,loin ? 1 : 2)
-      p(x+i,j-2,loin ? 2 : 4) if i.between?(2,4)
-      p(x+i,j-4,loin ? 6 : 8) if i<2
-    end
+    soleret(x,y,pente,loin)
     r(genou-2,v-1,5,2,loin ? 2 : 3)
     p(genou+1,v-1,5) unless loin
   end
@@ -63,8 +61,7 @@ class Forgeron < Toile
     jambe(k,false)
     membre(@bassin,@by-3,sx,sy,7,0)
     membre(@bassin,@by-3,sx,sy,6,2)
-    r(@bassin-7,@by-3,16,4,0);r(@bassin-6,@by-2,14,1,7)
-    r(@bassin+4,@by-3,3,3,9);p(@bassin+5,@by-2,6)
+    piece(:buckle,@bassin-7,@by-3)
     membre(sx+2,sy+4,gx,gy,3,0)
     marteau(gx,gy,hx,hy)
     disque(gx,gy,3,0);r(gx-1,gy-1,4,2,8)
@@ -81,9 +78,8 @@ class Forgeron < Toile
     py=ey+(@vite ? 1 : 4)-(poignet*(@vite ? 7 : 4)).round
     membre(sx-3,sy,ex,ey,3,0);membre(ex,ey,px,py,3,0)
     membre(ex,ey,px,py,2,7);fil(ex,ey-1,px,py-1,9)
-    disque(sx-3,sy,5,0);disque(sx-3,sy,4,3)
-    r(sx-5,sy-3,5,1,5);r(sx-7,sy+1,9,2,2);p(sx-3,sy,9)
-    disque(px,py,3,0);r(px-1,py-1,4,3,7);r(px-1,py-1,3,1,9)
+    epauliere(sx-3,sy)
+    piece(:fist,px-3,py-3)
     self
   end
 end

@@ -1,18 +1,13 @@
 # Peinture en indices ST. Les cylindres font 512 pixels de tour.
-class Toile
-  attr_reader :pixels
+require_relative '../../../sdk/tools/toile'
+class Ville < Toile
+  alias pixels l
+  alias rect r
   def initialize(h, fond=0)
-    @pixels=Array.new(h){Array.new(512,fond)}
+    super(512,h,fond)
   end
-  def p(x,y,c)
-    @pixels[y][x&511]=c if y.between?(0,@pixels.size-1)
-  end
-  def rect(x,y,w,h,c)
-    h.times{|j| w.times{|i| p(x+i,y+j,c)}}
-  end
-  def fil(x,y,u,v,c)
-    n=[(x-u).abs,(y-v).abs,1].max
-    (0..n).each{|i| p(x+(u-x)*i/n,y+(v-y)*i/n,c)}
+  def silhouette(f,largeur)
+    decalages(f,pas: 2,largeur: largeur)
   end
   def texte(x,y,s,c,z=1)
     lettres={'N'=>'999DBB99','E'=>'F88E888F','O'=>'69999996','I'=>'E444444E',
@@ -24,20 +19,10 @@ class Toile
       end
     end
   end
-  # Le masque occupe un mot avant les quatre plans de chaque groupe.
-  def export(f,masque=false)
-    @pixels.each do |ligne|
-      ligne.each_slice(16) do |bloc|
-        plans=4.times.map{|b| bloc.reduce(0){|m,c| m*2+(c<0 ? 0 : c[b])}}
-        plans.unshift(bloc.reduce(0){|m,c| m*2+(c<0 ? 1 : 0)}) if masque
-        f.write(plans.pack('n*'))
-      end
-    end
-  end
 end
 
 srand(2149)
-ville=Toile.new(200)
+ville=Ville.new(200)
 ville.instance_eval do
   # Brume en bandes tramées et lune découpée par les nuages.
   [0,1,2,3,4,5].each_with_index do |c,i|
@@ -56,7 +41,7 @@ ville.instance_eval do
   end
   64.times do
     x=rand(512);y=rand(12..60)
-    rect(x,y,rand(10..58),1,@pixels[y][0])
+    rect(x,y,rand(10..58),1,pixels[y][0])
   end
   # Pointes lointaines et tours du quartier haut.
   [4,2,1].each_with_index do |c,k|
@@ -169,7 +154,7 @@ ville.instance_eval do
     rect(x+4,196,18,1,i%4==0 ? 9 : 3)
   end
 end
-rame=Toile.new(32,-1)
+rame=Ville.new(32,-1)
 rame.instance_eval do
   # Les essieux roulent dans la poutre. La cabine pend sous les bogies.
   3.times do |i|
@@ -212,7 +197,7 @@ end
 
 # Le ciel met quatre boucles musicales à faire un tour. Le dernier rang
 # se fond dans le bleu nuit des toits, sans frontière horizontale.
-ciel=Toile.new(16)
+ciel=Ville.new(16)
 ciel.instance_eval do
   hasard=Random.new(68000)
   14.times do
@@ -262,24 +247,9 @@ File.open('out/pluie.bin','wb') do |f|
     end
   end
 end
-# Les silhouettes proches ont un masque indépendant du panorama.
-# Un groupe de marge absorbe le décalage, même au bord de l’écran.
-class Toile
-  def silhouette(f,largeur)
-    8.times do |phase|
-      @pixels.each do |ligne|
-        ligne.rotate(-2*phase).take(largeur+16).each_slice(16) do |bloc|
-          plans=4.times.map{|b| bloc.reduce(0){|m,c| m*2+(c<0 ? 0 : c[b])}}
-          f.write([bloc.reduce(0){|m,c| m*2+(c<0 ? 1 : 0)},*plans].pack('n*'))
-        end
-      end
-    end
-  end
-end
-
 File.open('out/plans.bin','wb') do |f|
   2.times do |i|
-    tour=Toile.new(48,-1)
+    tour=Ville.new(48,-1)
     tour.instance_eval do
       x=i==0 ? 4 : 15
       rect(x+7,2,1,16,0);p(x+7,1,9)
@@ -303,7 +273,7 @@ File.open('out/plans.bin','wb') do |f|
     tour.pixels.shift(18) if i==1
     tour.silhouette(f,32)
   end
-  poteau=Toile.new(76,-1)
+  poteau=Ville.new(76,-1)
   poteau.instance_eval do
     rect(2,0,14,5,0);rect(3,1,12,1,6)
     rect(5,5,7,71,0);rect(6,5,1,70,3)
@@ -322,7 +292,7 @@ end
 # la caisse du fond. Les phares sont dessinés dans le masque du véhicule.
 File.open('out/volantes.bin','wb') do |f|
   2.times do |k|
-    auto=Toile.new(12,-1)
+    auto=Ville.new(12,-1)
     auto.instance_eval do
       c=k==0 ? 10 : 9
       clair=k==0 ? 13 : 11
@@ -352,7 +322,7 @@ File.open('out/volantes.bin','wb') do |f|
       end
       if k==1
         rect(13,0,4,1,13)
-        @pixels.each{|l|l[0,32]=l.take(32).reverse}
+        pixels.each{|l|l[0,32]=l.take(32).reverse}
       end
     end
     auto.silhouette(f,32)
@@ -363,7 +333,7 @@ end
 # séparées et le bord festonné du parapluie restent lisibles à contre-jour.
 File.open('out/passants.bin','wb') do |f|
   2.times do |k|
-    passant=Toile.new(52)
+    passant=Ville.new(52)
     passant.instance_eval do
       if k==0
         rect(15,0,1,24,1)
@@ -410,7 +380,7 @@ end
 # Circulation aérienne. Même format de masque que les voitures, avec
 # une quatrième colonne pour la coque de l’aérostat.
 File.open('out/volantes.bin','ab') do |f|
-  aile=Toile.new(12,-1)
+  aile=Ville.new(12,-1)
   aile.instance_eval do
     # Deux ailerons décalés et verrière noyée dans le fuselage.
     9.times do |i|
@@ -424,7 +394,7 @@ File.open('out/volantes.bin','ab') do |f|
   end
   aile.silhouette(f,32)
 
-  dirigeable=Toile.new(16,-1)
+  dirigeable=Ville.new(16,-1)
   dirigeable.instance_eval do
     # Dérives, fuseau nervuré, nacelle suspendue et trois hublots.
     6.times{|j|rect(1+j,j,4,1,10);rect(1+j,11-j,4,1,10)}

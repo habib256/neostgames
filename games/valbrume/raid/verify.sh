@@ -41,7 +41,9 @@ for m in st ste; do
       done
       break
     fi
-    set -- "$@" --joy-at $((t+n+205)) 08 --joy-at $((t+n+295)) 00
+    reprise=211
+    if [ "$n" = 910 ]; then reprise=213; fi
+    set -- "$@" --joy-at $((t+n+205)) 08 --joy-at $((t+n+209)) 00 --joy-at $((t+n+reprise)) 08 --joy-at $((t+n+295)) 00
   done
   set -- "$@" --joy-at $((t+2430)) 80 --joy-at $((t+2435)) 00
   "$NEOST_ROOT/build/neost-headless" "$NEOST_ROOT/roms/tos${rom}uk.img" --machine "$m" --mem 1m \

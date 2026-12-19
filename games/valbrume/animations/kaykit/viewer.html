@@ -1,0 +1,94 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Valbrume · KayKit motion lab</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1550px;padding:4vw;background:#10141c;color:#eee9db;font:15px system-ui}
+h1{font: bold 34px Georgia;margin:6px 0 25px}small,footer,output{font:13px monospace;color:#9daec0}small{color:#f3be75;letter-spacing:2px}
+nav,section{display:flex;flex-wrap:wrap;gap:8px;align-items:center}button,select{background:#242d3d;color:#eef3ff;border:1px solid #39465a;border-radius:6px;padding:10px 15px;font:inherit;cursor:pointer}
+button:hover,button[aria-pressed=true]{border-color:#f3be75;color:#ffca81}
+main{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:22px 0}
+figure{margin:0;border:1px solid #344050;border-radius:9px;overflow:hidden;background:#1a222f}
+figure:last-child{border-color:#e4af68}figcaption{padding:14px;color:#c1cedf}
+canvas{display:block;width:100%;image-rendering:pixelated;background:#202b39}
+input{accent-color:#ffc47d;flex:1;min-width:120px}footer{margin-top:22px;line-height:1.75}output{color:#87edca}
+@media(max-width:900px){main{grid-template-columns:repeat(2,1fr)}}
+</style>
+<small>NEOSTGAMES &nbsp; / &nbsp; MOTION FORGE</small>
+<h1>Valbrume · KayKit</h1>
+<nav id="menu"></nav>
+<main>
+<figure><figcaption>01 &nbsp; KayKit · side view</figcaption><canvas width="384" height="360"></canvas></figure>
+<figure><figcaption>02 &nbsp; Dwarf · rig</figcaption><canvas width="384" height="360"></canvas></figure>
+<figure><figcaption>03 &nbsp; Original · ST</figcaption><canvas width="64" height="60"></canvas></figure>
+<figure><figcaption>04 &nbsp; KayKit · ST</figcaption><canvas width="64" height="60"></canvas></figure>
+</main>
+<section><button id="play">Pause</button><button id="prev" aria-label="Previous frame">◀</button><button id="next" aria-label="Next frame">▶</button>
+<input type="range" min="0" value="0" id="bar" aria-label="Frame"><output id="pos"></output>
+<select aria-label="Playback speed" id="rate"><option value=".25">¼×</option><option value=".5" selected>½×</option><option value="1">1×</option></select></section>
+<footer><output id="info"></output><br>Space to pause · ← → to step · Matched frame index, KayKit timing · Jump height preview only<br>KayKit Adventurers 1.0 · Kay Lousberg · CC0 &nbsp; / &nbsp; Valbrume · 64 × 48 · Offline preview</footer>
+<script>
+const data=/*DATA*/,get=id=>document.getElementById(id)
+const [src,dst,old,st]=Array.from(document.querySelectorAll('canvas'),el=>el.getContext('2d'))
+const palette=data.palette.map(s=>'#'+[...s].map(x=>(x*34).toString(16).padStart(2,'0')).join(''))
+const common=[[0,1],[1,2],[1,3],[3,4],[4,5],[0,6],[6,7],[7,8]]
+const source=[...common,[8,9],[1,10],[10,11],[11,12],[0,13],[13,14],[14,15],[15,16]]
+const target=[...common,[1,9],[9,10],[10,11],[0,12],[12,13],[13,14],[15,16]]
+let c,k=0,playing=true,last=0,acc=0
+function rig(ctx,points,edges,bottom){
+  ctx.clearRect(0,0,384,360)
+  ctx.fillStyle='#45556b';ctx.fillRect(0,bottom*6,384,2)
+  ctx.lineWidth=4;ctx.lineCap='round'
+  for(const [a,b] of edges){
+    const x=points[a],y=points[b]
+    ctx.strokeStyle=b<9?'#7ce4c9':'#9896d7'
+    ctx.beginPath();ctx.moveTo(x[0]*6,x[1]*6);ctx.lineTo(y[0]*6,y[1]*6);ctx.stroke()
+  }
+  ctx.fillStyle='#ffcb88'
+  points.forEach(([x,y])=>{ctx.beginPath();ctx.arc(x*6,y*6,5,0,Math.PI*2);ctx.fill()})
+}
+function sprite(ctx,str,lift){
+  ctx.clearRect(0,0,64,60)
+  ctx.fillStyle='#526271';ctx.fillRect(0,56,64,4)
+  ctx.fillStyle='#a1b1b8';ctx.fillRect(0,56,64,1)
+  const speed=c.action==='Walk'?1:c.action==='Run'?2:0
+  for(let i=0;i<64;i+=16)ctx.clearRect((i-k*speed+64)%64,56,1,4)
+  for(let i=0;i<str.length;i++)if(str[i]!=='.'){
+    ctx.fillStyle=palette[parseInt(str[i],16)]
+    ctx.fillRect(i%64,12+(i>>6)-lift,1,1)
+  }
+}
+function draw(){
+  const p=c.poses[k],axe=c.action==='Charged smash'
+  rig(src,p.source.slice(0,axe?19:17).map(([x,y,z])=>[(c.action==='Death tumble'?42:28)+z*.03,56-y*.03]),axe?[...source,[17,18]]:source,56)
+  rig(dst,p.target.map(([x,y])=>[x,y+12-p.lift]),target,56)
+  sprite(old,p.original,p.lift);sprite(st,p.pixels,p.lift)
+  get('pos').value=(k+1)+' / '+c.poses.length
+  get('bar').value=k
+}
+function select(i){
+  c=data.clips[i];k=acc=0
+  Array.from(get('menu').children).forEach((el,j)=>el.setAttribute('aria-pressed',j===i))
+  get('info').value=c.name+' · '+c.ms+' ms'
+  get('bar').max=c.poses.length-1;draw()
+}
+data.clips.forEach((v,i)=>{const b=document.createElement('button');b.textContent=v.action;b.onclick=()=>select(i);get('menu').append(b)})
+function play(on){playing=on;get('play').textContent=on?'Pause':'Play'}
+function step(i){play(false);acc=0;k=(i+c.poses.length)%c.poses.length;draw()}
+get('play').onclick=()=>play(!playing)
+get('prev').onclick=()=>step(k-1);get('next').onclick=()=>step(k+1)
+get('bar').oninput=e=>step(+e.target.value)
+document.onkeydown=e=>{
+  if(e.target.matches('input,select,button'))return
+  if(e.code==='Space'){e.preventDefault();play(!playing)}
+  if(e.key==='ArrowRight')step(k+1)
+  if(e.key==='ArrowLeft')step(k-1)
+}
+function tick(t){
+  if(playing){
+    acc+=Math.min(100,t-last)*get('rate').value*c.poses.length/c.ms
+    if(acc>=1){k=(k+Math.floor(acc))%c.poses.length;acc%=1;draw()}
+  }
+  last=t;requestAnimationFrame(tick)
+}
+select(0);requestAnimationFrame(tick)
+</script></html>

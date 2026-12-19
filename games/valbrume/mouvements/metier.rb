@@ -20,12 +20,10 @@ class Forgeron
       membre(bx,by-1,u,v,3,0);membre(u,v,x,40,3,0)
       membre(bx,by-1,u,v,2,2);membre(u,v,x,40,2,6)
       r(u-2,v-1,5,2,3);p(u+1,v-1,5)
-      r(x-3,39,6,5,0);r(x-3,41,9,3,0);r(x-3,38,6,1,7)
-      r(x-2,42,7,1,2);r(x+2,41,3,1,4)
+      soleret(x,43)
     end
     membre(bx,by-3,sx,sy,7,0);membre(bx,by-3,sx,sy,6,2)
-    r(bx-7,by-3,16,4,0);r(bx-6,by-2,14,1,7)
-    r(bx+4,by-3,3,3,9);p(bx+5,by-2,6)
+    piece(:buckle,bx-7,by-3)
     visage(sx,sy,false,retard,cligne)
   end
 
@@ -36,8 +34,7 @@ class Forgeron
   def bras(sx,sy,ex,ey,x,y)
     membre(sx-3,sy,ex,ey,3,0);membre(ex,ey,x,y,3,0)
     membre(ex,ey,x,y,2,7);fil(ex,ey-1,x,y-1,9)
-    disque(sx-3,sy,5,0);disque(sx-3,sy,4,3)
-    r(sx-5,sy-3,5,1,5);r(sx-7,sy+1,9,2,2);p(sx-3,sy,9)
+    epauliere(sx-3,sy)
     poing(x,y)
   end
 

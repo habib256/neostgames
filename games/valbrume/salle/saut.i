@@ -152,19 +152,27 @@ Vol
     ; Les poses suivent la vitesse verticale, même pour un saut court.
     moveq #80,d0
     sub.w d1,d0
+    ; Réserver la flexion de réception au contact avec le sol.
+    move.w d0,d2
+    lsr.w #2,d2
+    sub.w d2,d0
     lsr.w #4,d0
     addq.w #3,d0
-    cmp.w #12,d0
+    cmp.w #11,d0
     bls.s .dessine
-    moveq #12,d0
+    moveq #11,d0
     bra.s .dessine
 .sol
     clr.w Rebond
     clr.w Altitude
     clr.w Action
     clr.w Temps
-    move.b #2,Amorti
-    moveq #13,d0
+    ifd RAID
+    move.b #7,Amorti
+    else
+    move.b #3,Amorti
+    endc
+    moveq #12,d0
 .dessine
     move.w Altitude,d1
     lsr.w #4,d1

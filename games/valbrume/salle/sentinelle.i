@@ -99,7 +99,15 @@ Sentinelle
     move.w d0,PhaseCoup
 .attaque
     cmp.w #46,d1
-    bhi.s .libre
+    bls.s .portee
+    ; Six pixels de fente supplémentaires, uniquement pour le poignard.
+    cmp.w #27,Etat
+    bne .libre
+    bsr Allonge
+    add.w #52,d0
+    cmp.w d0,d1
+    bhi .libre
+.portee
     move.w Sens,d0
     bne.s .oriente
     moveq #1,d0

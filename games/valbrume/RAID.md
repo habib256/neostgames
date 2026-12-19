@@ -6,9 +6,39 @@ produit `out/Raid.st` avec `AUTO/RAID.PRG` comprimé,
 `PORT.PAK` et `MINES.PAK` à la racine. La promenade solo reste
 accessible dans `out/Route.st`.
 
+## Le matin du raid
+
+À flanc de montagne, le nain et sa compagne profitent du soleil devant
+leur maison. Au loin se dressent les tours de Valbrume. Deux gobelins
+surgissent sur le chemin, renversent le nain et enlèvent sa bien-aimée.
+Une fois les ravisseurs partis, deux autres gobelins s’arrêtent pour
+rire du nain à terre. En le narguant, ils lui apprennent que sa fiancée
+est destinée au roi. Le nain se relève. Les deux moqueurs détalent et
+la poursuite continue sur le pont de l’écran titre.
+
+La disquette et le lancement rapide `raid/dev.sh` jouent le prologue
+une seule fois. Feu ou Ctrl passe au titre. Relâcher puis appuyer de
+nouveau pour jouer. La capture avec son est dans `out/Prologue.mp4`.
+
+Le montage dure 361 poses de quatre tops PAL, soit 28,88 secondes.
+Les masques, la vallée et les listes de dessin occupent les 151 200
+octets des quinze décalages du décor avant leur calcul. Pendant le film,
+les deux dernières pages vidéo accueillent les listes. À la fin du film
+ou en cas de passage anticipé, le 68000 génère les décalages avant
+d’afficher le titre. Le binaire de développement `out/AVENTURE.PRG`
+suit ce parcours, tandis que `out/RAID.PRG` garde l’entrée directe
+au titre pour les bancs de mesure.
+
 ## Jouer
 
+Sur l’écran titre, les deux gobelins emportent la naine devant le héros.
+Haut + Feu (ou flèche haut + Ctrl) mène directement au Roi Gobelin.
 Feu ou Ctrl lance la partie. Le premier gobelin attaque de face.
+Hors de portée, le nain range son marteau. Après quatre secondes sans commande,
+il se tourne vers le joueur et le salue. Toute commande interrompt le geste.
+Le bouclier protège du côté où le nain regarde au début de la charge.
+Relâcher Feu le range sans frapper. Une attaque dans le dos reste dangereuse.
+
 Après sa chute, suivre la flèche vers la droite. Il faut faire avancer
 la caméra de 92 pixels pour déclencher chaque nouvelle embuscade.
 Les quatre suivantes opposent deux gobelins au nain sur une seule ligne.
@@ -19,18 +49,30 @@ après une blessure.
 
 | Action | Joystick | Clavier |
 | --- | --- | --- |
-| Avancer, courir | Maintenir une direction | Flèches |
-| Enchaîner trois coups | Trois impulsions de Feu au neutre | Ctrl |
+| Marcher | Maintenir une direction | Flèches |
+| Courir | Avant, neutre, avant maintenu | Deux appuis sur la flèche avant, maintenir le second |
+| Estoc au poignard | Feu bref au neutre | Ctrl bref |
+| Estoc haut, estoc bas, balayage | Trois impulsions de Feu au neutre | Ctrl |
 | Coup haut ou bas | Haut ou bas avec Feu | Flèche et Ctrl |
 | Coup d'épaule | Feu pendant la course | Ctrl pendant la course |
 | Frappe chargée | Maintenir Feu au neutre, relâcher | Maintenir puis relâcher Ctrl |
+| Bouclier frontal | Charger au neutre, tirer en arrière puis maintenir Feu | Ctrl puis flèche arrière, garder Ctrl enfoncé |
 | Parade de dernière seconde | Bas juste avant la lame | Flèche bas |
-| Esquive | Double impulsion latérale | Deux appuis sur la même flèche |
+| Esquive basse ou retrait | Avant puis bas-avant, ou deux fois arrière | Même geste avec les flèches |
 | Saut, rebond | Haut, retomber sur le casque | Flèche haut |
 | Frappe plongeante | Feu en vol | Ctrl en vol |
 | Boule de forge | Charger puis pousser vers l'avant et relâcher | Espace |
 | Niveau suivant après victoire ou revanche après défaite | Relâcher puis presser Feu | Ctrl |
 | Quitter | | Échap |
+
+Sur un appui bref, le nain ramène le poignard à la ceinture puis
+fait une fente. La pointe parcourt 30 pixels. Le coup peut toucher
+jusqu’à 64 pixels entre les deux personnages grâce aux 10 pixels de
+projection du corps. Le nain reprend son appui après la frappe.
+
+Au bout de quatre secondes de repos, le nain se tourne vers le joueur
+et le salue pendant 3,84 secondes. Toute commande interrompt le geste
+immédiatement. Il attend une nouvelle période de repos avant de saluer à nouveau.
 
 ## La Forteresse des Marées
 
@@ -88,7 +130,7 @@ ajoute deux dégâts et interrompt l'autre gobelin à proximité.
 Un coup reçu brise la série. Pendant les six premiers tops de Bas,
 le nain au repos peut parer une lame. Garder Bas jusqu'au contact,
 puis relâcher et riposter dans les 45 tops. La parade rapporte 250 points
-et prépare directement la foudre. Le roi impose de sauter ou d'esquiver.
+et prépare directement la foudre. Contre le roi, la parade déclenche une riposte immédiate.
 
 Un gobelin vaincu vaut 250 points, un passage sans blessure vers la vague
 suivante 500 et le roi 2 000. Le record reste en mémoire entre les parties
@@ -127,15 +169,35 @@ raid. Les flammes gardent leur cycle de couleurs.
 Chaque passage vers la vague suivante rend une gemme, jusqu'à huit.
 Après la cinquième vague, la vie du nain est restaurée et la caméra
 se fixe. Le roi a vingt points de vie. Chaque gemme verte en représente
-quatre. Quand il arme sa masse, s'éloigner ou esquiver. À mi-vie,
-il devient rouge et ses impacts envoient une onde de feu au sol.
-Sauter au-dessus ou la traverser pendant une esquive. En furie, le roi
-attend 40 pas de jeu (0,8 s) après le retour de sa masse avant de réarmer.
-Cela laisse 24 pas de plus pour riposter qu'auparavant.
+quatre. Approcher sous sa masse et frapper au poignard. Avant + Feu
+permet ici de donner un coup d’épaule sans élan.
 
-La nouvelle charge du nain passe par les poses d'armé du marteau.
-Le bras s'étend sur les quatre poses de frappe. Le centre du fer
-utilisé par les collisions reste synchronisé avec le dessin.
+Les six petits segments sous THE KING représentent sa garde.
+Une pointe en retire un, le coup d’épaule et le balayage deux,
+une parade parfaite trois et le marteau chargé quatre.
+Appuyer sur Bas dans les six derniers tops avant l’impact déclenche
+une riposte automatique. À distance, elle peut manquer sa cible.
+
+Quand la garde cède, le roi tombe à genoux pendant deux secondes
+de jeu. Maintenir Feu, puis relâcher pour asséner un coup de marteau
+avec quatre dégâts supplémentaires et un éclair. Sa garde se reforme
+au lever. Le roi change de séquence à douze points de vie, puis entre
+en furie à cinq. Les rafales sont alors suivies de 65 tops de répit.
+
+| Indice | Menace | Réponse |
+| --- | --- | --- |
+| Masse levée | Écrasement, deux cœurs | Esquiver ou contrer |
+| Arme près du sol | Balayage | Sauter |
+| Torse en avant | Charge | Esquiver |
+| Masse qui remonte | Seconde frappe | Garder le bouclier |
+| Genou levé | Coup de botte | Reculer |
+| Masse abattue devant lui | Onde au sol | Sauter |
+| Hache ramenée en arrière | Lancer | Lever le bouclier |
+| Arme suspendue | Feinte | Attendre la descente pour contrer |
+
+Le test `CAMPAGNE=1 ruby raid/epreuve.rb` joue les trois actes.
+Le duel direct vérifie aussi la victoire sans orbe, la rupture et le
+blocage des huit attaques sur ST et STE.
 
 ## Moteur du raid
 
@@ -145,7 +207,7 @@ utilisé par les collisions reste synchronisé avec le dessin.
   et de l'onde. Le défilement renouvelle les bandes du décor.
 - Les gobelins ont deux flux de blocs, opaques et masqués. Le nain
   garde en mémoire sa dernière pose décalée. Les pièces du roi sont
-  compilées en instructions de dessin directes par `raid/roi.rb`.
+  compilées en instructions de dessin directes par `raid/generators/roi.rb`.
 - Les deux banques sont embarquées dans le PRG. Les index et motifs de
   la horde sont permutés sur place avec les articulations et intervalles
   du roi. La permutation inverse prépare la revanche sans relecture de
@@ -165,13 +227,13 @@ de la page. Le dernier gobelin finit sa chute avant l'entrée du roi.
 Quand le roi tombe, la couronne rebondit et le gobelin est éjecté de
 l'armure. Les messages de fin attendent la sortie des personnages.
 
-Le générateur `raid/chute.rb` produit le dictionnaire des poses et
+Le générateur `raid/generators/chute.rb` produit le dictionnaire des poses et
 la trajectoire. `out/Cabrioles.gif` montre les trois séquences capturées
 dans NeoST.
 
 ## Partie de référence
 
-`out/Valbrume.mp4` montre les cinq vagues et la victoire sur le roi avant cet ajustement
+La vidéo locale `../../media/valbrume/Valbrume.mp4` montre les cinq vagues et la victoire sur le roi avant cet ajustement
 avec la musique et les bruitages du ST dans NeoST. Le score à battre
 est de 9 750 points. Le parcours de test vérifie aussi la parade et
 la riposte foudroyante dans un essai séparé.
@@ -179,8 +241,12 @@ la riposte foudroyante dans un essai séparé.
 Pour mesurer le débit de la partie entière, lancer
 `MESURE=1 ./raid/verify.sh`. Le détail est dans `raid/BANC.md`.
 Pour reproduire le parcours des Mines au joystick 1 émulé, lancer
-`ruby raid/epreuve.rb`. Ajouter `FILM=out/Mines.mp4` devant la commande
+`ruby raid/epreuve.rb`. La capture existante est dans `../../media/valbrume/Mines.mp4`. Ajouter `FILM=out/Mines.mp4` devant la commande
 pour enregistrer le parcours ST avec le son du jeu (FFmpeg requis).
 
-La disquette à trois niveaux laisse 176 128 octets libres. Sur 1 Mo, préférer
+La disquette à trois niveaux laisse 152 576 octets libres. Sur 1 Mo, préférer
 un démarrage sans accessoires résidents pour conserver assez de RAM.
+
+### Cadence visuelle PAL
+
+Sur le titre, le sol progresse d’un pixel par VBL. La course change de pose tous les deux pixels. Le nain est aligné sur un groupe de 16 pixels pour utiliser le dessin direct. En jeu, la garde respire sur 128 tops et la pleine extension arrive au 17e top de charge. Le seuil du coup lourd reste à 10. Les quatre poses de réception durent deux tops chacune et une nouvelle commande peut les interrompre.

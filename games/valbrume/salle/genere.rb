@@ -39,3 +39,12 @@ File.open('out/orbe-nom.dat','wb') do |f|
   texte(t.l,6,5,'ORB',1,15)
   t.export(f)
 end
+
+# La frappe chargée possède son propre arc. Conserver les fenêtres
+# de contact du jeu, même quand le joueur prolonge la préparation.
+lourd=FERS[2]
+if ENV['VALBRUME_FORGE']!='0'
+  clip=ValbrumeEdits.forge_project.fetch('clips').find{|c|c['action']=='Charged smash'}
+  lourd=clip.fetch('track').map{|row|row.fetch('anchors').fetch(5).map(&:round)}
+end
+File.binwrite('out/lourd.dat',lourd.flatten.pack('C*'))

@@ -13,31 +13,42 @@ def entrees
       gestes[t+i*pas+duree]=repos
     end
   end
-  marche=lambda{|t,duree,dir=8|frappe.call(t,1,0,dir,duree)}
+  course=lambda do |t,duree,dir=8|
+    gestes.merge!(t=>dir,t+4=>0,t+6=>dir,t+duree=>0)
+  end
   frappe.call(422,3,35,0x82)
-  marche.call(530,95)
+  course.call(530,95)
   frappe.call(650,1,0,0x81)
   frappe.call(694,2,31,0x82)
-  marche.call(785,54)
+  course.call(785,54)
   frappe.call(840,1,0,0x80,15)
-  marche.call(893,91,4)
+  course.call(893,91,4)
   frappe.call(985,4,31,0x82)
-  marche.call(1120,89)
+  course.call(1120,89)
   frappe.call(1214,11,15,0x80)
   frappe.call(1390,6,17,0x80)
-  marche.call(1530,60)
+  course.call(1530,60)
   frappe.call(1596,2,36,0x81)
   frappe.call(1744,1,0,0x80,20)
-  marche.call(1818,29)
-  frappe.call(1847,14,15,0x88,4,8)
-  gestes[2060]=0
+  course.call(1818,29)
+  frappe.call(1847,18,15,0x88,4,8)
+  gestes[2120]=0
   gestes.sort
+end
+
+# Approche, contre juste avant la masse, armé, rupture et coup chargé
+# à genoux. Même séquence en accès direct et dans la campagne.
+def duel(t)
+  {10=>8,57=>0,73=>2,80=>0,106=>128,134=>0,182=>128,220=>0,
+   270=>128,300=>0,336=>2,342=>0,370=>128,408=>0}.transform_keys{|n|n+t}
 end
 
 # Les trois actes sans raccourci. Feu seul après chaque bilan.
 def campagne
   gestes={}
-  [[260,5,1730,1755,2680],[2885,6,4641,4666,5330]].each do |debut,tours,recul,tir,suite|
+  # La fente interrompt la dernière riposte dans les deux premières
+  # arènes. Les cinq vagues du port passent désormais en cinq séries.
+  [[260,5,nil,nil,2680],[2885,5,4300,4325,5330]].each do |debut,tours,recul,tir,suite|
     tours.times do |n|
       t=debut+n*300
       dernier=n==tours-1
@@ -47,8 +58,18 @@ def campagne
       end
       unless dernier
         gestes[t+205]=8
+        gestes[t+209]=0
+        # Le dernier combo retarde la reprise de quelques tops.
+        intervalle=(n==3 ? 8 : debut==2885 && n==2 ? 7 : 6)
+        gestes[t+205+intervalle]=8
         gestes[t+295]=0
       end
+    end
+    unless recul
+      gestes.merge!(duel(1671))
+      gestes[suite]=0x80
+      gestes[suite+4]=0
+      next
     end
     gestes[recul]=4
     gestes[recul+20]=0
@@ -76,10 +97,33 @@ Dir.mktmpdir('mines-','/tmp') do |w|
     base=sondes[/Page=(\h+)/,1].hex-sym.fetch('Page')
     cmd=[File.join(ENV.fetch("NEOST_ROOT"),"build/neost-headless"),File.join(ENV.fetch("NEOST_ROOT"),"roms/tos#{rom}uk.img"),'--machine',m,'--mem','1m',
          '--disk',disque,'--disk-ro','--gemdos',"#{w}/c",'--gemdos-ro','--auto','RAID.PRG',
-         '--frames',(2200+dt).to_s,*sondes.split]
+         '--frames',(2330+dt).to_s,*sondes.split]
     %w[Vague Bilan TirMine GenreTir RoiVie Points].each do |nom|
       cmd+=['--probe',"#{nom}=#{(base+sym.fetch(nom)).to_s(16)}:2"]
     end
+    # Entrée depuis le titre sans écriture en mémoire. Le bouclier
+    # doit contenir les huit gestes et la victoire n'utilise aucun orbe.
+    royal=lambda do |actions,duree|
+      partie=cmd.dup
+      partie[partie.index('--frames')+1]=(duree+dt).to_s
+      %w[GardeFer Coeurs RoiPhase RoiStyle Orbe].each do |nom|
+        partie+=['--probe',"#{nom}=#{(base+sym.fetch(nom)).to_s(16)}:2"]
+      end
+      {250=>129,254=>0}.merge(actions).each{|t,b|partie+=['--joy-at',(t+dt).to_s,'%02x'%b]}
+      trace,log,ok=Open3.capture3(*partie)
+      raise log unless ok.success? && !log.include?('halted')
+      trace.lines.grep(/^probe frame/).filter_map do |ligne|
+        next if ligne[/frame=(\d+)/,1].to_i<260+dt
+        ligne.scan(/(\w+)=0x(\h+)/).to_h.transform_values(&:hex)
+      end
+    end
+    corps=royal.call(duel(250),780)
+    raise 'No melee victory' unless corps.last.values_at('Bilan','Coeurs','RoiVie')==[1,8,0] && corps.all?{|h|h['Orbe']==0}
+    raise 'Guard never broke' unless corps.any?{|h|h['RoiPhase']==5 && h['GardeFer']==0}
+    garde=royal.call({262=>128,269=>132,280=>128},1220)
+    styles=garde.select{|h|h['RoiPhase']==2}.map{|h|h['RoiStyle']}.uniq.sort
+    raise "Shield failure #{styles}" unless styles==(0..7).to_a && garde.last['Coeurs']==8
+    puts "#{m} king OK: eight attacks, shield, guard break and melee victory"
     if m=='st' && ENV['CAMPAGNE']
       long=cmd.dup
       long[long.index('--frames')+1]='7370'
@@ -87,7 +131,7 @@ Dir.mktmpdir('mines-','/tmp') do |w|
       trace,log,statut=Open3.capture3(*long)
       raise log unless statut.success? && !log.include?('halted')
       bilans=trace.lines.grep(/Bilan=0x0001 /).map{|l|l[/Points=0x(\h+)/,1].hex}.uniq
-      raise "Campaign scores #{bilans}" unless bilans==[9450,18200,26350]
+      raise "Campaign scores #{bilans}" unless bilans==[10450,19800,27950]
       puts "ST campaign OK: #{bilans.join(' / ')}"
     end
     entrees.each{|t,b|cmd+=['--joy-at',(t+dt).to_s,'%02x'%b]}

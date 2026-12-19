@@ -1,7 +1,9 @@
+require_relative 'reference'
 require_relative 'assaut'
 require_relative 'pierre'
 require_relative 'coups'
 require_relative 'puissance'
+lourd=reference_nain('Charged smash',LOURD)
 rgb=PALETTE.map{|m|m.chars.map{|c|34*c.to_i}.pack('C*')}
 dir=ARGV.fetch(0)
 %w[st ste].each do |m|
@@ -22,9 +24,9 @@ dir=ARGV.fetch(0)
       end
     end
   end
-  x=(160..184).find{|u|(77..90).any?{|n|reconnait(images[n],LOURD[9],u,rgb)}}
+  x=(160..184).find{|u|(77..90).any?{|n|reconnait(images[n],lourd[8],u,rgb)}}
   raise 'Heavy swing missing' unless x
-  pause=(77..92).count{|n|reconnait(images[n],LOURD[9],x,rgb)}
+  pause=(77..92).count{|n|reconnait(images[n],lourd[8],x,rgb)}
   raise "No hit stop #{pause}" if pause<9
   [[COUPS[0],130],[COUPS[1],164],[ASSAUT[0],205],[ASSAUT[1],220],[NAIN[6],241]].each do |poses,t|
     raise "Missing move #{m} #{t}" unless (t...t+30).any?{|i|reconnait(images[i],poses[poses.size==8 ? 4 : 9],x+(t>=220 ? 4 : 0),rgb)}

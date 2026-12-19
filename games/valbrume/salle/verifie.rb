@@ -1,7 +1,9 @@
+require_relative 'reference'
 require_relative 'assaut'
 require_relative 'pierre'
 require_relative 'coups'
 require_relative 'puissance' 
+garde=reference_nain('Guard',NAIN[12])
 dir=ARGV.fetch(0)
 couleurs=PALETTE.map{|m|m.chars.map{|c|34*c.to_i}.pack('C*')}
 fond=Toile.new(320,200,0).salle.l.map{|l|l.map{|c|couleurs[c]}.join}.join
@@ -21,7 +23,7 @@ manche=ARGV[1]=='joystick'
   end
   checks.each do |n,x,sens,rang,h|
     b=capture(dir,m,n)
-    ok=(rang==20 ? LOURD : [27,29].include?(rang) ? ASSAUT[rang-27] : NAIN[rang]).any? do |pose|
+    ok=(rang==12 ? garde : rang==20 ? reference_nain('Charged smash',LOURD) : [27,29].include?(rang) ? ASSAUT[rang-27] : NAIN[rang]).any? do |pose|
       attendu=fond.dup
       pose.l.each_with_index do |l,j|
         l.each_with_index do |c,i|
@@ -49,7 +51,7 @@ unless manche
   require_relative 'foulee'
   require_relative 'reprise'
   %w[st ste].each do |m|
-    [[4520,159,-1,FOULEE[0]],[4830,47,2,FOULEE[1]],[4950,284,0,REPRISE]].each do |t,x,dx,cycle|
+    [[4520,159,-1,reference_nain('Walk',FOULEE[0])],[4831,47,2,reference_nain('Run',FOULEE[1])],[4950,284,0,REPRISE]].each do |t,x,dx,cycle|
       images=cycle.each_with_index.map do |pose,k|
         attendu=fond.dup
         pose.l.each_with_index do |l,j|

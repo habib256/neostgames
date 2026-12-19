@@ -1,53 +1,38 @@
+    include "../../sdk/asm/common/pal.i"
     section text
     include "../../sdk/asm/common/systeme.i"
     include "out/ruban.i"
 Demarre
     moveq #0,d0
-    btst #1,$ffff8260.w
-    bne Retour
-    movem.l d2-d7/a2-a6,-(sp)
-    move.w sr,-(sp)
-    move.w #$2700,sr
-    bsr SauveSysteme
-    bsr CoupeIkbd
-    clr.b $fffffa07.w
-    clr.b $fffffa09.w
-    clr.b $fffffa1b.w
-    clr.b $ffff8260.w
-    move.b #2,$ffff820a.w
-    move.l #Ecran+255,d0
-    clr.b d0
-    move.l d0,Dos
+    NgEntreePAL Retour
+    NgAligneEcran Ecran,Dos
     move.l d0,a0
     lea Base,a1
     move.w #7999,d1
 .fond
     move.l (a1)+,(a0)+
     dbra d1,.fond
-    lsr.l #8,d0
-    lea $ffff8201.w,a0
-    movep.w d0,0(a0)
-    movem.l Palette,d0-d7
-    movem.l d0-d7,$ffff8240.w
-    bclr #3,$fffffa17.w
-    bset #0,$fffffa13.w
-    bset #0,$fffffa07.w
-    move.l #Top,$120.w
-    move.l #Vertical,$70.w
-    move.w #$2300,sr
+    NgAfficheEcran
+    NgPalette Palette
+    NgInstalleRaster Top,Vertical
 Boucle
     tst.b Pret
     beq.s Boucle
     clr.b Pret
     bsr Defile
     tst.w Delta
-    bne.s Avance
+    bne Avance
     btst #0,$fffffc00.w
     beq.s Boucle
     moveq #0,d0
     move.b $fffffc02.w,d0
     cmp.b #1,d0
     beq Quit
+    cmp.b #$1e,d0
+    bne.s .normal
+    moveq #5,d0
+    bra Fin
+.normal
     cmp.b #$48,d0
     beq.s Haut
     cmp.b #$50,d0
@@ -136,9 +121,7 @@ i set i+36
 .fin
     rts
 Vertical
-    clr.b $fffffa1b.w
-    move.b #172,$fffffa21.w
-    move.b #8,$fffffa1b.w
+    NgArmeRaster 172
     move.w #$077,$ffff825e.w
     btst #4,Phase+1
     beq.s .fin
@@ -146,20 +129,14 @@ Vertical
 .fin
     rte
 Top
-    clr.b $fffffa1b.w
-    st Pret
-    rte
+    NgSignaleRaster Pret
 Quit
     moveq #0,d0
 Fin
     move.w #$2700,sr
     move.w d0,Choix
-    clr.b $fffffa1b.w
-    clr.b $fffffa07.w
-    bsr RendIkbd
-    bsr RendSysteme
-    move.w (sp)+,sr
-    movem.l (sp)+,d2-d7/a2-a6
+    NgStopRaster
+    NgSortiePAL
     moveq #0,d0
     move.w Choix,d0
 Retour

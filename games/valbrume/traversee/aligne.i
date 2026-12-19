@@ -1,7 +1,7 @@
 BlocNain macro
     moveq #0,d1
     move.w indice(a4),d1
-    lsl.l #2,d1
+    add.l d1,d1
     lea (a3,d1.l),a1
     move.w (a1)+,d0
     beq.s .vide\@
@@ -53,9 +53,4 @@ Aligne
     adda.l d0,a2
     lea BlocsActifs,a3
     lea LignesActives+32768,a6
-    tst.w Sens
-    bmi .gauche
     Peint 0,2
-.gauche
-    lea 10(a3),a3
-    Peint 6,-2

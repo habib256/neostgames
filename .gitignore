@@ -1,6 +1,6 @@
-/.avant-migration*
+/media/
 /tools/bin/
-/demos/build-belier*/
+/.build/
 /release-tmp/
 out/
 export/

@@ -20,8 +20,8 @@ for m in st ste; do
     --joy-at $((t+40)) 01 --joy-at $((t+85)) 00 \
     --joy-at $((t+90)) 01 --joy-at $((t+115)) 00 --joy-at $((t+122)) 01 --joy-at $((t+135)) 02 --joy-at $((t+158)) 00 \
     --joy-at $((t+165)) 09 --joy-at $((t+177)) 05 --joy-at $((t+201)) 00 \
-    --joy-at $((t+210)) 04 --joy-at $((t+235)) 01 --joy-at $((t+258)) 00 \
-    --joy-at $((t+275)) 04 --joy-at $((t+340)) 00 --joy-at $((t+345)) 01 \
+    --joy-at $((t+210)) 04 --joy-at $((t+216)) 00 --joy-at $((t+220)) 04 --joy-at $((t+235)) 01 --joy-at $((t+258)) 00 \
+    --joy-at $((t+275)) 04 --joy-at $((t+281)) 00 --joy-at $((t+285)) 04 --joy-at $((t+340)) 00 --joy-at $((t+345)) 01 \
     --joy-at $((t+365)) 09 --joy-at $((t+400)) 00 >"$work/$m.log" 2>&1 &
 done
 wait

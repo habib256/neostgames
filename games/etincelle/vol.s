@@ -1,19 +1,15 @@
+    include "../../sdk/asm/common/ikbd.i"
+    include "../../sdk/asm/common/ym.i"
+    include "../../sdk/asm/common/pal.i"
     section text
     include "../../sdk/asm/common/systeme.i"
     include "../../sdk/asm/common/silhouette.i"
+    ifd COLLECTION
+    dc.b "MDII"
+Chapitre dc.w 0
+    endc
 Demarre
-    btst #1,$ffff8260.w
-    bne Retour
-    movem.l d2-d7/a2-a6,-(sp)
-    move.w sr,-(sp)
-    move.w #$2700,sr
-    bsr SauveSysteme
-    bsr CoupeIkbd
-    clr.b $fffffa07.w
-    clr.b $fffffa09.w
-    clr.b $fffffa1b.w
-    clr.b $ffff8260.w
-    move.b #2,$ffff820a.w
+    NgEntreePAL Retour
     move.b #7,$ffff8800.w
     move.b $ffff8800.w,d0
     move.b d0,Mix
@@ -21,9 +17,7 @@ Demarre
     and.b #$f9,d0
     move.b d0,$ffff8802.w
     bsr YmMuet
-    move.l #Pixels+255,d0
-    clr.b d0
-    move.l d0,Dos
+    NgAligneEcran Pixels,Dos
     move.l d0,a0
     add.l #32000,d0
     move.l d0,Face
@@ -35,19 +29,11 @@ Demarre
     move.l (a1)+,(a0)+
     dbra d1,.copie
     dbra d2,.page
-    movem.l Palette,d0-d7
-    movem.l d0-d7,$ffff8240.w
+    NgPalette Palette
     move.l #Vbl,$70.w
-    move.l $118.w,Vecteur
-    move.b $fffffa15.w,Masque
-    move.l #Reception,$118.w
-    bset #6,$fffffa15.w
-    bset #6,$fffffa09.w
-    move.w #$2300,sr
-    moveq #$14,d0
-    bsr EnvoieIkbd
-    moveq #$16,d0
-    bsr EnvoieIkbd
+NG_IKBD_ETAT equ 1
+NG_IKBD_COMPACT equ 1
+    NgBrancheIkbd Vecteur,Masque,Reception
     bsr Initialise
 Boucle
     tst.b Touches+1
@@ -71,9 +57,7 @@ Boucle
     move.l Dos,d0
     move.l Face,Dos
     move.l d0,Face
-    lsr.l #8,d0
-    lea $ffff8201.w,a0
-    movep.w d0,0(a0)
+    NgAfficheEcran
     eori.w #8,Page
     bra Boucle
 Vbl
@@ -83,52 +67,14 @@ Vbl
 Fin
     move.w #$2700,sr
     clr.b $fffffa07.w
-    move.l Vecteur,$118.w
-    move.b Masque,$fffffa15.w
-    bsr YmMuet
-    move.b #7,$ffff8800.w
-    move.b Mix,$ffff8802.w
-    bsr RendIkbd
-    bsr RendSysteme
-    move.w (sp)+,sr
-    movem.l (sp)+,d2-d7/a2-a6
+    NgDebrancheIkbd Vecteur,Masque
+    NgRendMix Mix
+    NgSortiePAL
 Retour
     rts
 
 Reception
-    movem.l d0/a0,-(sp)
-.lit
-    btst #0,$fffffc00.w
-    beq.s .fin
-    moveq #0,d0
-    move.b $fffffc02.w,d0
-    tst.b Paquet
-    beq.s .entete
-    cmp.b #$fd,Paquet
-    bne.s .etat
-    move.b #$ff,Paquet
-    bra.s .lit
-.etat
-    cmp.b #$ff,Paquet
-    bne.s .ignore
-    move.b d0,Manche
-.ignore
-    clr.b Paquet
-    bra.s .lit
-.entete
-    cmp.b #$fd,d0
-    blo.s .touche
-    move.b d0,Paquet
-    bra.s .lit
-.touche
-    lea Touches,a0
-    bclr #7,d0
-    seq (a0,d0.w)
-    bra.s .lit
-.fin
-    bclr #6,$fffffa11.w
-    movem.l (sp)+,d0/a0
-    rte
+    NgReceptionIkbd Touches,Paquet,Manche
 
 Initialise
     move.w #48,X
@@ -152,7 +98,7 @@ Joue
     move.b #8,$ffff8800.w
     move.b Volume,$ffff8802.w
 .entree
-    move.b Manche,d6
+    NgLisManche Manche
     move.b d6,d0
     and.b #$80,d0
     or.b Touches+$39,d0
@@ -214,6 +160,9 @@ Joue
 .suite
     move.w Score,d0
     lsr.w #3,d0
+    ifd COLLECTION
+    add.w Chapitre,d0
+    endc
     cmp.w #3,d0
     bls.s .vitesse
     moveq #3,d0

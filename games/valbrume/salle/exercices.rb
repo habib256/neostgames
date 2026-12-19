@@ -54,10 +54,11 @@ class Exercice < Forgeron
     appui,sx,sy,gx,gy,hx,hy=GESTES[n][k]
     bx,by=GARDE[appui]
     # Les bottes et les genoux reprennent les blocs du catalogue.
-    (by+1..43).each{|y|l[y]=NAIN[12][appui].l[y].dup}
+    (by+1..43).each do |y|
+      NAIN[12][appui].l[y].each_with_index{|c,x|p(x,y,c) if c>=0}
+    end
     membre(bx,by-3,sx,sy,7,0);membre(bx,by-3,sx,sy,6,2)
-    r(bx-7,by-3,16,4,0);r(bx-6,by-2,14,1,7)
-    r(bx+4,by-3,3,3,9);p(bx+5,by-2,6)
+    piece(:buckle,bx-7,by-3)
     retard=k.zero? ? 0 : GESTES[n][k-1][1]-sx
     visage(sx,sy,false,retard,n==3 || (n==4 && k>=4) || (n==6 && k==3))
     if n==8 && k.between?(3,6)
@@ -72,11 +73,10 @@ class Exercice < Forgeron
     ey=[(sy+gy)/2+6,by+3].min
     membre(sx-3,sy,ex,ey,3,0);membre(ex,ey,gx,gy,3,0)
     membre(ex,ey,gx,gy,2,7);fil(ex,ey-2,gx,gy-2,9)
-    disque(sx-3,sy,5,0);disque(sx-3,sy,4,3)
-    r(sx-5,sy-3,5,1,5);r(sx-7,sy+1,9,2,2);p(sx-3,sy,9)
+    epauliere(sx-3,sy)
     [0,4].each do |i|
       u=gx+(co*i).round;v=gy+(si*i).round
-      disque(u,v,2,0);r(u-1,v-1,3,2,8);p(u+1,v-1,9)
+      piece(:grip,u-2,v-2)
     end
     case n
     when 3

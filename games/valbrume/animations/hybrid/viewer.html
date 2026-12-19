@@ -1,0 +1,179 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Valbrume · Pixel workshop</title>
+<style>
+*{box-sizing:border-box}body{background:#10141c;color:#faf0df;font:15px system-ui;margin:0 auto;max-width:1120px;padding:24px}
+h1{font: bold 32px Georgia;margin:5px 0 16px}small,output,footer,figcaption{font:13px monospace;letter-spacing:1px;color:#a6b6cd}small,figure:last-child figcaption{color:#ffca81}
+nav,section,header{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header{justify-content:space-between}
+button,select{font:inherit;border:1px solid #39465a;background:#202939;color:inherit;border-radius:6px;padding:8px 13px;cursor:pointer}
+button:hover,button[aria-pressed=true]{color:#ffca81;border-color:#ffca81}
+main{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin:14px 0}
+figure{margin:0;border:1px solid #39465a;border-radius:10px;overflow:hidden;background:#1a222f}figure:last-child{border-color:#b8884a}
+figcaption{display:flex;align-items:center;justify-content:space-between;height:42px;padding:0 12px}
+figcaption select{padding:3px 6px}canvas{display:block;width:100%;image-rendering:pixelated}
+input{flex:1;min-width:80px;accent-color:#ffc47d}output{color:#78ecd4}
+#strip{display:grid;grid-template-columns:repeat(16,1fr);gap:3px;margin:14px 0}#strip button{padding:0;border-radius:3px}#strip button[aria-pressed=true]{background:#4a3c35;box-shadow:0 0 0 1px #ffca81}
+footer{line-height:1.6;letter-spacing:0}#save{font-size:13px}
+@media(max-width:720px){body{padding:12px}#strip{grid-template-columns:repeat(8,1fr)}figcaption{font-size:11px;letter-spacing:0;padding:4px}button{padding:6px}}
+</style>
+<small>NEOSTGAMES &nbsp; / &nbsp; VALBRUME</small>
+<header><h1>Pixel workshop</h1><button id="save">Export sprite strip ↓</button></header>
+<nav id="menu">
+<select id="actor" aria-label="Character"></select>
+<button id="before" aria-label="Previous motion">‹</button>
+<select id="action" aria-label="Motion"></select>
+<button id="after" aria-label="Next motion">›</button>
+<button id="all" aria-pressed="false">Play all</button>
+<output id="count"></output></nav>
+<main><figure><figcaption>01 <select id="ref" aria-label="Reference"><option value="reference">KayKit</option><option value="original">Original ST</option></select></figcaption><canvas width="96" height="66"></canvas></figure>
+<figure><figcaption>02 &nbsp; Hybrid <span id="size"></span></figcaption><canvas width="96" height="66"></canvas></figure></main>
+<section><button id="play">Pause</button><button id="prev" aria-label="Previous frame">◀</button><button id="next" aria-label="Next frame">▶</button>
+<input id="bar" type="range" min="0" value="0" aria-label="Frame"><output id="pos"></output>
+<select aria-label="Speed" id="speed"><option value=".25">¼×</option><option value=".5" selected>½×</option><option value="1">1×</option></select>
+<button id="shadow" aria-pressed="false">Silhouette</button></section>
+<div id="strip"></div><footer><output id="info"></output><br>Hold F to charge · Space to pause · ← → to step · Jump height preview only · KayKit Adventurers 1.0 by Kay Lousberg · CC0</footer>
+<script>
+const data=/*DATA*/,get=id=>document.getElementById(id)
+const basePalette=data.palette.map(s=>'#'+[...s].map(x=>(x*34).toString(16).padStart(2,'0')).join(''))
+const [left,right]=[...document.querySelectorAll('main canvas')].map(v=>v.getContext('2d'))
+const clips=data.library.map(c=>{
+  const ref=data.clips.find(r=>c.actor==='Iron Dwarf'&&r.action===c.action)
+  const poses=c.frames.map((pixels,i)=>({...ref?.poses[i],pixels,ticks:ref?.poses[i].ticks??c.ticks}))
+  return {...c,poses,ref,name:ref?.name??c.action,ms:poses.reduce((t,p)=>t+p.ticks*20,0)}
+})
+const actors=[...new Set(clips.map(c=>c.actor))]
+for(const actor of actors)get('actor').add(new Option(actor,actor))
+let palette,auto=false,index=0
+let charging=false,early=false,clip,k=0,last=0,elapsed=0,playing=true,shadow=false
+function pixels(ctx,s,x,y,mask=false){
+  for(let i=0;i<s.length;i++)if(s[i]!=='.'){
+    ctx.fillStyle=mask?'#10131c':palette[parseInt(s[i],16)]
+    ctx.fillRect(x+i%clip.w,y+Math.floor(i/clip.w),1,1)
+  }
+}
+function stage(ctx,ink){
+  if(!clip.ref&&clip.action!=='Guard'){
+    const {w,h}=clip
+    ctx.fillStyle=shadow?'#dde6f3':'#263345'
+    ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height)
+    ctx.save()
+    if(ctx===left){ctx.translate(ctx.canvas.width,0);ctx.scale(-1,1)}
+    pixels(ctx,ink,Math.floor((ctx.canvas.width-w)/2),Math.floor((ctx.canvas.height-h)/2),shadow)
+    ctx.restore()
+    return
+  }
+  const step=clip.action==='Walk'?1:clip.action==='Run'?2:0
+  ctx.fillStyle=shadow?'#dde6f3':'#263345';ctx.fillRect(0,0,96,66)
+  ctx.fillStyle=shadow?'#c2ccdd':'#2c3b50';ctx.fillRect(0,38,96,20)
+  ctx.fillStyle='#192330';ctx.fillRect(0,58,96,8)
+  for(let i=-1;i<7;i++){
+    const x=i*16-(step*k)%16
+    for(const [j,color] of ['#a7acbb','#637083','#3c475d','#30384b','#222a39'].entries()){
+      ctx.fillStyle=color;ctx.fillRect(x,58+j,15,1)
+    }
+  }
+  const p=clip.poses[k],rise=p.descent?.[Math.floor(elapsed/20)]??p.rise
+  ctx.save()
+  if(ctx===left&&!clip.ref){ctx.translate(96,0);ctx.scale(-1,1)}
+  pixels(ctx,ink,16,14-((ctx===right?rise:p.lift)??0),shadow)
+  ctx.restore()
+}
+function draw(){
+  const p=clip.poses[k]
+  if(clip.ref)palette=basePalette
+  stage(left,p[get('ref').value]??p.pixels)
+  palette=clip.palette
+  stage(right,p.pixels)
+  get('pos').value=(k+1)+' / '+clip.poses.length;get('bar').value=k
+  Array.from(get('strip').children).forEach((el,i)=>el.setAttribute('aria-pressed',i===k))
+}
+function play(on){playing=on;get('play').textContent=on?'Pause':'Play'}
+function step(i){play(false);elapsed=0;k=(i+clip.poses.length)%clip.poses.length;draw()}
+function select(i){
+  charging=early=false;index=(i+clips.length)%clips.length;clip=clips[index];k=elapsed=0
+  palette=clip.palette
+  get('actor').value=clip.actor
+  const list=get('action')
+  list.replaceChildren()
+  clips.forEach((c,j)=>{if(c.actor===clip.actor)list.add(new Option(c.action,j))})
+  list.value=index
+  const mode=get('ref'),lastMode=mode.value
+  mode.replaceChildren()
+  if(clip.ref){
+    mode.add(new Option('KayKit','reference'));mode.add(new Option('Workshop','original'))
+    if(lastMode==='original')mode.value=lastMode
+  }else mode.add(new Option('Mirrored','mirror'))
+  mode.disabled=!clip.ref
+  get('size').textContent=clip.w+' × '+clip.h
+  get('count').value=(index+1)+' / '+clips.length+' motions'
+  for(const ctx of [left,right]){
+    const h=Math.max(66,clip.h+12)
+    ctx.canvas.height=h;ctx.canvas.width=Math.max(clip.w+12,Math.round(h*96/66))
+  }
+  get('bar').max=clip.poses.length-1
+  get('info').value=clip.actor+' · '+clip.action+' · '+clip.ms+' ms at 1× · '+clip.poses.length+' frames'
+  get('strip').replaceChildren()
+  clip.poses.forEach((p,j)=>{
+    const b=document.createElement('button'),v=document.createElement('canvas')
+    v.width=clip.w;v.height=clip.h;pixels(v.getContext('2d'),p.pixels,0,0)
+    b.append(v);b.onclick=()=>step(j);b.setAttribute('aria-label','Frame '+(j+1));get('strip').append(b)
+  })
+  draw()
+}
+get('actor').onchange=e=>select(clips.findIndex(c=>c.actor===e.target.value))
+get('action').onchange=e=>select(+e.target.value)
+get('before').onclick=()=>select(index-1)
+get('after').onclick=()=>select(index+1)
+get('all').onclick=()=>{
+  auto=!auto;get('all').setAttribute('aria-pressed',auto)
+  get('all').textContent=auto?'Loop motion':'Play all'
+  if(auto)play(true)
+}
+get('ref').onchange=draw
+get('shadow').onclick=()=>{shadow=!shadow;get('shadow').setAttribute('aria-pressed',shadow);draw()}
+get('play').onclick=()=>play(!playing)
+get('prev').onclick=()=>step(k-1);get('next').onclick=()=>step(k+1)
+get('bar').oninput=e=>step(+e.target.value)
+get('save').onclick=()=>{
+  const canvas=document.createElement('canvas');canvas.width=clip.w*clip.poses.length;canvas.height=clip.h
+  clip.poses.forEach((p,i)=>pixels(canvas.getContext('2d'),p.pixels,clip.w*i,0))
+  const link=document.createElement('a');link.download='Valbrume-'+clip.actor+'-'+clip.action+'.png';link.href=canvas.toDataURL();link.click()
+}
+function release(){
+  if(!charging)return
+  charging=false
+  if(k<3){early=true;return}
+  if(k<=5){k=6;elapsed=0;draw()}
+}
+document.onkeyup=e=>{if(e.code==='KeyF')release()}
+window.onblur=release
+document.onkeydown=e=>{
+  if(e.code==='KeyF'&&clip.actor==='Iron Dwarf'){
+    if(!e.repeat){choose('Charged smash');charging=true;play(true)}
+    return
+  }
+  if(e.target.matches('input,select'))return
+  if(e.code==='Space'){e.preventDefault();play(!playing)}
+  if(e.key==='ArrowRight')step(k+1)
+  if(e.key==='ArrowLeft')step(k-1)
+}
+function tick(t){
+  if(playing){
+    const previous=Math.floor(elapsed/20)
+    elapsed+=Math.min(100,t-last)*get('speed').value
+    while(elapsed>=20*clip.poses[k].ticks){
+      if(charging&&k===5){elapsed=0;break}
+      elapsed-=20*clip.poses[k].ticks;k=(k+1)%clip.poses.length
+      if(auto&&k===0){select(index+1);break}
+      if(early&&k===4){early=false;k=6}
+      draw()
+    }
+    if(clip.poses[k].descent&&previous!==Math.floor(elapsed/20))draw()
+  }
+  last=t;requestAnimationFrame(tick)
+}
+function choose(name){select(clips.findIndex(c=>c.actor==='Iron Dwarf'&&c.action===name))}
+choose(({dagger:'Dagger thrust',hello:'Hello',idle:'Idle',jump:'Battle jump',smash:'Charged smash',fall:'Death tumble'})[location.hash.slice(1)]??'Guard')
+if(location.hash==='#all')get('all').click()
+requestAnimationFrame(tick)
+</script></html>

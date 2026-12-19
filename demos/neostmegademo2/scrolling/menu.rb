@@ -21,7 +21,7 @@ texte(fond,54,12,titre,4,[6,6,5,5,5,4,4,4,3,3,3,2,2,1,11,10,7,7,8,8,9,9,5,5,6,6,
     16.times{|k|fond[17+k][x+(i==0 ? 1 : -1)*(8-(k-8).abs)/2,4]=[7,8,9,6][j].then{|c|[c]*4}}
   end
 end
-texte(fond,25,175,'UP / DOWN    RETURN   1 2 3 4   ESC TO EXIT',1,5)
+texte(fond,17,175,'UP/DOWN  RETURN  1-4  A PLAY ALL  ESC BACK',1,5)
 # Le losange double reste immobile lorsque les fiches glissent.
 (0...15).each do |i|
   a=8-(7-i).abs

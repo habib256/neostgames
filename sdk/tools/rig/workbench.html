@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Motion Forge · NeoSTGames</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--line:#343c48;--amber:#ffc176;--sea:#82e0c3;--dim:#a4aebe}
+body{margin:0;color:#e4e6ed;background:#101419;font:14px system-ui,sans-serif}
+header,footer,.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header{padding:14px 3%;background:#1b2029;border-bottom:1px solid var(--line);gap:12px}
+h1{font:small-caps bold 29px Georgia;margin:0;color:var(--amber)}
+main{margin:18px auto;width:95%;max-width:1750px}
+section{display:grid;grid-template-columns:198px minmax(0,1fr) 242px;gap:12px}
+aside,article,.timeline{background:#1b2029;border:1px solid var(--line);border-radius:8px;padding:14px;min-width:0}
+article{padding:0;overflow:hidden;display:flex;flex-direction:column}
+article .row{padding:10px 12px}
+h2{font-size:18px;margin:0}
+small,h3,footer,output{font:12px ui-monospace,monospace;color:var(--dim)}
+h3{margin:0 0 12px;letter-spacing:1px;text-transform:uppercase}
+button,select,input{font:inherit;background:#262e39;color:inherit;border:1px solid #404957;padding:7px 9px;border-radius:5px;max-width:100%}
+button,select{cursor:pointer}
+button:hover{border-color:var(--amber)}
+button.active{background:#423227;border-color:#ac7740;color:var(--amber)}
+button:disabled{opacity:.42;cursor:default}
+strong,#status,output,#info{color:var(--sea)}
+.push{margin-left:auto}
+canvas{image-rendering:pixelated}
+#clips button{display:flex;align-items:center;gap:7px;width:100%;margin-bottom:6px;padding:3px 4px;font-size:13px}
+#clips canvas{width:53px;height:40px}
+hr{border:none;border-top:1px solid var(--line);margin:14px 0}
+#stage{min-height:320px;flex:1;display:grid;place-items:center;position:relative;background:radial-gradient(ellipse at 50% 62%,#344b57,#12212d 75%);border-block:1px solid var(--line)}
+#view{position:absolute;max-width:100%;max-height:100%;touch-action:none;cursor:crosshair}
+#badge{position:absolute;left:12px;top:10px;color:var(--sea);pointer-events:none}
+#joints{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+#joints button{font-size:12px;padding:6px 2px}
+#fields label{display:flex;align-items:center;justify-content:space-between;margin:5px 0;color:var(--dim)}
+input{width:95px;font:13px monospace}
+#native{display:flex;min-height:54px;align-items:center;justify-content:space-around;background:#10151d;border-radius:6px}
+#palette{display:flex;gap:3px;margin-top:8px}
+#palette b{height:14px;flex:1;border:1px solid #596476}
+#play{min-width:74px;color:#131313;background:var(--amber);font-weight:bold}
+#info{margin-top:8px;display:block;min-height:32px;line-height:1.45}
+.timeline{margin-top:12px}
+#frames{display:flex;gap:5px;overflow:auto;padding:4px 0 7px;scrollbar-color:#586272 transparent}
+#frames button{position:relative;padding:4px;font:11px monospace;flex:1}
+#frames canvas{display:block;width:60px;height:45px}
+#frames .key:after{content:"◆";color:var(--sea);position:absolute;left:5px;top:4px}
+#frames button{padding-bottom:10px}
+#frames .timing{position:absolute;height:3px;bottom:2px;left:4px;background:var(--amber)}
+#frames .contact{position:absolute;top:3px;right:4px;color:var(--sea)}
+#frames .fault{border-color:#ff7338}
+#ticks{width:63px}
+#frames .drop{border-color:var(--sea)}
+footer{padding:12px 0;line-height:1.6}
+@media(max-width:1050px){section{grid-template-columns:160px minmax(0,1fr) 192px}aside{padding:9px}#clips button{font-size:12px}button{padding:6px}#joints{grid-template-columns:auto}#joints button{padding:3px}}
+@media(max-width:800px){section{display:flex;flex-direction:column}#clips,#joints{display:flex;flex-wrap:wrap}#clips button{width:auto}#fields{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}#stage{min-height:65vw}}
+</style>
+<header><h1>Motion Forge</h1><small>NEOSTGAMES　/　2.5D</small>
+<output class="push" id="status"></output><button id="open">Open rig</button><input id="file" type="file" accept=".json" hidden>
+<button id="save">Save rig</button><button id="export">Export strip ↓</button></header>
+<main>
+<section>
+<aside>
+<h3 id="actor"></h3><div id="clips"></div><hr>
+<h3>Controls</h3><div id="joints"></div><hr>
+<small>Enable Rig to drag a target. Use arrow keys for fine control. Hold Shift for ⅛ px steps. Orange targets are out of reach.</small>
+</aside>
+<article>
+<div class="row"><h2 id="name"></h2><button class="push" id="rig">Rig</button><button id="path">Path</button><button id="ghost">Onion</button><button id="grid">Grid</button><button id="plant" title="Lock ground contacts in the motion track">Plant feet</button>
+<select id="zoom" aria-label="Zoom"><option value="0">Fit</option><option>8</option><option>12</option><option>16</option><option>24</option><option>32</option></select></div>
+<div id="stage"><canvas id="view"></canvas><small id="badge"></small></div>
+<div class="row"><button id="prev">◀</button><button id="play">Pause</button><button id="next">▶</button>
+<select id="speed" aria-label="Speed"><option value=".125">⅛×</option><option value=".25">¼×</option><option selected value=".5">½×</option><option value=".75">¾×</option><option value="1">1×</option></select>
+<small id="fps"></small><button class="push" id="undo">Undo</button><button id="redo">Redo</button></div>
+</article>
+<aside>
+<h3>Pose inspector</h3><strong id="selected"></strong><div id="fields"></div>
+<small id="info"></small><hr>
+<div class="row"><button id="key">Set key</button><select id="ease" aria-label="Curve"><option value="linear">Linear</option><option value="smooth">Smooth</option><option value="flow">Flow</option><option value="hold">Hold</option></select></div>
+<div class="row" style="margin-top:8px"><label for="ticks">Frame ticks</label><input id="ticks" type="number" min="1" max="40"><button id="all" title="Apply this duration to the whole motion">All</button></div>
+<hr><h3>ST pixels　·　64 × 48</h3>
+<div id="native"><canvas id="tiny" width="64" height="48"></canvas><canvas id="double" width="64" height="48" style="width:128px;height:96px"></canvas></div>
+<div id="palette"></div>
+</aside>
+</section>
+<div class="timeline"><div class="row"><h3 style="margin:0">Motion track</h3><small id="count"></small><small class="push">◆ Key　▰ Ground contact　<span style="color:var(--amber)">━ Duration</span></small><button id="reset">Reset motion</button></div><div id="frames"></div></div>
+<footer>Space　Play / pause　　 [ ]　Step　　 Wheel　Pan when zoomed
+<span class="push">IK targets · Orthographic projection · Indexed pixels</span></footer>
+</main>
+<script>
+/*PROGRAM*/
+</script>
+</html>

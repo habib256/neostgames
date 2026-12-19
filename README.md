@@ -1,8 +1,21 @@
 # NeoSTGames
 
-An Atari ST and STE development kit, two games and four demo disks. The primary target is a 1 MiB colour PAL machine with a stock Motorola 68000. The [SDK](sdk/README.md) can be copied into a separate project. It needs no emulator source, game data or ROM to build.
+An Atari ST and STE development kit, two games and five demo disks. The primary target is a 1 MiB colour PAL machine with a stock Motorola 68000. The [SDK](sdk/README.md) can be copied into a separate project. It needs no emulator source, game data or ROM to build.
 
 [![Étincelle running on an emulated Atari ST](docs/etincelle.png)](games/etincelle/README.md)
+
+## Project directory
+
+| Task | Where to start |
+| --- | --- |
+| Play or distribute | [Seven bootable disks](releases/) |
+| Develop a game | [Valbrume](games/valbrume/) · [Étincelle](games/etincelle/) |
+| Explore effects | [Vibe](demos/vibedemo/) · [Megademo](demos/neostmegademo/) · [Iron Dawn](demos/neostmegademo-belier/LISEZMOI.md) · [Megademo II and Scrolling](demos/neostmegademo2/) |
+| Use the standalone SDK | [SDK](sdk/) · [Assembly interfaces](sdk/docs/CONTRATS.md) · [Examples](examples/DEPART.md) |
+| Work on host tools or art | [Tools](tools/) · [Shared Valbrume generators](assets/valbrume/) |
+| Measure performance | [Benchmark profiles](benchmarks/PROFILS.md) |
+
+Use `make help` at the repository root. See the [workspace layout](docs/ORGANISATION.md) for local files and build paths.
 
 ## Play
 
@@ -10,16 +23,17 @@ Download a disk image and boot a **copy** in drive A. Keep the disk mounted duri
 
 | 720 KiB disk | Start here |
 | --- | --- |
+| [Vibe](releases/VibeDemo.st) | [320 particles, wireframe animation and original YM2149 score](demos/vibedemo/README.md) |
 | [Valbrume](releases/Valbrume.st) | Fire starts the campaign. Right + Fire goes to the harbour, Left + Fire to the Ash Mines. [Controls and combat](games/valbrume/RAID.md) |
 | [Étincelle](releases/Etincelle.st) | Fly through the ruins, collect ice crystals and dodge fireballs. [Controls](games/etincelle/README.md) |
 | [NeoST Megademo](releases/Megademo.st) | [The original 10 minute 20 second production](demos/neostmegademo/README.md) |
 | [Iron Dawn](releases/IronDawn.st) | [Alternate art edition](demos/neostmegademo-belier/LISEZMOI.md) |
-| [NeoST Megademo II](releases/MegademoII.st) | [Inside the Atari](demos/neostmegademo2/SPECTACLE.md) |
+| [NeoST Megademo II](releases/MegademoII.st) | [26 effects and Étincelle on one 720 KiB disk](demos/neostmegademo2/) |
 | [Scrolling](releases/Scrolling.st) | [Four scrolling scenes](demos/neostmegademo2/SCROLLING.md) |
 
 ## Build from source
 
-Use GNU Make, Ruby, mtools and Motorola-syntax VASM. Set VASM to an absolute executable path or install vasmm68k_mot on PATH. The full demo build also needs Python 3 with Pillow, host C and C++17 compilers, m68k-elf GCC and binutils, LZ4 (library and CLI), ImageMagick 7 and patch. See the [toolchain notes](demos/neostmegademo/README.md) for the VASM revision.
+Use GNU Make, Ruby, mtools and Motorola-syntax VASM. Valbrume and its animation tools also require Node.js 20. Set VASM to an absolute executable path or install vasmm68k_mot on PATH. The full demo build also needs Python 3 with Pillow, host C and C++17 compilers, m68k-elf GCC and binutils, LZ4 (library and CLI), ImageMagick 7 and patch. See the [toolchain notes](demos/neostmegademo/README.md) for the VASM revision.
 
 ```sh
 make -C sdk test
@@ -28,13 +42,14 @@ make valbrume
 make check
 ```
 
-Each production writes to its own ignored out directory. The default make target builds all six disks and the SDK example. The check target compares the FAT file names and bytes with releases, ignoring volume IDs and timestamps. Run make release to update the images deliberately. The raw development program for Valbrume is games/valbrume/out/RAID.PRG and requires PORT.PAK and MINES.PAK next to it.
+Each production writes to its own ignored out directory. The default make target builds all seven disks and the SDK example. The check target compares the FAT file names and bytes with releases, ignoring volume IDs and timestamps. Run make release to update the images deliberately. The raw development program for Valbrume is games/valbrume/out/RAID.PRG and requires PORT.PAK and MINES.PAK next to it.
 
 ## Run and measure
 
 [NeoST](https://github.com/habib256/neost) is a separate project. To use its desktop launcher and headless tests, set NEOST_ROOT to the absolute checkout path (default ../neost). Supply build/neost, build/neost-headless and your local PAL roms/tos104uk.img and roms/tos162uk.img. ROMs and the assembler are excluded from this repository.
 
 ```sh
+make run-vibe
 make run-valbrume
 make run-etincelle
 make test

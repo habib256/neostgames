@@ -5,4 +5,4 @@ cd "$(dirname "$0")/.."
 ruby ../../assets/valbrume/paysage.rb --route
 ruby ../../assets/valbrume/ballade.rb
 ruby traversee/adapte.rb
-./traversee/assemble.sh
+if [ "${1:-}" != --assets ]; then ./traversee/assemble.sh; fi

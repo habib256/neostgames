@@ -14,4 +14,4 @@ La pilote et les textures du cube utilisent une palette commune de seize couleur
 
 ## Reconstruction dans le dépôt NeoSTGames
 
-Lancer `./build.sh` depuis neostmegademo-belier avec les dépendances de neostmegademo, ImageMagick 7 et patch. Le script applique edition.patch à une copie des sources dans build-belier et place la disquette dans out. Pour le banc de la copie, exporter `NEOST_ROOT` vers la racine absolue de NeoST et lancer `cd ../build-belier && sh verify.sh`. Les contrôles de couleurs et de position du moniteur sont adaptés aux nouvelles illustrations. La comparaison de chaque pixel avec le décodage Spectrum 512 reste active.
+Lancer `./build.sh` depuis neostmegademo-belier avec les dépendances de neostmegademo, ImageMagick 7 et patch. Le script applique edition.patch à une copie des sources dans `../../.build/iron-dawn` et place la disquette dans out. Pour le banc de la copie, exporter `NEOST_ROOT` vers la racine absolue de NeoST et lancer `cd ../../.build/iron-dawn && sh verify.sh`. Les contrôles de couleurs et de position du moniteur sont adaptés aux nouvelles illustrations. La comparaison de chaque pixel avec le décodage Spectrum 512 reste active.

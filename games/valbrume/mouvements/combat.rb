@@ -70,13 +70,7 @@ class Forgeron
       membre(bx,by-1,u,v,3,0);membre(u,v,x,sol-3-pivot,3,0)
       membre(bx,by-1,u,v,2,i==0 ? 1 : 3)
       membre(u,v,x,sol-3-pivot,2,i==0 ? 2 : 6)
-      (-3..5).each do |j|
-        y=sol-(pivot*(5-j)/8.0).round
-        h=j<3 ? 5 : 3
-        r(x+j,y-h+1,1,h,0)
-        p(x+j,y-1,2);p(x+j,y-2,4) if j>=2
-        p(x+j,y-5,i==0 ? 6 : 8) if j<3
-      end
+      soleret(x,sol,pivot,i.zero?)
       r(u-2,v-1,5,2,3);p(u+1,v-1,5)
     end
     if garde
@@ -88,8 +82,7 @@ class Forgeron
       gx,gy,hx,hy=GARDE[k][4,4]
     end
     membre(bx,by-3,sx,sy,7,0);membre(bx,by-3,sx,sy,6,2)
-    r(bx-7,by-3,16,4,0);r(bx-6,by-2,14,1,7)
-    r(bx+4,by-3,3,3,9);p(bx+5,by-2,6)
+    piece(:buckle,bx-7,by-3)
     # L’inertie du casque et de la barbe prolonge chaque renversement.
     dx=k==0 ? 0 : suite[k-1][2]-sx
     dy=k==0 ? 0 : suite[k-1][3]-sy
@@ -105,14 +98,13 @@ class Forgeron
     ey=[(sy+gy)/2+6-tension/3,by].min
     membre(sx-3,sy,ex,ey,3,0);membre(ex,ey,gx,gy,3,0)
     membre(ex,ey,gx,gy,2,7);fil(ex,ey-2,gx,gy-2,9)
-    disque(sx-3,sy,5,0);disque(sx-3,sy,4,3)
-    r(sx-5,sy-3,5,1,5);r(sx-7,sy+1,9,2,2);p(sx-3,sy,9)
+    epauliere(sx-3,sy)
     if garde
       bouclier(gx,gy,hx)
     else
       [0,4].each do |i|
         u=gx+(co*i).round;v=gy+(si*i).round
-        disque(u,v,2,0);r(u-1,v-1,3,2,8);p(u+1,v-1,9)
+        piece(:grip,u-2,v-2)
       end
     end
     self

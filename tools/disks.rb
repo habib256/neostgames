@@ -19,6 +19,7 @@ mode=ARGV.fetch(0)
 raise 'Expected demos, release or check' unless %w[demos release check].include?(mode)
 FileUtils.mkdir_p('releases') if mode=='release'
 {
+ 'VibeDemo'=>'demos/vibedemo/out/VibeDemo.st',
  'Megademo'=>'demos/neostmegademo/out/NeoST Megademo.st',
  'IronDawn'=>'demos/neostmegademo-belier/out/NeoST - Iron Dawn.st',
  'MegademoII'=>'demos/neostmegademo2/out/NeoST Megademo II.st',
