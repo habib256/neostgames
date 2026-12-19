@@ -29,13 +29,13 @@ Relance
     cmp.w #1,Bilan
     bne.s .titre
     cmp.w #2,Port
-    beq.s .joue
+    beq .joue
     move.w Port,Transition
     addq.w #1,Transition
     rts
 .titre
     cmp.w #3,Bilan
-    bne.s .joue
+    bne.s .revanche
     btst #2,d2
     bne.s .mines
     tst.b Touches+$4b
@@ -59,6 +59,15 @@ Relance
 .mines
     move.w #2,Transition
     rts
+.revanche
+    ; En facile, reprendre au boss sans cumuler les points des essais.
+    cmp.w #Facile,Difficulte
+    bne.s .joue
+    tst.w Couronne
+    beq.s .joue
+    bsr NouvellePartie
+    move.w ScoreDuel,Points
+    bra EntreeRoi
 .joue
     move.w #13,Bruit
     bra NouvellePartie
@@ -235,10 +244,17 @@ Affrontement
     move.w #500,d0
     bsr Renom
 .aide
-    ; Rendre une gemme entre deux embuscades.
-    cmp.w #8,Coeurs
-    bhs.s .aucun
+    ; Aucune, une ou deux gemmes entre les vagues, sans dépasser huit.
+    cmp.w #Difficile,Difficulte
+    beq.s .aucun
     addq.w #1,Coeurs
+    cmp.w #Facile,Difficulte
+    bne.s .plafond
+    addq.w #1,Coeurs
+.plafond
+    cmp.w #8,Coeurs
+    bls.s .aucun
+    move.w #8,Coeurs
 .aucun
     move.w #1,AvanceRaid
     move.l Camera,Passage
@@ -523,7 +539,10 @@ BlesseNain
     clr.w Serie
     clr.w Ruban
     subq.w #1,Coeurs
-    move.w #42,Protection
+    move.w Difficulte,d0
+    add.w d0,d0
+    lea Repits(pc),a0
+    move.w (a0,d0.w),Protection
     move.w #3,Gel
     clr.w Canal
     clr.w Charge
@@ -535,6 +554,7 @@ BlesseNain
     move.w d2,Sens
     moveq #24,d1
     bra Lance
+Repits dc.w 42,30,65
 RepliG
     addq.w #1,TempsG(a5)
     move.w TempsG(a5),d0

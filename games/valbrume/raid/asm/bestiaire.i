@@ -185,7 +185,7 @@ PenseMine
     moveq #32,d0
 .attend
     cmp.w TempsG(a5),d0
-    bhi.s .fin
+    bhi .fin
     blo.s .retour
     move.w #5,PoseG(a5)
     cmp.w #3,d3
@@ -201,7 +201,10 @@ PenseMine
     bsr PareDeFace
     beq.s .fin
     tst.b Contre
-    bne PareLame
+    beq.s .touche
+    tst.w Action
+    beq PareLame
+.touche
     cmp.w #4,d3
     bne BlesseNain
     cmp.w #2,Coeurs

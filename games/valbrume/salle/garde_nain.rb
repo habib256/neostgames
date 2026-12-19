@@ -41,10 +41,8 @@ class GardeNain < Forgeron
     bx,by=GARDE[cle]
     botte(av,43-h,bx+dx,by+dy,true)
     botte(ar,43-v,bx+dx,by+dy,false)
-    (0..by).each do |j|
-      # Le déport progressif préserve la boucle de la ceinture.
-      u=dx+(penche*[(by-j)/10.0,1].min).round
-      NAIN[12][cle].l[j].each_with_index{|c,x|p(x+u,j+dy,c) if c>=0}
+    reprise_pieces(NAIN[12][cle],0..by,dy) do |j|
+      dx+(penche*[(by-j)/10.0,1].min).round
     end
     if rang==1 && k.between?(2,6)
       x,y,a=[[27,28,5],[34,26,6],[41,25,7],[37,26,7],[30,25,6]][k-2]

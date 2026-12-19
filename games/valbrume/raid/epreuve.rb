@@ -6,7 +6,7 @@ require 'open3'
 Dir.chdir(File.expand_path('..',__dir__))
 
 def entrees
-  gestes={260=>0x84,266=>0}
+  gestes={248=>0x84,254=>0}
   frappe=lambda do |t,n,pas,bouton,duree=4,repos=0|
     n.times do |i|
       gestes[t+i*pas]=bouton
@@ -48,7 +48,8 @@ def campagne
   gestes={}
   # La fente interrompt la dernière riposte dans les deux premières
   # arènes. Les cinq vagues du port passent désormais en cinq séries.
-  [[260,5,nil,nil,2680],[2885,5,4300,4325,5330]].each do |debut,tours,recul,tir,suite|
+  # Avancer les départs de douze VBL pour le chargement des partitions.
+  [[260,5,nil,nil,2668],[2885,5,4300,4325,5318]].each do |debut,tours,recul,tir,suite|
     tours.times do |n|
       t=debut+n*300
       dernier=n==tours-1
@@ -138,16 +139,57 @@ Dir.mktmpdir('mines-','/tmp') do |w|
     raise "Shield failure #{styles}" unless styles==(0..7).to_a && garde.last['Coeurs']==8
     puts "#{m} king OK: eight attacks, shield, guard break and melee victory"
     if m=='st' && ENV['CAMPAGNE']
-      long=cmd.dup
-      long[long.index('--frames')+1]='7500'
-      long+=['--shot-from','2600','--shot-every','200',"#{w}/acte"]
-      campagne.each{|t,b|long+=['--joy-at',t.to_s,'%02x'%b]}
-      trace,log,statut=Open3.capture3(*long)
-      raise log unless statut.success? && !log.include?('halted')
-      bilans=trace.lines.grep(/Bilan=0x0001 /).map{|l|l[/Points=0x(\h+)/,1].hex}.uniq
-      raise "Campaign scores #{bilans}" unless bilans==[10450,19800,27950]
-      verifie_recit(w)
-      puts "ST campaign and story OK: #{bilans.join(' / ')}"
+      require_relative 'controle_musique'
+      parcours=lambda do |actions,fin,rep=nil,styles=nil|
+        long=cmd.dup
+        long[long.index('--frames')+1]=fin.to_s
+        long+=['--shot-from','2600','--shot-every','200',"#{rep}/acte"] if rep
+        long+=['--ym-dump',"#{w}/sortie.ym"] if styles
+        %w[Coeurs Protection Contre Arrangement SonActif SousPas ReponseMusicale NoteReponse].each do |nom|
+          long+=['--probe',"#{nom}=#{(base+sym.fetch(nom)).to_s(16)}:#{nom=='Contre' ? 1 : 2}"]
+        end
+        actions.each{|t,b|long+=['--joy-at',t.to_s,'%02x'%b]}
+        trace,log,statut=Open3.capture3(*long)
+        raise log unless statut.success? && !log.include?('halted')
+        trames=trace.lines.grep(/^probe frame/).map{|l|l.scan(/(\w+)=0x(\h+)/).to_h.transform_values(&:hex)}
+        controle_musique(trames,"#{w}/sortie.ym",styles) if styles
+        trames
+      end
+      # Sans riposte, le premier gobelin déclenche le danger puis la défaite.
+      parcours.call([[260,128],[264,0]],1200,nil,[0,2,6])
+      difficile=[[210,2],[225,0]]
+      facile=difficile+[[235,2],[245,0]]
+      # Encaisser deux coups avant d'éliminer le premier gobelin.
+      blessure=[[260,128],[264,0]]+14.times.flat_map{|i|[[444+i*15,128],[448+i*15,0]]}
+      blessure+=[[649,8],[653,0],[655,8]]
+      modes=[['Normal',[],42,6,8,1],['Hard',difficile,30,4,6,0],['Easy',facile,65,9,8,2]]
+      modes.each do |nom,choix,repit,parade,vie,soin|
+        test=parcours.call(choix+blessure,740)
+        raise "#{nom} damage" unless test.any?{|h|h['Vague']==1 && h['Coeurs']==6}
+        raise "#{nom} healing" unless test.last.values_at('Vague','Coeurs')==[2,6+soin]
+        rep=File.join(w,nom)
+        Dir.mkdir(rep)
+        trames=parcours.call(choix+campagne,7500,rep,[0,1,3,4,5])
+        bilans=trames.select{|h|h['Bilan']==1}.map{|h|h['Points']}.uniq
+        raise "#{nom} campaign scores #{bilans}" unless bilans==[10450,19800,27950]
+        raise "#{nom} parry" unless trames.map{|h|h['Contre']}.max==parade
+        actes=trames.chunk{|h|h['Vague']>0}.select(&:first).map(&:last)
+        raise "#{nom} transitions" unless actes.size==3
+        actes.each do |acte|
+          raise "#{nom} protection" unless acte.map{|h|h['Protection']}.max==repit
+          raise "#{nom} boss health" unless acte.find{|h|h['RoiVie']==20}.fetch('Coeurs')==vie
+        end
+        verifie_recit(rep)
+        puts "ST #{nom} campaign, adaptive music and story OK: #{bilans.join(' / ')}"
+      end
+      # Gagner des points pendant le duel, perdre puis réclamer une revanche.
+      approche=campagne.take_while{|t,_|t<1671}
+      defaite=[[1681,8],[1728,0],[1777,128],[1805,0],[1809,8],[2460,0],[2490,128],[2495,0]]
+      essai=parcours.call(facile+approche+defaite,2520)
+      score=essai.find{|h|h['RoiVie']==20}.fetch('Points')
+      raise 'Missing defeat' unless essai.any?{|h|h['Bilan']==2 && h['Points']>score}
+      raise 'Easy rematch' unless essai.last.values_at('Vague','Bilan','Coeurs','RoiVie','Points')==[6,0,8,20,score]
+      puts 'ST Easy boss rematch and score OK'
     end
     entrees.each{|t,b|cmd+=['--joy-at',(t+dt).to_s,'%02x'%b]}
     if m=='st' && ENV['FILM']

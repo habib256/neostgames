@@ -1,6 +1,6 @@
 const fly=require('./bat')
 const parts=require('./parts')
-module.exports=function mines(g,k,source,clip){
+module.exports=function mines(g,k,clip){
   const i=k%8
   if(k>=16&&k<24)return fly(g,i)
   // Les appuis se croisent en profondeur. Le pied libre décolle
@@ -13,7 +13,7 @@ module.exports=function mines(g,k,source,clip){
   switch(Math.floor(k/8)){
     case 0:{
       motion.tail=[0,[0,1,0,-1,2,-2,1,-1][i]]
-      motion.hand=motion.blade=[0,[0,1,0,-1,-1,0,1,0][i]]
+      motion.hand=[0,[0,1,0,-1,-1,0,1,0][i]]
       break
     }
     case 1:
@@ -30,7 +30,7 @@ module.exports=function mines(g,k,source,clip){
       break
     case 5:
       motion.tank=[0,[0,-1,1,0,1,-1,0,1][i]]
-      motion.hand=motion.bomb=motion.fingers=[0,[0,1,0,-1,0,-1,1,0][i]]
+      motion.hand=[0,[0,1,0,-1,0,-1,1,0][i]]
       break
   }
   return parts(g,k,clip,motion)

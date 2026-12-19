@@ -49,9 +49,11 @@ File.open('out/orage.dat','wb') do |f|
     t.l.each{|l|f.write([l.reduce(0){|m,v|m*2+v}].pack('N'))}
   end
 end
-# Deux cartouches d'aide par conseil. Un seul plan suffit aux lettres.
+# Trois niveaux puis quatre conseils. Un seul plan suffit aux lettres.
+FONT.merge!('+' => [0,4,4,31,4,4,0], '↓' => [4,4,4,4,31,14,4],
+            '↑' => [4,14,31,4,4,4,4], '→' => [0,4,6,31,6,4,0], '←' => [0,4,12,31,12,4,0])
 File.open('out/conseils.dat','wb') do |f|
-  ['RIGHT FIRE','HARBOR','UP FIRE','KING DUEL','TAP DOWN','PARRY','LEFT FIRE','ASH MINES'].each do |nom|
+  ['↓ NORMAL','↓ HARD','↓ EASY','→+FIRE PORT','↑+FIRE KING','TAP ↓ PARRY','←+FIRE MINES'].each do |nom|
     t=Toile.new(80,16,0)
     texte(t.l,40-3*nom.size,4,nom,1,[1]*7)
     t.l.each{|l|l.each_slice(16){|s|f.write([s.reduce(0){|m,v|m*2+v}].pack('n'))}}

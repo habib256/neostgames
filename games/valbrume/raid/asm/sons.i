@@ -1,5 +1,5 @@
-; Après les onze registres de Ballade, emprunter la flûte (C).
-; La VBL suivante rétablit automatiquement la musique. Le tambourin B
+; Après les onze registres de Ballade, emprunter le chant (C).
+; La VBL suivante rétablit automatiquement la musique. La percussion B
 ; garde la priorité sur la période du générateur de bruit commun.
 JoueBruit
     move.w Bruit,d0

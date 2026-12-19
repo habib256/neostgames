@@ -71,7 +71,7 @@ NainRapide
 ; dès la première trame. Un seul salut par période de repos.
 ReposNain
     tst.b Solo
-    beq.s .annule
+    beq .annule
     move.w Etat,d0
     or.w Action,d0
     or.w Charge,d0
@@ -86,15 +86,27 @@ ReposNain
     bne.s .annule
     cmp.w #16,Pose
     bhs.s .annule
-    move.w #528,Pose
     move.w Inactif,d0
-    cmp.w #392,d0      ; 200 tops de repos puis 24 poses de 8 tops
-    bhs.s .fin
     addq.w #1,Inactif
+    cmp.w #200,d0
+    blo.s .souffle
     sub.w #200,d0
-    bmi.s .fin
+    cmp.w #192,d0
+    bhs.s .apres
     lsr.w #3,d0
-    add.w #529,d0
+    add.w #536,d0
+    bra.s .pose
+.apres
+    ; Après le salut, boucler uniquement sur les huit poses du souffle.
+    sub.w #192,d0
+    cmp.w #127,d0
+    bne.s .souffle
+    move.w #392,Inactif
+.souffle
+    lsr.w #4,d0
+    and.w #7,d0
+    add.w #528,d0
+.pose
     move.w d0,Pose
 .fin
     rts

@@ -133,19 +133,20 @@ Ballade
     else
     move.w (a1,d0.w),$ffff8252.w
     endc
+    ifd RAID
+    bsr PartitionRaid
+    else
     move.w Mesure,d0
     mulu #11,d0
     lea Musique,a0
     adda.w d0,a0
     NgYm11 Ports
-    ifd RAID
-    bsr JoueBruit
-    endc
     addq.w #1,Mesure
     cmp.w #2304,Mesure
     blo.s .fin
     clr.w Mesure
 .fin
+    endc
     movem.l (sp)+,d0-d7/a0-a2
     rts
 Flamme dc.w $742,$752,$763,$753,$742,$763,$752,$732

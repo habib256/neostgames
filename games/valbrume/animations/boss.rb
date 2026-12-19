@@ -16,8 +16,14 @@ class BossAtlas
       piece.l.each_with_index do |row, y|
         row.each_with_index { |c, x| points << [x-144, y-68, c] if c >= 0 }
       end
-      @pixels[id] = points
-      @joints[id] = piece.instance_variable_get(:@hybrid_points) || {}
+      bones=piece.instance_variable_get(:@hybrid_points)
+      # Au choc, le marteau et le bras du roi forment une seule pièce.
+      if id==:choc
+        bones=@joints.fetch(3).merge('ball'=>{'x'=>24,'y'=>80,'z'=>4,'parent'=>'hand'})
+      end
+      @joints[id]=bones
+      pivot=bones.values.first
+      @pixels[id]=points.map{|x,y,c|[x-pivot.fetch('x'),y-pivot.fetch('y'),c]}
     end
   end
 

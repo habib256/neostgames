@@ -32,6 +32,25 @@ d’afficher le titre. Le binaire de développement `out/AVENTURE.PRG`
 suit ce parcours, tandis que `out/RAID.PRG` garde l’entrée directe
 au titre pour les bancs de mesure.
 
+## Choisir la difficulté
+
+Au titre, appuyer sur **Bas** au joystick ou sur la **flèche bas** du clavier.
+Le cartouche en haut à gauche passe de NORMAL à HARD, puis à EASY et revient
+à NORMAL. Relâcher entre deux pressions. Feu ou Ctrl lance la partie au niveau
+affiché. Le choix reste actif pendant les trois actes, y compris en accès direct.
+
+| Mode | Soins entre les vagues | Parade | Protection après blessure | Vie au début de chaque boss |
+| --- | --- | --- | --- | --- |
+| EASY | 2 gemmes | 9 tops | 1,30 s | 8 gemmes |
+| NORMAL (par défaut) | 1 gemme | 6 tops | 0,84 s | 8 gemmes |
+| HARD | Aucun | 4 tops | 0,60 s | 6 gemmes |
+
+Un top PAL dure 20 ms. Les soins sont plafonnés à huit gemmes.
+En EASY, après une défaite contre un boss, relâcher puis presser Feu
+pour reprendre le duel avec le score d'entrée dans l'arène. Le boss
+retrouve toute sa vie. Dans les autres cas, une défaite renvoie au début
+de l'acte en cours avec un score nul.
+
 ## Jouer
 
 Sur l’écran titre, le héros poursuit les deux gobelins sur un chemin de terre.
@@ -73,9 +92,11 @@ fait une fente. La pointe parcourt 30 pixels. Le coup peut toucher
 jusqu’à 64 pixels entre les deux personnages grâce aux 10 pixels de
 projection du corps. Le nain reprend son appui après la frappe.
 
+Au repos, Bram respire en huit poses de seize tops PAL (2,56 s par cycle).
+Ses épaules montent avant le casque et la barbe, les bottes restent au sol.
 Au bout de quatre secondes de repos, le nain se tourne vers le joueur
 et le salue pendant 3,84 secondes. Toute commande interrompt le geste
-immédiatement. Il attend une nouvelle période de repos avant de saluer à nouveau.
+immédiatement. Après le salut, il reprend son souffle et attend une nouvelle période de repos avant de saluer à nouveau.
 
 ## La Forteresse des Marées
 
@@ -86,8 +107,7 @@ Après chaque victoire, le récit reste affiché jusqu'au prochain appui sur Feu
 Au titre, Feu commence à Valbrume. Droite + Feu lance directement
 le port (flèche droite + Ctrl au clavier). Après la défaite du roi,
 Feu permet de rejoindre le port en gardant son score. Relâcher le
-bouton entre les deux combats. La revanche après une défaite repart
-dans le niveau en cours. Pour revenir au début depuis le port, quitter
+bouton entre les deux combats. Pour revenir au début depuis le port, quitter
 avec Échap et relancer.
 
 Les boucaniers viennent de droite et les crabes de gauche. Bas + Feu
@@ -141,12 +161,55 @@ chargement. Chaque acte réutilise en RAM les zones du village, des combattants
 et du roi. Un seul décor réside en mémoire. Les combats
 ne font aucune lecture sur disque.
 
+## Musique interactive
+
+Le motif des trois coups ouvre le pont. Au port, la flûte répond aux
+cordes pincées. Dans les Mines, une attaque à l’octave et une basse
+syncopée évoquent les coups d’enclume.
+
+À chaque temps, le jeu choisit un arrangement selon la situation.
+Le délai maximal est de 24 trames PAL, soit 0,48 s à 125 noires par minute.
+Les impacts et les trois coups d’Eira restent indépendants de ce tempo.
+
+| Situation | Ce qu’on entend |
+| --- | --- |
+| Titre, prologue ou embuscade | Thème de l’acte sur 24 mesures |
+| Vague terminée | Les percussions se taisent, le chant continue sur des cordes pincées |
+| Deux gemmes ou moins en combat | La basse bat par paires |
+| Entrée dans l’arène | Thème de huit mesures propre à chaque boss |
+| Boss en furie ou Bram à deux gemmes ou moins dans l’arène | La basse double la cadence, les percussions se resserrent |
+| Victoire | Les trois coups ouvrent une phrase ascendante de quatre mesures |
+| Défaite | Une réponse descendante accompagne la chute et l’attente de la revanche |
+
+Les gestes réussis ont leur propre rythme. Dès la double croche suivante
+(120 ms au maximum), la voix B joue deux notes de cloche pour une parade,
+quatre notes ascendantes pour le troisième coup d’une série ou quatre notes
+descendantes pour une rupture de garde. Chaque note suit l’accord de sa
+mesure. La rupture de garde est prioritaire, puis la série, puis la parade.
+La basse continue et le bruitage de frappe reste immédiat sur la voix C.
+
+Les trois variantes du thème d’acte partagent le même chant. Le duel
+et la furie partagent aussi leur position dans la partition. Seul un
+changement de forme relance la première mesure sur le prochain temps.
+
+`raid/generators/partition.rb` regroupe les motifs identiques de six
+trames. Les voix A (basse) et C (chant) partagent un dictionnaire.
+La voix B porte les arpèges, les percussions et le mélangeur.
+`raid/asm/partition.i` reconstitue les onze registres YM2149 à chaque VBL
+avant les bruitages. La partition tient dans les 25 344 octets prévus par
+acte. Les banques VBP4 et VBM4 la remplacent au chargement du décor.
+Garder le PRG et les deux fichiers PAK de la même compilation.
+
+Le test de campagne compare les registres capturés par NeoST à la
+partition avant compression et contrôle les changements de temps.
+Pendant un bruitage, il vérifie les voix A et B qui restent musicales.
+
 ## Jouer pour le record
 
 Trois touches réussies avec moins d'une seconde entre deux impacts
 rapportent 100, 200 puis 300 points. La troisième invoque la foudre,
 ajoute deux dégâts et interrompt l'autre gobelin à proximité.
-Un coup reçu brise la série. Pendant les six premiers tops de Bas,
+Un coup reçu brise la série. Pendant la fenêtre de parade,
 le nain au repos peut parer une lame. Garder Bas jusqu'au contact,
 puis relâcher et riposter dans les 45 tops. La parade rapporte 250 points
 et prépare directement la foudre. Contre le roi, la parade déclenche une riposte immédiate.
@@ -185,16 +248,15 @@ raid. Les flammes gardent leur cycle de couleurs.
 
 ## Le Roi Gobelin
 
-Chaque passage vers la vague suivante rend une gemme, jusqu'à huit.
-Après la cinquième vague, la vie du nain est restaurée et la caméra
-se fixe. Le roi a vingt points de vie. Chaque gemme verte en représente
+Après la cinquième vague, la caméra se fixe et Bram commence le duel
+avec six ou huit gemmes selon la difficulté. Le roi a vingt points de vie. Chaque gemme verte en représente
 quatre. Approcher sous sa masse et frapper au poignard. Avant + Feu
 permet ici de donner un coup d’épaule sans élan.
 
 Les six petits segments sous THE KING représentent sa garde.
 Une pointe en retire un, le coup d’épaule et le balayage deux,
 une parade parfaite trois et le marteau chargé quatre.
-Appuyer sur Bas dans les six derniers tops avant l’impact déclenche
+Appuyer sur Bas juste avant l’impact et le maintenir déclenche
 une riposte automatique. À distance, elle peut manquer sa cible.
 
 Quand la garde cède, le roi tombe à genoux pendant deux secondes
@@ -214,7 +276,7 @@ en furie à cinq. Les rafales sont alors suivies de 65 tops de répit.
 | Hache ramenée en arrière | Lancer | Lever le bouclier |
 | Arme suspendue | Feinte | Attendre la descente pour contrer |
 
-Le test `CAMPAGNE=1 ruby raid/epreuve.rb` joue les trois actes.
+Le test `CAMPAGNE=1 ruby raid/epreuve.rb` joue les trois actes dans chaque mode sur ST.
 Le duel direct vérifie aussi la victoire sans orbe, la rupture et le
 blocage des huit attaques sur ST et STE.
 

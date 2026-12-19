@@ -88,7 +88,7 @@ banques={
   'enemies'=>%w[horde.dat horde.blc horde.idx pleins.dat roi.dat onde.dat hache.dat fuite.idx],
   'falls'=>%w[envol.dat chute.dat chute.blc],
   'interface'=>%w[raid-hud.dat arcade.dat orage.dat titre.dat conseils.dat],
-  'music'=>%w[ballade.ym]
+  'music'=>%w[pont.mus]
 }
 # Retirer seulement les fichiers réellement présents dans le segment DATA.
 # Le code généré du roi, les relogements et le programme restent bruts.

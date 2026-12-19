@@ -136,7 +136,7 @@ ImpactRoyal
 .fin
     rts
 
-; L'écu protège sans limite. Bas dans les six derniers tops provoque
+; L'écu protège sans limite. Bas juste avant le choc provoque
 ; un contre automatique, sans téléporter le héros vers un projectile.
 DefenseRoyale
     tst.w Protection
@@ -154,6 +154,7 @@ DefenseRoyale
     beq.s .blesse
     tst.w Action
     bne.s .blesse
+    bsr EchoParade
     clr.b Contre
     move.w #4,Bruit
     move.w #5,Gel
@@ -223,6 +224,7 @@ UseGarde
     clr.w GardeFer
     clr.w RoiPas
     clr.w OndeRoi
+    move.w #3,AppelMusical
     move.w #5,RoiPhase
     move.w #101,RoiPause
     move.w #7,Bruit

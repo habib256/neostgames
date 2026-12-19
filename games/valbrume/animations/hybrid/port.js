@@ -1,5 +1,5 @@
 const parts=require('./parts')
-module.exports=function port(g,k,source,clip){
+module.exports=function port(g,k,clip){
   if(k<8){
     // La lame prend un pixel d'avance sur le poignet à la levée.
     return parts(g,k,clip,{blade:[0,k===2?-1:0]})

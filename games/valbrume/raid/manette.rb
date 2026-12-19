@@ -52,9 +52,12 @@ def parcours(cmd,sym,prog,t)
   attente={}
   14.times{|i|attente[15*i]=0x80;attente[15*i+4]=0}
   salut=essai.call('greeting',attente.merge(560=>8,569=>0),580)
-  salut.call(260..275,'Pose',528)
-  salut.call(470..500,'Pose',535..540)
-  salut.call(540..559,'Pose',544..549)
+  (528..535).each{|pose|salut.call(245..399,'Pose',pose)}
+  repos=essai.call('breathing',attente,940)
+  (528..535).each{|pose|repos.call(690..845,'Pose',pose)}
+  (690..940).each{|n|repos.call(n..n,'Pose',528..535)}
+  salut.call(470..500,'Pose',542..547)
+  salut.call(540..559,'Pose',551..556)
   salut.call(562..565,'Etat',1)
   salut.call(562..565,'Inactif',0)
   salut.call(573..580,'Pose',528)

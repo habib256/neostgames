@@ -40,11 +40,7 @@ class Sauteur < Forgeron
       soleret(x,sol,pente,i.zero?)
       r(u-2,v-1,5,2,3);p(u+1,v-1,5)
     end
-    # Recopier les lignes du casque à la boucle de ceinture, y compris
-    # le marteau et les mains, pour partager les blocs de la garde sur disque.
-    (0..by).each do |j|
-      modele.l[j].each_with_index{|c,x|p(x,j+dy,c) if c>=0}
-    end
+    reprise_pieces(modele,0..by,dy){0}
     self
   end
 end

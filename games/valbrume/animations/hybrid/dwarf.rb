@@ -21,6 +21,26 @@ module DwarfLayers
     super
   end
 
+  # Reprendre les pièces de la garde, chacune avec son pivot. La découpe
+  # à la ceinture suit le même déport que les articulations du buste.
+  def reprise_pieces(modele,lignes,dy=0,&offset)
+    @layers ||= []
+    modele.layers.each do |name,x,y,_,ink|
+      skin={}
+      ink.each do |i,c|
+        j=i/64
+        next unless lignes.cover?(j)
+        u=i%64+offset.call(j)
+        v=j+dy
+        next unless u.between?(0,63) && v.between?(0,47)
+        skin[v*64+u]=c
+        @l[v][u]=c
+      end
+      @layers << [name,x+offset.call(y),y+dy,@layers.size,skin] unless skin.empty?
+    end
+    @layers << ['body',32,28,@layers.size,{}]
+  end
+
   def piece(name,x,y,*)
     section(name,x,y){super}
   end
@@ -34,7 +54,12 @@ module DwarfLayers
   end
 
   def membre(x,y,u,v,r,c)
-    section('limb',u,v){super}
+    section('limb',u,v) do
+      bone=@layers.last
+      super
+      # Le membre est reconstruit par ses deux extrémités, sans texture.
+      bone << [x,y+(@hausse||0),r,c]
+    end
   end
 end
 
@@ -46,8 +71,10 @@ module Hybrid
     groups.each_value do |poses|
       poses.each_with_index do |t,k|
         starts << k.zero?
-        layers << t.layers.reject{|a|a.last.empty?}
-        cells << Toile.new(64,48).tap{|copy|copy.l.replace(t.l)}
+        layers << t.layers.reject{|a|a[4].empty?}.map do |name,x,y,z,ink,bone|
+          [name,x,y,z,bone ? nil : Hybrid.skin(ink,64,x,y),bone]
+        end
+        cells << Toile.new(64,48)
       end
     end
     render('dwarf',cells,layers:layers,starts:starts)

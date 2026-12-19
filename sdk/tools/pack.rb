@@ -11,7 +11,7 @@ module RaidPack
     flux << n
   end
 
-  def compresse(data)
+  def compresse(data, lazy: false)
     flux=''.b
     positions={}
     precedent=Array.new(65536)
@@ -40,6 +40,24 @@ module RaidPack
           end
         end
         ancien=precedent[ancien&65535]
+      end
+      # Un littéral supplémentaire peut débloquer une copie plus longue.
+      # La position courante est déjà dans le dictionnaire du tour suivant.
+      if lazy && meilleur<64 && i+meilleur+2<data.size
+        suivant=positions[data.byteslice(i+1,4)]
+        avance=false
+        32.times do
+          break unless suivant && i+1-suivant<=65535
+          if data.byteslice(suivant,meilleur+2)==data.byteslice(i+1,meilleur+2)
+            avance=true
+            break
+          end
+          suivant=precedent[suivant&65535]
+        end
+        if avance
+          i+=1
+          next
+        end
       end
       brut=i-debut
       flux << ([brut,15].min*16+[meilleur-4,15].min)
@@ -105,7 +123,7 @@ if __FILE__==$PROGRAM_NAME
   # Pour une suite de petites copies, chacune récupère au moins un octet.
   raise 'Unsafe BSS margin' unless image.even? && bss.even? && memoire-charge.size>4096+charge.size/255
   table=nil
-  flux=RaidPack.compresse(charge)
+  flux=RaidPack.compresse(charge,lazy: !!zones.delete('--lazy'))
   unless zones.empty?
     require_relative 'prediction'
     filtre=Prediction.new(charge)

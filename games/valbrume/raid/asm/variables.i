@@ -48,6 +48,8 @@ Abscisse ds.w 1
 TemoinBas ds.b 1
 Contre ds.b 1
 Integrite ds.w 1
+ScoreDuel ds.w 1
+BasTitre ds.w 1
 Intro ds.w 1
 Rideau ds.w 4
 AncienScore ds.w 4
@@ -67,3 +69,11 @@ RoiSuite ds.w 1
 RoiChoix ds.w 1
 RoiRetard ds.w 1
 RoiHache ds.w 1
+; Lecture musicale dans la VBL. Mesure est le déplacement dans une voix.
+Arrangement ds.w 1
+SousPas ds.w 1
+MotifsSon ds.l 3
+TrameSon ds.b 12
+AppelMusical ds.w 1
+ReponseMusicale ds.w 1
+NoteReponse ds.w 1

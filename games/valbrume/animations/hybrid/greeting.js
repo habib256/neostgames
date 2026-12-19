@@ -8,14 +8,35 @@ const arm=[
   [38,27,39,33],[38,27,39,33],[39,27,40,33],[40,27,41,33],
   [41,27,42,33],[42,27,44,32],[44,26,49,29],[46,24,54,23],
   [47,20,56,16],[47,17,56,10],[46,16,54,8],[45,16,51,7],[44,16,48,7]]
-// Sourire fermé sous la moustache, une commissure à peine relevée.
-const smile=[
- '8767776777678',
- '7678887888067',
- '6786000000676',
- '6767788877676',
- '6678876788766',
- '6788766678876']
+// De face, deux ailes de moustache surplombent les mèches de cuivre.
+// Le fermoir clair resserre la pointe centrale, loin du contour des gants.
+function barbe(sourire){
+  const demi=[
+    '..0067000679a',
+    '..06799a98689',
+    '.0679a9988766',
+    '.0689a9987600',
+    '06789987600'+(sourire?'aa':'00'),
+    '0689876600000',
+    '0788760678889',
+    '0687606789998',
+    '06760679a9876',
+    '0660679987667',
+    '.060689876678',
+    '.006788766789',
+    '..06787607898',
+    '...0676067987',
+    '....066067876',
+    '.....00067876',
+    '.......009aa9',
+    '.......006887',
+    '........06798',
+    '.........0687',
+    '.........0066',
+    '..........000']
+  return demi.map(r=>r+[...r.slice(0,-1)].reverse().join(''))
+}
+const repos=barbe(false), sourire=barbe(true)
 const palm=[
  '.....0.....',
  '..0.090.0..',
@@ -31,10 +52,16 @@ const palm=[
  '.06777760..',
  '..0545430..',
  '...00000...']
-function draw(g,k){
+// Inspiration du torse, puis du casque et des poignets. Appuis immobiles.
+const souffle=[
+  [0,0,0,0],[-1,0,0,0],[-1,-1,0,0],[-2,-1,-1,-1],
+  [-2,-1,-1,0],[-1,-1,-1,0],[-1,0,0,1],[0,0,0,0]]
+function draw(g,k,idle=false){
+  const [chest,neck,wrist,chin]=souffle[idle?k:0]
+  if(idle)k=0
   const n=keys[k],turn=Math.min(4,Math.max(0,n-1)),face=turn>=3
-  const lift=n===5?1:n>=8?-1:0
-  const hx=33-turn,hy=13+lift
+  const lift=n===5?1:n>=8?-1:chest
+  const hx=33-turn,hy=13+(idle?neck:lift)
   const p={}
   function joint(name,x,y,z){return p[name]={x,y,z}}
   function stamp(rows,x,y,flip=false,shade=false){
@@ -50,7 +77,7 @@ function draw(g,k){
   }
   const hip=joint('hips',29,31,0)
   const head=joint('head',hx,hy,5)
-  const hammer=joint('hammer',13+turn,13,-4)
+  const hammer=joint('hammer',13+turn,13+chest,-4)
   link(hammer,{x:30,y:31,z:-4},2,7,9)
   g.layer(-3);piece('marteau',hammer.x-6,hammer.y-5)
   for(const rear of [true,false]){
@@ -64,30 +91,30 @@ function draw(g,k){
   g.layer(1);piece('plastron',19,17+lift)
   const [ex,ey,wx,wy]=arm[n]
   const shoulder=joint('shoulder',35+turn,21+lift,2)
-  const elbow=joint('elbow',ex,ey,2),hand=joint('hand',wx,wy,2)
+  const elbow=joint('elbow',ex,ey+wrist,2),hand=joint('hand',wx,wy+wrist,2)
   link(shoulder,elbow,4,2,4);link(elbow,hand,3,7,9)
   g.layer(3);piece('epaule',shoulder.x-6,shoulder.y-4)
-  if(n<7)piece('poing',wx-4,wy-3)
+  if(n<7)piece('poing',wx-4,hand.y-3)
   else stamp(palm,wx-5,wy-7,false)
   const near=joint('backShoulder',23-turn,21+lift,4)
-  const bend=joint('backElbow',20-turn,28,4)
-  const fist=joint('backHand',22-turn,33,4)
+  const bend=joint('backElbow',20-turn,28+wrist,4)
+  const fist=joint('backHand',22-turn,33+wrist,4)
   link(near,bend,4,2,4);link(bend,fist,3,7,9)
   function sleeve(){
     piece('epaule',near.x-6,near.y-4)
-    piece('brassard',bend.x-4,26)
-    piece('poing',fist.x-4,30)
+    piece('brassard',bend.x-4,bend.y-2)
+    piece('poing',fist.x-4,fist.y-3)
   }
   g.layer(4);sleeve()
   g.layer(5)
   if(!face){
     piece('casque',hx-11,hy-11)
-    piece('barbe',hx-10+(turn===2?1:0),hy+7)
+    ink.barbe.forEach((row,j)=>stamp([row],hx-10+(turn===2?1:0)+(j>=7?chin:0),hy+7+j))
     if(n>0){g.rect(hx+1,hy+1,4,2,0);g.rect(hx+1,hy+1,2,2,10)}
     g.layer(6);sleeve()
   }else{
     const x=hx-12,y=hy-11
-    stamp(front.face,x,y)
+    stamp(front.face.slice(0,14),x,y)
     // La tête tourne avant le torse. Le nez reste décalé à mi-profil.
     for(const s of [-1,1]){
       const u=hx+s*4+(turn===3?1:0)
@@ -96,10 +123,8 @@ function draw(g,k){
       g.rect(u,y+11,1,2,1)
       g.line(u-2,y+9,u+2,y+9,8)
     }
-    if(n>=6)stamp(smile,hx-6,y+17)
-    else stamp(['8767776777678','7678887888767','6786000006876',
-                '6767788877676','6678876788766','6788766678876'],hx-6,y+17)
+    stamp(n>=6?sourire:repos,x,y+14)
   }
   return p
 }
-module.exports={draw,keys}
+module.exports={draw,keys,souffle}

@@ -26,11 +26,11 @@ footer{line-height:1.6;letter-spacing:0}#save{font-size:13px}
 <button id="all" aria-pressed="false">Play all</button>
 <output id="count"></output></nav>
 <main><figure><figcaption>01 <select id="ref" aria-label="Reference"><option value="reference">KayKit</option><option value="original">Original ST</option></select></figcaption><canvas width="96" height="66"></canvas></figure>
-<figure><figcaption>02 &nbsp; Hybrid <span id="size"></span></figcaption><canvas width="96" height="66"></canvas></figure></main>
+<figure><figcaption>02 &nbsp; Hybrid 2.5D <span id="size"></span></figcaption><canvas width="96" height="66"></canvas></figure></main>
 <section><button id="play">Pause</button><button id="prev" aria-label="Previous frame">◀</button><button id="next" aria-label="Next frame">▶</button>
 <input id="bar" type="range" min="0" value="0" aria-label="Frame"><output id="pos"></output>
 <select aria-label="Speed" id="speed"><option value=".25">¼×</option><option value=".5" selected>½×</option><option value="1">1×</option></select>
-<button id="shadow" aria-pressed="false">Silhouette</button></section>
+<button id="bones" aria-pressed="false">Skeleton</button><button id="shadow" aria-pressed="false">Silhouette</button></section>
 <div id="strip"></div><footer><output id="info"></output><br>Hold F to charge · Space to pause · ← → to step · Jump height preview only · KayKit Adventurers 1.0 by Kay Lousberg · CC0</footer>
 <script>
 const data=/*DATA*/,get=id=>document.getElementById(id)
@@ -78,12 +78,35 @@ function stage(ctx,ink){
   pixels(ctx,ink,16,14-((ctx===right?rise:p.lift)??0),shadow)
   ctx.restore()
 }
+// Montrer les pivots réellement utilisés par le générateur, dans le
+// repère de la pose courante. Aucun guide dans les planches exportées.
+function skeleton(){
+  const rig=clip.rigs[k],p=clip.poses[k]
+  const rise=p.descent?.[Math.floor(elapsed/20)]??p.rise??0
+  right.save()
+  if(clip.ref||clip.action==='Guard')right.translate(16,14-rise)
+  else right.translate(Math.floor((right.canvas.width-clip.w)/2),Math.floor((right.canvas.height-clip.h)/2))
+  right.translate(.5,.5)
+  right.lineWidth=.65
+  for(const a of Object.values(rig)){
+    const b=rig[a.parent]
+    if(!b)continue
+    right.strokeStyle=a.z<0?'#b195ff':'#54ffe1'
+    right.beginPath();right.moveTo(a.x,a.y);right.lineTo(b.x,b.y);right.stroke()
+  }
+  for(const a of Object.values(rig)){
+    right.fillStyle=a.parent?'#fff5ce':'#ff964a'
+    right.fillRect(Math.round(a.x)-.5,Math.round(a.y)-.5,1,1)
+  }
+  right.restore()
+}
 function draw(){
   const p=clip.poses[k]
   if(clip.ref)palette=basePalette
   stage(left,p[get('ref').value]??p.pixels)
   palette=clip.palette
   stage(right,p.pixels)
+  if(get('bones').getAttribute('aria-pressed')==='true')skeleton()
   get('pos').value=(k+1)+' / '+clip.poses.length;get('bar').value=k
   Array.from(get('strip').children).forEach((el,i)=>el.setAttribute('aria-pressed',i===k))
 }
@@ -130,6 +153,11 @@ get('all').onclick=()=>{
   if(auto)play(true)
 }
 get('ref').onchange=draw
+get('bones').onclick=()=>{
+  const b=get('bones')
+  b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true')
+  draw()
+}
 get('shadow').onclick=()=>{shadow=!shadow;get('shadow').setAttribute('aria-pressed',shadow);draw()}
 get('play').onclick=()=>play(!playing)
 get('prev').onclick=()=>step(k-1);get('next').onclick=()=>step(k+1)
@@ -173,7 +201,7 @@ function tick(t){
   last=t;requestAnimationFrame(tick)
 }
 function choose(name){select(clips.findIndex(c=>c.actor==='Iron Dwarf'&&c.action===name))}
-choose(({dagger:'Dagger thrust',hello:'Hello',idle:'Idle',jump:'Battle jump',smash:'Charged smash',fall:'Death tumble'})[location.hash.slice(1)]??'Guard')
+choose(({dagger:'Dagger thrust',hello:'Hello',idle:'Idle',leap:'Jump',jump:'Battle jump',smash:'Charged smash',fall:'Death tumble'})[location.hash.slice(1)]??'Guard')
 if(location.hash==='#all')get('all').click()
 requestAnimationFrame(tick)
 </script></html>

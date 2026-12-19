@@ -11,7 +11,7 @@ module ValbrumeEdits
            'Salute','Taunt','Low guard','Dazed','Fall','Rise','Winded','Inspect','War cry','Quake','Fire orb'].freeze
   LENGTHS = (BASICS + EXTRA).to_h { |name| [name,16] }.merge(
     'Walk'=>32, 'Run'=>32, 'Recovery'=>8, 'Crouch walk'=>8,
-    'Death tumble'=>10, 'Retreat'=>8, 'Idle'=>1, 'Hello'=>24
+    'Death tumble'=>10, 'Retreat'=>8, 'Idle'=>8, 'Hello'=>24
   ).merge(EXTRA[7,20].to_h { |name| [name,8] }).freeze
   PATH = File.join(__dir__,'edits.json')
 
@@ -29,6 +29,8 @@ module ValbrumeEdits
       name = 'Dagger thrust' if name=='Punch' # Ancien nom dans les projets exportés.
       name = 'Low thrust' if name=='Haft strike'
       frames = clip.fetch('frames')
+      # Les anciens projets ne retouchent que la première pose du repos.
+      frames=frames+Array.new(7) if name=='Idle' && frames.is_a?(Array) && frames.size==1
       raise "Duplicate motion #{name}" if edits.key?(name)
       unless clip['w']==64 && clip['h']==48 && frames.is_a?(Array) && frames.size==LENGTHS.fetch(name)
         raise "Invalid dwarf dimensions or frame count for #{name}"

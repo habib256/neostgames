@@ -76,7 +76,7 @@ checked=0
     checked+=1
   end
 end
-raise 'Missing poses' unless checked==553
+raise 'Missing poses' unless checked==560
 timeline=data('envol.dat').unpack('n*').each_slice(2).map(&:last)
 raise 'Death order' unless timeline.map{|v|v>>8}.uniq==(0..9).to_a && timeline.all?{|v|(v&255)<10}
 puts "Verified #{blocks.size} blocks in both directions, #{checked} active and reserve poses and death order"

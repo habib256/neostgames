@@ -7,7 +7,11 @@ require_relative '../../../sdk/tools/atlas'
 # Une composition dérivée doit conserver la provenance de ses pièces.
 # Les six cycles directs sont aussi comparés pixel par pixel par migration.js.
 module ValbrumeAtlas
-  def self.add(actor,action,frames,engine: nil,**options)
+  RIGS=[]
+  def self.add(actor,action,frames,engine: nil,rigs: nil,**options)
+    rigs ||= frames.map{|t|t.instance_variable_get(:@hybrid_points)}
+    raise "Missing skeleton #{actor} / #{action}" unless rigs.size==frames.size && rigs.all?{|r|r && r.size>=2}
+    RIGS << {actor:actor,action:action,rigs:rigs}
     unless engine
       engines=frames.map{|t| t.instance_variable_get(:@hybrid_engine)}.uniq
       raise "Missing or mixed renderer for #{actor} / #{action}: #{engines}" unless engines.one? && engines.first
@@ -31,7 +35,8 @@ Dir.mktmpdir do |tmp|
     add_dwarf = lambda do |name,frames,**options|
       if (clip = forge[name])
         options[:engine]='bank'
-        options[:stowed] = %w[Walk Run Idle Hello].include?(name)
+        options[:rigs]=clip.fetch('rigs')
+        options[:stowed] = %w[Walk Run Idle Hello Jump].include?(name)
         frames = clip.fetch('frames').map { |f| ValbrumeEdits.decode(f) }
         points = clip.fetch('track').map { |row| row.fetch('anchors') }
       else
@@ -65,7 +70,7 @@ Dir.mktmpdir do |tmp|
       end
     end
     add_dwarf.call('Retreat',GARDE_NAIN.first.reverse)
-    add_dwarf.call('Idle',nil,ticks:50)
+    add_dwarf.call('Idle',nil,ticks:16)
     add_dwarf.call('Hello',nil,ticks:8)
     VERTS.each_with_index do |frames,i|
       ValbrumeAtlas.add(goblin,%w[Ready Walk Slash Block Hurt Defeat][i],frames,palette: PALETTE,boxes: ZONES[15+i])
@@ -90,3 +95,4 @@ out = File.expand_path('../out',__dir__)
 FileUtils.mkdir_p(out)
 edits = JSON.parse(File.read(ValbrumeEdits::PATH)) if File.file?(ValbrumeEdits::PATH)
 Atlas.write(File.join(out,'Animations.html'),'Valbrume',edits: edits)
+File.write(File.join(out,'skeletons.json'),JSON.generate(ValbrumeAtlas::RIGS))

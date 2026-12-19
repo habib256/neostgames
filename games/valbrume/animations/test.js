@@ -9,13 +9,27 @@ const bank=JSON.parse(require('node:child_process').execFileSync(process.execPat
 for(const clip of bank.clips){
   const c=data.clips.find(x=>x.actor===clip.actor&&x.action===clip.action)
   assert.equal(c.n,clip.frames.length)
-  const free=['Walk','Run','Idle','Hello'].includes(c.action)
+  const free=['Walk','Run','Idle','Hello','Jump'].includes(c.action)
   const key=pose.delta(pose.empty(c),0)
   assert.deepEqual(pose.drag(key,4,2,0,true,c)[5],free?[0,0]:[2,0])
   for(const [k,pixels] of clip.frames.entries()){
     assert.equal(pose.decode(c,k),pixels)
     assert.deepEqual(c.anchors[k],clip.track[k].anchors)
   }
+}
+// Les semelles restent plantées pendant le souffle et reviennent au sol
+// au terme du saut libre. Aucune cible du squelette ne doit être tronquée.
+const idle=bank.clips.find(c=>c.action==='Idle')
+assert.equal(idle.frames.length,8)
+assert.ok(new Set(idle.frames).size>=6)
+for(const f of idle.frames)assert.equal(f.slice(38*64),idle.frames[0].slice(38*64))
+const leap=require('./hybrid/leap')
+for(let k=0;k<leap.n;k++){
+  const p=leap.pose(k)
+  assert.ok(Object.values(p.miss).every(d=>d<.01))
+  assert.ok(p.stowed)
+  if(k<=3||k>=12)assert.ok([p.foot,p.backFoot].every(f=>Math.round(f.y)===40))
+  if(k===7)assert.ok(p.foot.y<34&&p.backFoot.y<34)
 }
 for(const c of data.clips){
   const t=pose.empty(c)
@@ -55,3 +69,35 @@ if(project){
   }
 }
 console.log('Verified '+data.clips.length+' motions')
+
+// Les coordonnées et la hiérarchie sont celles du générateur de campagne.
+// Une pièce mécanique peut avoir sa propre racine (ex. deux pistons).
+const rigs=JSON.parse(fs.readFileSync(path.join(__dirname,'../out/skeletons.json'),'utf8'))
+assert.equal(rigs.length,data.clips.length)
+for(const [i,{actor,action,rigs:poses}] of rigs.entries()){
+  const clip=data.clips[i]
+  assert.deepEqual([actor,action,poses.length],[clip.actor,clip.action,clip.n])
+  for(const rig of poses){
+    assert.ok(Object.values(rig).some(p=>p.parent),actor+' / '+action)
+    for(const [name,p] of Object.entries(rig)){
+      assert.ok([p.x,p.y,p.z].every(Number.isFinite),actor+' / '+action+' / '+name)
+      const seen=new Set([name])
+      for(let id=p.parent;id;id=rig[id].parent){
+        assert.ok(rig[id]&&!seen.has(id),actor+' / '+action+' / '+id)
+        seen.add(id)
+      }
+    }
+  }
+}
+// Déplacer le coude sans toucher au dessin ni au point d'appui.
+const Skeleton=require('./hybrid/skeleton')
+const bind={hip:{x:1,y:3,z:0},elbow:{x:3,y:3,z:1},hand:{x:6,y:3,z:2}}
+const arm=new Skeleton(bind,{elbow:'hip',hand:'elbow'},{elbow:[1,-2,3]})
+assert.deepEqual(arm.points.hand,{x:7,y:1,z:5,parent:'elbow'})
+assert.deepEqual(arm.points.hip,bind.hip)
+const line=[]
+arm.strokes('elbow',[[-2,0,0,0,0,3],[3,0,4]],(...v)=>line.push(v))
+assert.deepEqual(line[0],[1,3,3])
+assert.deepEqual(line.at(-2),[4,1,3])
+assert.deepEqual(line.at(-1),[7,1,4])
+console.log('Verified skeletons for '+rigs.reduce((n,r)=>n+r.rigs.length,0)+' frames')

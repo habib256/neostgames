@@ -23,7 +23,7 @@ raise 'Guard mismatch' unless REPRISE.last.l==NAIN[12].first.l
 # le lecteur inverse l'ordre des quatre blocs et lit leur version miroir.
 require_relative '../animations/apply'
 BANQUES_NAIN = ValbrumeEdits.banks(CYCLES,ORDRE)
-# Les indices logiques 528 à 552 prolongent directement la boule de feu.
+# Les indices logiques 528 à 559 prolongent directement la boule de feu.
 # Les poses répétées ne coûtent qu'un index de lignes.
 %w[Idle Hello].each do |nom|
   clip=ValbrumeEdits.forge_project.fetch('clips').find{|c|c['action']==nom}

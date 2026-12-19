@@ -5,6 +5,7 @@ require_relative '../animations/hybrid/render'
 # Mémoriser aussi les pixels masqués. Lors d'une rotation, le raster
 # peut alors faire repasser la lame sous la visière sans trou.
 module PlansGobelin
+  include HybridBones
   attr_reader :plans, :joints
 
   def pivot(nom,x,y,z)
@@ -13,12 +14,12 @@ module PlansGobelin
 
   def plan(nom,x,y,z)
     pivot(nom,x,y,z)
-    @plan={}
-    (@plans ||={})[nom]=@plan
+    @strokes=[]
+    (@plans ||={})[nom]=@strokes
   end
 
   def p(x,y,c)
-    @plan[y*w+x%w]=c if @plan && y.between?(0,h-1)
+    @strokes << [x%w,y,c] if @strokes && !@drawing_bone && y.between?(0,h-1)
     super
   end
 end
@@ -28,7 +29,14 @@ end
 class Gobelin < Toile
   include PlansGobelin
   def self.hybride(poses)
-    Hybrid.render('goblin',poses,poses.map{|p|{plans:p.plans,joints:p.joints}})
+    rigs=poses.map do |p|
+      plans=p.plans.to_h do |name,ink|
+        joint=p.joints.fetch(name)
+        [name,p.local_strokes(ink,joint[:x],joint[:y])]
+      end
+      {plans:plans,joints:p.joints}
+    end
+    Hybrid.render('goblin',poses,rigs)
   end
 
   attr_reader :centre
@@ -40,22 +48,22 @@ class Gobelin < Toile
   # cuivre du bas. Les chiffres sont les indices de la palette ST.
   TETE=[
     '          0000000',
-    '        00554433200        00',
-    '       0544333222100     00e0',
-    '      05433323322210   00fe0',
-    '      0a998878878760000fed0',
-    '     00986668666660eed87d0',
-    '    0ffeeeddcccc00ed876c0',
-    '    0edcc0deeeedcdd76cc0',
-    '   0fe0a90ccddcccdc6dc0',
-    '  0fed0b000effeddccdc0',
-    ' 0feedcccddeedccddc00',
-    '0feedc0dddddcca0dcc0',
-    '0edc000cc00009a0cc0',
-    '0000a0a0000a0a9dc0',
+    '        005a5433200        00',
+    '       05a5433228210     00e0',
+    '      05443322198210   00fe0',
+    '      0998b777799860000fed0',
+    '     009b6666b66660fed87d0',
+    '    0ffeeddccccc00ed876c0',
+    '    0edc0000deedcdd76cc0',
+    '   0fe0aa00cfdcccdc6dc0',
+    '  0fed0b000eeddccdc0c0',
+    ' 0ffedcccdfeccddcdc00',
+    '0feedc0ddedcca00dcc0',
+    '0edc0000000009a0cc0',
+    '0000a000bb0a0a9dc0',
     '   09c0bb66099edc0',
-    '   0efeeeeeeeddc0',
-    '    0edddeddccc0',
+    '   0feeeeeedddcc0',
+    '    0edddccddcc0',
     '     0cccccc000',
     '      000000'
   ]
@@ -63,10 +71,10 @@ class Gobelin < Toile
     '      00    0',
     '    00a0  090',
     '  00459000580',
-    ' 054433332200',
-    '0a54433322210',
-    '0443332232110',
-    '0322232211100',
+    ' 05aa43332200',
+    '0a54409802210',
+    '044309a982110',
+    '0322207601100',
     '0a98898988760',
     '097667667660',
     ' 0000000000'

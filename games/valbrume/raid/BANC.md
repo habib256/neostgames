@@ -251,9 +251,10 @@ sont calculées à l'entrée de l'acte. Le PRG de développement garde les
 phases du village pour accélérer le démarrage des essais.
 
 Pour vérifier les deux transitions, lancer `CAMPAGNE=1 ruby raid/epreuve.rb`.
-Le parcours supplémentaire sur ST 1 Mo part du titre, joue les quinze vagues
-et les trois boss et vérifie les scores des trois bilans (9 450, 18 200 puis
-26 350 points). Les entrées du port 1 sont datées pour le chargement rapide
+Sur ST 1 Mo, le test rejoue les quinze vagues et les trois boss en NORMAL,
+HARD et EASY. Il contrôle la protection, la fenêtre de parade, la vie au
+début de chaque duel et les trois bilans (10 450, 19 800 puis 27 950 points).
+Une défaite volontaire contre le roi en EASY vérifie le score de reprise. Les entrées du port 1 sont datées pour le chargement rapide
 GEMDOS. Les accès par le lecteur A ont des durées différentes.
 
 ## Écran titre dans les champs
@@ -277,3 +278,34 @@ sans parer et vérifie la défaite puis la relance. Le parcours STE enchaîne
 les attaques et vérifie la victoire puis le passage au port. Pour la
 campagne complète actuelle, les trois scores attendus sont 10 450,
 19 800 et 27 950 points.
+
+## Musique interactive
+
+Avec les trois thèmes linéaires, le PRG brut occupe 28 482 octets de
+texte, 724 472 de données et 182 264 de BSS. Le lecteur interactif
+ajoute 524 octets de texte et 34 de BSS, réponses de combat comprises. Il garde la même zone de
+partition et ne demande aucune lecture supplémentaire en combat.
+
+Sur disquette, le PRG comprimé passe de 517 798 à 515 792 octets,
+PORT.PAK de 135 680 à 141 824 et MINES.PAK de 61 440 à 67 072.
+Il reste 3 072 octets libres. Sur le parcours de `MESURE=1 sh raid/verify.sh`,
+NeoST PAL 1 Mo donne 48,23 images/s sur ST et 47,74 sur STE, avec un
+retard logique maximal d’un top sur les deux machines.
+
+`CAMPAGNE=1 ruby raid/epreuve.rb` compare le flux YM6 du ST aux notes
+et aux volumes calculés sur l’hôte. Le parcours sans riposte couvre le
+danger et la défaite. Les trois parcours victorieux couvrent le thème
+normal, le calme, le duel, la furie et la victoire.
+
+
+## Banques Hybrid 2,5D
+
+Le contrôle de la banque active vérifie 11 923 blocs dans les deux sens.
+Le PRG brut occupe 29 006 octets de texte, 725 336 de données et 182 298
+de BSS. Pour le programme sur disquette, `--lazy` permet au compresseur
+de différer une copie d’un octet si la suivante gagne au moins deux octets.
+Le décodeur 68000 reste identique. Le PRG comprimé occupe 512 672 octets,
+PORT.PAK 142 848 et MINES.PAK 68 096. Il reste 4 096 octets sur la disquette.
+
+Sur le parcours direct des Mines en émulation PAL 1 Mo, le ST atteint
+47,16 images/s et le STE 47,15, avec un retard maximal d’un top.

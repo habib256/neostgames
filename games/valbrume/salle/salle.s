@@ -631,6 +631,7 @@ Retour
     include "raid/asm/envol.i"
     include "raid/asm/legende.i"
     include "raid/asm/sons.i"
+    include "raid/asm/partition.i"
     include "raid/asm/regne.i"
     include "raid/asm/roi.i"
     include "raid/asm/campagne.i"
@@ -658,7 +659,11 @@ ListeC incbin "out/scenes.dat",9000,24480
 Muret incbin "out/rempart.dat"
     endc
 Vasque incbin "out/torche.dat"
+    ifd RAID
+Musique incbin "out/pont.mus"
+    else
 Musique incbin "out/ballade.ym"
+    endc
 Orbes incbin "out/sort.dat"
     else
     section data

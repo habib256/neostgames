@@ -27,8 +27,9 @@ function between(list,k){
 function paint(g,pose,action,k){
   const p=structuredClone(pose),cycle=tracks[action],fast=action==='Run'
   const fall=action==='Death tumble',jump=action==='Battle jump',hit=action==='Charged smash'
+  const airborne=jump||action==='Jump'
   const body=cycle?between(cycle.body,k):0
-  const chin=jump?[0,1,2,1,0,-1,-2,-2,-1,0,1,2,3,2,1,0][k]:cycle?between(cycle.chin,k):hit?[0,1,1,2,2,2,1,-3,-4,-1,2,2,1,1,0,0][k]:0
+  const chin=action==='Jump'?p.beard:jump?[0,1,2,1,0,-1,-2,-2,-1,0,1,2,3,2,1,0][k]:cycle?between(cycle.chin,k):hit?[0,1,1,2,2,2,1,-3,-4,-1,2,2,1,1,0,0][k]:0
   if(cycle){
     p.hips.y+=body
     p.head.y=Math.max(12,p.head.y+between(cycle.head,k)+1)
@@ -120,7 +121,7 @@ function paint(g,pose,action,k){
     }
     const n=(k+(far?16:0))%32
     let shape=cycle?cycle.boot[Math.floor(n/2)]:'botte'
-    if(jump&&k>=4&&k<=10)shape=far?'repli':k<8?'pointe':'talon'
+    if(airborne&&k>=4&&k<=10)shape=far?'repli':k<8?'pointe':'talon'
     if(foot.y>=39.5)shape='botte'
     if(shape==='pointe'&&foot.y>38)shape='botte'
     const down={botte:3,talon:3,pointe:4,repli:5}[shape]
@@ -160,7 +161,7 @@ function paint(g,pose,action,k){
   }
   leg(true);arm(true)
   {
-    const flutter=jump?[0,-1,-2,2,3,2,1,0,-2,-3,-4,-4,-3,0,2,0][k]:cycle?round(between([0,1,2,1,0,-1,-2,-1],k)):0
+    const flutter=airborne?[0,-1,-2,2,3,2,1,0,-2,-3,-4,-4,-3,0,2,0][k]:cycle?round(between([0,1,2,1,0,-1,-2,-1],k)):0
     cel(fast?'foulard':'pan',b.x-(fast?23:15),b.y-7+flutter)
   }
   const armed=hit||jump||action==='Guard'

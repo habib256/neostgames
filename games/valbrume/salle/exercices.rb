@@ -54,9 +54,7 @@ class Exercice < Forgeron
     appui,sx,sy,gx,gy,hx,hy=GESTES[n][k]
     bx,by=GARDE[appui]
     # Les bottes et les genoux reprennent les blocs du catalogue.
-    (by+1..43).each do |y|
-      NAIN[12][appui].l[y].each_with_index{|c,x|p(x,y,c) if c>=0}
-    end
+    reprise_pieces(NAIN[12][appui],by+1..43){0}
     membre(bx,by-3,sx,sy,7,0);membre(bx,by-3,sx,sy,6,2)
     piece(:buckle,bx-7,by-3)
     retard=k.zero? ? 0 : GESTES[n][k-1][1]-sx

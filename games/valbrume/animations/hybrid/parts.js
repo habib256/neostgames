@@ -1,16 +1,15 @@
-// Pivots et peinture suivent la même transformation, même en chute.
+const Skeleton=require('./skeleton')
 module.exports=function parts(g,k,clip,motion,project=(x,y)=>[x,y]){
-  const points={}
-  for(const [name,u,v,depth,ink] of clip.meta.layers[k]){
-    const [dx=0,dy=0,dz=0]=motion[name]||[]
-    const [x,y]=project(u+dx,v+dy)
-    const z=depth+dz
-    points[name]={x,y,z}
-    g.layer(z)
-    for(const [i,c] of Object.entries(ink)){
-      const [a,b]=project(i%clip.w+dx,Math.floor(i/clip.w)+dy)
-      g.pixel(a,b,c)
-    }
+  const layers=clip.meta.layers[k],bind={},parents={}
+  for(const [name,x,y,z] of layers)bind[name]={x,y,z}
+  const root=bind.shell?'shell':'chest'
+  const links={hand:'elbow',blade:'hand',shield:'hand',bomb:'hand',fingers:'hand',claw:'shoulder'}
+  for(const name in bind)if(name!==root)parents[name]=bind[links[name]]?links[name]:root
+  const rig=new Skeleton(bind,parents,motion)
+  for(const [name,,,,skin] of layers){
+    g.layer(rig.points[name].z)
+    rig.strokes(name,skin,(x,y,c)=>g.pixel(...project(x,y),c))
   }
-  return points
+  for(const p of Object.values(rig.points))[p.x,p.y]=project(p.x,p.y)
+  return rig.points
 }

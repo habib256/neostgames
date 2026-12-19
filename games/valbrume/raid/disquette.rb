@@ -46,7 +46,10 @@ end
            '--machine', machine, '--mem', '1m', '--disk', disk, '--disk-ro',
            '--frames', (t+1100).to_s, '--shot-from', (t-700).to_s, '--shot-every', '100', prefix,
            '--joy-at', t.to_s, '80', '--joy-at', (t+8).to_s, '00',
-           '--joy-at', (t+400).to_s, '80', '--joy-at', (t+408).to_s, '00',
+           '--joy-at', (t+220).to_s, '02', '--joy-at', (t+280).to_s, '00',
+           '--scancode-at', (t+320).to_s, '50', '--scancode-at', (t+330).to_s, 'd0',
+           '--joy-at', (t+420).to_s, '02', '--joy-at', (t+430).to_s, '00',
+           '--joy-at', (t+520).to_s, '80', '--joy-at', (t+528).to_s, '00',
            '--scancode-at', (t+850).to_s, '01', '--probe-every', '1', '--probe', 'vbl=70:4')
     raise "#{machine}: emulator failed" unless status.success?
     check_prologue(trace, machine, t)
@@ -54,7 +57,15 @@ end
     # La vallée, les lettres du titre et le ciel du pont occupent des zones distinctes.
     prologue = capture(prefix, t-700)
     title = capture(prefix, t+200)
-    game = capture(prefix, t+600)
+    # Vérifier le cycle complet à l'écran, y compris un appui long et le clavier.
+    labels = File.binread(File.join(File.dirname(source), 'conseils.dat'))
+    [0, 1, 2, 0].each_with_index do |mode, i|
+      screen = capture(prefix, t+200+i*100)
+      pixels = 16.times.flat_map { |y| screen[y*320, 80] }
+      bits = pixels.map { |rgb| rgb == pixels.first ? '0' : '1' }.join
+      raise "#{machine}: wrong difficulty #{mode}" unless bits == labels.byteslice(mode*160, 160).unpack1('B*')
+    end
+    game = capture(prefix, t+700)
     desktop = capture(prefix, t+1000)
     raise "#{machine}: missing prologue" unless prologue.count("\x22\x66\x66".b) > 5000
     raise "#{machine}: missing title" unless title[20*320, 48*320].count("\x88\x44\x44".b) > 900
@@ -63,6 +74,6 @@ end
     raise "#{machine}: game did not start" unless game[20*320, 48*320].count("\xee\xaa\x66".b) > 3000
     green = machine == 'st' ? "\x00\xee\x00".b : "\x00\xff\x00".b
     raise "#{machine}: no desktop" unless desktop.count(green) > 40000
-    puts "#{machine}: floppy boot, prologue, title, game and desktop OK"
+    puts "#{machine}: floppy boot, prologue, title, difficulty, game and desktop OK"
   end
 end

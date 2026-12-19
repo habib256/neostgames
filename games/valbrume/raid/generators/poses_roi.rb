@@ -90,6 +90,12 @@ class Roi < Toile
     relief(258,130,12)
     disque(257,128,6,10)
     relief(257,128,5,true)
+    # Rubis enchâssé dans la tête du rivet.
+    4.times do |i|
+      r(254+i,128-i,7-2*i,1,15)
+      r(254+i,128+i,7-2*i,1,11) if i>0
+    end
+    r(256,126,2,2,6)
     [0,11,13,12,10,0].each_with_index do |c,i|
       fil(245,133+i,273,130+i,c)
     end
@@ -133,7 +139,10 @@ class Roi < Toile
     # Arcade en surplomb, prunelle rouge et nez aquilin.
     membre(217,116,227,113,4,0)
     membre(218,116,223,115,2,14)
-    r(218,115,3,4,15)
+    r(217,115,6,3,15)
+    r(219,114,2,5,0)
+    fil(219,111,225,109,14)
+    fil(225,109,230,110,12)
     p(218,115,6)
     fil(214,112,220,114,0)
     fil(219,114,228,110,8)

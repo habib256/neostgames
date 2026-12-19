@@ -36,17 +36,17 @@ Embarque
     bsr LitPort
     bne .invalide
     lea Destinations,a5
-    move.l #$56425032,d1
+    move.l #$56425034,d1
     cmp.w #2,Transition
     bne.s .signature
     lea DestMines,a5
-    move.l #$56424d32,d1
+    move.l #$56424d34,d1
 .signature
     cmp.l Ecran,d1
     bne .invalide
     lea Ecran+4,a0
     lea Arches,a6
-    moveq #25,d0
+    moveq #27,d0
 .index
     move.l (a0)+,(a6)+
     dbra d0,.index
@@ -144,15 +144,22 @@ Port dc.w 0
 Transition dc.w 0
 Butin dc.w 0
 Meilleur dc.w 0
+; Hors de la zone effacée par Embarque, comme le score de campagne.
+Normal equ 0
+Difficile equ 1
+Facile equ 2
+Difficulte dc.w Normal
 ; Le second acte remplace exactement les zones du premier.
 Destinations
     dc.l Horizon,Village,Village,Village+5120,Berges,Berges+3328,PontBrut,Horde
     dc.l Muret,Muret+1632,Horde,Motifs,Motifs,BanqueRaid,BanqueRaid,FinRaid
     dc.l Chutes,BlocsChutes,BlocsChutes,Arcade,Bandeau,PiecesRoi
-    dc.l BanqueRoi,FinRoi,PiecesRoi,PiecesRoi+24576,0
+    dc.l BanqueRoi,FinRoi,PiecesRoi,PiecesRoi+24576
+    dc.l Musique,Musique+25344,0
 
 ; Les six familles occupent ensemble le début des anciennes banques de horde.
 DestMines
     dc.l Horizon,Village,Village,Village+5120,Berges,Berges+3328,PontBrut,Horde
     dc.l Muret,Muret+1632,Horde,Horde+69120,Blason,Blason+3840,Bandeau,PiecesRoi
-    dc.l BanqueRoi,FinRoi,PiecesRoi,PiecesRoi+24576,0
+    dc.l BanqueRoi,FinRoi,PiecesRoi,PiecesRoi+24576
+    dc.l Musique,Musique+25344,0

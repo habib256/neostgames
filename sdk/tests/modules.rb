@@ -27,8 +27,12 @@ filtre.ajouter(0,32,12,-5)
 end
 r=Random.new(68000)
 [''.b,'abc'.b,'abcd'*33000,r.bytes(65536),r.bytes(5000)*20].each do |raw|
-  raise 'Round trip' unless RaidPack.verifie(RaidPack.compresse(raw))==raw
+  [false,true].each do |lazy|
+    raise 'Round trip' unless RaidPack.verifie(RaidPack.compresse(raw,lazy:lazy))==raw
+  end
 end
+sample='abcd!bcdefghijklmnop?abcdefghijklmnop'
+raise 'Missed longer copy' unless RaidPack.compresse(sample,lazy:true).size<RaidPack.compresse(sample).size
 t=Toile.new(16,1)
 t.p(0,0,9)
 t.p(15,0,3)

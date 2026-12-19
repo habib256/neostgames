@@ -65,6 +65,10 @@ def archive(rep,signature,blocs,table,pieces)
   n=File.size('out/roi.dat')
   raise 'Boss masks overflow' if table.size>n
   blocs.push(hud,table.ljust(n,"\0"),assemble_corps(pieces))
+  # Partition interactive, directement exploitable dans la zone Musique.
+  musique=File.binread("out/#{rep}.mus")
+  raise 'Invalid score' unless musique.size==2304*11
+  blocs << musique
   File.open("out/#{rep.upcase}.PAK",'wb') do |f|
     index=signature.b
     f.seek(512)
@@ -90,9 +94,9 @@ blocs=decor('port')
     data
   end.join
 end
-archive('port','VBP2',blocs,table,pieces)
+archive('port','VBP4',blocs,table,pieces)
 monstres=File.binread('out/mines/monstres.dat')
 raise 'Invalid bestiary' unless monstres.size==6*8*1440
 tirs=File.binread('out/mines/tirs.dat')
 raise 'Invalid shots' unless tirs.size==3840
-archive('mines','VBM2',decor('mines')+[monstres,tirs],table_gardien,pieces_gardien)
+archive('mines','VBM4',decor('mines')+[monstres,tirs],table_gardien,pieces_gardien)

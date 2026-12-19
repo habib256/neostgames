@@ -1,5 +1,6 @@
 ; Le point de contact se situe sur la jambière avant, à gauche du bassin.
 EntreeRoi
+    move.w Points,ScoreDuel
     move.w #8,Bruit
     bsr ChargeRoi
     ; La caméra se verrouille. Construire une fois la cape et les jambes
@@ -31,6 +32,10 @@ EntreeRoi
     dbra d0,.pages
     move.w #6,Vague
     move.w #8,Coeurs
+    cmp.w #Difficile,Difficulte
+    bne.s .pret
+    subq.w #2,Coeurs
+.pret
     clr.w Protection
     clr.w RoiStyle
     clr.w RoiSuite

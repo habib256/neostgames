@@ -50,11 +50,16 @@ La chronologie du jeu, sa logique et ses collisions restent celles du code 68000
 
 Depuis la racine, `make update-valbrume` reconstruit l’atelier, les prototypes et le jeu. La commande vérifie les banques, le joystick, le parcours des trois actes sur ST et les Mines sur ST et STE. Elle remplace ensuite `releases/Valbrume.st` localement. Les tests requièrent NeoST, TOS 1.04 et 1.62 dans l’environnement de développement. Pour compiler uniquement le jeu, `make valbrume` suffit.
 
-La campagne et l’atlas appellent `animations/hybrid/bank.js` directement avec Node 20. Les 147 poses comprennent la garde (16), la marche et la course (32 chacune), le saut de combat et la frappe chargée (16 chacune), la chute de face (10), le repos (1) et le salut face caméra (24). Les autres gestes Ruby reprennent le profil, la barbe et l’épaulière de `profil.json`. Les retouches explicites de `animations/edits.json` restent prioritaires. Une retouche pixel ne déplace pas les collisions. Modifier le point du fer dans le générateur pour changer le contact du coup chargé.
+La campagne et l’atlas appellent `animations/hybrid/bank.js` directement avec Node 20. Les 170 poses comprennent la garde (16), la marche et la course (32 chacune), le saut de combat et la frappe chargée (16 chacune), la chute de face (10), le repos (8), le salut face caméra (24) et le saut libre de l’atlas (16). Les autres gestes Ruby reprennent le profil, la barbe et l’épaulière de `profil.json`. Les retouches explicites de `animations/edits.json` restent prioritaires. Une retouche pixel ne déplace pas les collisions. Modifier le point du fer dans le générateur pour changer le contact du coup chargé.
 
-Le 68000 choisit la pose de saut selon la vitesse verticale. Les images de réception commencent au contact avec le sol. La frappe chargée tient la pose 5 (origine zéro) jusqu’au relâchement. Le héros suit sa parabole de mort sans reboucler sur la première pose. Les ennemis conservent leurs cycles.
+Pour examiner les gestes dans Pixel Workshop, les suffixes `#idle`, `#hello`,
+`#leap` et `#jump` ouvrent respectivement le repos, le salut, le saut libre et le
+saut de combat. Le saut libre de `hybrid/leap.js` utilise le squelette 2,5D
+et le marteau au harnais. Le saut de combat garde le marteau en main.
 
-Les lignes de sprite les plus fréquentes sont prioritaires dans le dictionnaire. La campagne et la traversée conservent 3 600 blocs miroir de dix octets. Chaque bloc supplémentaire est retourné au décodage par une table de 256 octets. Sur les 11 747 blocs de cette version, la réduction des données est de 81 214 octets. La commande `make test-valbrume` contrôle les deux sens et les poses entrelacées après compilation.
+Le 68000 choisit la pose de saut de combat selon la vitesse verticale. Les images de réception commencent au contact avec le sol. La frappe chargée tient la pose 5 (origine zéro) jusqu’au relâchement. Le héros suit sa parabole de mort sans reboucler sur la première pose. Les ennemis conservent leurs cycles.
+
+Les lignes de sprite les plus fréquentes sont prioritaires dans le dictionnaire. La campagne et la traversée conservent 3 600 blocs miroir de dix octets. Chaque bloc supplémentaire est retourné au décodage par une table de 256 octets. Sur les 11 831 blocs de cette version, la réduction des données est de 82 054 octets. La commande `make test-valbrume` contrôle les deux sens et les poses entrelacées après compilation.
 
 ## Essai KayKit
 
@@ -82,14 +87,22 @@ Le lecteur GLB du SDK prend en charge les transformations locales par translatio
 
 `make run-hybrid` ouvre `out/Hybrid.html`. Choisir le personnage et le mouvement ou sélectionner **Play all** pour enchaîner les 111 animations à la vitesse choisie. Le suffixe `#all` démarre le défilement automatique. **Loop motion** revient à la répétition du geste courant. Le panneau gauche propose KayKit sur cinq gestes du nain et la vue miroir sur les autres séquences. L’export PNG respecte la taille de chaque cellule.
 
-## Couverture du moteur hybride
+## Squelettes Hybrid 2,5D
 
-Les 111 séquences des 14 personnages passent par le rendu hors ligne. Les 1 248 images de présentation comprennent les répétitions, les trajectoires et les compositions. Elles ne correspondent donc pas à 1 223 cellules distinctes en mémoire.
+Les 111 séquences des 14 personnages couvrent 1 255 poses de présentation,
+répétitions et trajectoires comprises. **Skeleton** superpose les pivots
+au sprite de droite. Les traits violets signalent les profondeurs négatives.
+Les racines orange peuvent être indépendantes, notamment pour les pièces
+mécaniques et les accessoires détachés. Les guides restent hors du PNG.
 
-- Les huit cycles de référence utilisent `bank.js`. Les autres gestes du nain sont décomposés en plans par `dwarf.rb` puis recomposés par `dwarf.js` avec retard de la barbe. Les textures et les clés dessinées en Ruby restent des sources de production.
-- Brisecroc et la Sentinelle utilisent `goblin.js`. Le port et les Mines passent par `parts.js`, avec des ailes spécifiques dans `bat.js`. Les boss combinent des pièces mobiles dans `boss.js`.
-- Les orbes, tirs et ondes sont produits à part. Les effets calculés à l’exécution restent en assembleur.
-- `make update-valbrume` vérifie la provenance de chaque séquence, les huit cycles directs, les 553 poses des banques active et de réserve et les miroirs de campagne avant la copie de la disquette.
+- Les neuf cycles directs de Bram utilisent les clés de `bank.js`. Les autres gestes fournissent les extrémités des membres, les rayons et les motifs locaux dans `dwarf.rb`. Le rendu reconstruit les volumes entre pivots, puis place l’armure et la barbe avec un retard à la pointe.
+- Brisecroc et la Sentinelle partagent les articulations de `goblin.js`. Au port et dans les Mines, `parts.js` rattache les accessoires aux membres. Une correction de la main entraîne l’arme. Les membranes des ailes suivent l’épaule, le coude et la pointe dans `bat.js`.
+- Les boss combinent des pièces rigides dessinées en pixels et des chaînes mobiles. Le jeu déplace les pièces indépendamment. Le comparateur rejoue le montage dans `boss.js`. Les orbes, tirs et ondes ont leurs propres pivots. Les effets calculés en jeu restent en assembleur.
+- `make hybrid` régénère `out/skeletons.json` avec l’atlas et intègre ces données dans `out/Hybrid.html`. Le test vérifie les coordonnées, les liens, l’absence de cycles et le déplacement des descendants. `make update-valbrume` ajoute le contrôle des 560 poses des banques active et de réserve, des miroirs et du jeu avant la copie de la disquette.
+
+Les textures locales et certaines clés proviennent des dessins Ruby.
+Le calcul se fait sur l’hôte. Seuls les motifs compilés et leurs tables
+sont chargés par le ST.
 
 ## Comparer un dessin
 

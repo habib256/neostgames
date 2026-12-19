@@ -113,6 +113,12 @@ class Creuset < Toile
     end
     plaque(235,68,11,40)
     axe(240,81,8)
+    [-1,1].each do |s|
+      fil(240,76,240+s*4,81,14)
+      fil(240+s*4,81,240,86,15)
+    end
+    r(239,79,3,5,8)
+    p(240,80,6)
     clou(240,81,4,FER)
     plaque(231,100,18,8)
     7.times{|i|plaque(226+i*4,107,5,12+[i,6-i].min*2,FER)}

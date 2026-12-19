@@ -4,6 +4,8 @@
 
 Bram and Princess Eira are due to wed at dusk. When the Goblin King takes Eira to forge an army, Bram follows her trail from the bridge to the harbor and into the Ash Mines. Listen for three taps of a hammer. In their forge, that means “I’m here.”
 
+At the title screen, tap **Down** on the joystick or keyboard to cycle through **Normal**, **Hard** and **Easy**. Press **Fire** or **Ctrl** to start. Easy lets you retry a boss with the score you had when you entered the arena. Hard gives you six gems for each boss and no healing between waves.
+
 From the repository root, use `make run-valbrume` to launch the development build, `make test-valbrume` to replay the joystick tests and `make prototypes` to rebuild the earlier studies.
 
 | Area | Source | Guide |

@@ -23,6 +23,8 @@ function arm(g,[x,y,u,v]){
   tube(g,[pommel,head],4,[0,11,11])
   g.layer(4)
   g.line(hand.x,hand.y-2,head.x,head.y-2,13)
+  hand.parent='shoulder'
+  head.parent='hand'
   return {shoulder,hand,head}
 }
 
@@ -43,6 +45,7 @@ function guardian(g,rig){
     plate(-7,0,14,50,[0,1,2,3,4,5])
     g.layer(3)
     for(let i=0;i<3;i++)plate(-9,12+i*6,18,6,[0,10,11,12,13,14])
+    wrist.parent='top'
     return {top,wrist}
   }
   const core=joint(242,139,1)
@@ -50,67 +53,104 @@ function guardian(g,rig){
   for(let d=rig;d>=0;d--)g.disc(core.x,core.y,d,[15,7,8,13,14,6][Math.floor((rig-d)*6/(rig+1))])
   for(const [x,y] of [[0,1],[0,-1],[1,0],[-1,0]])
     g.line(core.x+x,core.y+y,core.x+x*rig,core.y+y*rig,14)
+  g.layer(2)
+  for(const s of [-1,1]){
+    g.line(core.x,core.y-7,core.x+s*6,core.y,15)
+    g.line(core.x+s*6,core.y,core.x,core.y+7,15)
+  }
+  g.disc(core.x,core.y,3,6)
   return {core}
 }
 
 // L'atlas réassemble les mêmes pièces que le 68000, y compris les deux
 // instances du piston. Seule la fenêtre d'aperçu coupe les sorties de scène.
 function compose(g,k,{parts,joints,layers}){
-  const anchors={}
+  const bind={},parents={},motion={},pieces=[]
   layers[k].forEach((item,i)=>{
     const [id,dx=0,dy=0]=Array.isArray(item)?item:[item]
-    g.layer(i)
-    for(const [x,y,c] of parts[id]){
-      if(x+dx>=0&&x+dx<g.w&&y+dy>=0&&y+dy<g.h)g.pixel(x+dx,y+dy,c)
+    const root=i+'_'+Object.keys(joints[id])[0]
+    for(const [name,p] of Object.entries(joints[id])){
+      const key=i+'_'+name
+      bind[key]={x:p.x,y:p.y,z:i+p.z/16}
+      if(p.parent)parents[key]=i+'_'+p.parent
+      else if(key!==root)parents[key]=root
     }
-    for(const [name,p] of Object.entries(joints[id]))
-      anchors[i+'_'+name]={x:p.x+dx,y:p.y+dy,z:i+p.z/16}
+    motion[root]=[dx,dy]
+    pieces.push([root,id])
   })
-  return anchors
+  const Skeleton=require('./skeleton')
+  const rig=new Skeleton(bind,parents,motion)
+  for(const [root,id] of pieces){
+    const p=rig.points[root]
+    g.layer(p.z)
+    for(const [u,v,c] of parts[id]){
+      const x=p.x+u,y=p.y+v
+      if(x>=0&&x<g.w&&y>=0&&y<g.h)g.pixel(x,y,c)
+    }
+  }
+  return rig.points
 }
 
 // Rotation inverse pour ne pas trouer le diadème lors de la défaite.
-function tilt(g,source,pivot,angle){
+function tilt(g,skin,pivot,angle){
+  const source=new Map(skin.map(([x,y,c])=>[(pivot.y+y)*g.w+pivot.x+x,c]))
   const co=Math.cos(angle),si=Math.sin(angle)
   g.layer(pivot.z)
   for(let y=0;y<g.h;y++)for(let x=0;x<g.w;x++){
     const u=pivot.x+Math.round((x-pivot.x)*co+(y-pivot.y)*si)
     const v=pivot.y+Math.round((y-pivot.y)*co-(x-pivot.x)*si)
     if(u<0||u>=g.w||v<0||v>=g.h)continue
-    const c=source[v*g.w+u]
-    if(c!=='.')g.pixel(x,y,parseInt(c,16))
+    const c=source.get(v*g.w+u)
+    if(c!==undefined)g.pixel(x,y,c)
   }
   return {pivot}
 }
 
 function wave(g,dx){
   const crest=[11,5,8,2,6,9,1,0,3,7,5,10,8,7,11,12]
-  crest.forEach((y,x)=>{
+  const points={}
+  crest.forEach((y,i)=>{
+    const node=points['crest'+i]={x:dx+i,y,z:0}
+    if(i)node.parent='crest'+(i-1)
+    const x=node.x
     const colors=[0,15,13,14,6]
     colors.forEach((c,i)=>{
       g.layer(i)
-      if(y+i<15)g.rect(x+dx,y+i,1,15-y-i,c)
+      if(y+i<15)g.rect(x,y+i,1,15-y-i,c)
     })
-    if(y>2&&x%2)g.pixel(x+dx,y-2,14)
+    if(y>2&&i%2)g.pixel(x,y-2,14)
   })
-  return {crest:{x:dx+7,y:0,z:0}}
+  return points
 }
 
-module.exports=function(g,k,source,{meta}){
+module.exports=function(g,k,{meta}){
   if(meta.actor==='wave')return wave(g,k*4)
   if(meta.layers)return compose(g,k,meta)
-  const rig=meta.rigs[k]
-  if(rig==='vaincu')return tilt(g,source,joint(227,119,1),-0.41)
-  if(rig==='or')return tilt(g,source,joint(227,101,2),0.38)
+  const rig=meta.rigs[k],skin=meta.skins[k]
+  const [name,x,y]=meta.sockets[k]
+  if(rig==='vaincu')return tilt(g,skin,joint(x,y,1),-0.41)
+  if(rig==='or')return tilt(g,skin,joint(x,y,2),0.38)
   let points={}
   if(meta.actor==='king'&&Array.isArray(rig))points=arm(g,rig)
   if(meta.actor==='kraken'&&rig){
     const chain=rig.map(([x,y],i)=>joint(x,y,i))
     tube(g,chain,chain.length===5?8:6,[0,7,8,9,5])
+    for(let i=1;i<chain.length;i++){
+      const a=chain[i-1],b=chain[i]
+      b.parent='link'+(i-1)
+      const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1
+      g.layer(i)
+      for(const s of [-1,1]){
+        const x=(a.x+b.x)/2+s*dy*3/d,y=(a.y+b.y)/2-s*dx*3/d
+        g.disc(x,y,2,7);g.disc(x,y,1,13);g.pixel(x,y-1,6)
+      }
+    }
     points=Object.fromEntries(chain.map((p,i)=>['link'+i,p]))
   }
   if(meta.actor==='guardian'&&rig)points=guardian(g,rig)
+  const socket=points[name]??=joint(x,y,8)
+  if(name==='plate')points.hinge={x:socket.x,y:socket.y-4,z:8,parent:'plate'}
   g.layer(8)
-  for(let i=0;i<source.length;i++)if(source[i]!=='.')g.pixel(i%g.w,Math.floor(i/g.w),parseInt(source[i],16))
+  for(const [u,v,c] of skin)g.pixel(socket.x+u,socket.y+v,c)
   return points
 }

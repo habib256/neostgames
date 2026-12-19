@@ -2,6 +2,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 asm=${VASM:-../../tools/bin/vasmm68k_mot}
+ruby raid/generators/partition.rb
 ruby raid/generators/hache.rb
 ruby raid/generators/prologue.rb
 ruby raid/generators/champs.rb
@@ -16,7 +17,7 @@ trap 'rm -f "$travail/RAID.PRG" "$travail/Raid.st"; rmdir "$travail"' EXIT
 # Sur disquette, ne transporter que la phase zéro des trois panoramas.
 "$asm" -DROUTE=1 -DRAID=1 -DDISQUETTE=1 -m68000 -Ftos -nosym -no-opt -o "$travail/RAID.PRG" salle/salle.s >/dev/null
 cp "$travail/RAID.PRG" out/AVENTURE.PRG
-ruby ../../sdk/tools/pack.rb "$asm" "$travail/RAID.PRG" "$travail/RAID.PRG"
+ruby ../../sdk/tools/pack.rb "$asm" "$travail/RAID.PRG" "$travail/RAID.PRG" --lazy
 disk="$travail/Raid.st"
 sh ../../sdk/tools/disque.sh "$disk" RAID "$travail/RAID.PRG"
 if [ -f raid/banques.sh ]; then sh raid/banques.sh "$disk"; fi

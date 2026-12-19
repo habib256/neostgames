@@ -123,11 +123,14 @@ for(const [name,action] of Object.entries(actions)){
 }
 // Le lecteur ST conserve les cinq comparaisons KayKit. L'atelier HTML
 // joint le catalogue du jeu, y compris les poses retouchées localement.
-const library=hybrid?atlas.clips.map(c=>{
+const skeletons=hybrid?JSON.parse(fs.readFileSync(path.join(out,'skeletons.json'),'utf8')):null
+const library=hybrid?atlas.clips.map((c,index)=>{
+  const {rigs,actor:owner,action:motion}=skeletons[index]
+  assert.ok(owner===c.actor&&motion===c.action&&rigs.length===c.n)
   const edits=atlas.edits?.clips.find(e=>e.actor===c.actor&&e.action===c.action)
   const {actor,action,w,h,ticks,palette,engine}=c
   const frames=Array.from({length:c.n},(_,k)=>edits?.frames[k]??Pose.decode(c,k))
-  return {actor,action,w,h,ticks,palette,engine,frames}
+  return {actor,action,w,h,ticks,palette,engine,frames,rigs}
 }):undefined
 const doc=JSON.stringify({clips,palette:Dwarf.palette,library}).replaceAll('<','\\u003c')
 const html=fs.readFileSync(path.join(__dirname,hybrid?'../hybrid/viewer.html':'viewer.html'),'utf8').replace('/*DATA*/',()=>doc)

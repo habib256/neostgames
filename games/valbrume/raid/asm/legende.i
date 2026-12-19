@@ -1,6 +1,25 @@
 ; Le logo s'ouvre en deux volets depuis son axe. Sur les quatre pages,
 ; conserver la hauteur déjà peinte et ne copier que les nouvelles lignes.
 Accueil
+    ; Un seul cran par pression, même si Bas reste enfoncé.
+    move.b Manche,d0
+    and.b #2,d0
+    or.b Touches+$50,d0
+    beq.s .relache
+    tst.b BasTitre
+    bne.s .ouvre
+    st BasTitre
+    addq.w #1,Difficulte
+    cmp.w #Facile,Difficulte
+    bls.s .affiche
+    clr.w Difficulte
+.affiche
+    clr.l ConseilVu
+    clr.l ConseilVu+4
+    bra.s .ouvre
+.relache
+    clr.b BasTitre
+.ouvre
     cmp.w #32,Intro
     bhs.s .defile
     addq.w #1,Intro
@@ -86,14 +105,19 @@ TitreRaid
     beq.s .logo
     move.w d0,(a2)
     subq.w #1,d0
-    mulu #320,d0
+    ; À gauche, le niveau choisi. À droite, les raccourcis défilent.
+    mulu #160,d0
+    lea Conseils+480,a1
+    adda.w d0,a1
+    move.l Dos,a0
+    lea 120(a0),a0
+    bsr Cartouche
+    move.w Difficulte,d0
+    mulu #160,d0
     lea Conseils,a1
     adda.w d0,a1
     move.l Dos,a0
-    bsr.s Cartouche
-    move.l Dos,a0
-    lea 120(a0),a0
-    bsr.s Cartouche
+    bsr Cartouche
 .logo
     lea Rideau,a2
     adda.w Page,a2
@@ -334,6 +358,7 @@ ImpactRaid
     cmp.w #3,Serie
     blo.s .fin
     clr.w Serie
+    bsr EchoSerie
     move.w #12,Bruit
     move.w (a5),Abscisse
     move.w #9,Foudre
@@ -379,7 +404,7 @@ Rythme
 .fin
     rts
 
-; Un nouvel appui sur Bas ouvre une fenêtre de six tops.
+; Un nouvel appui sur Bas ouvre la fenêtre du niveau choisi.
 GardeEclair
     tst.b Contre
     beq.s .bas
@@ -387,7 +412,9 @@ GardeEclair
 .bas
     tst.b Bas
     bne.s .tentative
+    ; Relâcher Bas ferme aussi la parade dans les Mines.
     clr.b TemoinBas
+    clr.b Contre
     rts
 .tentative
     tst.b TemoinBas
@@ -397,11 +424,15 @@ GardeEclair
     bne.s .fin
     tst.w Charge
     bne.s .fin
-    move.b #6,Contre
+    move.w Difficulte,d0
+    lea FenetresParade(pc),a0
+    move.b (a0,d0.w),Contre
 .fin
     rts
 
+FenetresParade dc.b 6,4,9,0
 PareLame
+    bsr EchoParade
     clr.b Contre
     move.w #4,Ruban
     move.w #32,DelaiRuban

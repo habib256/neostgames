@@ -140,6 +140,11 @@ class KrakenFer < Toile
     disque(243,115,13,15)
     disque(242,115,10,13)
     disque(242,115,8,14)
+    16.times do |n|
+      a=n*Math::PI/8
+      fil(245+(8*Math.cos(a)).round,117+(8*Math.sin(a)).round,
+          245+(13*Math.cos(a)).round,117+(13*Math.sin(a)).round,n.even? ? 12 : 14)
+    end
     21.times do |j|
       a=[(10-(j-10).abs)/2,3].min
       r(241-a,105+j,2*a+1,1,0)
