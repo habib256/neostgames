@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Iron Pit · NeoST</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100svh;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 40%,#2d2222,transparent 70%),#0e0e13;color:#ede1c5;font:bold 14px monospace}
+main{width:min(94vw,960px);padding:24px 0}
+header,section,nav,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{border-bottom:1px solid #674734;padding-bottom:15px}
+h1{font:900 clamp(24px,5vw,46px) Georgia,serif;letter-spacing:.04em;margin:0;text-shadow:0 3px #7f4228}
+small,output{letter-spacing:.12em;color:#e3a560;text-transform:uppercase}
+section{margin:24px 0 14px}
+article{flex:1}
+article:last-child{text-align:right}
+meter{width:100%;height:13px;display:block;margin-top:8px;appearance:none;background:#38282a;border:none;--hp:#ffab48}
+article:last-child meter{--hp:#acdf56;transform:scaleX(-1)}
+meter::-webkit-meter-bar{background:#38282a;border:none;border-radius:0}
+meter::-webkit-meter-optimum-value{background:linear-gradient(#fff9,transparent 35%,#0004),var(--hp)}
+meter::-moz-meter-bar{background:var(--hp)}
+canvas{display:block;width:100%;image-rendering:pixelated;outline:3px ridge #bd8556;box-shadow:0 15px 40px #0007}
+nav{margin:24px 0 16px;flex-wrap:wrap}
+button{color:inherit;font:inherit;background:#262329;box-shadow:0 3px #0e0d11;border:1px solid #54483e;padding:10px;flex:auto;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
+button:hover,button.on{border-color:#fca954;background:#463127}
+kbd{color:#ffb75e;margin-right:8px}
+footer{flex-wrap:wrap;font-size:12px;color:#c4bcb2}
+footer button{padding:5px 0;background:none;box-shadow:none;border-color:transparent}
+#legend{color:#ff7060}
+#legend b{color:#66e8f2}
+#legend i{color:#ffea92;font-style:normal}
+@media(max-width:600px){body{font-size:11px}nav,footer{gap:4px}button{padding:10px 4px}output{letter-spacing:0}header small{max-width:90px}}
+</style>
+<main>
+<header><h1>THE IRON PIT</h1><small>NeoST / Forge duel</small></header>
+<section>
+<article>IRON DWARF <meter max="5" value="5" aria-label="Dwarf health"></meter></article>
+<output>Ready</output>
+<article>FANGBREAKER <meter max="5" value="5" aria-label="Goblin health"></meter></article>
+</section>
+<canvas width="160" height="48" aria-label="Dwarf against goblin"></canvas>
+<nav>
+<button data-key="ArrowLeft"><kbd>←</kbd>Retreat</button>
+<button data-key="ArrowRight"><kbd>→</kbd>Advance</button>
+<button data-key="Space"><kbd>Space</kbd>Strike</button>
+<button data-key="ArrowDown"><kbd>↓</kbd>Shield</button>
+</nav>
+<footer>
+<button data-key="KeyH"><kbd>H</kbd>Hitboxes</button>
+<button data-key="KeyP"><kbd>P</kbd>Pause</button>
+<button data-key="Period"><kbd>.</kbd>Step</button>
+<button data-key="KeyR"><kbd>R</kbd>Restart</button>
+<span id="legend" hidden>Attack · <b>Shield</b> · <i>Body</i></span>
+</footer>
+</main>
+<img hidden id="smith" src="__NAIN__" alt="">
+<img hidden id="foe" src="__GOBELIN__" alt="">
+<img hidden id="arena" src="__ARENE__" alt="">
+<script>
+'use strict';
+const zones=__BOXES__;
+const ctx=document.querySelector('canvas').getContext('2d');
+const sprites=['smith','foe','arena'].map(id=>document.getElementById(id));
+const buttons=[...document.querySelectorAll('button')], keys=new Set();
+const meters=document.querySelectorAll('meter'), label=document.querySelector('output');
+const rows=[
+  {idle:12,walk:1,strike:6,block:7,hurt:8,win:14},
+  {idle:0,walk:1,strike:2,block:3,hurt:4,down:5}
+];
+let dwarf,goblin,paused,ready,over,delay,retreat,flash,queue,debug=false;
+function fighter(id,x){
+  return {id,x,hp:5,action:'idle',k:0,spent:false,recoil:0};
+}
+function restart(){
+  dwarf=fighter(0,37);
+  goblin=fighter(1,61);
+  ready=true;
+  paused=false;
+  over=false;
+  delay=12;
+  retreat=queue=0;
+  flash=null;
+  keys.clear();
+}
+function pose(f,action){
+  if(f.action!==action){
+    f.k=0;
+    f.action=action;
+    f.spent=false;
+  }
+}
+function boxes(f){
+  return zones[rows[f.id][f.action]+15*f.id][f.k];
+}
+// Les bords en contact sans pixel commun ne comptent pas.
+function intersection(a,u,b,v){
+  if(!u||!v)return null;
+  const x=Math.max(a.x+u[0],b.x+v[0]),y=Math.max(u[1],v[1]);
+  const right=Math.min(a.x+u[0]+u[2],b.x+v[0]+v[2]);
+  const bottom=Math.min(u[1]+u[3],v[1]+v[3]);
+  if(right>x&&bottom>y)return [Math.floor((x+right)/2),Math.floor((y+bottom)/2)];
+  return null;
+}
+function contact(a,b){
+  if(a.spent||a.action!=='strike')return null;
+  const blade=boxes(a).attack,target=boxes(b);
+  const shield=intersection(a,blade,b,target.shield);
+  const point=shield||intersection(a,blade,b,target.body);
+  return point&&{a,b,point,blocked:!!shield};
+}
+function resolve(hit){
+  if(!hit)return;
+  const {a,b,point,blocked}=hit;
+  a.spent=true;
+  flash={point,blocked,age:0};
+  if(blocked)return;
+  b.hp--;
+  pose(b,'hurt');
+  b.recoil=3;
+}
+function move(f,dir){
+  if(!dir){pose(f,'idle');return}
+  const x=f.id?Math.min(96,Math.max(dwarf.x+24,f.x+dir*2))
+              :Math.max(0,Math.min(goblin.x-24,f.x+dir*2));
+  pose(f,x===f.x?'idle':'walk');
+  f.x=x;
+  if(f.action==='walk'&&(f.id?dir>0:dir<0))f.k=(f.k+14)%16;
+}
+function player(){
+  if(keys.has('ArrowDown'))pose(dwarf,'block');
+  else if(queue>0){pose(dwarf,'strike');queue=0}
+  else move(dwarf,Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft')));
+}
+function opponent(){
+  const gap=goblin.x-dwarf.x;
+  if(retreat>0){retreat--;move(goblin,1);return}
+  if(gap>26){move(goblin,-1);return}
+  if(delay>0){delay--;pose(goblin,'idle');return}
+  const roll=Math.random();
+  if(roll<.18&&goblin.x<92){retreat=3;move(goblin,1)}
+  else if(roll<(dwarf.action==='strike' ? .65 : .33))pose(goblin,'block');
+  else pose(goblin,'strike');
+  delay=3+Math.floor(Math.random()*9);
+}
+function advance(f,decide){
+  if(f.recoil){
+    f.x=Math.max(0,Math.min(96,f.x+(f.id?1:-1)));
+    f.recoil--;
+  }
+  f.k=(f.k+1)%16;
+  if(f.action==='block'&&!f.id&&keys.has('ArrowDown')&&f.k===6)f.k=5;
+  if(!f.k&&f.action!=='walk')pose(f,'idle');
+  if(f.action==='idle'||f.action==='walk')decide();
+}
+function tick(){
+  if(flash&&++flash.age>4)flash=null;
+  if(over){
+    for(const f of [dwarf,goblin]){
+      if(f.action==='down'||f.action==='hurt')f.k=Math.min(15,f.k+1);
+      else f.k=(f.k+1)%16;
+    }
+    return;
+  }
+  advance(dwarf,player);
+  advance(goblin,opponent);
+  if(queue)queue--;
+  // Les deux tests précèdent les réactions, pour permettre un double KO.
+  const a=contact(dwarf,goblin),b=contact(goblin,dwarf);
+  resolve(a);
+  resolve(b);
+  if(!dwarf.hp||!goblin.hp){
+    over=true;
+    if(dwarf.hp)pose(dwarf,'win');
+    pose(goblin,goblin.hp?'idle':'down');
+  }
+}
+function draw(){
+  ctx.drawImage(sprites[2],0,0);
+  for(const f of [dwarf,goblin]){
+    ctx.drawImage(sprites[f.id],f.k*64,rows[f.id][f.action]*48,64,48,f.x,0,64,48);
+    meters[f.id].value=f.hp;
+  }
+  if(flash){
+    const [x,y]=flash.point;
+    ctx.fillStyle=flash.blocked?'#66e8f2':'#fff496';
+    for(const [u,v] of [[-2,-1],[2,1],[-1,2],[1,-2]]){
+      ctx.fillRect(x+u*flash.age,y+v*flash.age,2,2);
+    }
+  }
+  if(debug)for(const f of [dwarf,goblin]){
+    for(const [type,color] of [['body','#ffea92'],['attack','#ff7060'],['shield','#66e8f2']]){
+      const rect=boxes(f)[type];
+      if(!rect)continue;
+      const [x,y,w,h]=rect;
+      ctx.strokeStyle=color;
+      ctx.strokeRect(f.x+x+.5,y+.5,w-1,h-1);
+    }
+  }
+  label.textContent=over?(dwarf.hp?'Victory':goblin.hp?'Defeat':'Draw'):
+    paused?'Paused':ready?'Ready':flash?(flash.blocked?'Parry':'Hit'):'Fight';
+  document.getElementById('legend').hidden=!debug;
+  for(const btn of buttons){
+    const code=btn.dataset.key;
+    btn.classList.toggle('on',keys.has(code)||(debug&&code==='KeyH')||(paused&&code==='KeyP'));
+  }
+}
+function press(code){
+  if(code==='KeyR')restart();
+  else if(code==='KeyH')debug=!debug;
+  else if(code==='KeyP'){paused=!paused;ready=false}
+  else if(code==='Period'){paused=true;ready=false;tick()}
+  else{
+    ready=false;
+    keys.add(code);
+    if(code==='Space')queue=5;
+  }
+  draw();
+}
+window.addEventListener('keydown',e=>{
+  if(!buttons.some(b=>b.dataset.key===e.code))return;
+  e.preventDefault();
+  if(!e.repeat)press(e.code);
+});
+window.addEventListener('keyup',e=>keys.delete(e.code));
+window.addEventListener('blur',()=>{
+  keys.clear();
+  queue=0;
+  if(!ready&&!over)paused=true;
+  draw();
+});
+for(const btn of buttons){
+  btn.onpointerdown=e=>{
+    btn.setPointerCapture(e.pointerId);
+    press(btn.dataset.key);
+  };
+  btn.onlostpointercapture=()=>keys.delete(btn.dataset.key);
+  btn.onclick=e=>{if(!e.detail)press(btn.dataset.key)};
+}
+restart();
+window.addEventListener('load',()=>{
+  draw();
+  // Même phrasé que le duel PAL. Le contact prolonge la pose d'impact.
+  const swing=[40,40,60,60,60,40,40,20,20,20,40,40,40,60,60,60];
+  function animate(){
+    let duration=20;
+    if(!paused&&!ready){
+      tick();
+      draw();
+      const attacker=[dwarf,goblin].find(f=>f.action==='strike');
+      duration=attacker?swing[attacker.k]:50;
+      if(flash&&flash.age===0)duration=flash.blocked?60:80;
+    }
+    setTimeout(animate,duration);
+  }
+  animate();
+});
+</script>
+</html>

@@ -1,0 +1,224 @@
+require_relative '../../../assets/valbrume/nain'
+
+# Brisecroc. Le bandeau rouge et la boucle de cuivre restent visibles
+# même quand la rondache protège le torse.
+class Gobelin < Toile
+  attr_reader :centre
+  def initialize
+    super(64,48)
+  end
+
+  # Profil gauche. La lumière froide vient du haut, les reflets de
+  # cuivre du bas. Les chiffres sont les indices de la palette ST.
+  TETE=[
+    '          0000000',
+    '        00554433200        00',
+    '       0544333222100     00e0',
+    '      05433323322210   00fe0',
+    '      0a998878878760000fed0',
+    '     00986668666660eed87d0',
+    '    0ffeeeddcccc00ed876c0',
+    '    0edcc0deeeedcdd76cc0',
+    '   0fe0a90ccddcccdc6dc0',
+    '  0fed0b000effeddccdc0',
+    ' 0feedcccddeedccddc00',
+    '0feedc0dddddcca0dcc0',
+    '0edc000cc00009a0cc0',
+    '0000a0a0000a0a9dc0',
+    '   09c0bb66099edc0',
+    '   0efeeeeeeeddc0',
+    '    0edddeddccc0',
+    '     0cccccc000',
+    '      000000'
+  ]
+  EPAULE=[
+    '      00    0',
+    '    00a0  090',
+    '  00459000580',
+    ' 054433332200',
+    '0a54433322210',
+    '0443332232110',
+    '0322232211100',
+    '0a98898988760',
+    '097667667660',
+    ' 0000000000'
+  ]
+  def tete(x,y,k,ko,oreille,vent,angle)
+    # Les deux pans de tissu passent derrière l’oreille.
+    [0,6,11,7].each_with_index do |c,i|
+      fil(x+4,y-6+i,x+11,y-6+i+vent/3,c)
+      fil(x+11,y-6+i+vent/3,x+18,y-4+vent+i,c)
+    end
+    TETE.each_with_index do |l,j|
+      l.chars.each_with_index do |c,i|
+        next if c==' '
+        pli=([i-18,0].max*oreille/10.0).round
+        p(x+i-11,y+j-9+pli+((i-11)*angle/12.0).round,c.hex)
+      end
+    end
+    r(x-4,y-1,2,2,0) if ko || k==13
+    # Anneau de bronze, reflet ponctuel sous le lobe.
+    r(x+8,y,3,4,0);r(x+8,y,1,3,9);p(x+9,y+3,8)
+    p(x+10,y+2,7);p(x+8,y+1,10)
+  end
+
+  PAS=[[-8,0],[-6,0],[-4,0],[-2,0],[0,0],[2,0],[4,0],[6,0],
+       [8,0],[9,1],[8,3],[6,5],[2,6],[-3,5],[-6,3],[-8,1]]
+  def jambe(b,v,x,y,loin)
+    # Deux segments de longueur constante tant que le pied reste en appui.
+    dx=x-b;dy=y-3-v
+    distance=[Math.hypot(dx,dy),1].max
+    flexion=Math.sqrt([8.5**2-distance**2/4,0].max)
+    u=((x+b)/2.0-dy*flexion/distance).round
+    j=[((v+y-3)/2.0+dx*flexion/distance).round,39].min
+    membre(b,v,u,j,3,0);membre(u,j,x,y-3,2,0)
+    membre(b,v,u,j,2,loin ? 1 : 3)
+    membre(u,j,x,y-3,1,loin ? 12 : 13)
+    r(u-2,j-1,5,2,loin ? 2 : 4)
+    r(x-3,y-5,6,6,0);r(x-6,y-2,6,3,0)
+    r(x-2,y-4,4,3,6);r(x-3,y-5,5,1,loin ? 6 : 8)
+    r(x-5,y-2,3,1,loin ? 2 : 7)
+    r(x-4,y-3,4,1,loin ? 3 : 4);p(x-2,y-5,9)
+    p(u-1,j-1,loin ? 3 : 5);p(u+1,j,7)
+  end
+
+  # Poignée et pointe décrivent un arc, puis la lame se tend à l’horizontale.
+  LAME=[[24,29,9,18],[26,29,13,16],[29,27,19,12],[32,24,28,6],
+        [35,21,39,4],[36,19,44,3],[33,20,30,2],[26,22,12,10],
+        [19,24,1,24],[20,25,3,31],[22,27,7,37],[25,28,11,39],
+        [26,29,9,35],[26,30,8,29],[25,30,8,24],[24,29,9,20]]
+  def lame(x,y,u,v)
+    dx=u-x;dy=v-y
+    membre(x,y,[u,2].max,v,1,0)
+    # Dos sombre et tranchant poli du coutelas.
+    fil(x,y,u,v,5)
+    12.times do |i|
+      a=x+dx*(i+3)/17;b=y+dy*(i+3)/17
+      p(a-dy/14,b+dx/14,i.between?(6,8) ? 10 : 4)
+    end
+    14.times do |i|
+      a=x+dx*i/17;b=y+dy*i/17
+      p(a+dy/16,b-dx/16,3)
+    end
+    p(u,v,10)
+    a=x+dx/5;b=y+dy/5
+    fil(a-dy/5,b+dx/5,a+dy/5,b-dx/5,8)
+    disque(x,y,3,0);disque(x,y,2,13);r(x-1,y-1,3,1,15)
+  end
+
+  def ecu(x,y,largeur)
+    if largeur<9
+      (-9..9).each do |j|
+        a=(Math.sqrt(81-j*j)*largeur/9).round
+        r(x-a,y+j,2*a+1,1,0)
+        r(x-a+1,y+j,2*a-1,1,3) if a>0
+        p(x-a+1,y+j,9) if a>1
+      end
+      return
+    end
+    [0,8,6,0,3,2].each_with_index{|c,i|disque(x,y,9-i,c)}
+    [-1,1].each do |s|
+      p(x+s*8,y,10);p(x,y+s*8,10)
+      fil(x,y-5,x+s*4,y,4);fil(x+s*4,y,x,y+5,1)
+    end
+    disque(x,y,3,0);disque(x,y,2,7);r(x-1,y-1,2,1,10)
+  end
+
+  def pose(rang,k)
+    a=k*Math::PI/8
+    b=34+Math.sin(a).round;v=30+Math.sin(a).round
+    sx=b-2+Math.sin(a-0.45).round;sy=21+(1.6*Math.sin(a)).round
+    x=24+(2*Math.sin(a-0.4)).round;y=29+(2*Math.sin(a-0.6)).round
+    u=x-15;z=y-11+(3*Math.sin(a-0.8)).round
+    angle=pas=leve=arriere=0
+    retard=Math.sin(a-0.9).round
+    case rang
+    when 1
+      v=[30,31,31,30,29,28,28,29][k%8];sy=v-9
+      sx=31+(1.5*Math.sin(a)).round
+      retard=Math.sin(2*a-0.7).round
+      x=24+(4*Math.cos(a)).round;y=sy+8
+      u=x-15;z=y-10+(3*Math.sin(a)).round
+    when 2
+      b+=[0,1,2,3,4,4,2,-1,-5,-5,-4,-3,-2,-1,0,0][k]
+      # Armé sur la jambe arrière, puis réception de la fente sur l’avant.
+      v=[30,31,32,32,31,30,29,30,32,33,33,32,31,30,30,30][k]
+      sx=b-2+[0,0,1,1,1,0,-1,-2,-2,-2,-1,-1,0,0,0,0][k]
+      sy=[21,22,23,22,20,19,19,21,23,25,25,24,23,22,21,21][k]
+      pas=[0,0,0,0,0,-1,-3,-5,-6,-6,-6,-5,-3,-1,0,0][k]
+      leve=[0,0,0,0,1,2,2,1,0,0,0,1,2,1,0,0][k]
+      angle=[0,0,-1,-1,0,1,1,0,-1,-2,-2,-1,-1,0,0,0][k]
+      retard=[0,0,-1,-1,0,1,2,2,1,-1,-2,-2,-1,0,0,0][k]
+      x,y,u,z=LAME[k]
+    when 3
+      # Le sabre se replie pendant que la rondache tourne vers le spectateur.
+      d=(10*Math.sin(k*Math::PI/15)).round
+      b=34+d/4;v=30+d/4
+      sx=32+d/5;sy=21+d/3
+      x=24+(1.5*d).round;y=29-d/3
+      u=x+[-15,-12,-6,2,9,13,14,14,14,14,13,9,2,-6,-12,-15][k]
+      z=y- [11,14,17,18,16,12,11,11,11,11,12,16,18,17,14,11][k]
+      angle=-(d/6)
+      y+=1 if k.between?(7,9)
+    when 4
+      d=[0,2,5,8,10,11,10,9,8,7,6,5,4,3,2,1][k]
+      b+=d/2;sx=32+d;sy=21-d/4
+      v=30+[0,0,-1,-1,-1,0,1,2,3,3,2,2,1,1,0,0][k]
+      arriere=[0,0,0,1,2,4,5,5,5,5,4,3,2,1,0,0][k]
+      retard=[0,-1,-2,-2,-1,0,1,2,2,1,0,-1,-1,0,0,0][k]
+      angle=d/5
+      x=24+d+retard;y=sy+8+retard;u=x-15;z=y-11-d/2
+    when 5
+      # Le corps s’effondre en arrière avant la ronde des étoiles.
+      b=[34,34,35,36,37,38,38,38][[k,7].min]
+      sx=[32,35,38,40,42,44,45,46][[k,7].min]
+      sy=[21,20,20,22,25,30,34,36][[k,7].min]
+      v=[30,29,30,31,34,36,37,38][[k,7].min]
+      x=24+[k,6].min*2;y=[sy+7,39].min
+      u=x-17;z=[y-10+2*k,40].min
+    end
+    sx-=1
+    @centre=[sx-1,sy-15]
+    [1,0].each do |j|
+      dx,h=rang==1 ? PAS[(k+j*8)%16] : [j==1 ? 8 : -8,0]
+      pied=34+dx+(j==0 ? pas : arriere)
+      h+=leve if j==0
+      h+=1 if j==1 && rang==4 && [3,4,5,10,11,12].include?(k)
+      pied-=([k,7].min*2) if rang==5
+      jambe(b,v,pied,43-h,j==1)
+    end
+    membre(b,v-2,sx,sy,7,0)
+    membre(b,v-2,sx,sy,6,6)
+    3.times{|i|fil(sx-5+i,sy+3,sx+3+i,sy-4,7)}
+    r(b-7,v-2,15,3,0);r(b-6,v-1,13,1,7);r(b-5,v-2,4,3,9);p(b-3,v-1,6)
+    oreille=(1.5*Math.sin(2*a-1)).round+retard
+    vent=(2.5*Math.sin(a-0.5)).round+retard
+    tete([sx-3+retard,43].min,[[sy-6+retard,34].min,12].max,k,rang>=4,oreille,vent,angle)
+    # Coude indépendant du poignet, replié à l’armé puis déployé à l’impact.
+    ex=(sx+x)/2+4;ey=[(sy+y)/2+5,40].min
+    if rang==2
+      ex+=[0,0,1,2,3,3,2,0,-3,-3,-2,-1,0,0,0,0][k]
+      ey-=[0,0,1,2,3,4,4,3,3,2,1,0,0,0,0,0][k]
+    end
+    [3,2].each do |rayon|
+      c=rayon==3 ? 0 : 13
+      membre(sx+1,sy+1,ex,ey,rayon,c);membre(ex,ey,x,y,rayon,c)
+    end
+    disque(ex,ey,2,7);r(ex-1,ey-1,3,1,9)
+    EPAULE.each_with_index do |ligne,j|
+      ligne.chars.each_with_index{|c,i|p(sx+i-1,sy+j-6,c.hex) unless c==' '}
+    end
+    lame(x,y,u,z)
+    if rang==3
+      membre(sx,sy+3,29-d,30-d/2,2,13)
+      ecu(29-d,30-d/2,[k,15-k,3].min*3) unless d==0
+    elsif rang==5 && k>=6
+      3.times do |i|
+        phase=a+i*2*Math::PI/3
+        px=45+(11*Math.cos(phase)).round;py=19+(3*Math.sin(phase)).round
+        r(px-1,py,3,1,9);r(px,py-1,1,3,9);p(px,py,10)
+      end
+    end
+    self
+  end
+end

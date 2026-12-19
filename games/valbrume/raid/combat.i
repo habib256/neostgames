@@ -1,0 +1,567 @@
+    include "traversee/talus.i"
+; Chaque attaquant garde son orientation pendant toute la fente.
+VieG equ 2
+ModeG equ 4
+TempsG equ 6
+DirG equ 8
+PoseG equ 10
+RaceG equ 12
+AltitudeG equ 14
+TailleG equ 16
+
+Relance
+    move.w sr,-(sp)
+    ori.w #$0700,sr
+    move.b FrontFeu,d0
+    bne.s .front
+    move.b Manche,d0
+.front
+    clr.b FrontFeu
+    move.w (sp)+,sr
+    move.b d0,d2
+    and.b #$80,d0
+    or.b Touches+$1d,d0
+    move.b Feu,d1
+    move.b d0,Feu
+    beq.s .fin
+    tst.b d1
+    bne.s .fin
+    cmp.w #1,Bilan
+    bne.s .titre
+    cmp.w #2,Port
+    beq.s .joue
+    move.w Port,Transition
+    addq.w #1,Transition
+    rts
+.titre
+    cmp.w #3,Bilan
+    bne.s .joue
+    btst #2,d2
+    bne.s .mines
+    tst.b Touches+$4b
+    bne.s .mines
+    btst #3,d2
+    bne.s .suite
+    tst.b Touches+$4d
+    beq.s .joue
+.suite
+    move.w #1,Transition
+    rts
+.mines
+    move.w #2,Transition
+    rts
+.joue
+    move.w #13,Bruit
+    bra NouvellePartie
+.fin
+    rts
+NouvellePartie
+    bsr NettoieGardien
+    clr.l TracesTir
+    clr.l TracesTir+4
+    clr.b FrontFeu
+    clr.w Points
+    clr.w Serie
+    clr.w DureeSerie
+    clr.w Ruban
+    clr.w DelaiRuban
+    clr.w Foudre
+    clr.w TemoinBas
+    move.l #-1,AncienScore
+    move.l #-1,AncienScore+4
+    clr.w Envol
+    clr.w ChuteRoi
+    bsr ChargeBande
+    move.w #-1,DerniereCle
+    move.l #-1,VueFond
+    clr.w RoiChoc
+    clr.w RoiFurie
+    lea Etape,a0
+    lea Vecteur,a1
+.raz
+    clr.w (a0)+
+    cmpa.l a1,a0
+    blo.s .raz
+    lea X,a0
+    lea Touches,a1
+.heros
+    clr.w (a0)+
+    cmpa.l a1,a0
+    blo.s .heros
+    st Feu
+    clr.w Elan
+    clr.w Duree
+    clr.w Echelle
+    move.w #160,X
+    move.w #1,Sens
+    move.w #8,Coeurs
+    clr.w Vague
+    clr.w Protection
+    clr.w Bilan
+    clr.w Repit
+    clr.w AvanceRaid
+    move.l #36864,Camera
+    lea Vues,a0
+    moveq #3,d0
+.pages
+    move.l #-1,(a0)+
+    dbra d0,.pages
+    clr.l Scores
+    clr.l Scores+4
+Renforts
+    move.w Coeurs,Integrite
+    addq.w #1,Vague
+    lea Bande,a5
+    moveq #TailleG/2-1,d0
+.vide
+    clr.l (a5)+
+    dbra d0,.vide
+    lea Bande,a5
+    clr.w TirMine
+    cmp.w #2,Port
+    beq ReleveMine
+    move.w #278,(a5)
+    move.w #-1,DirG(a5)
+    move.w Vague,d0
+    addq.w #1,d0
+    cmp.w #5,d0
+    bls.s .vie
+    moveq #5,d0
+.vie
+    move.w d0,VieG(a5)
+    cmp.w #1,Vague
+    beq Cible
+    lea TailleG(a5),a5
+    move.w #40,(a5)
+    move.w #1,DirG(a5)
+    subq.w #1,d0
+    move.w d0,VieG(a5)
+    ; Le second adversaire laisse le temps de finir le premier combo.
+    move.w #60,TempsG(a5)
+; La garde se verrouille sur l'adversaire vivant le plus proche.
+Cible
+    tst.w Couronne
+    bne GardeRoi
+    st Solo
+    clr.w VieCible
+    move.w #320,d5
+    lea Bande,a5
+    bsr.s Examine
+    lea Bande+TailleG,a5
+Examine
+    tst.w VieG(a5)
+    ble.s .fin
+    bsr DistanceG
+    cmp.w d5,d1
+    bhs.s .fin
+    move.w d1,d5
+    move.w (a5),GX
+    move.w d2,Face
+    move.w VieG(a5),VieCible
+    cmp.w #68,d1
+    shi Solo
+.fin
+    rts
+DistanceG
+    move.w X,d1
+    sub.w (a5),d1
+    moveq #1,d2
+    tst.w d1
+    bpl.s .fin
+    neg.w d1
+    moveq #-1,d2
+.fin
+    rts
+
+Affrontement
+    ifd BENCH
+    ifeq BENCH-3
+    rts
+    endc
+    endc
+    tst.w Protection
+    beq.s .libre
+    subq.w #1,Protection
+.libre
+    tst.w Couronne
+    bne TourRoi
+    lea Bande,a5
+    bsr Rival
+    lea Bande+TailleG,a5
+    bsr Rival
+    tst.w TirMine
+    beq.s .espace
+    bsr VolMine
+.espace
+    bsr EspaceG
+    bsr Cible
+    tst.w Coeurs
+    bne.s .suite
+    bra PerdVie
+.suite
+    move.w Bande+VieG,d0
+    or.w Bande+VieG+TailleG,d0
+    bne .fin
+    clr.w TirMine
+    tst.w AvanceRaid
+    bne .marche
+    addq.w #1,Repit
+    moveq #18,d0
+    cmp.w #5,Vague
+    blo.s .attend
+    moveq #45,d0
+.attend
+    cmp.w Repit,d0
+    bhi .fin
+    clr.w Repit
+    cmp.w #5,Vague
+    blo.s .avance
+    bra EntreeRoi
+.avance
+    move.w Coeurs,d0
+    cmp.w Integrite,d0
+    bne.s .aide
+    move.w #5,Ruban
+    move.w #54,DelaiRuban
+    move.w #500,d0
+    bsr Renom
+.aide
+    ; Rendre une gemme entre deux embuscades.
+    cmp.w #8,Coeurs
+    bhs.s .aucun
+    addq.w #1,Coeurs
+.aucun
+    move.w #1,AvanceRaid
+    move.l Camera,Passage
+.marche
+    move.l Camera,d0
+    sub.l Passage,d0
+    cmp.l #-36864,d0
+    bge.s .bord
+    add.l #73728,d0
+.bord
+    cmp.l #36864,d0
+    bgt.s .fin
+    cmp.l #92,d0
+    blt.s .fin
+    clr.w AvanceRaid
+    bra Renforts
+.fin
+    rts
+
+; Échelonner la poursuite quand le nain saute derrière le premier.
+EspaceG
+    lea Bande,a5
+    lea TailleG(a5),a4
+    tst.w VieG(a5)
+    beq.s .fin
+    tst.w VieG(a4)
+    beq.s .fin
+    move.w (a5),d0
+    sub.w (a4),d0
+    bpl.s .ecart
+    exg a4,a5
+    neg.w d0
+.ecart
+    cmp.w #26,d0
+    bhs.s .fin
+    move.w (a5),d0
+    cmp.w X,d0
+    blt.s .gauche
+    move.w (a4),d0
+    add.w #26,d0
+    move.w d0,(a5)
+    bra BorneG
+.gauche
+    sub.w #26,d0
+    move.w d0,(a4)
+    move.l a4,a5
+    bra BorneG
+.fin
+    rts
+
+Rival
+    tst.w VieG(a5)
+    bne.s .vivant
+    cmp.w #3,ModeG(a5)
+    bne .fin
+    addq.w #1,TempsG(a5)
+    cmp.w #44,TempsG(a5)
+    bhs.s .disparu
+    bra BorneG
+.disparu
+    clr.w ModeG(a5)
+    rts
+.vivant
+    bsr BorneG
+    bsr DistanceG
+    tst.w Orbe
+    beq.s .marteau
+    tst.w Explosion
+    bne.s .marteau
+    move.w Orbe,d0
+    sub.w (a5),d0
+    add.w #18,d0
+    cmp.w #36,d0
+    bhi.s .marteau
+    cmp.w #2,Port
+    bne.s .impact
+    tst.w Couronne
+    bne.s .impact
+    cmp.w #2,RaceG(a5)
+    beq.s .marteau
+    cmp.w #1,RaceG(a5)
+    bne.s .impact
+    cmp.w #10,Energie
+    bhs.s .impact
+    move.w #8,Explosion
+    bra ParadeMine
+.impact
+    move.w #8,Explosion
+    move.w #2,Gel
+    move.w Energie,d0
+    lsr.w #4,d0
+    cmp.w #3,d0
+    blo.s .orbe
+    addq.w #1,d0
+.orbe
+    addq.w #1,d0
+    bra Blessure
+.marteau
+    tst.w Charge
+    bne .ia
+    tst.b Touche
+    bne .ia
+    cmp.w #48,d1
+    bhi .ia
+    cmp.w Sens,d2
+    beq .ia
+    move.w Pose,d0
+    and.w #15,d0
+    move.w Etat,d3
+    cmp.w #4,d3
+    beq.s .test
+    cmp.w #18,d3
+    blo .ia
+    cmp.w #20,d3
+    bls.s .test
+    cmp.w #23,d3
+    beq.s .court
+    cmp.w #27,d3
+    blo .ia
+    cmp.w #31,d3
+    bhi .ia
+.court
+    and.w #7,d0
+    add.w d0,d0
+.test
+    move.w d0,PhaseCoup
+    ; La pince reste près du sol. Le coup rasant et la charge
+    ; traversent la carapace, les coups hauts passent au-dessus.
+    cmp.w #2,Port
+    bne.s .port
+    tst.w Couronne
+    bne.s .contact
+    bra MarteauMine
+.port
+    tst.w Port
+    beq.s .contact
+    lea Bande+TailleG,a0
+    cmpa.l a0,a5
+    bne.s .contact
+    cmp.w #19,Etat
+    beq .ia
+    cmp.w #18,Etat
+    bne.s .contact
+    cmp.w #8,PhaseCoup
+    blo .ia
+    cmp.w #11,PhaseCoup
+    bhi .ia
+    st Touche
+    move.w #3,Gel
+    move.w #36,PointY
+    move.w #5,Eclat
+    moveq #4,d0
+    bra Blessure
+.contact
+    bsr Contact
+    tst.b Touche
+    beq.s .ia
+    clr.w Poussee
+    move.w Puissance,d0
+    lsr.w #4,d0
+    addq.w #1,d0
+    cmp.w #27,Etat
+    beq Blessure
+    cmp.w #28,Etat
+    beq Blessure
+    addq.w #1,d0
+    bra Blessure
+.ia
+    tst.w Couronne
+    bne .fin
+    cmp.w #2,Port
+    beq PenseMine
+    cmp.w #2,ModeG(a5)
+    beq .blesse
+    tst.w ModeG(a5)
+    bne .lame
+    move.w d2,DirG(a5)
+    move.w HorlogeRoute+2,d0
+    lsr.w #4,d0
+    and.w #1,d0
+    move.w d0,PoseG(a5)
+    tst.w TempsG(a5)
+    beq.s .approche
+    subq.w #1,TempsG(a5)
+    rts
+.approche
+    ; L'éclaireur de gauche arme à distance puis se jette en avant.
+    lea Bande+TailleG,a0
+    cmpa.l a0,a5
+    bne.s .normal
+    cmp.w #3,Vague
+    blo.s .normal
+    cmp.w #50,d1
+    bls.s .arme
+.normal
+    cmp.w #36,d1
+    bls.s .arme
+    add.w d2,(a5)
+    cmp.w #76,d1
+    blo.s .pas
+    add.w d2,(a5)
+.pas
+    move.w #2,PoseG(a5)
+    bra BorneG
+.arme
+    cmp.w #22,d1
+    bhs.s .pret
+    sub.w d2,(a5)
+    bra BorneG
+.pret
+    move.w #1,ModeG(a5)
+    move.w #4,PoseG(a5)
+    rts
+.lame
+    addq.w #1,TempsG(a5)
+    move.w TempsG(a5),d0
+    cmp.w #32,d0
+    bhs .retour
+    lsr.w #2,d0
+    addq.w #4,d0
+    move.w d0,PoseG(a5)
+    lea Bande+TailleG,a0
+    cmpa.l a0,a5
+    bne.s .frappe
+    cmp.w #3,Vague
+    blo.s .frappe
+    cmp.w #8,TempsG(a5)
+    blo .fin
+    cmp.w #16,TempsG(a5)
+    bhi .fin
+    cmp.w #34,d1
+    blo.s .frappe
+    cmp.w DirG(a5),d2
+    bne.s .frappe
+    add.w d2,(a5)
+    add.w d2,(a5)
+    add.w d2,(a5)
+    subq.w #3,d1
+.frappe
+    cmp.w #16,TempsG(a5)
+    bne .fin
+    cmp.w DirG(a5),d2
+    bne .fin
+    cmp.w #43,d1
+    bhi .fin
+    tst.w Protection
+    bne .fin
+    tst.w Hauteur
+    bne .fin
+    cmp.w #24,Action
+    beq .fin
+    cmp.w #25,Action
+    beq .fin
+    tst.b Contre
+    beq BlesseNain
+    tst.b Bas
+    beq BlesseNain
+    tst.w Action
+    bne BlesseNain
+    bra PareLame
+.retour
+    clr.w ModeG(a5)
+    move.w #20,TempsG(a5)
+    move.w Vague,d0
+    sub.w d0,TempsG(a5)
+.fin
+    rts
+.blesse
+    bra RepliG
+BlesseNain
+    move.w #6,Bruit
+    clr.w Serie
+    clr.w Ruban
+    subq.w #1,Coeurs
+    move.w #42,Protection
+    move.w #3,Gel
+    clr.w Canal
+    clr.w Charge
+    clr.w Puissance
+    clr.w Fenetre
+    clr.b Suivant
+    clr.b Finale
+    neg.w d2
+    move.w d2,Sens
+    moveq #24,d1
+    bra Lance
+RepliG
+    addq.w #1,TempsG(a5)
+    move.w TempsG(a5),d0
+    cmp.w #4,d0
+    bhi.s .soin
+    sub.w d2,(a5)
+    sub.w d2,(a5)
+.soin
+    lsr.w #2,d0
+    cmp.w #3,d0
+    blo.s .recule
+    clr.w ModeG(a5)
+    clr.w TempsG(a5)
+    moveq #0,d0
+    bra.s .image
+.recule
+    add.w #12,d0
+.image
+    move.w d0,PoseG(a5)
+    bra.s BorneG
+Blessure
+    bsr ImpactRaid
+    tst.w Couronne
+    bne BlesseRoi
+    move.w d2,DirG(a5)
+    clr.w TempsG(a5)
+    move.w #2,ModeG(a5)
+    move.w #12,PoseG(a5)
+    sub.w d0,VieG(a5)
+    bgt.s BorneG
+    move.w #7,Bruit
+    move.w #250,d0
+    bsr Renom
+    clr.w VieG(a5)
+    move.w #3,ModeG(a5)
+    clr.w PoseG(a5)
+BorneG
+    cmp.w #40,(a5)
+    bge.s .droite
+    move.w #40,(a5)
+.droite
+    cmp.w #280,(a5)
+    ble.s .fin
+    move.w #280,(a5)
+.fin
+    rts
+
+    include "raid/bestiaire.i"
+    include "raid/dessin.i"

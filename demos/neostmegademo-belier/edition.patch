@@ -1,0 +1,451 @@
+--- artwork.py
++++ artwork.py
+@@ -4,8 +4,7 @@
+ import math
+ from worlds import lake,vortex
+ from lettering import glyph
+-palette=[0x001,0x577,0x026,0x777,0x102,0x215,0x336,0x547,
+-         0x301,0x512,0x733,0x754,0x766,0x134,0x157,0x775]
++palette=[0x001,0x667,0x335,0x777,0x102,0x213,0x324,0x546,0x300,0x511,0x732,0x754,0x766,0x123,0x455,0x775]
+ def rgb(v):return tuple(((v>>s)&7)*34 for s in (8,4,0))
+ def convert(im):
+     pal=Image.new('P',(1,1))
+@@ -48,6 +47,7 @@
+             im.putpixel((x+u,y+v),col)
+     mot(pilot,'NeoST',10,16,28,124,[3,1,1,14,14,2,2,4,9,10,11,12,12,3],3,6)
+     mot(pilot,'Megademo',11,52,15,126,[15,15,15,11,11,10,10,9,9],3,8)
++    mark(pilot,'IRON DAWN',12,80,1,[3,1,7,9,10,11,15])
+     def planar(pic):
+         return [v for j in range(pic.height) for v in planes([pic.getpixel((x,j)) for x in range(pic.width)])]
+     save('pilote',planar(pilot))
+@@ -61,7 +61,9 @@
+     mark(title,'NeoST',1,41,4,[3,1,14,6,7,12,3])
+     mark(title,'Megademo',16,88,2,[3,15,12,11,10,11,12])
+     strips=bytearray()
+-    for face in [pilot.crop((137,0,317,180)),sunset.crop((74,0,254,180)),tube.crop((50,0,270,220)),title]:
++    # Limiter le grain de la miniature pour tenir dans les sept cylindres du cube.
++    profil=convert(Image.open('pilot.png').resize((320,180)).crop((137,0,317,180)).resize((80,40)))
++    for face in [profil,sunset.crop((74,0,254,180)),tube.crop((50,0,270,220)),title]:
+         for n in range(1,15):
+             small=face.resize((n*8,40),Image.Resampling.NEAREST)
+             for x in range(n):
+--- Sequence.s
++++ Sequence.s
+@@ -204,8 +204,8 @@
+     moveq #1,d0
+     rts
+ Palier dc.w 30
+-Acier dc.w $002,$114,$236,$357,$567,$667,$677,$777
+-Corail dc.w $201,$401,$612,$723,$744,$756,$776,$777
++Acier dc.w $001,$112,$223,$334,$445,$556,$667,$777
++Corail dc.w $100,$310,$520,$631,$742,$753,$775,$777
+ Eclat dc.w $467,$467,$567,$677,$777,$677,$567,$467
+ Fiesta dc.w $001,$577,$245,$777,$102,$214,$336,$457,$577,$777,$201,$412,$721,$753,$775,$777
+ ; Sur la dernière ligne PAL, encadrer la décision du GLUE par un passage à 60 Hz.
+@@ -399,13 +399,13 @@
+     dc.w $126,$257,$367,$677,$437,$557,$677,$777
+ Spirale
+     rept 2
+-    dc.w $001,$103,$214,$425,$636,$746,$777,$477,$157,$036,$024,$012
++    dc.w $001,$112,$224,$445,$667,$777,$775,$753,$631,$420,$210,$101
+     endr
+ Azur
+     rept 2
+-    dc.w $001,$013,$024,$045,$056,$277,$777,$575,$257,$136,$114,$002
++    dc.w $001,$012,$023,$034,$155,$477,$777,$665,$543,$432,$321,$111
+     endr
+-Peinture dc.w $001,$577,$026,$777,$102,$215,$336,$547,$301,$512,$733,$754,$766,$134,$157,$775
++Peinture dc.w $001,$667,$335,$777,$102,$213,$324,$546,$300,$511,$732,$754,$766,$123,$455,$775
+ BasCouleur
+     clr.b $fffffa1b.w
+     movem.l d0-d7,-(sp)
+@@ -413,7 +413,7 @@
+     movem.l d0-d7,$ffff8240.w
+     movem.l (sp)+,d0-d7
+     rte
+-Encre dc.w $001,$367,$616,$777,$135,$157,$377,$677,$424,$735,$746,$757,$743,$754,$775,$777
++Encre dc.w $001,$667,$420,$777,$223,$445,$667,$777,$310,$631,$753,$775,$742,$754,$776,$777
+     include "Caldera.s"
+     include "Route.s"
+     include "Forge.s"
+--- scroll.txt
++++ scroll.txt
+@@ -1 +1 @@
+-NeoST Megademo   *   A LOVE LETTER TO THE ATARI ST AND STE SCENE.   YOUR SCREENS TAUGHT US TO SEE BEYOND THE BORDER.   THESE ARE OUR REFERENCES...    +++    TO THE PIXEL ARTISTS WHO MADE SIXTEEN COLOURS LOOK INFINITE.    +++    TO THE CODERS WHO COUNTED CYCLES, THE CREWS WHO SHARED THEIR TRICKS AND EVERYONE STILL MAKING DEMOS ON THE ST AND STE   *   THANK YOU.    +++    NeoST   /   THE ATARI ST EMULATOR   *   PLAY NOW AT habib256.github.io/neost/   *   BROWSER, MAC, WINDOWS AND LINUX    +++    OUR HEROES TAKE CENTRE STAGE IN THE CREDITS.   THANK YOU FOR THE SPARK.   +++   NeoST   *   FREE AND OPEN SOURCE   *   FROM THE 520 ST TO THE FALCON 030    +++    INSIDE THIS DEMO   *   A 68000 AT 8 MHZ, ONE MEGABYTE, ONE FLOPPY AND NO BLITTER   *   FILLED AND SHADED 3D, SPECTRUM 512 PICTURES, OPEN BORDER AND THREE YM2149 VOICES    +++    AND NOW A WORD ABOUT TODAY...   ARTIFICIAL INTELLIGENCE IS CHANGING ALL OF COMPUTING, AND EVEN THE RETRO WORLD.   THIS DEMO WAS MADE WITH ITS HELP.   THERE IS NO WAY AROUND IT.   LIKE THE COMPUTER ITSELF, LIKE THE TELEPHONE, LIKE THE INTERNET, IT WILL REACH EVERYONE.   AGREE OR DISAGREE, IT IS SIMPLY THE NATURAL EVOLUTION OF TECHNOLOGY, IN A STRAIGHT LINE FROM THE INVENTION OF COMPUTING ITSELF...   AND FROM OUR FABULOUS ATARI MACHINES.   THE ADVENTURE CONTINUES.    +++
++NeoST Megademo   *   IRON DAWN   *   A TRIBUTE TO THE BITMAP BROTHERS.   FROM THE RAM GATE TO THE STARS, FOLLOW THE CUBE.   *   A LOVE LETTER TO THE ATARI ST AND STE SCENE.   YOUR SCREENS TAUGHT US TO SEE BEYOND THE BORDER.   THESE ARE OUR REFERENCES...    +++    TO THE PIXEL ARTISTS WHO MADE SIXTEEN COLOURS LOOK INFINITE.    +++    TO THE CODERS WHO COUNTED CYCLES, THE CREWS WHO SHARED THEIR TRICKS AND EVERYONE STILL MAKING DEMOS ON THE ST AND STE   *   THANK YOU.    +++    NeoST   /   THE ATARI ST EMULATOR   *   PLAY NOW AT habib256.github.io/neost/   *   BROWSER, MAC, WINDOWS AND LINUX    +++    OUR HEROES TAKE CENTRE STAGE IN THE CREDITS.   THANK YOU FOR THE SPARK.   +++   NeoST   *   FREE AND OPEN SOURCE   *   FROM THE 520 ST TO THE FALCON 030    +++    INSIDE THIS DEMO   *   A 68000 AT 8 MHZ, ONE MEGABYTE, ONE FLOPPY AND NO BLITTER   *   FILLED AND SHADED 3D, SPECTRUM 512 PICTURES, OPEN BORDER AND THREE YM2149 VOICES    +++    AND NOW A WORD ABOUT TODAY...   ARTIFICIAL INTELLIGENCE IS CHANGING ALL OF COMPUTING, AND EVEN THE RETRO WORLD.   THIS DEMO WAS MADE WITH ITS HELP.   THERE IS NO WAY AROUND IT.   LIKE THE COMPUTER ITSELF, LIKE THE TELEPHONE, LIKE THE INTERNET, IT WILL REACH EVERYONE.   AGREE OR DISAGREE, IT IS SIMPLY THE NATURAL EVOLUTION OF TECHNOLOGY, IN A STRAIGHT LINE FROM THE INVENTION OF COMPUTING ITSELF...   AND FROM OUR FABULOUS ATARI MACHINES.   THE ADVENTURE CONTINUES.    +++
+--- check.py
++++ check.py
+@@ -51,7 +51,9 @@
+         changed=ImageChops.difference(a.crop(region),b.crop(region)).getbbox()
+         if name.startswith('art') or name in ('vol','auto','cosmos'):
+             colors=len(a.crop((48,38,368,238)).getcolors(65536))
+-            assert colors>=120 and a.tobytes()==b.tobytes(),(model,name,colors)
++            # Chaque tableau a sa propre gamme, dont les 75 tons du guerrier.
++            gammes=dict(zip(ILLUSTRATIONS,(108,120,120,161,75,109,110,160,139)))
++            assert colors==gammes[name] and a.tobytes()==b.tobytes(),(model,name,colors)
+             assert shot(t+4).tobytes()==a.tobytes(),(model,name,'duration')
+             assert a.tobytes() not in vues,(model,name,'duplicate')
+             vues.add(a.tobytes())
+@@ -63,12 +65,9 @@
+             faux=sum(1 for i in range(0,len(vue),3) if vue[i:i+3]!=ATTENDU[nom][i:i+3])
+             assert faux==0,(model,name,faux,'pixels')
+             if name=='cosmos':
+-                # Partie gauche du boîtier, sur toute sa hauteur : un gris, à peine
+-                # bleuté comme l'original, sans point coloré (niveaux ST). Le liseré
+-                # cyan de l'original, au coin (72, 12) de l'image, reste hors cadre.
+-                for _,col in a.crop((121,52,133,129)).getcolors(65536):
+-                    r,g,b=(v//34 for v in col)
+-                    assert abs(r-g)<=1 and 0<=b-min(r,g)<=2,(model,'monitor',col)
++                # Dans cette édition, le moniteur est à droite et contient un cube cyan.
++                ecran=a.crop((268,54,343,114)).getcolors(65536)
++                assert sum(n for n,(r,g,b) in ecran if g>=136 and b>=136 and r<102)>200
+                 a.crop((48,38,368,238)).save('tests/1040-'+model+'.png')
+             print(model,name,colors,'colors')
+         else:assert changed,(model,name)
+--- Caldera.s
++++ Caldera.s
+@@ -30,17 +30,9 @@
+ Magma
+     movem.l Basalte,d0-d7
+     movem.l d0-d7,$ffff8240.w
+-    ; Battement des tuyères et des noyaux sans ajouter de motifs au cache.
+-    move.w Temps,d0
+-    lsr.w #1,d0
+-    and.w #14,d0
+-    move.w Feu(pc,d0.w),$ffff8258.w
+-    move.w Jet(pc,d0.w),$ffff825e.w
+     bra Fixe
+-Feu dc.w $752,$763,$774,$776,$777,$776,$774,$763
+-Jet dc.w $267,$377,$477,$577,$677,$577,$477,$377
+-Basalte dc.w $001,$000,$112,$223,$334,$455,$566,$777
+-    dc.w $310,$621,$741,$763,$776,$025,$057,$477
++Basalte dc.w $001,$102,$213,$325,$436,$547,$657,$777
++    dc.w $411,$711,$741,$763,$776,$024,$057,$377
+ Arcade incbin "out/caldera.bin"
+     even
+     section data
+--- caldera.py
++++ caldera.py
+@@ -1,4 +1,4 @@
+-"""Caldeira. Fonderie, magma et vaisseaux dessinés pour la palette ST."""
++"""Caldeira. Dalles de basalte, magma et vaisseaux dessinés pour la palette ST."""
+ from PIL import Image,ImageDraw
+ from random import Random
+ from math import sin,cos,tau
+@@ -14,193 +14,86 @@
+         row=[im.getpixel((x,y)) for x in range(16)]
+         for p in range(4):yield sum(((c>>p)&1)<<(15-x) for x,c in enumerate(row))
+ 
+-# La fonderie est assemblée sur une boucle de 32 rangées. Les surfaces
+-# horizontales restent dans les tons 1 à 5 pour détacher les engins en vol.
++# Chaque coin de dalle peut émerger de la lave. Les motifs de rive sont
++# calculés dans le même repère sur les deux côtés d'une jointure.
+ tiles=[]
+-def decoupe(im,liste):
+-    for y in range(0,im.height,16):
+-        for x in range(0,im.width,16):
+-            liste.append(im.crop((x,y,x+16,y+16)))
+-
+-def cadre(d,x,y,w,h,haut,fond,bas):
+-    d.rectangle((x,y,x+w-1,y+h-1),fond)
+-    d.line((x,y+h-2,x,y,x+w-2,y),haut)
+-    d.line((x+w-1,y,x+w-1,y+h-1,x,y+h-1),bas)
+-
+-def anneau(d,x,y,r,teintes):
+-    for c in teintes:
+-        d.ellipse((x-r,y-r,x+r,y+r),c)
+-        r-=1
+-
+-# Turbine encastrée, pales courbes autour du moyeu de bronze.
+-im,d=canvas(48,48)
+-cadre(d,0,0,48,48,4,2,1)
+-for x in (4,43):
+-    for y in (4,43):
+-        anneau(d,x,y,2,[1,4,2])
+-anneau(d,23,23,23,[1,4,3,2,1,1])
+-d.arc((1,1,45,45),192,306,5)
+-for i in range(12):
+-    a=tau*i/12
+-    def point(r,b):
+-        return 23+round(r*cos(a+b)),23+round(r*sin(a+b))
+-    d.polygon([point(6,0),point(17,.28),point(17,.63),point(12,.53),point(6,.27)],3)
+-    d.line((point(6,0),point(17,.28)),4)
+-    d.point(point(20,0),1)
+-anneau(d,23,23,8,[1,9,8,1,4,3,2,2,1])
+-d.arc((16,16,30,30),190,285,11)
+-decoupe(im,tiles)
+-
+-# Grilles de refroidissement.
+-im,d=canvas(32,32)
+-cadre(d,0,0,32,32,4,2,1)
+-cadre(d,3,3,26,26,1,1,4)
+-for y in range(5,28,4):
+-    cadre(d,5,y,21,3,4,3,2)
+-    d.line((6,y,10,y),5)
+-d.line((15,4,15,27),2,2)
+-decoupe(im,tiles)
+-# Les plaques, les grilles et les turbines partagent le même joint en creux.
+-im,d=canvas()
+-cadre(d,0,0,16,16,3,2,1)
+-for x,y in [(2,2),(12,12)]:
+-    d.point((x,y),1)
+-    d.point((x,y+1),4)
+-tiles.append(im)
+-
+-# Conduites continues. Une bride toutes les quatre rangées.
+-for k in range(2):
++for code in range(16):
+     im,d=canvas()
+-    d.rectangle((0,0,15,15),1)
+-    for x,c in enumerate([2,3,4,5,4,3,2,1,1,8,9,11,9,8,1]):
+-        d.line((x+1,0,x+1,15),c)
+-    if k:
+-        cadre(d,0,5,16,6,5,3,1)
+-        for x in (2,12):d.point((x,7),6)
+-    tiles.append(im)
+-
+-# Les hachures suivent une phase continue, y compris au retour à la ligne 0.
+-im,d=canvas()
+-for x,c in enumerate([8,1,2,4,3,1,2,2,2,2,2,2,1,4,3,2]):
+-    d.line((x,0,x,15),c)
+-for y in range(16):
+-    for x in range(6,12):
+-        if (x+y)%8<4:d.point((x,y),9 if x>6 else 11)
+-tiles.extend([im,im.transpose(Image.Transpose.FLIP_LEFT_RIGHT)])
+-
+-# Un canal de lave de trois tuiles de large. Deux courants possibles
+-# entre chaque paire de rives. Le déplacement et sa dérivée s’annulent
+-# sur chaque bord de tuile : on peut combiner les variantes librement.
+-for variante in (-1,1):
+-    im,d=canvas(48,16)
+     for y in range(16):
+-        for x in range(48):
+-            bord=x%16 in (0,15) or y in (0,15)
+-            vague=0 if bord else variante*(sin(tau*(x+.5)/32)*sin(tau*(y+.5)/32))**2
+-            a=tau*x/48+vague*.52
+-            b=tau*y/16+vague*1.6
+-            v=sin(4*a+sin(b)*.7)+.65*cos(7*a+.6*sin(b+2*a))
+-            v+=.38*sin(11*a+b)+(0 if bord else rng.uniform(-.35,.35))
+-            if x<3 or x>44:v-=.8
+-            im.putpixel((x,y),8 if v<-.8 else 9 if v<.36 else 10 if v<1.38 else 11)
+-    decoupe(im,tiles)
+-assert len(tiles)==24
+-# Toute variante doit présenter exactement les mêmes pixels en périphérie.
+-for i in range(18,21):
+-    for x in range(16):
+-        for p in ((x,0),(x,15),(0,x),(15,x)):
+-            assert tiles[i].getpixel(p)==tiles[i+3].getpixel(p)
+-
+-def canal():
+-    return [18+i+3*rng.randrange(2) for i in range(3)]
++        for x in range(16):
++            val=sum((code>>k&1)*(x if k&1 else 16-x)*(y if k&2 else 16-y) for k in range(4))
++            v=val+rng.randint(-9,9)
++            if v<80:c=rng.choice([9,10,10,10,10,10,11])
++            elif v<100:c=11
++            elif v<112:c=12
++            elif v<130:c=9
++            elif v<155:c=8
++            elif v<180:c=1
++            elif v<193:c=5
++            else:c=rng.choice([3,3,3,3,3,3,4])
++            im.putpixel((x,y),c)
++    tiles.append(im)
++for k in range(8):
++    im=tiles[15 if k<6 else 0].copy()
++    d=ImageDraw.Draw(im)
++    if k<6:
++        for i in range(1+k%3):
++            x,y=rng.randint(4,11),rng.randint(5,11)
++            r=rng.randint(2,5)
++            d.ellipse((x-r,y-r//2,x+r,y+r//2+2),1)
++            d.ellipse((x-r,y-r//2-1,x+r,y+r//2),4,outline=2)
++            d.line((x-r+1,y-r//2,x,y-r//2-1),5)
++    else:
++        d.ellipse((3,4,11,11),10,outline=9)
++        d.arc((4,4,10,9),185,310,12)
++        d.point((6,7),11)
++    tiles.append(im)
++def terrain(x,y):
++    a=tau*y/32
++    return abs(x-10-2.7*sin(a)-sin(3*a))<5.4+1.6*cos(a*2)+.55*sin(x*3+y*2) or (x in (1,18) and y%8 in (2,3))
+ grid=bytearray()
+ for y in range(32):
+-    tuyau=14+int(y%4==0)
+-    grid.extend(canal()+[16,tuyau]+[13]*10
+-                +[tuyau,17]+canal())
+-# Varier les travées au fil du défilement. Les coordonnées sont relatives
+-# à l’axe du pont, avec les conduites en -6 et +5.
+-for rang,modules in enumerate([
+-    [(-4,0),(2,9)],
+-    [(-3,9),(0,9),(3,9)],
+-    [(-4,0),(2,0)],
+-    [(-1,9)],
+-    [(-4,9),(1,0)],
+-    [(-4,9),(3,9)],
+-    [(-1,0)],
+-    [(-3,9),(2,9)],
+-]):
+-    for x,base in modules:
+-        n=3 if base==0 else 2
+-        for j in range(n):
+-            for i in range(n):
+-                grid[20*(4*rang+j)+10+x+i]=base+n*j+i
+-assert len(grid)==640 and set(grid)==set(range(24))
+-# Jointures verticales des conduites, retour 31 → 0 compris.
+-for y in range(32):
+-    for x in (4,15):
+-        haut=tiles[grid[20*(y-1)+x]]
+-        bas=tiles[grid[20*y+x]]
+-        assert haut.crop((0,15,16,16)).tobytes()==bas.crop((0,0,16,1)).tobytes()
+-
++    for x in range(20):
++        k=sum(int(terrain(x+(i&1),y+(i>>1)))<<i for i in range(4))
++        if k==15 and rng.random()<.54:k=rng.randrange(16,22)
++        if k==0 and rng.random()<.23:k=rng.randrange(22,24)
++        grid.append(k)
+ sprites=[]
+-def split(im):decoupe(im,sprites)
++def split(im):
++    for y in range(0,im.height,16):
++        for x in range(0,im.width,16):sprites.append(im.crop((x,y,x+16,y+16)))
+ def mirror(im):
+     im.paste(im.crop((0,0,im.width//2,im.height)).transpose(Image.Transpose.FLIP_LEFT_RIGHT),(im.width//2,0))
+     split(im)
+-# Demi-coques en indices hexadécimaux. Les filets noirs séparent le
+-# blindage des nacelles, même au passage au-dessus du métal clair.
+-def coque(lignes):
+-    im,d=canvas(len(lignes[0])*2,len(lignes))
+-    for y,ligne in enumerate(lignes):
+-        assert len(ligne)==im.width//2
+-        for x,c in enumerate(ligne):im.putpixel((x,y),int(c,16))
++# Intercepteur bicolore, verrière et turbines.
++im,d=canvas(32,32)
++for x in [9,14]:
++    d.polygon([(x-2,22),(x+2,22),(x,31)],14)
++    d.line((x,21,x,28),7,2)
++d.polygon([(0,23),(1,12),(4,16),(11,12),(15,0),(15,25),(8,23)],1)
++d.polygon([(1,21),(2,15),(3,18),(12,10),(12,20)],14)
++d.polygon([(3,20),(11,13),(10,18)],7)
++d.polygon([(3,21),(11,18),(11,21)],13)
++d.rectangle((7,13,11,24),1)
++d.rectangle((8,13,10,22),6)
++d.line((8,14,8,21),7)
++d.rectangle((8,20,10,21),9)
++d.line((9,9,9,15),11)
++d.polygon([(12,21),(13,9),(15,2),(15,23)],7)
++d.polygon([(13,17),(14,10),(15,8),(15,17)],13)
++d.line((14,12,14,15),15)
++d.line((14,20,15,20),9)
++mirror(im)
++for c in [9,14]:
++    im,d=canvas()
++    d.polygon([(0,1),(4,4),(7,1),(7,15),(3,10),(0,12)],1)
++    d.polygon([(1,3),(5,6),(4,9),(1,10)],c)
++    d.line((1,3,1,7),7)
++    d.polygon([(4,6),(7,2),(7,13),(5,10)],c)
++    d.line((5,6,7,3),7)
++    d.rectangle((6,7,7,9),1)
++    d.line((6,8,7,8),11)
+     mirror(im)
+-
+-coque([
+-    '0000000000000001',
+-    '0000000000000017',
+-    '0000000000000017',
+-    '0000000100000167',
+-    '0000001700000157',
+-    '0000001700001756',
+-    '000000160000164d',
+-    '00000117100174de',
+-    '0010011610016de7',
+-    '0010011410175df7',
+-    '0171017610164dfe',
+-    '0161177651763dee',
+-    '01761765417643dd',
+-    '0167177641765433',
+-    '0156176541766677',
+-    '01fe164321754556',
+-    '017f174321763dde',
+-    '1766176541764eef',
+-    '17551776417657ff',
+-    '1643176531655667',
+-    '153d174321443456',
+-    '14de143211331334',
+-    '137f111111111222',
+-    '17111dfffed10111',
+-    '11000ef77fe00000',
+-    '00000ef77fe00000',
+-    '00000def7ed00000',
+-    '000000ef7e000000',
+-    '000000defe000000',
+-    '0000000ee0000000',
+-    '0000000de0000000',
+-    '00000000d0000000'])
+-# Scarabées de cuivre et chasseurs à ailes en faucille.
+-coque([
+-    '00100000','01710011','01b117bb','01a11ba9',
+-    '1791b981','1b817817','1a81b81b','1981a817',
+-    '1811981a','17161811','1b167bbb','1a119aaa',
+-    '19001989','11000198','00000019','00000001'])
+-coque([
+-    '10000000','17100000','16710011','15671017',
+-    '14561176','13451754','1143171e','1713171f',
+-    '16111717','15161111','14176176','13116165',
+-    '11001154','10000143','00000014','00000001'])
+ for k in range(4):
+     im,d=canvas()
+     for i in range(14):
+@@ -224,38 +117,22 @@
+ d.ellipse((5,5,9,9),11)
+ d.point((7,7),7)
+ split(im)
+-# Cuirassé à pinces. Deux chambres de combustion enchâssées dans les ailes.
++# Bâtiment amiral à deux réacteurs rouges et double blindage.
+ im,d=canvas(64,48)
+-d.polygon([(0,3),(15,9),(31,0),(31,47),(21,33),(10,39),(1,29)],1)
++d.polygon([(0,4),(12,11),(22,7),(31,0),(31,46),(19,34),(12,37),(3,29)],1)
+ for x in (2,6,10,14):
+-    d.polygon([(x,x+3),(23,11),(22,25),(x+1,30)],4,outline=2)
+-    d.line((x,x+3,x+1,26),6)
+-    d.line((x+1,26,x+1,29),9)
+-for x,y,h in [(4,20,17),(12,23,20)]:
+-    cadre(d,x,y,8,h,1,1,1)
+-    for i,c in enumerate([4,7,6,5,4,2]):
+-        d.line((x+1+i,y+2,x+1+i,y+h-3),c)
+-    for j in (5,8,11):d.line((x,y+j,x+7,y+j),1)
+-    d.line((x+2,y+h-2,x+5,y+h-2),11)
+-d.polygon([(18,17),(24,4),(31,0),(31,47),(22,35)],3,outline=1)
+-d.line((20,17,25,5,31,2),6,2)
+-for y in range(10,36,5):
+-    d.line((22,y,31,y+5),1,3)
+-    d.line((22,y,31,y+5),5)
+-d.polygon([(25,21),(31,11),(31,44)],9,outline=1)
+-d.line((26,21,31,13),12)
+-d.line((26,22,31,39),8,2)
+-d.polygon([(28,24),(31,18),(31,33)],1)
+-d.line((29,24,31,21),11,2)
+-d.line((31,23,31,28),12)
+-anneau(d,13,16,12,[1,5,3,2,1,9,8,1,9,10,11,12])
+-for r,c in [(11,7),(9,4),(7,12),(4,11)]:
+-    d.arc((13-r,16-r,13+r,16+r),195,295,c)
+-for i in range(8):
+-    a=tau*i/8
+-    x,y=13+round(10*cos(a)),16+round(10*sin(a))
+-    d.point((x,y-1),6)
+-    d.point((x,y),1)
++    d.polygon([(x,x+5),(22,13),(22,25),(x+2,30)],5,outline=2)
++    d.line((x,x+5,x+2,28),6)
++d.rectangle((8,18,16,40),1)
++d.rectangle((10,20,14,37),6)
++d.line((11,20,11,37),7)
++for y in [24,26,28,34]:d.line((9,y,15,y),2)
++for r,c in [(10,1),(9,9),(8,8),(7,2),(6,6),(5,3),(4,9),(3,10),(2,11)]:
++    d.ellipse((15-r,15-r,15+r,15+r),c)
++d.polygon([(22,24),(26,6),(31,2),(31,44)],5,outline=1)
++d.line((24,23,29,7),7,2)
++d.polygon([(26,23),(31,14),(31,34)],8)
++d.line((28,23,31,20),11,2)
+ mirror(im)
+ # Plasmas cerclés, fléchette, missile, éclats et éclair d’impact.
+ for edge,core in [(13,15),(8,11)]:

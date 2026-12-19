@@ -1,0 +1,351 @@
+    section text
+    include "../../sdk/asm/common/systeme.i"
+    ifd SUITE
+Ecart equ 65536
+    else
+Ecart equ 32000
+    endc
+Demarre
+    btst #1,$ffff8260.w
+    bne Retour
+    move.w sr,-(sp)
+    move.w #$2700,sr
+    bsr SauveSysteme
+    clr.b $fffffa07.w
+    clr.b $fffffa09.w
+    clr.b $fffffa1b.w
+    bclr #3,$fffffa17.w
+    bset #0,$fffffa13.w
+    bset #0,$fffffa07.w
+    move.l #Lumiere,$120.w
+    clr.b $ffff8260.w
+    move.b #2,$ffff820a.w
+    lea $ffff8240.w,a0
+    moveq #7,d0
+.noir
+    clr.l (a0)+
+    dbra d0,.noir
+    move.l #Ecrans+255,d0
+    clr.b d0
+    move.l d0,Face
+    add.l #Ecart,d0
+    move.l d0,Dos
+    add.l #Ecart,d0
+    move.l d0,Reserve
+    move.l sp,Pile
+    lea FinPile,sp
+    ifd DEBUT
+    move.w #DEBUT,Phase
+    endc
+    bsr Dessine
+    bsr Publie
+    move.b #7,$ffff8800.w
+    move.b $ffff8800.w,d0
+    move.b d0,Ancien
+    and.b #$c0,d0
+    move.b d0,Ports
+    ifnd SUITE
+    move.l #Partition,Note
+    endc
+    move.l #Vertical,$70.w
+    move.w #$2300,sr
+Boucle
+    ; La troisième page évite de réécrire celle encore visible.
+    bsr Dessine
+    move.w #$2700,sr
+    tst.b Quitte
+    bne.s Fin
+    bsr Publie
+    move.w #$2300,sr
+    bra.s Boucle
+Fin
+    clr.b $fffffa1b.w
+    clr.b $fffffa07.w
+    bsr YmMuet
+    move.b #7,$ffff8800.w
+    move.b Ancien,$ffff8802.w
+    bsr RendSysteme
+    move.l Pile,sp
+    move.w (sp)+,sr
+Retour
+    rts
+Publie
+    move.l Face,d1
+    move.l Dos,d0
+    move.l d0,Face
+    move.l Reserve,Dos
+    move.l d1,Reserve
+    lsr.l #8,d0
+    lea $ffff8201.w,a0
+    movep.w d0,0(a0)
+    rts
+Dessine
+    ifd SUITE
+    include "Montage.i"
+    else
+    move.w Decale,-(sp)
+    move.w Phase,-(sp)
+    move.l Dos,-(sp)
+    jsr Moteur
+    addq.l #8,sp
+    rts
+    endc
+Vertical
+    movem.l d0-d7/a0-a2,-(sp)
+    clr.b $fffffa1b.w
+    ifd SUITE
+    move.l Face,a0
+    adda.l #64000,a0
+    cmp.w #1,32(a0)
+    beq.s .carte
+    movem.l (a0),d0-d7
+    movem.l d0-d7,$ffff8240.w
+    cmp.w #15,32(a0)
+    blo .temps
+    cmp.w #16,32(a0)
+    bhi .temps
+    ; Démarrage 60 Hz puis retour PAL une fois le haut franchi.
+    move.b #0,$ffff820a.w
+    move.l #BordHaut,$120.w
+    move.b #6,$fffffa21.w
+    move.b #8,$fffffa1b.w
+    bra .temps
+.carte
+    move.l #Lumiere,$120.w
+    endc
+    movem.l Palette,d0-d7
+    movem.l d0-d7,$ffff8240.w
+    move.l Teintes,Prochain
+    move.l #Teintes+4,Suite
+    moveq #0,d0
+    move.w Phase,d0
+    divu #24,d0
+    swap d0
+    add.w d0,d0
+    lea Cuivre,a0
+    move.w 0(a0,d0.w),$ffff8254.w
+    move.b #10,$fffffa21.w
+    move.b #8,$fffffa1b.w
+.temps
+    tst.w Fixe
+    bne.s .actif
+    addq.w #1,Phase
+    ifd SUITE
+    cmp.w #30000,Phase
+    else
+    cmp.w #768,Phase
+    endc
+    blo.s .actif
+    clr.w Phase
+.actif
+    move.w Vitesse,d0
+    add.w d0,Decale
+    cmp.w #240,Decale
+    bgt.s .borne
+    cmp.w #-240,Decale
+    bge.s .son
+.borne
+    sub.w d0,Decale
+.son
+    ifd SUITE
+    include "Son.i"
+    else
+    move.l Note,a0
+    endc
+    lea $ffff8800.w,a1
+r set 0
+    rept 11
+    move.b #r,(a1)
+    move.b (a0)+,d0
+    ifeq r-7
+    or.b Ports,d0
+    endc
+    move.b d0,2(a1)
+r set r+1
+    endr
+    ifnd SUITE
+    cmp.l #FinPartition,a0
+    blo.s .note
+    lea Partition,a0
+.note
+    move.l a0,Note
+    endc
+    btst #0,$fffffc00.w
+    beq .fin
+    move.b $fffffc02.w,d0
+    ifd SUITE
+    cmp.b #$4e,d0
+    beq.s .suivant
+    cmp.b #$31,d0
+    bne.s .manuel
+.suivant
+    move.l Face,a0
+    adda.l #64032,a0
+    move.w (a0),d1
+    add.w d1,d1
+    lea Suivants,a0
+    move.w 0(a0,d1.w),Phase
+    clr.w Decale
+    clr.w Fixe
+    bra.s .fin
+.manuel
+    endc
+    cmp.b #$4b,d0
+    bne.s .droite
+    move.w #-2,Vitesse
+.droite
+    cmp.b #$4d,d0
+    bne.s .relache
+    move.w #2,Vitesse
+.relache
+    cmp.b #$cb,d0
+    beq.s .stop
+    cmp.b #$cd,d0
+    bne.s .espace
+.stop
+    clr.w Vitesse
+.espace
+    cmp.b #$19,d0
+    bne.s .quitte
+    not.w Fixe
+.quitte
+    cmp.b #$39,d0
+    bne.s .fin
+    st Quitte
+.fin
+    movem.l (sp)+,d0-d7/a0-a2
+    rte
+    ifd SUITE
+BordHaut
+    move.b #2,$ffff820a.w
+    clr.b $fffffa1b.w
+    move.l a0,-(sp)
+    move.l Face,a0
+    adda.l #64034,a0
+    tst.w (a0)+
+    beq.s .titre
+    move.l a0,Suite
+    move.w #109,Restants
+    move.l #Ruban,$120.w
+    move.b #2,$fffffa21.w
+    move.b #8,$fffffa1b.w
+    move.l (sp)+,a0
+    rte
+.titre
+    move.l (sp)+,a0
+
+    move.l #BordBas,$120.w
+    move.b #222,$fffffa21.w
+    move.b #8,$fffffa1b.w
+    rte
+Ruban
+    move.l a0,-(sp)
+    move.l Suite,a0
+    move.w (a0)+,$ffff8240.w
+    move.l a0,Suite
+    move.l (sp)+,a0
+    subq.w #1,Restants
+    bpl.s .suite
+    move.l #BasRuban,$120.w
+.suite
+    rte
+BasRuban
+    move.l d0,-(sp)
+    moveq #2,d0
+    bra.s AttendBas
+BordBas
+    move.l d0,-(sp)
+    move.w #222,d0
+AttendBas
+
+.attend
+    cmp.b $fffffa21.w,d0
+    beq.s .attend
+    clr.b $fffffa1b.w
+    move.b #0,$ffff820a.w
+    rept 12
+    nop
+    endr
+    move.b #2,$ffff820a.w
+    move.l (sp)+,d0
+    rte
+    endc
+; La lumière du métal et celle du vernis évoluent séparément.
+Lumiere
+    move.l #0,$ffff8244.w
+Prochain equ Lumiere+2
+    move.l a0,-(sp)
+    move.l Suite,a0
+    move.l (a0)+,$ffff8258.w
+    cmpa.l #FinTeintes,a0
+    bhs.s .dernier
+    move.l (a0)+,Prochain
+    move.l a0,Suite
+    move.l (sp)+,a0
+    rte
+.dernier
+    clr.b $fffffa1b.w
+    move.l (sp)+,a0
+    rte
+Cuivre dc.w $777,$777,$776,$775,$774,$773,$763,$763
+    dc.w $753,$753,$752,$752,$742,$742,$742,$742
+    dc.w $742,$742,$742,$742,$742,$742,$742,$752
+Palette dc.w $001,$011,$012,$023,$276,$112,$223,$345
+    dc.w $421,$632,$752,$775,$345,$456,$677,$777
+Teintes
+    dc.w $012,$023,$345,$456
+    dc.w $012,$034,$456,$567
+    dc.w $022,$034,$567,$677
+    dc.w $022,$034,$567,$677
+    dc.w $022,$034,$456,$567
+    dc.w $022,$034,$345,$456
+    dc.w $022,$034,$345,$456
+    dc.w $022,$044,$456,$567
+    dc.w $022,$044,$567,$677
+    dc.w $022,$044,$677,$777
+    dc.w $022,$044,$567,$677
+    dc.w $022,$044,$456,$567
+    dc.w $022,$044,$345,$456
+    dc.w $022,$044,$234,$345
+    dc.w $022,$044,$345,$456
+    dc.w $022,$034,$456,$567
+    dc.w $022,$034,$567,$677
+    dc.w $012,$023,$456,$567
+    dc.w $012,$023,$345,$456
+FinTeintes
+    section data
+    ifd SUITE
+Suivants dc.w 1536,4608,6144,7680,9216,10752,12288,13824,15360,16896,18480,20016,21552,23088,24624,26160,28464,0
+Notes incbin "out/notes"
+Partition incbin "out/partition2"
+Art incbin "out/art"
+Tableaux incbin "out/suite.bin"
+    else
+Partition incbin "out/son"
+    endc
+FinPartition
+Moteur incbin "out/carte.bin"
+    section bss
+EtatSysteme ds.b 64
+Face ds.l 1
+Dos ds.l 1
+Reserve ds.l 1
+Note ds.l 1
+Suite ds.l 1
+Phase ds.w 1
+Ancien ds.b 1
+Ports ds.b 1
+Quitte ds.w 1
+Fixe ds.w 1
+Vitesse ds.w 1
+Decale ds.w 1
+Pile ds.l 1
+    ds.b 8192
+FinPile
+    ifd SUITE
+Restants ds.w 1
+Paquet ds.b 12
+Travail ds.b 33000+65536
+    endc
+Ecrans ds.b 3*Ecart+256
+    end

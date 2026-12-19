@@ -1,0 +1,515 @@
+; La pression seule prépare le marteau. Bas au départ réserve le bouton
+; au coup rasant et au sélecteur. Entrée conserve l'accès au menu.
+Armer
+    bsr Quart
+    move.b d6,d5
+    and.b #$80,d5
+    or.b $1d(a0),d5
+    move.b Feu,d3
+    move.b d5,Feu
+    tst.w Fenetre
+    beq.s .etat
+    subq.w #1,Fenetre
+.etat
+    tst.w Echelle
+    bne .fin
+    tst.w Action
+    beq .dispo
+    ; Tolérance pour les diagonales : haut peut arriver quelques
+    ; trames avant le bouton et lancer le début du saut.
+    cmp.w #3,Action
+    bne.s .enchaine
+    tst.b d5
+    beq .fin
+    tst.b d3
+    bne .fin
+    tst.w Plonge
+    bne .fin
+    cmp.w #3,Temps
+    blo .haut
+    move.w #1,Plonge
+    move.w #-32,VitesseY
+    clr.w Puissance
+    clr.b Touche
+    clr.w Fenetre
+    rts
+.enchaine
+    tst.b d5
+    beq .fin
+    tst.b d3
+    bne .fin
+    ; Chaque impulsion conserve la hauteur demandée, même si le
+    ; manche revient au neutre avant la fin du geste précédent.
+    cmp.w #27,Action
+    beq.s .poing
+    cmp.w #28,Action
+    ifd RAID
+    beq.s .deux
+    ; Mémoriser une seule pression pendant les six derniers tops
+    ; de récupération, même après une esquive ou une frappe lourde.
+    cmp.w #31,Action
+    bhi .fin
+    tst.b Suivant
+    bne .fin
+    moveq #10,d0
+    cmp.w #22,Action
+    bhs.s .court
+    moveq #22,d0
+    cmp.w #20,Action
+    bne.s .court
+    moveq #26,d0
+.court
+    cmp.w Temps,d0
+    bhi .fin
+    moveq #27,d1
+    move.b Gauche,d0
+    sub.b Droite,d0
+    beq.s .vise
+    ext.w d0
+    moveq #29,d1
+    cmp.w Sens,d0
+    beq.s .vise
+    moveq #31,d1
+    bra.s .vise
+.deux
+    else
+    bne .fin
+    endc
+    tst.b Suivant
+    bne .fin
+    moveq #4,d1
+    bra.s .vise
+.poing
+    moveq #28,d1
+    tst.b Suivant
+    beq.s .vise
+    cmp.b #28,Suivant
+    bne .fin
+    tst.b Finale
+    bne .fin
+    moveq #4,d1
+.vise
+    tst.b Haut
+    beq.s .tibia
+    moveq #19,d1
+    clr.b MemoSaut
+.tibia
+    tst.b Bas
+    beq.s .range
+    moveq #18,d1
+.range
+    tst.b Suivant
+    bne.s .dernier
+    move.b d1,Suivant
+    rts
+.dernier
+    move.b d1,Finale
+    rts
+.dispo
+    moveq #0,d1
+    move.b Suivant,d1
+    beq.s .choix
+    move.b Finale,Suivant
+    clr.b Finale
+    bra .lance
+.choix
+    tst.w Canal
+    bne Concentre
+    tst.w Duree
+    bne Menu
+    tst.w Charge
+    bne .charge
+    tst.b $39(a0)
+    bne Sort
+    tst.b $1c(a0)
+    bne Menu
+    tst.b d5
+    beq .fin
+    tst.b d3
+    bne .fin
+    cmp.w #2,Etape
+    bhs Sort
+    tst.b Bas
+    beq.s .vertical
+    move.b Gauche,d0
+    or.b Droite,d0
+    beq Menu
+.bas
+    moveq #18,d1
+    bra .lance
+.vertical
+    tst.b Haut
+    beq.s .depart
+.haut
+    st Verrou
+    moveq #19,d1
+    bra .lance
+.depart
+    move.b Droite,d0
+    sub.b Gauche,d0
+    beq.s .charge
+    ext.w d0
+    neg.w d0
+    tst.b Solo
+    beq.s .direction
+    move.w d0,Sens
+.direction
+    moveq #31,d1
+    cmp.w Sens,d0
+    bne .lance
+    moveq #29,d1
+    cmp.w #2,Etat
+    bne .lance
+    moveq #23,d1
+    bra .lance
+.charge
+    ; Depuis le neutre, convertir la charge en cours à tout instant
+    ; sans perdre sa puissance. Avant + Feu simultanés gardent la botte.
+    tst.w Charge
+    beq.s .hauteur
+    tst.b d5
+    beq.s .hauteur
+    tst.b Haut
+    bne.s .hauteur
+    tst.b Bas
+    bne.s .hauteur
+    move.b Gauche,d0
+    sub.b Droite,d0
+    ext.w d0
+    beq.s .hauteur
+    tst.b Solo
+    bne Sort
+    cmp.w Sens,d0
+    beq Sort
+.hauteur
+    cmp.w #10,Charge
+    bhs.s .maintien
+    tst.b Haut
+    bne .redirige
+    tst.b Bas
+    bne .redirige
+.maintien
+    tst.b d5
+    beq.s .lache
+    cmp.w #50,Charge
+    bhs .fin
+    addq.w #1,Charge
+    ifd RAID
+    cmp.w #48,Charge
+    bne .fin
+    move.w #14,Bruit
+    endc
+    bra .fin
+.lache
+    move.w Charge,d0
+    clr.w Charge
+    cmp.w #10,d0
+    blo.s .rapide
+    move.w d0,Puissance
+    moveq #20,d1
+    bsr Lance
+    move.w #12,Temps
+    rts
+.redirige
+    clr.w Charge
+    tst.b Bas
+    bne .bas
+    bra .haut
+.rapide
+    moveq #27,d1
+    tst.w Fenetre
+    beq.s .lance
+    cmp.w #27,Dernier
+    bne.s .second
+    moveq #28,d1
+    bra.s .lance
+.second
+    cmp.w #28,Dernier
+    bne.s .lance
+    moveq #4,d1
+.lance
+    clr.w Puissance
+    bra.s Lance
+.fin
+    rts
+
+Lance
+    ifd RAID
+    cmp.w #24,d1
+    beq.s .sans
+    cmp.w #42,d1
+    beq.s .sans
+    move.w #2,Bruit
+.sans
+    endc
+    clr.b MemoSaut
+    move.w d1,Dernier
+    move.w #44,Fenetre
+    move.w d1,Action
+    move.w d1,Etat
+    clr.w Temps
+    clr.b Touche
+    rts
+
+; La pose d'armé est suivie directement par l'abattement au relâchement.
+Arme
+    cmp.w #10,Charge
+    bhs.s .lourd
+    clr.w Hauteur
+    clr.w Etat
+    move.w Charge,d0
+    ; Parcourir tout le nouvel armé avant le maintien au-dessus du casque.
+    lsr.w #1,d0
+    add.w #336,d0
+    move.w d0,Pose
+    rts
+.lourd
+    addq.w #1,Vibration
+    clr.w Hauteur
+    move.w #20,Etat
+    move.w Charge,d0
+    lsr.w #1,d0
+    cmp.w #5,d0
+    bls.s .pose
+    moveq #5,d0
+    btst #2,Vibration+1
+    beq.s .pose
+    addq.w #1,d0
+.pose
+    add.w #336,d0
+    move.w d0,Pose
+    rts
+
+; Les coups courts passent plus vite sur les poses de préparation.
+Tempo
+    cmp.w #4,d3
+    beq.s .vif
+    cmp.w #18,d3
+    blo .fin
+    cmp.w #20,d3
+    beq.s .fin
+.vif
+    cmp.w #14,Temps
+    bhs.s .retour
+    addq.w #1,Temps
+    rts
+.retour
+    cmp.w #30,Temps
+    bhs.s .fin
+    cmp.w #22,Temps
+    blo .fin
+    addq.w #1,Temps
+.fin
+    rts
+
+; Avancée du bassin lors de la détente, limitée par les corps et les murs.
+Fente
+    cmp.w #20,Etat
+    bne .fin
+    tst.w Charge
+    bne .fin
+    cmp.w #10,Puissance
+    blo .fin
+    cmp.w #13,Temps
+    blo .fin
+    cmp.w #18,Temps
+    bhi .fin
+    move.w Puissance,d0
+    lsr.w #4,d0
+    addq.w #1,d0
+    move.w X,d1
+    move.w GX,d2
+    tst.b Solo
+    beq.s .face
+    move.w X,d2
+.face
+    tst.w Sens
+    bmi.s .gauche
+    add.w d0,d1
+    cmp.w X,d2
+    ble.s .libre
+    sub.w #38,d2
+    cmp.w X,d2
+    blt .fin
+    cmp.w d2,d1
+    ble.s .libre
+    move.w d2,d1
+    bra.s .libre
+.gauche
+    sub.w d0,d1
+    cmp.w X,d2
+    bge.s .libre
+    add.w #38,d2
+    cmp.w X,d2
+    bgt .fin
+    cmp.w d2,d1
+    bge.s .libre
+    move.w d2,d1
+.libre
+    cmp.w #35,d1
+    blt .fin
+    cmp.w #284,d1
+    bgt .fin
+    move.w d1,X
+.fin
+    rts
+
+; Distance entre le fer et la rondache. Un seul choc par geste.
+; d1 = distance entre les deux personnages. Ne pas altérer d2 (sens).
+Contact
+    tst.b Touche
+    bne .fin
+    move.w PhaseCoup,d3
+    cmp.w #8,d3
+    blo .fin
+    cmp.w #11,d3
+    bhi .fin
+    move.w Etat,d4
+    cmp.w #4,d4
+    beq.s .fer
+    cmp.w #22,d4
+    blo.s .ancien
+    lsr.w #1,d3
+    cmp.w #23,d4
+    bne.s .nouveau
+    moveq #32,d4
+.nouveau
+    sub.w #19,d4
+    lsl.w #3,d4
+    add.w d4,d3
+    bra.s .fer
+.ancien
+    sub.w #17,d4
+    lsl.w #4,d4
+    add.w d4,d3
+.fer
+    lea Fers,a0
+    add.w d3,d3
+    moveq #0,d4
+    move.b (a0,d3.w),d4
+    sub.w #29,d4
+    add.w #15,d4
+    sub.w d1,d4
+    cmp.w #-13,d4
+    blt .fin
+    ifd RAID
+    ; L'intérieur du marteau touche aussi à bout portant.
+    cmp.w #20,d4
+    else
+    cmp.w #15,d4
+    endc
+    bgt .fin
+    moveq #0,d4
+    move.b 1(a0,d3.w),d4
+    sub.w Hauteur,d4
+    ; Le remontant ne touche que lorsque le fer atteint le visage.
+    cmp.w #19,Etat
+    bne.s .rasant
+    cmp.w #18,d4
+    bhi .fin
+.rasant
+    cmp.w #18,Etat
+    bne.s .hauteur
+    cmp.w #32,d4
+    blo .fin
+.hauteur
+    cmp.w #12,d4
+    blo .fin
+    cmp.w #38,d4
+    bhi .fin
+    st Touche
+    move.w d4,PointY
+    move.w Puissance,d4
+    lsr.w #3,d4
+    move.w d4,Gel
+    addq.w #1,Gel
+    add.w d4,d4
+    addq.w #2,d4
+    move.w d4,Poussee
+    move.w #5,Eclat
+    cmp.w #23,Etat
+    beq.s .lourd
+    cmp.w #30,Etat
+    beq.s .lourd
+    cmp.w #20,Etat
+    bne .fin
+.lourd
+    addq.w #3,Poussee
+    addq.w #2,Gel
+.fin
+    rts
+
+ReculG
+    tst.w Poussee
+    beq.s .fin
+    subq.w #1,Poussee
+    move.w Face,d0
+    add.w d0,d0
+    move.w GX,d1
+    sub.w d0,d1
+    cmp.w #36,d1
+    blt .fin
+    cmp.w #284,d1
+    bgt .fin
+    move.w d1,GX
+.fin
+    rts
+
+; Gerbe centrée sur la partie de la rondache touchée. Limiter les
+; particules à l'empreinte qui sera restaurée sur la même page.
+Etincelles
+    tst.w Eclat
+    beq .fin
+    subq.w #1,Eclat
+    move.w PhaseCoup,d2
+    cmp.w #8,d2
+    blo .fin
+    moveq #6,d5
+    sub.w Eclat,d5
+    move.w GX,d6
+    move.w Face,d0
+    muls #15,d0
+    add.w d0,d6
+    move.w PointY,d7
+    add.w #SolNain,d7
+    lea Rayons(pc),a1
+    moveq #7,d4
+.rayon
+    move.w (a1)+,d0
+    muls d5,d0
+    add.w d6,d0
+    move.w (a1)+,d1
+    muls d5,d1
+    add.w d7,d1
+    cmp.w #SolNain,d1
+    blo.s .suite
+    move.w d1,d2
+    add.w Hauteur,d2
+    cmp.w #SolNain+48,d2
+    bhs.s .suite
+    move.w d0,d2
+    sub.w X,d2
+    cmp.w #-28,d2
+    blt.s .suite
+    cmp.w #28,d2
+    bgt.s .suite
+    mulu #160,d1
+    move.w d0,d2
+    and.w #15,d2
+    lsr.w #4,d0
+    lsl.w #3,d0
+    add.w d0,d1
+    move.l Dos,a0
+    adda.w d1,a0
+    move.w #$c000,d3
+    lsr.w d2,d3
+    or.w d3,6(a0)
+    or.w d3,2(a0)
+    not.w d3
+    and.w d3,(a0)
+    and.w d3,4(a0)
+.suite
+    dbra d4,.rayon
+.fin
+    rts
+Rayons dc.w -2,-1,-1,-2,0,-1,1,-2,2,1,-1,2,-2,1,1,1

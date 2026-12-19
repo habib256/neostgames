@@ -1,0 +1,41 @@
+require_relative 'pierre'
+fond=Toile.new(320,200,0).salle
+File.open('out/salle.dat','wb'){|f|fond.export(f)}
+File.binwrite('out/salle.pal',PALETTE.map(&:hex).pack('n*'))
+require_relative '../../../assets/valbrume/lettres'
+require_relative 'banques'
+File.open('out/gestes.dat','wb') do |f|
+  (%w[SWING BLOCK MINE LIFT DRINK TORCH WIN FORGE HURT OVERHEAD BASH SIDESTEP KICK]+NOMS_EXERCICES+['CANCEL']).each do |nom|
+    t=Toile.new(128,16,1)
+    t.bande(0,0,128,8,6);t.bande(0,14,128,6,8)
+    texte(t.l,64-(nom.size*6-1)/2,5,nom,1,10)
+    [1,-1].each{|s|4.times{|i|t.r(64+s*(55-i),8-i,1,1+2*i,9)}}
+    t.export(f)
+  end
+end
+NAIN[12][0].l.each_with_index{|l,y|l.each_with_index{|c,x|fond.p(131+x,122+y,c) if c>=0}}
+ppm('out/salle.ppm',fond.l)
+require_relative 'rondache'
+export_garde
+# Dix segments de puissance. La dernière marche reçoit un reflet clair.
+File.open('out/gestes.dat','ab') do |f|
+  11.times do |niveau|
+    t=Toile.new(128,16,1)
+    t.bande(0,0,128,8,6);t.bande(0,14,128,6,8)
+    texte(t.l,2,5,niveau==10 ? 'MAX' : 'POWER',1,10)
+    10.times do |i|
+      t.bande(39+i*8,5,7,*(i<niveau ? [10,9,9,8,8,7] : [3,2,2,2,2,2]))
+    end
+    t.export(f)
+  end
+end
+trajectoires=[Forgeron::BALAYAGE.map{|p|p[6,2]},*FERS,*PORTEES,[[47,22]]*8]
+File.binwrite('out/fers.dat',trajectoires.flatten.pack('C*'))
+
+# Remplacer uniquement le premier quart de la jauge quand le sort est prêt.
+File.open('out/orbe-nom.dat','wb') do |f|
+  t=Toile.new(32,16,1)
+  t.bande(0,0,32,8,6);t.bande(0,14,32,6,8)
+  texte(t.l,6,5,'ORB',1,15)
+  t.export(f)
+end
