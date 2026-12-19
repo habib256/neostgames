@@ -84,6 +84,19 @@ def campagne
   gestes.sort
 end
 
+# Comparer les lignes du récit avec le plan de texte de chaque banque.
+# Le cadre reste affiché jusqu'à Feu, sans interrompre la musique.
+def verifie_recit(rep)
+  [2600,5200,7400].zip(%w[out out/port out/mines]).each do |n,dossier|
+    image=File.binread(format('%s/acte%05d.ppm',rep,n)).split("\n",4).last
+    texte=File.binread("#{dossier}/raid-hud.dat",1280,8448+640).unpack1('B*')
+    pixels=40.times.map do |y|
+      image.byteslice(((38+28+y)*416+48+48)*3,256*3).bytes.each_slice(3).map{|r,g,b|r>200 ? '1' : '0'}.join
+    end.join
+    raise "Missing story panel at frame #{n}" unless pixels==texte
+  end
+end
+
 Dir.mktmpdir('mines-','/tmp') do |w|
   Dir.mkdir("#{w}/c")
   FileUtils.cp(%w[out/RAID.PRG out/PORT.PAK out/MINES.PAK],"#{w}/c")
@@ -126,13 +139,15 @@ Dir.mktmpdir('mines-','/tmp') do |w|
     puts "#{m} king OK: eight attacks, shield, guard break and melee victory"
     if m=='st' && ENV['CAMPAGNE']
       long=cmd.dup
-      long[long.index('--frames')+1]='7370'
+      long[long.index('--frames')+1]='7500'
+      long+=['--shot-from','2600','--shot-every','200',"#{w}/acte"]
       campagne.each{|t,b|long+=['--joy-at',t.to_s,'%02x'%b]}
       trace,log,statut=Open3.capture3(*long)
       raise log unless statut.success? && !log.include?('halted')
       bilans=trace.lines.grep(/Bilan=0x0001 /).map{|l|l[/Points=0x(\h+)/,1].hex}.uniq
       raise "Campaign scores #{bilans}" unless bilans==[10450,19800,27950]
-      puts "ST campaign OK: #{bilans.join(' / ')}"
+      verifie_recit(w)
+      puts "ST campaign and story OK: #{bilans.join(' / ')}"
     end
     entrees.each{|t,b|cmd+=['--joy-at',(t+dt).to_s,'%02x'%b]}
     if m=='st' && ENV['FILM']

@@ -145,8 +145,33 @@ Cartouche
 Palmares
     cmp.w #3,Bilan
     beq TitreRaid
+    cmp.w #1,Bilan
+    bne.s .etat
+    cmp.w #2,Port
+    bne.s .etat
+    ; Eira rejoint Bram à sa droite. X est borné à 186 dans l'arène.
+    ; Aligner le dessin pour ne stocker qu'une phase de 32 pixels.
+    move.l Dos,a0
+    lea 132*160(a0),a0
+    lea Bandeau+6016,a1
+    move.w X,d0
+    add.w #32,d0
+    and.w #-16,d0
+    moveq #2,d1
+    moveq #56,d2
+    bsr Silhouette
+.etat
     lea Rideau,a1
     adda.w Page,a1
+    ; Rideau négatif indique que la page porte déjà le récit de victoire.
+    cmp.w #1,Bilan
+    bne.s .retour
+    tst.w (a1)
+    bmi.s .score
+    move.w #-1,(a1)
+    bsr RecitVictoire
+    bra.s .score
+.retour
     tst.w (a1)
     beq.s .score
     clr.w (a1)
@@ -392,3 +417,37 @@ PareLame
     move.w #45,DureeSerie
     move.w #250,d0
     bra Renom
+
+; Panneau de 288 par 40, entre les scores et le cimier du Gardien.
+; Les banques remplacent le portrait et le texte avec le bandeau.
+; Détruit d0-d4/d6-d7/a0-a2. Une seule composition par page.
+RecitVictoire
+    lea Bandeau+8448,a1
+    lea 640(a1),a2
+    move.l Dos,a0
+    lea 28*160+8(a0),a0
+    moveq #39,d7
+.ligne
+    movem.l (a1)+,d0-d3
+    movem.l d0-d3,(a0)
+    lea 16(a0),a0
+    ; Or pour le titre, ivoire pour les deux lignes du récit.
+    moveq #-1,d4
+    cmp.w #26,d7
+    bhs.s .or
+    tst.w d7
+    beq.s .or
+    moveq #0,d4
+.or
+    moveq #15,d6
+.mot
+    move.w (a2)+,d0
+    clr.w (a0)+
+    move.w d0,(a0)+
+    move.w d0,(a0)+
+    and.w d4,d0
+    move.w d0,(a0)+
+    dbra d6,.mot
+    lea 16(a0),a0
+    dbra d7,.ligne
+    rts

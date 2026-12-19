@@ -228,6 +228,11 @@ TourRoi
 .gagne
     move.w #10,Bruit
     move.w #6,Ruban
+    tst.w Port
+    beq.s .victoire
+    move.w #19,Bruit
+    clr.w Ruban
+.victoire
     move.w #2000,d0
     bsr Renom
     move.w #1,Bilan

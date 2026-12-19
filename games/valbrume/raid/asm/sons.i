@@ -5,7 +5,7 @@ JoueBruit
     move.w Bruit,d0
     beq.s .lecture
     clr.w Bruit
-    cmp.w #18,d0
+    cmp.w #19,d0
     bhi.s .lecture
     lea PrioriteSon(pc),a2
     move.w SonActif,d1
@@ -62,7 +62,7 @@ JoueBruit
     rts
 
 PrioriteSon
-    dc.b 0,1,1,3,4,2,4,5,6,4,7,7,5,7,2,3,4,7,1
+    dc.b 0,1,1,3,4,2,4,5,6,4,7,7,5,7,2,3,4,7,1,7
     even
 IndexSon
     dc.w SonBond-IndexSon,SonVent-IndexSon,SonAcier-IndexSon
@@ -71,6 +71,7 @@ IndexSon
     dc.w SonTriomphe-IndexSon,SonRevers-IndexSon,SonSerie-IndexSon,SonDepart-IndexSon,SonPlein-IndexSon
 
     dc.w SonMeche-IndexSon,SonRicochet-IndexSon,SonCreuset-IndexSon,SonLame-IndexSon
+    dc.w SonEira-IndexSon
 
 ; Une ligne par top. Période tonale (zéro pour bruit seul),
 ; période de bruit (zéro pour ton pur), volume et durée en trames.
@@ -282,4 +283,16 @@ SonCreuset
     NoteRaid 0,26,10,7
     NoteRaid 0,22,8,6
     NoteRaid 0,18,5,6
+    dc.w -1
+
+; Trois coups de métal également espacés, du matin jusqu'au mariage.
+SonEira
+    rept 3
+    NoteRaid 106,2,14,1
+    NoteRaid 213,0,13,3
+    NoteRaid 213,0,10,3
+    NoteRaid 213,0,7,3
+    NoteRaid 213,0,4,3
+    NoteRaid 213,0,0,5
+    endr
     dc.w -1

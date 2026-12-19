@@ -1,6 +1,6 @@
 # Le matin du raid. Compiler la mise en scène, les cadrages au bord
 # de l'écran et les masques sur l'hôte. Le ST ne rejoue que les listes.
-require_relative 'compagne'
+require_relative 'recit'
 require_relative 'renverse'
 require_relative 'vallee'
 require_relative '../../mouvements/gobelin'
@@ -83,7 +83,6 @@ class Matin
     texte(@ha.l,0,0,'HA',1,14)
     @peur=Toile.new(5,10)
     @peur.r(1,0,3,6,14);@peur.r(1,8,3,2,14)
-    @coeur=['.ff..ff.','feffffff','ffffffff','.ffffff.','..ffff..','...ff...'].map{|l|l.chars.map{|c|c=='.' ? -1 : c.hex}}
   end
 
   # Une entrée par groupe de 16 pixels visibles. Le même index peut
@@ -145,7 +144,7 @@ class Matin
       plan(@nain['Run'][n*2%32],33+4*n,121,NAIN)
     end
     if t.between?(24,46)
-      plan(@coeur,115,117-(t-24)/2)
+      plan(Recit::COEUR,115,117-(t-24)/2)
     end
     # Les deux ravisseurs arrivent depuis la ville. Le premier bondit
     # au-dessus du couple et frappe le nain avant de se retourner.
@@ -208,22 +207,11 @@ class Matin
         gob(x+4*n,164,n*2+4,1,escorte: false)
       end
     end
-    titre=case t
-      when 0..55 then 'A QUIET MORNING ABOVE VALBRUME'
-      when 56..83 then 'FOOTSTEPS ON THE MOUNTAIN PATH'
-      when 84..113 then 'GOBLINS FROM THE CITY'
-      when 114..142 then 'LET HER GO'
-      when 143..172 then 'HOLD ON MY LOVE'
-      when 173..224 then 'TWO MORE GOBLINS ON THE TRAIL'
-      when 225..251 then 'THE KING GETS YOUR BRIDE'
-      when 252..281 then 'YOU GET THE DIRT'
-      when 282..295 then 'HE IS GETTING UP'
-      else 'RUN'
-    end
+    titre=Recit::MATIN.reverse_each.find{|debut,_|debut<=t}.last
     mot=Toile.new(titre.size*6,7)
     texte(mot.l,0,0,titre,1,[6,14,14,14,14,13,13])
     plan(mot.l,160-titre.size*3,186)
-    son={79=>2,96=>6,111=>8,229=>4,252=>4,281=>2,296=>8}.fetch(t,0)
+    son={30=>19,79=>2,96=>6,111=>8,120=>19,229=>4,252=>4,281=>2,296=>8}.fetch(t,0)
     @film << [son,@calques.size/2-1,*@calques].pack('n*')
   end
 

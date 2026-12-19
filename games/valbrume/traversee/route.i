@@ -48,8 +48,11 @@ Suivi
 
 Brasero
     ifd RAID
+    cmp.w #1,Bilan
+    beq.s .fin
     cmp.w #3,Bilan
     bne.s .jeu
+.fin
     rts
 .jeu
     cmp.w #2,Port

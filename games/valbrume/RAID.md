@@ -8,17 +8,20 @@ accessible dans `out/Route.st`.
 
 ## Le matin du raid
 
-À flanc de montagne, le nain et sa compagne profitent du soleil devant
-leur maison. Au loin se dressent les tours de Valbrume. Deux gobelins
-surgissent sur le chemin, renversent le nain et enlèvent sa bien-aimée.
-Une fois les ravisseurs partis, deux autres gobelins s’arrêtent pour
-rire du nain à terre. En le narguant, ils lui apprennent que sa fiancée
-est destinée au roi. Le nain se relève. Les deux moqueurs détalent et
-la poursuite continue à travers les champs, avec Valbrume au loin.
+Bram et la princesse Eira doivent se marier au crépuscule. À la forge,
+ils ont une façon bien à eux de se dire « je suis là ». Trois petits coups
+de marteau suffisent, même quand le feu couvre leurs voix.
+
+Le matin des noces, les hommes du Roi Gobelin surgissent sur le chemin.
+Ils renversent Bram et emportent Eira. « Bram, écoute ! » Les trois coups
+retentissent. Deux traînards s'arrêtent pour se moquer du nain et vendent
+la mèche. Le roi a besoin du talent de forgeronne d'Eira pour équiper son
+armée. Lorsque Bram se relève, les deux bavards détalent à travers les
+champs en direction de Valbrume.
 
 La disquette et le lancement rapide `raid/dev.sh` jouent le prologue
 une seule fois. Feu ou Ctrl passe au titre. Relâcher puis appuyer de
-nouveau pour jouer. La capture avec son est dans `out/Prologue.mp4`.
+nouveau pour jouer. La capture locale avec son est dans `media/valbrume/trois-coups.mp4` à la racine du dépôt.
 
 Le montage dure 361 poses de quatre tops PAL, soit 28,88 secondes.
 Les masques, la vallée et les listes de dessin occupent les 151 200
@@ -76,6 +79,10 @@ immédiatement. Il attend une nouvelle période de repos avant de saluer à nouv
 
 ## La Forteresse des Marées
 
+Sur le pont, Bram trouve les ordres du roi. Eira a déjà pris la mer
+pour les Mines de Cendre. Le Kraken doit empêcher quiconque de la suivre.
+Après chaque victoire, le récit reste affiché jusqu'au prochain appui sur Feu.
+
 Au titre, Feu commence à Valbrume. Droite + Feu lance directement
 le port (flèche droite + Ctrl au clavier). Après la défaite du roi,
 Feu permet de rejoindre le port en gardant son score. Relâcher le
@@ -90,6 +97,9 @@ Son œil cligne, sa queue ondule et son bras frappe le ponton. À mi-vie,
 sauter les ondes ou les traverser avec une esquive.
 
 ## Les Mines de Cendre
+
+Le Kraken vaincu, trois coups montent d'une conduite sous le quai.
+Bram reconnaît le marteau d'Eira. Il frappe trois fois en réponse.
 
 Après la victoire sur le Kraken, relâcher Feu et appuyer à nouveau pour
 descendre aux Mines avec son score. Au titre, Gauche + Feu lance directement
@@ -110,6 +120,15 @@ pendant le repos, enchaîner les coups puis esquiver ou sauter quand les
 pistons se lèvent. À mi-vie, les poings déclenchent une onde au sol.
 Ses 28 calques comprennent les sections de la cuirasse, les poings, le
 foyer, les fractures, les débris et l'explosion.
+
+<details>
+<summary>Après le dernier combat</summary>
+
+Quand le Gardien s'effondre, Eira rejoint Bram. Elle a fondu le fer
+du roi pour couler une cloche. Au crépuscule, le jour de leurs noces,
+ils la font sonner trois fois. Tout Valbrume entend leur secret.
+
+</details>
 
 ## Chargement
 

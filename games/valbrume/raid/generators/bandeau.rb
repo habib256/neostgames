@@ -1,6 +1,6 @@
 # Bandeau du raid, palette de route.pal. Coordonnées et tailles en pixels.
 require_relative '../../../../assets/valbrume/nain'
-require_relative '../../../../assets/valbrume/lettres'
+require_relative 'recit'
 
 # Portraits de profil, un chiffre hexadécimal par pixel.
 NAIN = %w[
@@ -150,9 +150,21 @@ File.open('out/mines/raid-hud.dat','wb') do |f|
   base.export(f)
   f.write(File.binread('out/raid-hud.dat',5888,2560))
   f.seek(3456)
-  bilan('THE END','FIRE TO REPLAY').export(f)
+  bilan('REUNITED','FIRE TO REPLAY').export(f)
+  f.seek(6016)
+  Recit.retrouvailles(f)
+  raise 'Reunion sprite overflow' if f.pos>7296
   f.seek(7936)
   roi=plaque(64)
   titre(roi,8,'GUARDIAN',OR)
   roi.export(f)
+end
+
+# Conserver les décalages du bandeau et les données de combat inchangés.
+%w[out out/port out/mines].each_with_index do |dir,acte|
+  File.open("#{dir}/raid-hud.dat",'ab') do |f|
+    raise 'Unexpected HUD size' unless f.size==8448
+    Recit.panneau(f,acte)
+    raise 'Invalid story panel size' unless f.size==8448+1920
+  end
 end
