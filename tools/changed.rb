@@ -5,21 +5,40 @@ def git(*args)
   abort 'Invalid Git revision' unless status.success?
   data.split("\0")
 end
+
+# Megademo II embarque aussi Étincelle.
+def affected_targets(paths, long: false)
+  targets=paths.flat_map do |path|
+    case path
+    when %r{^games/valbrume/} then 'test-valbrume'
+    when %r{^games/etincelle/} then %w[test-etincelle test-demos]
+    when %r{^demos/} then 'test-demos'
+    when %r{^assets/valbrume/} then %w[test-demos test-valbrume]
+    when %r{^docs/}, /\.md$/ then []
+    else 'test'
+    end
+  end.uniq
+  targets=['test'] if targets.include?('test')
+  # Le test court lance le PRG brut. Tester aussi le démarrage pour les
+  # modifications du conditionnement de la disquette et du prologue.
+  disk_files = %w[
+    games/valbrume/salle/salle.s games/valbrume/raid/asm/donnees.i
+    games/valbrume/raid/asm/prologue.i games/valbrume/raid/build.sh
+    games/valbrume/raid/disquette.rb games/valbrume/raid/assemble.sh
+    games/valbrume/raid/banques.sh games/valbrume/raid/generators/banques.rb
+    games/valbrume/raid/generators/prologue.rb sdk/tools/disque.sh
+    sdk/tools/pack.rb sdk/tools/pack.s
+  ]
+  targets << 'test-valbrume-disk' unless (paths & disk_files).empty?
+  targets=['test-long'] if !targets.empty? && long
+  targets
+end
+
+return unless __FILE__ == $PROGRAM_NAME
 base=ENV.fetch('BASE','HEAD')
 paths=git('diff','--name-only','--no-renames','-z',base,'--')+
       git('ls-files','--others','--exclude-standard','-z')
-targets=paths.flat_map do |path|
-  case path
-  when %r{^games/valbrume/} then 'test-valbrume'
-  when %r{^games/etincelle/} then 'test-etincelle'
-  when %r{^demos/} then 'test-demos'
-  when %r{^assets/valbrume/} then %w[test-demos test-valbrume]
-  when %r{^docs/}, /\.md$/ then []
-  else 'test'
-  end
-end.uniq
-targets=['test'] if targets.include?('test')
-targets=['test-long'] if !targets.empty? && ENV['LONG']=='1'
+targets=affected_targets(paths, long: ENV['LONG']=='1')
 if targets.empty?
   puts 'No affected build targets'
 else

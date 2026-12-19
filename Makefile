@@ -10,7 +10,7 @@ E = games/etincelle
 .PHONY: all sdk c demos games megademo belier megademo2 scrolling etincelle valbrume prototypes run-valbrume run-etincelle test-sdk test-valbrume test-etincelle test-demos test test-long test-changed check bench release
 .PHONY: forge run-forge test-forge bake-forge kaykit run-kaykit hybrid run-hybrid hybrid-disk
 .PHONY: update-valbrume animations run-animations test-animations import-animations
-.PHONY: vibe run-vibe test-vibe help
+.PHONY: vibe run-vibe test-vibe test-valbrume-disk test-selection help
 all: sdk demos games
 help:
 	@printf '%s\n' \
@@ -21,7 +21,7 @@ help:
 	  'Demos     make demos | megademo | belier | megademo2 | scrolling | vibe' \
 	  'SDK       make sdk | c | test-sdk | bench' \
 	  'Check     make check (rebuild and compare all seven disks)' \
-	  'Tests     make test | test-long | test-changed | test-valbrume | test-etincelle | test-vibe | test-demos' \
+	  'Tests     make test | test-long | test-changed | test-valbrume | test-valbrume-disk | test-etincelle | test-vibe | test-demos' \
 	  'Package   make release (update local releases/ only)'
 vibe:
 	sh demos/vibedemo/build.sh
@@ -94,11 +94,13 @@ test-sdk:
 	$(MAKE) -C sdk test test-disk test-video
 # Les retouches locales priment. Ne remplacer la disquette distribuée
 # qu'après la validation des banques et le parcours des trois actes.
-update-valbrume: hybrid-disk migration prototypes test-valbrume
+update-valbrume: hybrid-disk migration prototypes test-valbrume test-valbrume-disk
 	CAMPAGNE=1 ruby $(V)/raid/epreuve.rb
 	mkdir -p releases
 	cp $(V)/out/Raid.st releases/.Valbrume.st.tmp
 	mv releases/.Valbrume.st.tmp releases/Valbrume.st
+test-valbrume-disk: valbrume
+	ruby $(V)/raid/disquette.rb
 test-valbrume: valbrume
 	ruby $(V)/animations/hybrid/check.rb
 	ruby $(V)/raid/manette.rb
@@ -108,8 +110,10 @@ test-demos: demos test-vibe
 	sh $(D2)/verify-menu.sh
 	sh $(D1)/verifie-image.sh
 	ruby tools/disks.rb demos
-test: test-sdk test-valbrume test-etincelle test-demos
-test-long: test
+test-selection:
+	ruby tools/test_changed.rb
+test: test-selection test-sdk test-valbrume test-etincelle test-demos
+test-long: test test-valbrume-disk
 	MESURE=1 sh $(V)/raid/verify.sh
 	CAMPAGNE=1 ruby $(V)/raid/epreuve.rb
 	sh $(D1)/sortie.sh

@@ -55,8 +55,13 @@ make run-etincelle
 make test
 make test-long
 make test-changed BASE=HEAD~1
+make test-valbrume-disk
 make bench
 ```
+
+`make test-changed` includes untracked files and runs both the standalone game and demo tests for Étincelle changes. Use `make test-selection` to check the routing rules without an emulator.
+
+`make test-valbrume-disk` compares both act banks with the generated files and boots a read-only copy of the rebuilt floppy on emulated 1 MB ST and STE machines. It checks the prologue, title, first village and return to the desktop. Both `make test-long` and `make update-valbrume` include this check. The full campaign still runs via GEMDOS.
 
 The [migration notes](docs/MIGRATION.md) describe scope, validation and what remains game-specific. The [performance log](games/valbrume/raid/BANC.md) distinguishes emulator measurements from physical hardware.
 
