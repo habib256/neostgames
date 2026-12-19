@@ -37,3 +37,39 @@
     ifd NG_IKBD
     include "asm/common/ikbd.i"
     endc
+    ifd NG_SPARSE
+    include "asm/common/sparse.i"
+    endc
+    ifd NG_ANIM
+    include "asm/common/anim.i"
+    endc
+    ifd NG_TRACES
+    include "asm/common/traces.i"
+    endc
+    ifd NG_BANK
+    include "asm/common/banque.i"
+    endc
+    ifd NG_REPLAY
+    include "asm/common/replay.i"
+    endc
+    ifd NG_BOUNDS
+    ifnd NG_TRACES
+    include "asm/common/traces.i"
+    endc
+    include "asm/common/bounds.i"
+    endc
+    ifd NG_SEQUENCE
+    include "asm/common/sequence.i"
+    endc
+    ifd NG_YMFX
+    include "asm/common/ymfx.i"
+    endc
+    ifd NG_FONT
+    include "asm/common/font.i"
+    endc
+    ifd NG_FADE
+    include "asm/common/fade.i"
+    endc
+    ifd NG_WIPE
+    include "asm/common/wipe.i"
+    endc

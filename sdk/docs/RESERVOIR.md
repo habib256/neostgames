@@ -1,0 +1,232 @@
+# Pistes pour le SDK à partir de Reservoir Gods
+
+Analyse des sources [GODLIB](https://github.com/ReservoirGods/GODLIB/tree/ae600aae192f35c8fe8a7e8164ec0e4caaa7e6e9)
+et [TOOLS.RG](https://github.com/ReservoirGods/TOOLS.RG/tree/6e1830ae927741043240bedd46f8034092d8f396).
+Les propositions ci-dessous sont indépendantes de leur code.
+
+## Deuxième lecture après le jalon 0.6
+
+Le SDK dispose maintenant des [séquences et du rejeu](../README.md#sequence-editor-and-collision-overlay),
+de [mesures de restauration](TRACES.md), d'un [banc YM](YM.md) et de
+[texte, fondus et transitions](CONTRATS.md#ng_font). Cette lecture ajoute
+les [exemples GODLIB.SPL](https://github.com/ReservoirGods/GODLIB.SPL/tree/80f62d45c12550936f6513d3e2178b4b49b278b1) et le [jeu HotPot](https://github.com/ReservoirGods/GAMES.RG/tree/4dcd5689f41208dfd621a30c39b0069f1c1a199d/HOTPOT/CODE)
+aux deux dépôts cités en tête. Les liens fixent les révisions examinées.
+Il s'agit d'une lecture des sources, sans compilation des projets Reservoir
+Gods. Les mesures citées viennent du SDK. Les noms de cibles proposés
+ci-dessous restent des suggestions.
+
+| Ordre | Proposition | Premier résultat vérifiable |
+| --- | --- | --- |
+| Avant 0.7 | Contrôler la restitution du matériel | Détecter un vecteur oublié malgré un bureau visuellement correct |
+| 0.7 | Choisir le Blitter par opération | Même page de 32 000 octets, seuil mesuré par géométrie |
+| 0.7 | Mesurer la marge du tampon DMA | Lecture continue lors du bouclage et de la fin de deux sons |
+| 0.8 | Décrire les ressources par scène | Échec de chargement sans perte de la scène en cours |
+| 0.8 | Compiler les attentes de scénario | Fin normale et interruption déterministes |
+| 0.9 | Attribuer le temps aux symboles | Distinguer une routine fréquente d'un pic isolé |
+| Expériences | Menus compilés et sprites spécialisés | Deux consommateurs puis décision sur le coût |
+
+### 1. Contrôler le retour au bureau avant toute accélération
+
+[COCOON](https://github.com/ReservoirGods/TOOLS.RG/blob/6e1830ae927741043240bedd46f8034092d8f396/COCOON/MAIN.C#L416-L449) encadre le lancement d'un programme
+par deux relevés, puis [journalise les différences](https://github.com/ReservoirGods/TOOLS.RG/blob/6e1830ae927741043240bedd46f8034092d8f396/COCOON/MAIN.C#L650-L750).
+Il distingue les familles de machines. C'est l'idée la plus utile à court
+terme. [Le test de la démo](../tests/coast.rb) compare déjà des captures
+après sortie normale et anticipée. Une capture ne révèle pas une interruption
+qui pointe encore dans le programme terminé.
+
+**Point précis dans le SDK.** La table de [SauveSysteme](../asm/common/systeme.i#L9-L35)
+occupe 13 longs et 11 octets, soit **63 des 64 octets** réservés dans
+[la visionneuse](../examples/preview/preview.s). Ajouter un mot dans la
+sauvegarde sans changer les appelants dépasserait ce tampon. Le vecteur
+IKBD et son masque sont [gérés séparément](../asm/common/ikbd.i#L4-L24),
+comme les [registres de défilement STE](../examples/scroll/scroll.s#L30-L40).
+Conserver un état distinct pour chaque extension et dériver la taille de
+la sauvegarde commune des deux listes d'adresses à l'assemblage.
+
+**Premier essai proposé, `test-restore`.** Un petit programme de test
+relève les valeurs stables juste avant la prise de contrôle et juste après
+la restitution, avant de rendre la main au bureau. Comparer les vecteurs
+VBL, clavier et timers, les masques MFP, la palette et la configuration
+vidéo avec des masques par machine. Contrôler l'arrêt du DMA si le test
+l'a démarré. Exclure les compteurs libres et les lectures à effet de bord.
+Garder un octet témoin après chaque tampon. Exercer fin normale, Échap
+pendant un effet et échec d'initialisation. Vérifier le détecteur avec une
+différence simulée dans la copie du relevé. Ne jamais laisser un vecteur
+volontairement invalide dans TOS.
+
+### 2. Blitter : séparer présence, activation et rentabilité
+
+[GODLIB sélectionne des fonctions par opération](https://github.com/ReservoirGods/GODLIB/blob/ae600aae192f35c8fe8a7e8164ec0e4caaa7e6e9/GRAPHIC/GRAPHIC.C#L170-L207).
+Même en mode accéléré, certaines entrées conservent la même fonction.
+[L'exemple BLITTER1](https://github.com/ReservoirGods/GODLIB.SPL/blob/80f62d45c12550936f6513d3e2178b4b49b278b1/BLITTER/BLITTER1.C#L143-L177) bascule à la volée
+et mémorise la position précédente pour chaque page logique.
+[System_CalcBLT](https://github.com/ReservoirGods/GODLIB/blob/ae600aae192f35c8fe8a7e8164ec0e4caaa7e6e9/SYSTEM/SYSTEM.C#L754-L767) teste le bit 0 de
+`Blitmode(-1)`. Selon la [documentation XBIOS](https://freemint.github.io/tos.hyp/en/xbios_special.html),
+ce bit indique l'activation et le bit 1 la présence. La fonction est
+officiellement disponible à partir de TOS 1.02. Rapporter séparément
+ces deux bits et le chemin réellement choisi. Garder la copie 68000 sur
+réponse incertaine ou matériel désactivé.
+
+[Blitter_CopyBox](https://github.com/ReservoirGods/GODLIB/blob/ae600aae192f35c8fe8a7e8164ec0e4caaa7e6e9/BLITTER/BLITTER.C#L141-L229) gère les masques,
+le décalage et quatre passages par plan. [NgRestaureTraces](../asm/common/traces.i#L104-L149)
+copie des groupes entiers déjà alignés. Essayer d'abord une copie des
+quatre plans contigus, sans décalage, puis traiter les sprites séparément.
+Pour chaque cas, compter programmation, transfert et attente de fin.
+
+| Cas de test à ajouter à bench-traces | Pourquoi |
+| --- | --- |
+| 1 × 32 et 16 × 2 groupes × lignes | Même volume de 256 octets, géométrie différente |
+| Un rectangle puis huit bandes sur la diagonale existante | Comparer coût de lancement et octets évités |
+| Liste saturée, copie de 32 000 octets | Garder la boucle MOVEM comme référence |
+| Copie avec effet YM et entrée joystick | Relever aussi le retard maximal des interruptions |
+
+Sur la [diagonale du banc](TRACES.md), le 68000 prend déjà 9 273 cycles
+pour huit bandes contre 13 584 pour le rectangle. À géométrie inchangée,
+les 4 848 cycles d'enregistrement des bandes restent dus. Les 4 425 cycles
+de restauration laissent **environ 553 cycles par bande**, tous frais de
+copie compris, pour égaler la référence en moyenne. C'est un seuil à
+battre, sans présumer du résultat du Blitter. Comparer aussi les pires
+trames et les octets de garde.
+
+### 3. DMA : visualiser l'avance et tester les limites du tampon
+
+[Le programme MIXER](https://github.com/ReservoirGods/GODLIB.SPL/blob/80f62d45c12550936f6513d3e2178b4b49b278b1/MIXER/MIXER.C#L168-L232) rend le tampon visible
+et permet de changer le panoramique. [HotPot](https://github.com/ReservoirGods/GAMES.RG/blob/4dcd5689f41208dfd621a30c39b0069f1c1a199d/HOTPOT/CODE/A_SPL.C#L262-L315)
+sépare demandes de sons et disponibilité du lecteur. Ses
+[priorités et durées de validité](https://github.com/ReservoirGods/GAMES.RG/blob/4dcd5689f41208dfd621a30c39b0069f1c1a199d/HOTPOT/CODE/A_SPL.C#L325-L368)
+donnent une piste pour les sons que l'on peut retarder. Pour les impacts,
+garder la priorité immédiate étayée par [nos essais YM](YM.md).
+
+**Détail important.** L'entrée [AudioMixer_Vbl](https://github.com/ReservoirGods/GODLIB/blob/ae600aae192f35c8fe8a7e8164ec0e4caaa7e6e9/AUDIO/AMIXER_S.S#L87-L105)
+appelle AudioMixer_Slow. [Le chemin C](https://github.com/ReservoirGods/GODLIB/blob/ae600aae192f35c8fe8a7e8164ec0e4caaa7e6e9/AUDIO/AMIXER.C#L445-L509)
+calcule une distance au curseur DMA puis réaffecte une taille fixe à
+`ringSize` ligne 467. La boucle découpe ensuite le travail aux limites
+du tampon et des deux échantillons, en remplaçant une voix terminée par
+du silence. Ce découpage est réutilisable comme principe. Il reste à
+mesurer comment maintenir l'avance réelle en cas de retard.
+
+**Essai proposé.** Commencer par une sortie mono et deux sources courtes
+de longueurs différentes. Enregistrer position de lecture, position
+d'écriture, avance minimale en octets, retards et cycles par bloc.
+Distinguer plein et vide avec un compteur de production. Provoquer la fin
+des deux sources avant, sur et après le retour au début du tampon. Retarder
+un remplissage d'une trame. Comparer les octets mixés à une référence hôte
+puis vérifier la sortie WAV et le silence final. Sur ST sans DMA, rejouer
+les mêmes événements en YM. Le journal YM6 seul ne couvre pas le DMA.
+
+### 4. Générer la liste des ressources réellement nécessaires
+
+[HotPot active des sections par masque](https://github.com/ReservoirGods/GAMES.RG/blob/4dcd5689f41208dfd621a30c39b0069f1c1a199d/HOTPOT/CODE/RESOURCE.C#L135-L214).
+Une ressource reste chargée tant qu'une section active l'utilise.
+[Resource_LogGenerate](https://github.com/ReservoirGods/GAMES.RG/blob/4dcd5689f41208dfd621a30c39b0069f1c1a199d/HOTPOT/CODE/RESOURCE.C#L515-L544) parcourt
+les sections et journalise les fichiers. [GODLIB suit le pic d'allocation](https://github.com/ReservoirGods/GODLIB/blob/ae600aae192f35c8fe8a7e8164ec0e4caaa7e6e9/MEMORY/MEMORY.C#L240-L253).
+Ce sont trois idées complémentaires pour NG_ASSET.
+
+Proposer à NGTool un manifeste ordonné avec identifiant, type, banque,
+taille et scènes utilisatrices. Générer les constantes VASM et C depuis
+la même source. Croiser la liste déclarée et les accès relevés sur plusieurs
+rejeux. Signaler les ressources jamais observées sans les supprimer
+automatiquement. Un embranchement rare peut expliquer leur absence.
+
+Pour une transition A vers B, calculer le maximum simultané des octets
+communs, des ressources propres à A et B, des écrans, du son et de la
+mémoire temporaire. Compter une banque commune une seule fois.
+[NgChargeBanque](../asm/common/banque.i#L90-L147) attend déjà une zone
+libre. Valider B dans cette zone, basculer seulement après succès et
+attendre que les anciens pointeurs vidéo et audio soient libérés avant
+de réutiliser A. Tester fichier tronqué, mauvais type, manque de place
+et transition annulée pendant un son.
+
+### 5. Des attentes explicites pour les scènes
+
+[Le moteur de scènes](https://github.com/ReservoirGods/GODLIB/blob/ae600aae192f35c8fe8a7e8164ec0e4caaa7e6e9/CUTSCENE/CUT_SYS.C#L143-L176) distingue animation,
+déplacement, fondu et délai. [La boucle](https://github.com/ReservoirGods/GODLIB/blob/ae600aae192f35c8fe8a7e8164ec0e4caaa7e6e9/CUTSCENE/CUT_SYS.C#L206-L245)
+met à jour les objets puis avance le script jusqu'à une attente. Attention,
+les commandes [d'attente du son et du texte](https://github.com/ReservoirGods/GODLIB/blob/ae600aae192f35c8fe8a7e8164ec0e4caaa7e6e9/CUTSCENE/CUT_SYS.C#L306-L369)
+ont des branches vides dans cette révision.
+
+Pour une première version, compiler sur l'hôte des commandes linéaires.
+Chaque départ d'effet renvoie un identifiant. Une attente désigne
+l'opération précise et sa fin, y compris si elle est interrompue.
+Borner les commandes immédiates par pas logique et refuser à la compilation
+les attentes sans producteur. Éviter la récursion au premier essai.
+Utiliser [Coastal Radio](../examples/ui/ui.s) comme référence, puis une
+seconde scène avec dialogue et mouvement simultanés. Rejouer chaque sortie
+anticipée et vérifier page, palette, silence et prochaine scène.
+
+### 6. Deux outils de diagnostic complémentaires
+
+[Profiler_HBL](https://github.com/ReservoirGods/GODLIB/blob/ae600aae192f35c8fe8a7e8164ec0e4caaa7e6e9/PROFILER/PROFILES.S#L33-L47) échantillonne le compteur
+ordinal dans un tampon circulaire de 32 Kio. [PROST](https://github.com/ReservoirGods/TOOLS.RG/blob/6e1830ae927741043240bedd46f8034092d8f396/PROST/MAIN.C#L45-L93)
+associe un exécutable et un profil pour produire un rapport.
+Pour NG_PROFILE, commencer par exploiter [les traces et symboles VASM](../tests/probe.rb)
+sur l'hôte. Produire par routine le nombre d'appels, la médiane, le maximum
+et le numéro de la pire trame avec la graine du rejeu. Séparer temps propre,
+sous-appels et interruptions. Un échantillonnage donne une distribution,
+pas le nombre exact de cycles d'un appel. Réserver la sonde HBL à une
+expérience sur machine réelle où son coût et les conflits raster sont mesurés.
+
+### 7. Deux expériences à garder hors du chemin critique
+
+- **Menus compilés.** [FEBUILD](https://github.com/ReservoirGods/TOOLS.RG/blob/6e1830ae927741043240bedd46f8034092d8f396/FEBUILD/MAIN.C#L21-L43) transforme
+  une description en données. [FED](https://github.com/ReservoirGods/GODLIB/blob/ae600aae192f35c8fe8a7e8164ec0e4caaa7e6e9/FE/FED.H#L181-L230) sépare visibilité,
+  verrouillage, listes et réglages. Essayer trois contrôles avec NG_FONT
+  et NgActions. Un choix absent du matériel doit être distingué d'un choix
+  visible mais verrouillé. Tester une page sans aucun choix actif, les
+  touches maintenues et le retour à la sélection précédente.
+- **Sprites compilés.** [AsmSprite](https://github.com/ReservoirGods/GODLIB/blob/ae600aae192f35c8fe8a7e8164ec0e4caaa7e6e9/SPRITE/ASPRITE.C#L398-L490)
+  produit des instructions selon les valeurs rencontrées. Le code observé
+  manipule des pixels de 16 bits. Pour nos quatre plans, expérimenter
+  une génération VASM sur l'hôte qui élimine les groupes vides et simplifie
+  les groupes opaques. Limiter l'essai à deux poses fréquentes entièrement
+  visibles, avec repli sur Silhouette aux bords. Mesurer code, banque,
+  taille RaidPack et cycles sur les seize phases avant toute intégration.
+
+## Première lecture et essais initiaux
+
+[Les sprites RLE](https://github.com/ReservoirGods/GODLIB/blob/ae600aae192f35c8fe8a7e8164ec0e4caaa7e6e9/SPRITE/RSPRITE.C)
+alternent sauts et pixels. NgSparse conserve le groupe planaire de seize
+pixels et remplace les groupes vides par des bits. Une pose de 32 × 13
+à 16 décalages occupe 3 528 octets contre 6 240. Sous NeoST, ST et STE
+1 Mio donnent environ 5 111 cycles contre 5 553 dans le cas entièrement
+visible du banc. Le résultat dépend de la densité et du cadrage.
+Garder le format masqué par défaut.
+
+## État des pistes aux versions 0.2 et 0.3
+
+NGTool 0.2 couvre les trois premières pistes avec `budget`, `bench-anim`,
+`anim` et les routines NG_ANIM et NG_TRACES. La version 0.3 ajoute
+la visionneuse interactive, NG_REPLAY et les banques NGB1. Les commandes
+sont décrites dans le [README](../README.md) et les registres dans
+[CONTRATS.md](CONTRATS.md).
+
+1. **Comparer les coûts par pose.**
+   [PACKCHEK](https://github.com/ReservoirGods/TOOLS.RG/blob/6e1830ae927741043240bedd46f8034092d8f396/PACKCHEK/MAIN.C#L78-L94)
+   relève les tailles sur disque et après décompression. Ajouter à la
+   génération un rapport des octets résidents, des octets comprimés avec le
+   même codec, du code et des cycles. Une économie de RAM ne prédit pas
+   le gain sur disquette. Mesurer aussi des poses opaques et hors champ.
+2. **Exporter plusieurs poses depuis une feuille.**
+   [BSBMAKER](https://github.com/ReservoirGods/TOOLS.RG/blob/6e1830ae927741043240bedd46f8034092d8f396/BSBMAKER/MAIN.C#L288-L306)
+   décrit cadres, pas, masque et pivot. Commencer par une grille et produire
+   les offsets longs des poses, leurs dimensions et le point d'ancrage.
+   [BSBVIEW](https://github.com/ReservoirGods/TOOLS.RG/blob/6e1830ae927741043240bedd46f8034092d8f396/BSBVIEW/BSBVIEW.C#L112-L158)
+   inspire une boucle de prévisualisation sur la cible. Vérifier la stabilité
+   du pied au changement de pose et les deux bords de l'écran.
+3. **Restaurer le fond par page.**
+   [Graphic_ChunkList](https://github.com/ReservoirGods/GODLIB/blob/ae600aae192f35c8fe8a7e8164ec0e4caaa7e6e9/GRAPHIC/GRAPHIC.C#L529-L589)
+   conserve offset et hauteur par colonne de seize pixels. Comparer à des
+   rectangles de largeur variable. Borner la liste, restaurer la page entière
+   en cas de saturation et tester deux objets qui se croisent puis disparaissent.
+   L'offset zéro est valide. Garder un compteur explicite.
+4. **Rejouer les actions logiques.**
+   [Kernel_Main](https://github.com/ReservoirGods/GODLIB/blob/ae600aae192f35c8fe8a7e8164ec0e4caaa7e6e9/KERNEL/KERNEL.C#L225-L330)
+   sélectionne les entrées avant la mise à jour. Capturer après fusion clavier
+   et joystick, conserver les impulsions courtes, la graine et le pas logique.
+   Comparer des états de jeu à intervalles fixes sur ST et STE.
+5. **Regrouper les ressources par scène.**
+   [MAKELINK](https://github.com/ReservoirGods/TOOLS.RG/blob/6e1830ae927741043240bedd46f8034092d8f396/MAKELINK/MAIN.C)
+   regroupe un dossier. [LinkFile_FileLoadAt](https://github.com/ReservoirGods/GODLIB/blob/ae600aae192f35c8fe8a7e8164ec0e4caaa7e6e9/LINKFILE/LINKFILE.C#L337-L377)
+   permet au client de fournir le tampon. Préférer un manifeste ordonné,
+   vérifier la capacité et les bornes avant lecture et mesurer le pic de RAM
+   lors d'un changement de scène avec ressources communes.
