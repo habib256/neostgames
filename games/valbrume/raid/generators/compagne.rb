@@ -61,35 +61,46 @@ def compagne(k)
   x=11+(k==1 ? 1 : k==2 ? -1 : 0)
   y=2+dy
   pose.call(x,y,%w[
-    .........000000000
-    ......000bcddedccc00
-    ....00bcdeedddccddcb0
-    ...0ccdedccddcbcdedcc0
-    ..0cddcccdedcbccddbdcb0
-    .0cdccdecddbcddcbbadcc0
-    .0dbbcedccbcddbbde6dcc0
-    0bcddccbcdedbbceed9ecb0
-    0fcbbcb6eccbddeeeddcdc0.
-    0cbccde9ebcddeeeeeeeeb0.
-    0bcdbe6dcbdeebbabbdeeb0.
-    0bfcbbacbdeedeeeeeeeed0.
-    0bcfc0bdedcc000000eeee0.
-    0bfcb0cddcde066806eeee0.
-    0afcb0bcbbde669806eeee0.
+    ..........0000000
+    .......000bcccddc00
+    .....00bcdeedddcccb00
+    ....0bcdedccbbbcddedc0
+    ...0cdedcbccddedccddcb0
+    ..0cdecbbcdeddddcbbccb0
+    .0cdcbabeedddccbbccbbd0
+    .0dcbcedcbbccdeeddcbdc0
+    0bcbe6ecbcdeedddccbbcb0
+    0ccde9ebcddccbbbcddcba0
+    0dcbe6bdedcbdbbbbdedcb0
+    0ccbabbddcbdeeeeeeeedc0
+    0bcbb0cdedc0000000eeed0
+    0accb0cddcde066806eeed0
+    0abcb0bcbbde669806eeed0
     .0bb0bbcecdde8896de6eee0
-    .0fa0ba96bddddccdeedddc0
-    .0bb00b8ebcdddddddfbfd0
-    ..0a0a0cbabcddddddffdc0
+    .0ba0ba96bdccdddeeeddcb0
+    .0bb00b8ebcddddddbdffb0
+    ..0a0a0cbabcddddefffdc0
     ...0bc0ba0abcdddeeeed0
     ....00aba00abccddddc0
     .....0a00...00000000
   ])
+  # Les pointes du diadème suivent la courbe de la frange.
+  pose.call(x+8,y-1,%w[
+    .......0
+    ......0e0
+    ..0...0ed0..0
+    .0e0.0e69e00e0
+    .0deed998deed0
+    .0cdeed8eedcb0
+    0edcbccedcbb0
+    .0bbaaabbba0
+  ])
   if k==1
     # Ses paupières se ferment lorsqu'elle tend les mains.
-    pose.call(x+12,y+12,%w[deeeeeeeee0. ceeeeeeeee0. d00000ee6e0. eddddee6eee0])
+    pose.call(x+11,y+12,%w[ddeeeeeeeed dcdeeeeeeed d000000deed .dcdddeee])
     pose.call(x+15,y+17,%w[.bfddff ..fffd. ...ded.])
   elsif fuite || k==2
-    pose.call(x+13,y+10,%w[babbdeeee0. bdeedeeee0.])
+    pose.call(x+13,y+10,%w[babddd ...bbd])
     pose.call(x+17,y+17,%w[f00fd b00dc .ffd.])
   end
   # Boucles d'or et natte épaisse, balancée vers l'arrière en vol.

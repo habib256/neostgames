@@ -8,6 +8,7 @@ require_relative 'changed'
   %w[games/valbrume/raid/asm/combat.i] => %w[test-valbrume],
   %w[games/valbrume/salle/salle.s] => %w[test-valbrume test-valbrume-disk],
   %w[games/valbrume/raid/disquette.rb] => %w[test-valbrume test-valbrume-disk],
+  %w[games/valbrume/raid/generators/compagne.rb] => %w[test-valbrume test-valbrume-disk],
   %w[sdk/tools/pack.rb games/valbrume/raid/assemble.sh] => %w[test test-valbrume-disk],
   %w[assets/valbrume/ballade.rb] => %w[test-demos test-valbrume],
   %w[games/etincelle/vol.s sdk/Makefile] => %w[test]
