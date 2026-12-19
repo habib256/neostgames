@@ -44,6 +44,8 @@ end
     desktop = capture(prefix, t+1000)
     raise "#{machine}: missing prologue" unless prologue.count("\x22\x66\x66".b) > 5000
     raise "#{machine}: missing title" unless title[20*320, 48*320].count("\x88\x44\x44".b) > 900
+    raise "#{machine}: missing fields" unless title[124*320, 16*320].count("\x66\xaa\x66".b) > 1400
+    raise "#{machine}: path stopped" if title.last(16*320) == capture(prefix, t+300).last(16*320)
     raise "#{machine}: game did not start" unless game[20*320, 48*320].count("\xee\xaa\x66".b) > 3000
     green = machine == 'st' ? "\x00\xee\x00".b : "\x00\xff\x00".b
     raise "#{machine}: no desktop" unless desktop.count(green) > 40000

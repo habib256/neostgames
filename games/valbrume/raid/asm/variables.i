@@ -25,7 +25,6 @@ Couronne ds.w 1
 SignalVbl ds.w 1
 HorlogeJeu ds.w 1
 VueFond ds.l 1
-Intact ds.b 116*160
 Zones ds.b 4*16
 DerniereCle ds.w 1
 CachePose ds.b 240*14+2

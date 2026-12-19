@@ -28,6 +28,53 @@ Accueil
     move.w d0,Pose
     rts
 
+; Intact est libre avant la partie. Les 104 lignes fixes recouvrent
+; le bas de l’horizon, que Palmares rétablit ensuite sur chaque page.
+ChampsTitre
+    move.l Dos,a0
+    lea 80*160(a0),a0
+    lea Intact,a1
+    suba.l a6,a6
+    moveq #103,d7
+    ; Au réemploi de la page, le ciel et la ville sont encore intacts.
+    lea Rideau,a2
+    adda.w Page,a2
+    tst.w (a2)
+    beq.s .copie
+    lea 48*160(a0),a0
+    lea 48*160(a1),a1
+    moveq #55,d7
+.copie
+    bsr CopieRoute
+    ; Le chemin est périodique sur 64 pixels. Décaler quatre groupes
+    ; planaires puis répéter la ligne cinq fois sans banque de phases.
+    move.w Camera+2,d2
+    move.w d2,d0
+    and.w #15,d2
+    and.w #48,d0
+    lsr.w #1,d0
+    adda.w d0,a1
+    moveq #15,d7
+.ligne
+    moveq #15,d6
+.mot
+    move.w (a1),d0
+    swap d0
+    move.w 8(a1),d0
+    lsl.l d2,d0
+    swap d0
+    move.w d0,(a0)+
+    addq.l #2,a1
+    dbra d6,.mot
+    lea 40(a1),a1
+    movem.l -32(a0),d0-d1/d3-d5/a2-a4
+    rept 4
+    movem.l d0-d1/d3-d5/a2-a4,(a0)
+    lea 32(a0),a0
+    endr
+    dbra d7,.ligne
+    rts
+
 TitreRaid
     lea ConseilVu,a2
     adda.w Page,a2
@@ -106,7 +153,7 @@ Palmares
     move.l Dos,a0
     lea 2560(a0),a0
     lea Horizon+2560,a1
-    moveq #63,d7
+    moveq #67,d7
     suba.l a6,a6
     bsr CopieRoute
 .score

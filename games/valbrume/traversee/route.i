@@ -48,6 +48,10 @@ Suivi
 
 Brasero
     ifd RAID
+    cmp.w #3,Bilan
+    bne.s .jeu
+    rts
+.jeu
     cmp.w #2,Port
     beq Cendres
     endc
@@ -106,6 +110,11 @@ Ballade
     move.w #$236,$ffff8246.w
 .jour
     move.w #$362,$ffff8252.w
+    cmp.w #3,Bilan
+    bne.s .combat
+    move.w #$353,$ffff8252.w
+    bra.s .chant
+.combat
     tst.w Couronne
     beq.s .chant
     tst.w RoiFurie

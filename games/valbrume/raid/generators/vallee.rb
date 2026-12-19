@@ -2,7 +2,7 @@ require_relative '../../../../assets/valbrume/nain'
 
 # Le versant habité regarde l'est. Préserver une bande de prés sans
 # détails trop clairs derrière les personnages entre les deux rives.
-def vallee
+def vallee(horizon: nil)
   t=Toile.new(320,200,0)
   rng=Random.new(1546)
   # Contrairement aux décors en boucle, écrêter les objets du bord.
@@ -60,6 +60,8 @@ def vallee
     t.r(x-w+rng.rand(w),95+i,w/2,1,i.even? ? 14 : 5)
     t.r(x+w,95+i,6,1,8)
   end
+  return t if horizon==:ciel
+  t.l.each{|row|row.fill(-1)} if horizon==:ville
   # Valbrume, palais et trois quartiers en terrasses.
   poly[2,184,99,215,73,276,66,320,71,320,116,253,110,211,105]
   170.times do
@@ -98,6 +100,7 @@ def vallee
     x.step(x+n*7,4){|a|t.r(a,y-1,2,2,4)}
     x.step(x+n*7,23){|a|tour[a,y-5,4,12,0]}
   end
+  return t if horizon==:ville
   # Grand viaduc, au fond de la combe.
   123.step(211,14) do |x|
     t.r(x,106,3,10,2);t.r(x,106,1,9,5)

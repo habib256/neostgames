@@ -51,6 +51,8 @@ BanquePrete
 ; une première page est produite normalement, puis copiée au premier
 ; réemploi de la même position. Pas de sauvegarde pendant une course.
 PrepareFond
+    cmp.w #3,Bilan
+    beq ChampsTitre
     bsr EffaceTir
     move.w Page,d0
     add.w d0,d0

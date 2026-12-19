@@ -4,6 +4,7 @@ cd "$(dirname "$0")/.."
 asm=${VASM:-../../tools/bin/vasmm68k_mot}
 ruby raid/generators/hache.rb
 ruby raid/generators/prologue.rb
+ruby raid/generators/champs.rb
 if ! test -x "$asm"; then asm=${VASM:-vasmm68k_mot}; fi
 # Le roi échange son index avec les motifs des gobelins au même emplacement.
 ruby -e 'abort "King bank overflow" if File.size("out/roi.dat")>File.size("out/horde.idx")+File.size("out/pleins.dat")'

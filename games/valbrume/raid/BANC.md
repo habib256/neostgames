@@ -255,3 +255,25 @@ Le parcours supplémentaire sur ST 1 Mo part du titre, joue les quinze vagues
 et les trois boss et vérifie les scores des trois bilans (9 450, 18 200 puis
 26 350 points). Les entrées du port 1 sont datées pour le chargement rapide
 GEMDOS. Les accès par le lecteur A ont des durées différentes.
+
+## Écran titre dans les champs
+
+Le paysage occupe 17 792 octets dans les 18 560 octets d’Intact, qui sert
+ensuite de cache de combat. Cette plage passe de la BSS aux données. Le
+texte du PRG de développement passe de 27 564 à 27 748 octets. Sur la
+disquette, le programme comprimé passe de 496 574 à 507 528 octets.
+
+Avec NeoST PAL 1 Mo, lire Page, HorlogeJeu et SignalVbl sans entrée sur
+les trames 300 à 599 du ST et 800 à 1 099 du STE, par GEMDOS. Sur ST,
+l’ancien pont donnait 299 publications pour 299 intervalles. La première
+version des champs en donnait 284. Conserver les lignes 80 à 127 de chaque
+page évite de recopier 7 680 octets par rendu après le premier passage.
+Le titre publie alors 299 pages en 299 intervalles de 160 256 cycles sur
+les deux machines, sans retard logique observé.
+
+La jauge de garde occupe les lignes 13 et 14 du cartouche du roi. Le test
+de lecture du nom utilise les treize lignes du haut. Le parcours ST avance
+sans parer et vérifie la défaite puis la relance. Le parcours STE enchaîne
+les attaques et vérifie la victoire puis le passage au port. Pour la
+campagne complète actuelle, les trois scores attendus sont 10 450,
+19 800 et 27 950 points.

@@ -14,7 +14,7 @@ surgissent sur le chemin, renversent le nain et enlèvent sa bien-aimée.
 Une fois les ravisseurs partis, deux autres gobelins s’arrêtent pour
 rire du nain à terre. En le narguant, ils lui apprennent que sa fiancée
 est destinée au roi. Le nain se relève. Les deux moqueurs détalent et
-la poursuite continue sur le pont de l’écran titre.
+la poursuite continue à travers les champs, avec Valbrume au loin.
 
 La disquette et le lancement rapide `raid/dev.sh` jouent le prologue
 une seule fois. Feu ou Ctrl passe au titre. Relâcher puis appuyer de
@@ -31,7 +31,7 @@ au titre pour les bancs de mesure.
 
 ## Jouer
 
-Sur l’écran titre, les deux gobelins emportent la naine devant le héros.
+Sur l’écran titre, le héros poursuit les deux gobelins sur un chemin de terre.
 Haut + Feu (ou flèche haut + Ctrl) mène directement au Roi Gobelin.
 Feu ou Ctrl lance la partie. Le premier gobelin attaque de face.
 Hors de portée, le nain range son marteau. Après quatre secondes sans commande,

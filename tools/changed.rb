@@ -26,6 +26,7 @@ def affected_targets(paths, long: false)
     games/valbrume/raid/asm/prologue.i games/valbrume/raid/build.sh
     games/valbrume/raid/disquette.rb games/valbrume/raid/assemble.sh
     games/valbrume/raid/banques.sh games/valbrume/raid/generators/banques.rb
+    games/valbrume/raid/generators/champs.rb games/valbrume/raid/asm/legende.i
     games/valbrume/raid/generators/compagne.rb games/valbrume/raid/generators/vallee.rb
     games/valbrume/raid/generators/prologue.rb sdk/tools/disque.sh
     sdk/tools/pack.rb sdk/tools/pack.s

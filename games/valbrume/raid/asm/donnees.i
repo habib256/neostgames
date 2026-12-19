@@ -46,3 +46,7 @@ Conseils incbin "out/conseils.dat"
     iflt BanqueRaid-Horde-69120-2*12400
     fail "Mine sprite cache overflow"
     endc
+
+; Le cache de combat est initialisé avec le paysage du titre.
+Intact incbin "out/champs.dat"
+    dcb.b 116*160-(*-Intact),0
