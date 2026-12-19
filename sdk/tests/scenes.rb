@@ -1,5 +1,6 @@
 require_relative 'ngfixture'
 require_relative 'probe'
+require 'json'
 
 Dir.mktmpdir do |w|
   Dir.mkdir("#{w}/c")
@@ -99,9 +100,14 @@ Dir.mktmpdir do |w|
         bne Echec
         cmp.w #50,d2
         bne Echec
+        move.l d1,d6
+        moveq #0,d5
         lea Attendu,a3
         moveq #4,d7
     Verifie
+        stop #\$2300
+        move.w #\$2700,sr
+    Tick
         bsr NgReplayLit
         tst.l d0
         beq Echec
@@ -111,6 +117,15 @@ Dir.mktmpdir do |w|
         bne Echec
         cmp.b (a3)+,d3
         bne Echec
+        ; État logique minimal du rejeu : déplacement et impulsion de tir.
+        btst #3,d1
+        beq.s .fire
+        addq.l #2,d5
+    .fire
+        tst.b d2
+        bpl.s Checkpoint
+        add.l #256,d5
+    Checkpoint
         dbra d7,Verifie
         bsr NgReplayLit
         tst.l d0
@@ -134,7 +149,7 @@ Dir.mktmpdir do |w|
     Attendu dc.b 8,8,0,8,0,0,8,0,0,0,128,136,0,0,0
         even
         section bss
-    EtatSysteme ds.b 64
+    EtatSysteme ds.b NG_SYSTEM_BYTES
     Resultat ds.l 1
     Zone ds.b 68
     Garde ds.l 1
@@ -142,8 +157,18 @@ Dir.mktmpdir do |w|
     Limite ds.l 1
     Curseur ds.b NG_REPLAY_BYTES
   ASM
-  probe(w,%w[Charge Invalide Note Relit Verifie]) do |m,times|
-    raise 'Unexpected replay length' unless times['Verifie'].size==5
-    puts "#{m} GEMDOS bank loading, bounds and five replay ticks OK"
+  replay = {start:'Tick',finish:'Checkpoint',seed:'D6',state:{'D1'=>255,'D2'=>255,'D3'=>255,'D5'=>0xffffffff}}
+  results = []
+  probe(w,%w[Charge Invalide Note Relit Verifie Tick Checkpoint],replay:replay) do |m,times,samples|
+    raise 'Unexpected replay length' unless times['Verifie'].size==5 && samples.size==5
+    raise 'Wrong replay seed' unless samples.all?{|s|s[:seed]==0xfeedbeef}
+    raise 'Skipped frame' unless samples.each_cons(2).all?{|a,b| b[:frame]==a[:frame]+1}
+    raise 'Unexpected replay state' unless samples.map{|s|s[:state].last}==[2,4,6,262,262]
+    results << samples
+    puts "#{m} GEMDOS, bounds and replay OK, max tick=#{samples.map{|s|s[:cycles]}.max} cycles, timer IRQ delay=#{samples.first[:timer_irq_max_cycles]} cycles"
   end
+  results.first.zip(results.last).each do |st,ste|
+    raise "Replay mismatch at tick #{st[:tick]}" unless st.values_at(:seed,:tick,:state)==ste.values_at(:seed,:tick,:state)
+  end
+  File.write(ENV['REPLAY_REPORT'],JSON.pretty_generate(results.flatten)+"\n") if ENV['REPLAY_REPORT']
 end

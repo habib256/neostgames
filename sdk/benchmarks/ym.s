@@ -146,7 +146,7 @@ FinCommandes
 Musique incbin "music.bin"
 FinMusique
     section bss
-EtatSysteme ds.b 64
+EtatSysteme ds.b NG_SYSTEM_BYTES
     ifd ANIMATION
 Curseur ds.b NG_SEQUENCE_BYTES
     else

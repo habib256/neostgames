@@ -17,15 +17,23 @@ Dir.mktmpdir do |w|
            '--gemdos',"#{w}/c",'--gemdos-ro','--auto','VIEW.PRG',
            '--frames',(t+160).to_s,'--shot-from',t.to_s,'--shot-every','2',"#{w}/#{m}",
            '--key-hold','6','--scancode-at',(t+20).to_s,'39',
+           '--scancode-at',(t+30).to_s,'3b','--scancode-at',(t+74).to_s,'3b',
+           '--scancode-at',(t+112).to_s,'3b',
            '--joy-at',(t+46).to_s,'02','--joy-at',(t+50).to_s,'00',
            '--scancode-at',(t+56).to_s,'13',
            '--joy-at',(t+66).to_s,'08','--joy-at',(t+82).to_s,'00',
            '--scancode-at',(t+88).to_s,'13','--scancode-at',(t+98).to_s,'19',
            '--scancode-at',(t+138).to_s,'01',out:File::NULL,err:"#{w}/log",exception:true)
+    badges = []
     frames = Dir["#{w}/#{m}*.ppm"].sort.map do |path|
       data = File.binread(path)
       raise 'Unexpected screen' unless data.start_with?("P6\n416 285\n255\n")
+      badges << [1,9].map{|x|data.byteslice(15+3*(235*416+48+x),3).bytes.min>200}
       [160,192,50].map{|x|data.byteslice(15+3*(138*416+48+x),3).bytes}
+    end
+    [[20,true],[42,false],[63,true]].each do |i,force|
+      expected = [true,force && m=='ste']
+      raise "#{m}: F1 page rotation #{badges[i,4]}" unless badges[i,4]==[expected]*4
     end
     colors = frames[0..9].map(&:first).uniq
     raise 'No animation' unless colors.size==2 && colors.all?{|r,g,b|b==0 && [r,g].min==0 && [r,g].max>200}

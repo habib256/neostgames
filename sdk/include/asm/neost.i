@@ -37,6 +37,9 @@
     ifd NG_IKBD
     include "asm/common/ikbd.i"
     endc
+    ifd NG_RESTORE
+    include "asm/common/restore.i"
+    endc
     ifd NG_SPARSE
     include "asm/common/sparse.i"
     endc
@@ -72,4 +75,16 @@
     endc
     ifd NG_WIPE
     include "asm/common/wipe.i"
+    endc
+    ifd NG_BLITTER
+    ifnd NG_TRACE_BYTES
+    include "asm/common/traces.i"
+    endc
+    include "asm/common/blitter.i"
+    endc
+    ifd NG_DMA
+    include "asm/ste/dma.i"
+    endc
+    ifd NG_DMA_MIX
+    include "asm/ste/mix.i"
     endc

@@ -4,6 +4,103 @@ Analyse des sources [GODLIB](https://github.com/ReservoirGods/GODLIB/tree/ae600a
 et [TOOLS.RG](https://github.com/ReservoirGods/TOOLS.RG/tree/6e1830ae927741043240bedd46f8034092d8f396).
 Les propositions ci-dessous sont indépendantes de leur code.
 
+## Troisième lecture pendant NG_DMA
+
+Révisions identiques à celles de la deuxième lecture. Les constats sur
+Reservoir Gods viennent du code source. Les mesures ST et STE viennent du
+SDK sous NeoST. Le modèle d'avance ci-dessous s'exécute sur l'hôte.
+
+### 1. Séparer avance DMA et délai des impacts
+
+Dans [AudioMixer_Enable](https://github.com/ReservoirGods/GODLIB/blob/ae600aae192f35c8fe8a7e8164ec0e4caaa7e6e9/AUDIO/AMIXER.C#L185-L214),
+la fréquence, le nombre de canaux et une cadence de 50 Hz déterminent une
+quantité de travail de deux trames. Le [chemin lent](https://github.com/ReservoirGods/GODLIB/blob/ae600aae192f35c8fe8a7e8164ec0e4caaa7e6e9/AUDIO/AMIXER.C#L445-L509)
+remplace la distance calculée au curseur par une quantité fixe. Garder
+l'idée d'un **plafond** par appel. Déterminer les octets nécessaires à
+partir du curseur de lecture et de l'avance visée.
+
+Le [modèle du SDK](../benchmarks/dma_margin.rb) compare une politique
+simple qui écrit la partie entière de la fréquence divisée par 50 à une
+politique qui rétablit trois blocs d'avance, avec deux blocs de travail
+au maximum par appel. Un bloc vaut la fréquence divisée par 50, arrondie
+au supérieur. Le tampon contient huit blocs. Le test simule 10 000 trames
+PAL, dont une sans production à la trame 51. Il ne reproduit ni les
+horloges physiques ni le code de GODLIB.
+
+| Hz mono | Première rupture avec quota fixe | Avance minimale avec curseur | Plus gros rattrapage |
+| ---: | ---: | ---: | ---: |
+| 6 258 | trame 807 | 128 octets | 250 octets |
+| 12 517 | trame 748 | 253 octets | 500 octets |
+| 25 033 | trame 764 | 502 octets | 1 001 octets |
+| 50 066 | trame 3 141 | 1 004 octets | 2 002 octets |
+
+Avec le curseur, aucune rupture sur ces quatre essais. Trois appels
+consécutifs manqués déclenchent bien l'alarme. À 6 258 Hz, écrire 125
+octets à chaque trame perd huit octets par seconde même sans retard.
+En revanche, remplir trois blocs en avance peut ajouter environ **60 ms**
+à un événement inséré après les sons déjà préparés. Mesurer le délai
+jusqu'au premier échantillon audible, en plus du délai de mise en file.
+
+[HotPot](https://github.com/ReservoirGods/GAMES.RG/blob/4dcd5689f41208dfd621a30c39b0069f1c1a199d/HOTPOT/CODE/A_SPL.C#L262-L368)
+décrémente la durée de validité des demandes et utilise une valeur initiale
+de 30 mises à jour. [AudioMixer_PlaySampleDirect](https://github.com/ReservoirGods/GODLIB/blob/ae600aae192f35c8fe8a7e8164ec0e4caaa7e6e9/AUDIO/AMIXER.C#L321-L356)
+préfère une voix libre puis celle qui a le moins d'octets restants.
+Pour le SDK, départager les voix de même priorité par durée restante.
+Réserver le délai aux ambiances. Pour les impacts, comparer une voix
+YM immédiate au remplacement d'une voix DMA, toutes deux sous musique.
+
+### 2. Contrôler le panoramique par la sortie audio
+
+[MIXER](https://github.com/ReservoirGods/GODLIB.SPL/blob/80f62d45c12550936f6513d3e2178b4b49b278b1/MIXER/MIXER.C#L182-L232)
+expose gauche, centre, droite et plusieurs lois. Dans
+[AudioMixer_MixerSampleActivate](https://github.com/ReservoirGods/GODLIB/blob/ae600aae192f35c8fe8a7e8164ec0e4caaa7e6e9/AUDIO/AMIXER.C#L258-L285),
+les lignes 282–283 réécrivent les gains choisis par le switch. La
+sélection affichée ne suffit donc pas à établir les gains appliqués.
+Dans le futur banc stéréo, capturer une même impulsion à cinq positions.
+Contrôler la symétrie gauche/droite, l'énergie au centre et la saturation
+de deux crêtes simultanées. Ajouter les curseurs de lecture et d'écriture
+à la représentation du tampon pour relier chaque décrochage à sa trame.
+
+### 3. Fermer les accès aux banques avant de les recycler
+
+[GODLIB publie puis efface les pointeurs des clients](https://github.com/ReservoirGods/GODLIB/blob/ae600aae192f35c8fe8a7e8164ec0e4caaa7e6e9/ASSET/ASSET.C#L52-L106).
+Le SDK a désormais deux consommateurs matériels qui peuvent survivre à
+l'appelant. Produire dans NGTool une table fixe des références par scène.
+À la sortie de A, refuser de nouveaux départs sur A, attendre NgBlitWait,
+terminer ou arrêter le son, puis invalider les références propres à A.
+Conserver celles de la banque commune. En diagnostic, ajouter un numéro
+de génération et des [gardes de début et fin](https://github.com/ReservoirGods/GODLIB/blob/ae600aae192f35c8fe8a7e8164ec0e4caaa7e6e9/MEMORY/MEMORY.C#L706-L744).
+Tester une ancienne référence après A → B → A à la même adresse.
+
+[PACKCHEK](https://github.com/ReservoirGods/TOOLS.RG/blob/6e1830ae927741043240bedd46f8034092d8f396/PACKCHEK/MAIN.C#L66-L97)
+consigne taille disque et taille décompressée. Étendre le budget de
+transition avec une ligne par banque et une colonne de mémoire temporaire.
+Contrôler la taille effectivement produite au décompactage avant publication.
+
+### 4. Rendre un rejeu indépendant des effets visuels
+
+[GODLIB](https://github.com/ReservoirGods/GODLIB/blob/ae600aae192f35c8fe8a7e8164ec0e4caaa7e6e9/RANDOM/RANDOM.C#L106-L141)
+permet plusieurs états de tirage, mais leur initialisation dépend de
+l'ordre de création. Dériver un état logique et un état visuel de la
+graine NGR1 et de deux identifiants fixes. Rejouer avec puis sans
+particules et comparer positions, collisions et score à chaque pas.
+Conserver le format actuel de [NgReplayNote](../asm/common/replay.i),
+qui compresse déjà les suites d'actions identiques. Le
+[journal des octets modifiés du noyau](https://github.com/ReservoirGods/GODLIB/blob/ae600aae192f35c8fe8a7e8164ec0e4caaa7e6e9/KERNEL/KERNEL.C#L753-L805)
+devient intéressant si le SDK adopte des entrées analogiques ou plusieurs
+joueurs. Mesurer alors les deux encodages sur le même parcours.
+
+### 5. Deux idées de portée limitée
+
+- [La liste bornée de rappels VBL](https://github.com/ReservoirGods/GODLIB/blob/ae600aae192f35c8fe8a7e8164ec0e4caaa7e6e9/VBL/VBL.C#L83-L124)
+  suggère de fixer à l'assemblage l'ordre vidéo, lecture du curseur et YM.
+  Garder le mixage dans la boucle principale. Mesurer le pire retard du
+  timer B avec défilement, musique et Blitter simultanés.
+- [Les classements de GODLIB](https://github.com/ReservoirGods/GODLIB/blob/ae600aae192f35c8fe8a7e8164ec0e4caaa7e6e9/ACHIEVE/ACH_MAIN.C#L531-L568)
+  acceptent un tri croissant ou décroissant. Essayer une table fixe pour
+  scores et chronos dans Coastal Radio, avec égalités stables et refus
+  d'une entrée hors classement. Attendre un second usage avant extraction.
+
 ## Deuxième lecture après le jalon 0.6
 
 Le SDK dispose maintenant des [séquences et du rejeu](../README.md#sequence-editor-and-collision-overlay),

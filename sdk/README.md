@@ -7,6 +7,7 @@ Use -I/path/to/sdk with VASM. Include individual files in the text section, or s
 | Component | Purpose |
 | --- | --- |
 | asm/common/systeme.i | TOS supervisor entry, register save and restore, YM mute, IKBD helpers |
+| asm/common/restore.i | Optional PAL teardown for STE scrolling, IKBD and driver callbacks |
 | asm/common/pal.i | Colour PAL setup, screen alignment, palette and timer B raster event |
 | asm/common/ikbd.i | Keyboard and joystick IRQ, initial state and optional fire latch. [Input example](examples/entrees/UTILISATION.md) |
 | asm/common/silhouette.i | Masked planar sprites with horizontal clipping |
@@ -115,7 +116,9 @@ merging, overflow recovery and pose selection.
 
 The bench-traces target compares a bounding rectangle, individual rows and
 runs of matching rows on dense and sparse sprites. It reports registration
-and restoration cycles separately. See the [measurements](docs/TRACES.md).
+and restoration cycles separately. It also runs `make bench-blitter` to
+compare CPU, blocking and overlapping copies with YM and joystick input.
+See the [measurements](docs/TRACES.md).
 
 ### Preview and replay on Atari
 
@@ -134,6 +137,7 @@ palette. Position and frame changes use the same controls on both machines.
 
 | Key or joystick | Action |
 | --- | --- |
+| F1 | Request hardware, then alternate with CPU. One bar at bottom left means CPU, two mean Blitter |
 | Space or fire | Pause or resume |
 | Left / right | Move horizontally |
 | Up / down | Step backward / forward and pause |
@@ -322,3 +326,73 @@ layout together. Use `lines.bytesize / 4` as the character count.
 Fade endpoints accept 32-byte palettes, `:black` or `:white`. Use
 `target: :ste` for STE encoding. Wipe patterns are `:curtain`, `:checker`,
 `:dissolve`, `:center`, `:blinds` and `:diagonal`.
+
+## Hardware state and replay diagnostics
+
+Enable NG_SYSTEME, NG_PAL and NG_RESTORE. Reserve separate, even-aligned
+`EtatSysteme` and `EtatExtensions` buffers using NG_SYSTEM_BYTES and
+NG_RESTORE_BYTES. With NG_IKBD, use `NgRestoreIkbd Reception` once after
+installing the VBL handler. See the [input example](examples/entrees/pad.s)
+and [assembly contract](docs/CONTRATS.md#ng_restore).
+
+```sh
+make test-restore
+REPLAY_REPORT=out/replay.json make test-scenes
+```
+
+The first command is also part of `make test-video`. It checks normal exit,
+Escape during a palette effect, a missing bank and monochrome refusal
+with the same emulator setup as test-inputs. DMA and Blitter callbacks
+use test doubles in this test. The Blitter benchmark also checks the
+actual driver on exit with a pending transfer.
+
+Enable NG_BLITTER alongside NG_RESTORE and reserve an even-aligned
+`EtatBlitter` of NG_BLITTER_BYTES. Use `NgBlitTraces` for a blocking copy.
+To overlap the last rectangle with independent CPU work, call `NgBlitBegin`,
+prepare the next pose, then call `NgBlitWait` before drawing or flipping.
+The preview uses this path. See the [driver contract](docs/CONTRATS.md#ng_blitter).
+
+The optional JSON report from test-scenes records five matching logical
+steps on ST and STE. Each sample stores the replay seed, zero-based tick,
+VBL index relative to the first traced VBL, trace start frame, cycle
+timestamp, elapsed tick cycles and the run-wide maximum timer IRQ delay.
+The state contains held, pressed and released action bits followed by
+the test's movement and fire accumulator. Timing can differ by machine.
+
+## Mono samples on STE
+
+```sh
+make ngtool
+out/bin/ngtool sample effect.wav --rate 12517 -o out/effect.ngp
+out/bin/ngtool inspect out/effect.ngp
+make test-dma
+```
+
+Use a mono or stereo PCM WAV with 8 or 16 bits per channel. Select 6258,
+12517, 25033 or 50066 Hz. NGTool produces a signed 8-bit mono sample
+with an even payload of up to 512 KiB. Conversion uses linear interpolation.
+
+Enable NG_DMA with NG_SYSTEME, NG_PAL and NG_RESTORE. Reserve an even-aligned
+`EtatDma` of NG_DMA_BYTES. Pass the NGP1 address in A0 and the complete
+file size in D0.L to `NgDmaPlay`. A return of 1 starts playback, 0 calls
+for an application fallback and −1 reports invalid data. Keep the sample
+resident until playback ends or you call `NgDmaStop`. See the
+[driver contract](docs/CONTRATS.md#ng_dma) and [YM fallback example](tests/dma.s).
+
+The test-dma target uses the test-sparse emulator setup. It checks WAV
+output and YM6 logs on both machines. It includes the host timing
+simulation and the two-voice playback test.
+
+### Two-voice DMA playback
+
+Select NG_DMA_MIX in addition to NG_DMA and reserve an even-aligned
+`EtatMix` of NG_MIX_BYTES in ST RAM. Use two 6,258 Hz mono NGP1 samples.
+Call `NgMixStart` with address and length pairs A0/D0.L and A2/D4.L.
+Call `NgMixUpdate` once per PAL frame from the main loop, passing the
+number of elapsed VBLs in D0.L. Keep both samples resident. Call
+`NgDmaStop` when done. On ST, `NgMixStart` returns zero for a valid pair
+so the application can play a YM effect instead.
+
+Run `make test-mix` to generate `out/dma-mix.svg`. The chart tracks the
+DMA and write cursors across three wraparound tests with a skipped update.
+See the [mixer contract and measurements](docs/CONTRATS.md#ng_dma_mix).

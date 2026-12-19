@@ -146,7 +146,7 @@ FadeST incbin "st"
 FadeSTE incbin "ste"
 FadeLong incbin "long"
     section bss
-EtatSysteme ds.b 64
+EtatSysteme ds.b NG_SYSTEM_BYTES
 Before ds.l 1
 Page ds.b 32000
 After ds.l 1

@@ -77,7 +77,7 @@ Dir.mktmpdir do |w|
       Reference incbin "#{w}/ref.bin"
       Compact incbin "#{w}/sparse.bin"
           section bss
-      EtatSysteme ds.b 64
+      EtatSysteme ds.b NG_SYSTEM_BYTES
       Compteur ds.w 1
       PageA ds.b 2400
       PageB ds.b 2400

@@ -2,10 +2,11 @@
 NG_SYSTEME equ 1
 NG_PAL equ 1
 NG_IKBD equ 1
+NG_RESTORE equ 1
 NG_IKBD_ETAT equ 1
 NG_ANIM equ 1
 NG_REPLAY equ 1
-NG_TRACES equ 1
+NG_BLITTER equ 1
 NG_TRACE_MAX equ 3
     ifd PREVIEW_SEQ
 NG_SEQUENCE equ 1
@@ -48,7 +49,7 @@ Demarre
     lea Player,a2
     bsr NgSequenceStart
     tst.l d0
-    bmi FinSansIkbd
+    bmi Fin
     move.l Player+4,Current
     move.w Steps+8,Index
     endc
@@ -56,7 +57,7 @@ Demarre
     move.l #TraceB,Arriere
     move.l #TraceC,Reserve
     move.l #Vertical,$70.w
-    NgBrancheIkbd Vecteur,Masque,Reception
+    NgRestoreIkbd Reception
 Boucle
     stop #$2300
     tst.b Echange
@@ -66,6 +67,21 @@ Boucle
     clr.b Pret
     tst.b Touches+1
     bne Fin
+    ; F1 compare les deux chemins sans modifier les listes en rotation.
+    move.b Touches+$3b,d0
+    eor.b d0,OldF1
+    and.b OldF1,d0
+    move.b Touches+$3b,OldF1
+    tst.b d0
+    beq.s .same
+    st CompareMode
+    cmp.b #2,NgBlitterMode
+    beq.s .cpu
+    move.b #2,NgBlitterMode
+    bra.s .same
+.cpu
+    clr.b NgBlitterMode
+.same
     ifd PREVIEW_BOXES
     move.b Touches+$23,d0
     eor.b d0,OldH
@@ -240,7 +256,7 @@ Dessine
     movea.l Page,a0
     lea Fond,a1
     movea.l Arriere,a2
-    bsr NgRestaureTraces
+    bsr NgBlitBegin
     move.w X,d0
     move.w Y,d1
     ifd NG_SPRITE_PAIRS
@@ -258,6 +274,7 @@ Dessine
     move.w Index,d0
     lea Banque,a1
     bsr NgPose
+    bsr NgBlitWait
     move.w X,d0
     adda.w Ligne,a0
     ifd NG_SPARSE
@@ -274,12 +291,28 @@ Dessine
     bsr Panel
 .ready
     endc
+    tst.b CompareMode
+    beq.s .publish
+    ; Une barre pour le 68000, deux pour une copie matérielle terminée.
+    movea.l Page,a0
+    move.w #$f000,d0
+    tst.w NgBlitterLast
+    beq.s .badge
+    move.w #$f0f0,d0
+.badge
+    lea 31360(a0),a0
+    moveq #3,d1
+.row
+    move.w d0,(a0)
+    clr.w 2(a0)
+    clr.l 4(a0)
+    lea 160(a0),a0
+    dbra d1,.row
+.publish
     st Echange
     bra Boucle
 Fin
     move.w #$2700,sr
-    NgDebrancheIkbd Vecteur,Masque
-FinSansIkbd
     NgSortiePAL
 Retour
     rts
@@ -337,12 +370,15 @@ Save ds.b 1
 Field ds.b 1
 OldKeys ds.b 6
     endc
-EtatSysteme ds.b 64
+EtatSysteme ds.b NG_SYSTEM_BYTES
 Face ds.l 1
 Page ds.l 1
 Avant ds.l 1
 Arriere ds.l 1
-Vecteur ds.l 1
+EtatExtensions ds.b NG_RESTORE_BYTES
+EtatBlitter ds.b NG_BLITTER_BYTES
+OldF1 ds.b 1
+CompareMode ds.b 1
 Libre ds.l 1
 Reserve ds.l 1
 TraceC ds.b NG_TRACE_BYTES
@@ -358,7 +394,6 @@ Touches ds.b 128
 Paquet ds.b 1
 Manche ds.b 1
 Front ds.b 1
-Masque ds.b 1
 Temps ds.b 1
 Pret ds.b 1
 Ancien ds.b 1

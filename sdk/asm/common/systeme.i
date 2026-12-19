@@ -14,8 +14,17 @@ Depart
 Registres
     dc.w $68,$70,$114,$120,$134
     dc.w $8240,$8244,$8248,$824c,$8250,$8254,$8258,$825c,0
+NgFinLongs
     dc.w $8201,$8203,$820a,$8260
     dc.w $fa13,$fa17,$fa07,$fa09,$fa21,$fa19,$fa1b,0
+
+NgFinOctets
+; Retirer les sentinelles puis arrondir au mot pour le champ suivant.
+NG_SYSTEM_USED equ (NgFinLongs-Registres-2)*2+(NgFinOctets-NgFinLongs-2)/2
+NG_SYSTEM_BYTES equ (NG_SYSTEM_USED+1)&$fffffffe
+    ifgt NG_SYSTEM_BYTES-64
+    fail "Review legacy EtatSysteme buffers before extending the register list"
+    endc
 
 SauveSysteme
     lea Registres(pc),a0

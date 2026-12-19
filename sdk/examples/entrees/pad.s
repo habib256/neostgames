@@ -2,6 +2,7 @@
 NG_SYSTEME equ 1
 NG_PAL equ 1
 NG_IKBD equ 1
+NG_RESTORE equ 1
 NG_IKBD_ETAT equ 1
     section text
     include "include/asm/neost.i"
@@ -29,7 +30,7 @@ Demarre
     NgAfficheEcran
     NgPalette Palette
     move.l #Vertical,$70.w
-    NgBrancheIkbd Vecteur,Masque,Reception
+    NgRestoreIkbd Reception
 Boucle
     stop #$2300
     tst.b Touches+1
@@ -69,7 +70,6 @@ Boucle
     bra Boucle
 Fin
     move.w #$2700,sr
-    NgDebrancheIkbd Vecteur,Masque
     NgSortiePAL
 Retour
     rts
@@ -88,15 +88,15 @@ Codes dc.b $48,$50,$4b,$4d
 Palette dc.w $001,$234,$234,$234,$234,$321
     dcb.w 10,0
     section bss
-EtatSysteme ds.b 64
+EtatSysteme ds.b NG_SYSTEM_BYTES
 Base ds.l 1
-Vecteur ds.l 1
+EtatExtensions ds.b NG_RESTORE_BYTES
 Touches ds.b 128
 Paquet ds.b 1
 Manche ds.b 1
 Front ds.b 1
-Masque ds.b 1
 Temps ds.b 1
 Pret ds.b 1
+    even
 Pixels ds.b 32255
     end

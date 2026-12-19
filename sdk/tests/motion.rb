@@ -177,7 +177,7 @@ Dir.mktmpdir do |w|
     Attendu dc.w 1,7,-3,2,1,0,0,0,0,11,1,-2,1,7,-3,2
     RegistresTest dc.b 0,0,0,0,0,0,5,$c0,1,2,3,0
         section bss
-    EtatSysteme ds.b 64
+    EtatSysteme ds.b NG_SYSTEM_BYTES
     Curseur ds.b NG_SEQUENCE_BYTES
     Liste ds.b NG_TRACE_BYTES
     Voix ds.b NG_YMFX_BYTES

@@ -1,5 +1,5 @@
 # Repérage par le vecteur VBL installé par le programme de test.
-def probe(w, labels, duration=150, ym: false)
+def probe(w, labels, duration=150, ym: false, replay: nil, joystick: false, sound: false)
   root = ENV.fetch('NEOST_ROOT')
   disk = "#{w}/empty.st"
   File.open(disk,'wb'){|f|f.truncate(720*1024)}
@@ -14,6 +14,13 @@ def probe(w, labels, duration=150, ym: false)
            '--gemdos',"#{w}/c",'--gemdos-ro','--auto','TEST.PRG','--frames',(frame+duration).to_s,
            '--trace-from',frame.to_s,'--trace','-','--irq']
     cmd += ["--ym-dump","#{w}/#{machine}.ym"] if ym
+    cmd += ["--sound-dump","#{w}/#{machine}.wav"] if sound
+    cmd += ["--joy-at",(frame+3).to_s,"08","--joy-at",(frame+220).to_s,"00"] if joystick
+    # Les relevés facultatifs n'alourdissent pas les traces des bancs usuels.
+    capture = replay && (!replay[:machine] || replay[:machine]==machine)
+    cmd << '--regs' if capture
+    samples = []
+    vbl = 0
     times = Hash.new{|h,k| h[k]=[]}
     irq = false
     addresses = {}
@@ -24,15 +31,31 @@ def probe(w, labels, duration=150, ym: false)
         space = line.index(' ')
         pc = line[space+1,8].hex
         if irq
+          vbl += 1
           base = pc-sym.fetch('Vertical')
           addresses = (labels+%w[Succes Echec]).to_h{|k|[base+sym.fetch(k),k]}
           irq = false
         end
         label = addresses[pc]
-        times[label] << line[4...space].to_i if label
+        next unless label
+        cycle = line[4...space].to_i
+        times[label] << cycle
+        next unless capture && label==replay.fetch(:finish)
+        start = times.fetch(replay.fetch(:start)).fetch(samples.size)
+        regs = line.scan(/\b(D[0-7])=([0-9A-Fa-f]{8})/).to_h.transform_values(&:hex)
+        samples << {machine:machine,seed:regs.fetch(replay.fetch(:seed)),tick:samples.size,
+                    frame:vbl-1,trace_from:frame,cycle:cycle,cycles:cycle-start,
+                    state:replay.fetch(:state).map{|reg,mask|regs.fetch(reg)&mask}}
       end
     end
     raise "Render failed: #{machine} #{times.transform_values(&:size)} #{File.read("#{w}/log").lines.last(5).join}" unless $?.success? && times['Succes'].size==1
-    yield machine,times
+    if capture
+      delay = File.read("#{w}/log")[/timer IRQ max lateness = (\d+) cyc/,1]
+      raise "Missing timer IRQ timing: #{machine}" unless delay
+      raise 'Incomplete replay checkpoints' unless samples.size==times.fetch(replay.fetch(:start)).size &&
+        samples.all?{|s|s[:cycles]>0}
+      samples.each{|s|s[:timer_irq_max_cycles]=delay.to_i}
+    end
+    yield machine,times,samples
   end
 end

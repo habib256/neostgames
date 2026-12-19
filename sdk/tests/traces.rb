@@ -141,7 +141,7 @@ Dir.mktmpdir do |w|
         section data
     Banque incbin "#{w}/bank.nga"
         section bss
-    EtatSysteme ds.b 64
+    EtatSysteme ds.b NG_SYSTEM_BYTES
     ListeA ds.b NG_TRACE_BYTES
     ListeB ds.b NG_TRACE_BYTES
     Limite ds.l 1

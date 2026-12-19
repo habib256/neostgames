@@ -31,8 +31,9 @@ static void usage(void)
          "  ngtool bounds input.nga -o output.ngd\n"
          "  ngtool sequence steps.txt --anim input.nga [--loop] -o output.ngs\n"
          "  ngtool fx steps.txt -o output.ngf\n"
+         "  ngtool sample input.wav --rate HZ -o output.ngp\n"
          "  ngtool bank NAME=path [NAME=path ...] -o scene.ngb\n"
-         "  ngtool inspect input.png|program.prg|bank.nga|scene.ngb");
+         "  ngtool inspect input.png|program.prg|bank.nga|scene.ngb|sample.ngp");
 }
 
 /* Refuser les dimensions excessives avant toute décompression. */
@@ -160,10 +161,12 @@ int main(int argc, char **argv)
     a.steps = 1;
     a.pivot_x = -1;
     int anim = !strcmp(argv[1],"anim");
+    int audio = !strcmp(argv[1],"sample");
+    unsigned rate = 0;
     int inspect = !strcmp(argv[1],"inspect");
     int sprite = anim || !strcmp(argv[1],"sprite");
     int palette = !strcmp(argv[1],"palette");
-    if (!inspect && !sprite && !palette && strcmp(argv[1],"image")) fail("unknown command");
+    if (!audio && !inspect && !sprite && !palette && strcmp(argv[1],"image")) fail("unknown command");
     Format format = sprite ? MASKED : palette ? PALETTE_ST : IMAGE;
     unsigned shifts = sprite ? 16 : 1;
     const char *output = NULL;
@@ -173,6 +176,10 @@ int main(int argc, char **argv)
         const char *opt = argv[i], *value = argv[i+1];
         i += 2;
         if (!strcmp(opt,"-o") && !output) output = value;
+        else if (audio && !strcmp(opt,"--rate") && !rate) {
+            rate = number(value,65535);
+            if (!rate) fail("invalid rate");
+        }
         else if (anim && !strcmp(opt,"--frame")) pair(value,'x',&a.width,&a.height);
         else if (anim && !strcmp(opt,"--pivot")) {
             unsigned x,y;
@@ -206,6 +213,19 @@ int main(int argc, char **argv)
     size_t size = 0;
     unsigned err = lodepng_load_file(&src, &size, argv[2]);
     if (err) fail(lodepng_error_text(err));
+    if (audio) {
+        Bank b = sample(src,size,rate);
+        inspect_sample(b.data,b.size);
+        save(output,b);
+        free(b.data);
+        free(src);
+        return 0;
+    }
+    if (inspect && size >= 4 && !memcmp(src,"NGP1",4)) {
+        inspect_sample(src,size);
+        free(src);
+        return 0;
+    }
     if (inspect && size >= 4 && !memcmp(src,"NGB1",4)) {
         inspect_bank(src,size);
         free(src);
