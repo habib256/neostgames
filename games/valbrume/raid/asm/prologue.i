@@ -87,6 +87,12 @@ Prologue
     addq.w #4,d6
     move.l a5,d0
     NgAfficheEcran
+    ; Le Shifter prend la nouvelle base à la trame suivante. Attendre
+    ; cette VBL avant de réécrire la page encore en cours de balayage.
+    move.w SignalVbl,d0
+.libere
+    cmp.w SignalVbl,d0
+    beq.s .libere
     cmpa.l Dos,a5
     bne.s .premiere
     lea 32000(a5),a5

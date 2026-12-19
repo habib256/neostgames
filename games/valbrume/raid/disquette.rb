@@ -25,20 +25,34 @@ def capture(prefix, frame)
   end.join.scan(/.../mn)
 end
 
-[['st', 104, 3000], ['ste', 162, 3500]].each do |machine, rom, t|
+# Entre l'arrivée des ravisseurs et leur sortie, chaque dessin dure
+# quatre VBL ou un multiple. Les bornes peuvent couper une pose en deux.
+def check_prologue(trace, machine, t)
+  frames = trace.scan(/^probe frame=(\d+) screen=(\h+)/).to_h
+  shots = (t-600...t-20).map { |n| frames.fetch(n.to_s) }
+  runs = shots.chunk(&:itself).map { |_, group| group.length }
+  raise "#{machine}: frozen prologue" if runs.size < 80
+  bad = runs[1...-1].find { |n| n % 4 != 0 }
+  raise "#{machine}: partial prologue frame (#{bad} VBL)" if bad
+  puts "#{machine}: prologue cadence OK (#{runs.size-2} complete poses)"
+end
+
+[['st', 104, 3600], ['ste', 162, 4100]].each do |machine, rom, t|
   Dir.mktmpdir('valbrume-') do |dir|
     disk = File.join(dir, 'game.st')
     FileUtils.cp(source, disk)
     prefix = File.join(dir, machine)
-    system("#{root}/build/neost-headless", "#{root}/roms/tos#{rom}uk.img",
+    trace, status = Open3.capture2("#{root}/build/neost-headless", "#{root}/roms/tos#{rom}uk.img",
            '--machine', machine, '--mem', '1m', '--disk', disk, '--disk-ro',
-           '--frames', (t+1100).to_s, '--shot-from', (t-100).to_s, '--shot-every', '100', prefix,
+           '--frames', (t+1100).to_s, '--shot-from', (t-700).to_s, '--shot-every', '100', prefix,
            '--joy-at', t.to_s, '80', '--joy-at', (t+8).to_s, '00',
            '--joy-at', (t+400).to_s, '80', '--joy-at', (t+408).to_s, '00',
-           '--scancode-at', (t+850).to_s, '01', exception: true)
+           '--scancode-at', (t+850).to_s, '01', '--probe-every', '1', '--probe', 'vbl=70:4')
+    raise "#{machine}: emulator failed" unless status.success?
+    check_prologue(trace, machine, t)
 
     # La vallée, les lettres du titre et le ciel du pont occupent des zones distinctes.
-    prologue = capture(prefix, t-100)
+    prologue = capture(prefix, t-700)
     title = capture(prefix, t+200)
     game = capture(prefix, t+600)
     desktop = capture(prefix, t+1000)

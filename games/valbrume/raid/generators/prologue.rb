@@ -1,6 +1,7 @@
 # Le matin du raid. Compiler la mise en scène, les cadrages au bord
 # de l'écran et les masques sur l'hôte. Le ST ne rejoue que les listes.
 require_relative 'compagne'
+require_relative 'renverse'
 require_relative 'vallee'
 require_relative '../../mouvements/gobelin'
 require_relative '../../salle/exercices'
@@ -72,6 +73,7 @@ class Matin
     @nain=JSON.parse(IO.popen(['node','animations/hybrid/bank.js'], &:read)).fetch('clips').to_h do |clip|
       [clip['action'],clip['frames'].map{|s|s.chars.map{|c|c=='.' ? -1 : c.hex}.each_slice(64).to_a}]
     end
+    @chute=EXERCICES[4].take(3)+5.times.map{|i|Renverse.new.dessine(i)}
     @course=Gobelin.hybride(16.times.map{|i|Gobelin.new.pose(6,i)})
     @raid=Gobelin.hybride(16.times.map{|i|Gobelin.new.pose(2,i)})
     @amie=5.times.map{|i|compagne(i).l.map(&:reverse)}
@@ -135,7 +137,7 @@ class Matin
     elsif t<283
       n=(t-96).clamp(0,7)
       n=282-t if t>=275
-      plan(EXERCICES[4][n].l,68-5*[(t-96),7].min,121,NAIN)
+      plan(@chute[n].l,68-5*[(t-96),7].min,121,NAIN)
     elsif t<297
       plan(@nain['Guard'][(t-283)%16],33,121,NAIN)
     else
