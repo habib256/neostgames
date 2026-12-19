@@ -23,22 +23,15 @@ for m in st ste; do
     sondes=$(ruby raid/mesure.rb "$work" "$rom" "$m" "$t")
     set -- $sondes
   fi
-  # Même parcours jusqu'au roi. Sur ST, se retirer puis tirer des orbes.
-  tours="10 310 610 910 1210 1510"
-  if [ "$m" = ste ]; then tours="$tours 1810"; fi
+  # Le ST encaisse les coups sans parer, le STE enchaîne les attaques.
+  tours="10 310 610 910 1210"
+  if [ "$m" = ste ]; then tours="$tours 1510 1810"; fi
   for n in $tours; do
-    fin=$((n+195))
-    if [ "$m" = st ] && [ "$n" = 1210 ]; then fin=1420; fi
-    for i in $(seq "$n" 15 "$fin"); do
+    for i in $(seq "$n" 15 $((n+195))); do
       set -- "$@" --joy-at $((t+i)) 80 --joy-at $((t+i+4)) 00
     done
     if [ "$m" = st ] && [ "$n" = 1210 ]; then
-      set -- "$@" --joy-at $((t+1480)) 04 --joy-at $((t+1500)) 00
-      # Quatre boules de forge au joystick.
-      for j in 1505 1593 1681 1769; do
-        set -- "$@" --joy-at $((t+j)) 80 --joy-at $((t+j+4)) 88 \
-          --joy-at $((t+j+8)) 80 --joy-at $((t+j+54)) 00
-      done
+      set -- "$@" --joy-at $((t+1440)) 08 --joy-at $((t+2350)) 00
       break
     fi
     reprise=211

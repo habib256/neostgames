@@ -23,7 +23,8 @@ end
 puts "Parry and thunder OK"
 vagues=(1..5).map{|n|reference(hud,2688+128*n,16)}
 bilans=%w[win loss start].zip([3456,4736,6016].map{|o|reference(hud,o,160)}).to_h
-roi=reference(hud,7936,64)
+# La jauge de garde recouvre les lignes 13 et 14 sous le nom du roi.
+roi=reference(hud,7936,64,13)
 fins=[]
 %w[st ste].each do |m|
   base=ARGV.fetch(0)+'/'+m
@@ -35,7 +36,7 @@ fins=[]
     data=File.binread(path)
     msg=extrait(data,80,160)
     etat=bilans.key(msg) || vagues.index(extrait(data,192,16))&.succ
-    etat="king" if !etat && extrait(data,160,64)==roi
+    etat="king" if !etat && extrait(data,160,64,0,13)==roi
     next if etat.nil? && etats.last=="win"
     next if etat==etats.last
     etats << etat
