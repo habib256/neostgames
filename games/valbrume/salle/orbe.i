@@ -79,6 +79,7 @@ Concentre
     bhs.s .fin
     addq.w #1,Charge
     ifd RAID
+    jsr ForgeCharge
     cmp.w #48,Charge
     bne .fin
     move.w #14,Bruit
@@ -224,7 +225,7 @@ DessineOrbe
     adda.w Page,a2
     move.w d0,(a2)
     ifd RAID
-    Marque 3,1
+    Marque 5,1
     endc
     move.l Dos,a0
     adda.w d0,a0
@@ -244,15 +245,29 @@ DessineOrbe
     bpl.s .image
     addq.w #8,d0
 .image
+    ifd RAID
+    lsl.w #5,d0
+    lea Orbes,a3
+    lea 512(a3),a4
+    adda.w d0,a3
+    moveq #15,d7
+.ligne
+    move.w (a3)+,d0
+    lea (a4,d0.w),a1
+    Groupe 0,4
+    Groupe 2,4
+    Groupe 4,4
+    else
     mulu #960,d0
     lea Orbes,a1
     adda.w d0,a1
     moveq #15,d7
 .ligne
-    Groupe 0
-    Groupe 2
-    Groupe 4
+    Groupe 0,12
+    Groupe 2,12
+    Groupe 4,12
     lea 60(a1),a1
+    endc
     lea 136(a0),a0
     dbra d7,.ligne
 .fin

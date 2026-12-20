@@ -39,6 +39,20 @@ Impulsion
     move.w d0,Altitude
     clr.w Echelle
     move.w #80,VitesseY
+    ifd RAID
+    ; La poussée de l'écu couvre 108 pixels en 27 tops. Le saut
+    ; garde son arc sans maintenir Haut. L'inversion permet de freiner.
+    tst.w DureeBond
+    beq.s .normal
+    clr.w DureeBond
+    move.w #-1,Rebond
+    move.w #60,VitesseY
+    move.w Sens,d0
+    lsl.w #6,d0
+    move.w d0,VitesseX
+    bra.s .depart
+.normal
+    endc
     move.w Etat,d0
     cmp.w #1,d0
     beq.s .elan
@@ -63,6 +77,14 @@ Vol
     sub.b Droite,d0
     ext.w d0
     beq.s .neutre
+    ifd RAID
+    tst.w Rebond
+    bpl.s .libre
+    cmp.w SensBond,d0
+    beq.s .integre
+    clr.w Rebond
+.libre
+    endc
     tst.w Rebond
     bne.s .integre
     tst.w d1
@@ -87,6 +109,8 @@ Vol
     bge.s .sens
     moveq #-36,d1
 .sens
+    tst.w Plonge
+    bne.s .integre
     tst.w d1
     beq.s .integre
     tst.b Solo
@@ -118,7 +142,14 @@ Vol
     clr.w VitesseX
     clr.w FractionX
 .vertical
+    tst.w Plonge
+    bne.s .fixe
+    ifd RAID
+    tst.w Rebond
+    bmi.s .fixe
+    endc
     bsr Oriente
+.fixe
     move.w Temps,d0
     addq.w #1,Temps
     cmp.w #2,d0

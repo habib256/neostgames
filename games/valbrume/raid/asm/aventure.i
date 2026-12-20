@@ -1,0 +1,398 @@
+; Aventure du premier disque. L'état de la partie reste hors de la
+; plage Vues..Ecran réinitialisée à la lecture des quais.
+NiveauMax dc.w 1
+NiveauDepart dc.w 1
+Reprises dc.w 3
+Mana dc.w 0
+ManaVague dc.w 0
+ScoreVague dc.w 0
+Lecon dc.w 0
+ModeMenu dc.w 0
+Panneau dc.w 0                ; 1 menu, 2 reprise, 3 fin de partie
+ARepeindre dc.w 0
+LigneMenu dc.w 0
+DernierManche dc.w 0
+SortieMenu dc.w 0
+TitreDemande dc.w 0           ; 1 titre après les quais, 2 visite après le jeu
+VisiteUsee dc.w 0             ; la quatrième page a servi au combat
+LigneTitre equ 6
+LigneQuitter equ 7
+DelaiFin dc.w 0
+Rejoue dc.w 0
+AncienSecteur dc.w 0
+AncienneVague dc.w 0
+AncienTotal dc.w 0
+AncienCycle dc.w 0
+AncienTour dc.w 0
+AncienneCamera dc.l 0
+
+; Les pages de titre, d'entracte et du menu n'ont aucune empreinte de
+; jeu réutilisable. Les banques déjà décalées restent, elles, valides.
+EffacePanneau
+    clr.w Panneau
+    clr.w ARepeindre
+    clr.l Ciels
+    clr.l Ciels+4
+    clr.l Rideau
+    clr.l Rideau+4
+    clr.l AnciensArcs
+    clr.l AnciensArcs+4
+    clr.l TracesOrbe
+    clr.l TracesOrbe+4
+    clr.l ReserveVue
+    clr.l ReserveVue+4
+    clr.w DecorCache
+    clr.b HautIntact
+    move.l #-1,PositionToits
+    move.l #-1,PositionToits+4
+    rts
+
+OuvreMenu
+    ; Après la fuite de Bram, la rive doit être disponible pour
+    ; une nouvelle partie aux quais sans relire la disquette.
+    cmp.w #2,FilmMer
+    blo.s .pret
+    jsr RefaitBerges
+.pret
+    clr.w EffetDemo
+    clr.w PlanDemo
+    clr.w Traversee
+    clr.w FilmMer
+    clr.w PauseRecit
+    clr.w Suspendu
+    clr.w Envol
+    clr.w Foudre
+    clr.w Tempete
+    move.l #Palette,TeinteSort
+    clr.w Flacon
+    clr.w Lecon
+    clr.w Rejoue
+    clr.w Transition
+    clr.w LigneMenu
+    clr.w ReserveDuel
+    move.w #5,Bilan
+    move.w #1,Panneau
+    move.w #13,Bruit
+    bsr ChargeBande
+    bra.s AttendRelache
+
+BilanVie
+    clr.w Envol
+    move.l #Palette,TeinteSort
+    move.w #11,Bruit
+    move.w #2,Bilan
+    move.w #3,Panneau
+    move.w #190,DelaiFin
+    tst.w Reprises
+    beq.s AttendRelache
+    subq.w #1,Reprises
+    move.w #2,Panneau
+    move.w #90,DelaiFin
+AttendRelache
+    move.w #-1,DernierManche
+    clr.b FrontFeu
+    move.w #1,ARepeindre
+    rts
+
+; Résoudre un seul front par geste. Un bouton tenu pendant le dernier
+; coup ne saute ni le bilan de la partie ni la sélection qui suit.
+ToucheMenu macro
+    tst.b Touches+\1
+    beq.s .suite\@
+    bset #\2,d0
+.suite\@
+    endm
+PiloteMenu
+    move.w sr,-(sp)
+    ori.w #$0700,sr
+    moveq #0,d0
+    move.b Manche,d0
+    or.b FrontFeu,d0
+    clr.b FrontFeu
+    move.w (sp)+,sr
+    ToucheMenu $48,0
+    ToucheMenu $50,1
+    ToucheMenu $4b,2
+    ToucheMenu $4d,3
+    ToucheMenu $1c,7
+    ToucheMenu $1d,7
+    ToucheMenu $01,6
+    move.w DernierManche,d1
+    move.w d0,DernierManche
+    not.w d1
+    and.w d1,d0
+    cmp.w #1,Panneau
+    beq.s .menu
+    btst #6,d0
+    bne OuvreMenu
+    subq.w #1,DelaiFin
+    beq.s .suivant
+    btst #7,d0
+    beq .fin
+    ; Toujours montrer le bilan au moins une seconde.
+    moveq #40,d1
+    cmp.w #2,Panneau
+    beq.s .bilan
+    move.w #140,d1
+.bilan
+    cmp.w DelaiFin,d1
+    blo .fin
+.suivant
+    cmp.w #2,Panneau
+    beq ReprendVague
+    bra OuvreMenu
+.menu
+    tst.w d0
+    beq .fin
+    btst #6,d0
+    bne RetourTitre
+    move.w LigneMenu,d1
+    moveq #1,d2
+    btst #0,d0
+    bne.s .monte
+    btst #1,d0
+    bne.s .descend
+    btst #7,d0
+    beq.s .option
+    tst.w d1
+    beq LanceChoix
+    cmp.w #1,d1
+    beq LanceChoix
+    cmp.w #5,d1
+    beq Entrainement
+    cmp.w #LigneTitre,d1
+    beq RetourTitre
+    cmp.w #LigneQuitter,d1
+    bne.s .option
+    move.w #1,SortieMenu
+    rts
+.monte
+    moveq #-1,d2
+.descend
+    lea LigneMenu(pc),a0
+    moveq #LigneQuitter,d3
+    bra.s .boucle
+.option
+    btst #2,d0
+    beq.s .droite
+    moveq #-1,d2
+.droite
+    and.w #$8c,d0
+    beq.s .fin
+    cmp.w #1,d1
+    bhi.s .suite
+    ; Changer de chapitre sélectionne toujours la campagne.
+    clr.w ModeMenu
+    lea NiveauDepart(pc),a0
+    move.w NiveauMax,d3
+    subq.w #1,d3
+    subq.w #1,(a0)
+    bsr.s .cycle
+    addq.w #1,(a0)
+    bra.s .son
+.suite
+    lea Difficulte,a0
+    moveq #Facile,d3
+    cmp.w #2,d1
+    beq.s .boucle
+    lea ModeMenu(pc),a0
+    moveq #Survie,d3
+    cmp.w #3,d1
+    beq.s .boucle
+    cmp.w #4,d1
+    bne.s .fin
+    lea Serment,a0
+    moveq #RunePierre,d3
+.boucle
+    bsr.s .cycle
+.son
+    move.w #1,ARepeindre
+    move.w #1,Bruit
+.fin
+    rts
+.cycle
+    add.w d2,(a0)
+    bpl.s .dernier
+    move.w d3,(a0)
+    rts
+.dernier
+    cmp.w (a0),d3
+    bhs.s .fin
+    clr.w (a0)
+    rts
+
+Entrainement
+    move.w #1,Lecon
+LanceChoix
+    st VisiteUsee
+    move.w ModeMenu,Epreuve
+    move.w #3,Reprises
+    move.w #13,Bruit
+    clr.w Raccourci
+    clr.w Mana
+    clr.w Points
+    clr.w Panneau
+    clr.w Rejoue
+    tst.w Lecon
+    beq.s .jeu
+    clr.w Epreuve
+    bra.s .terre
+.jeu
+    tst.w Epreuve
+    bne.s .terre
+    cmp.w #5,NiveauDepart
+    bne.s .terre
+    ; La réserve de reprises appartient à la partie qui vient de
+    ; commencer. Le trajet normal ville -> port ne repasse pas ici.
+    tst.w Port
+    bne.s .quais
+    move.w #1,Transition
+    rts
+.quais
+    bsr NouvellePartie
+    moveq #1,d0
+    jmp FilmPort
+.terre
+    tst.w Port
+    beq.s .pret
+    ; Les quais ont remplacé la banque de la campagne.
+    move.w #5,Transition
+    rts
+.pret
+    bsr NouvellePartie
+    st Verrou
+    cmp.w #DefiRois,Epreuve
+    beq EntreeRoi
+    rts
+
+; Après la lecture du val, distinguer la demande explicite de titre
+; de la visite déclenchée par D ou par les trente secondes d'attente.
+TitreRecharge
+    clr.w RetourDirect
+    clr.w VisiteUsee
+    bsr.s RetourTitre
+    cmp.w #2,TitreDemande
+    bne.s .pret
+    move.w SeuilDemo,DelaiDemo
+.pret
+    clr.w TitreDemande
+    rts
+
+; Le menu partage les trois pages du titre jusqu'au premier combat.
+; Une fois les arches réutilisées, retrouver le blason sur l'écran TOS.
+; Les deux escales de la visite ne sont relues qu'à la demande.
+RetourTitre
+    tst.w Port
+    bne.s .relit
+    tst.w VisiteUsee
+    beq.s .pret
+    ifd LANCEUR
+    jsr RecopieTitre
+    ; Les frises du combat ont pu emprunter les décalages du pont.
+    move.l SourceCourse,d0
+    or.l PontManquant,d0
+    beq.s .pret
+    jsr ReprendRive
+    bra.s .pret
+    endc
+.relit
+    move.w #1,TitreDemande
+    move.w #5,Transition
+    rts
+.pret
+    clr.w Epreuve
+    bsr FabriquePont
+    bsr NouvellePartie
+    ; Recouvrir toute la zone du menu dès le premier balayage.
+    move.w #32,Intro
+    clr.l CielDemo
+    clr.l CielDemo+4
+    clr.l ConseilVu
+    clr.l ConseilVu+4
+    clr.l TexteDemo
+    clr.l TexteDemo+4
+    clr.w DelaiDemo
+    clr.w PlanDemo
+    clr.w EffetDemo
+    clr.w LigneMenu
+    move.w #1,Secteur
+    clr.w PauseRecit
+    bsr ChoisitEtape
+    move.w #3,Bilan
+    clr.w Bande+VieG
+    move.w #192,Pose
+    move.w #13,Bruit
+    clr.b FrontFeu
+    st Feu
+    rts
+
+GagneNiveau
+    tst.w Epreuve
+    bne.s .fin
+    cmp.w #5,Vague
+    bne.s .fin
+    move.w Secteur,d0
+    addq.w #1,d0
+    cmp.w #4,d0
+    bhi.s .fin
+    move.w d0,NiveauDepart
+    cmp.w NiveauMax,d0
+    bls.s .fin
+    move.w d0,NiveauMax
+.fin
+    rts
+
+; Refaire la rencontre entière. Ne conserver ni points ni fioles
+; acquis lors de l'essai perdu. La caméra repart au début de la vague.
+ReprendVague
+    move.w #1,Rejoue
+    move.w Secteur,AncienSecteur
+    move.w Vague,AncienneVague
+    move.w TotalVagues,AncienTotal
+    move.w CycleRaid,AncienCycle
+    move.w TourSurvie,AncienTour
+    move.w ManaVague,Mana
+    tst.w Couronne
+    beq.s .vague
+    move.w #2,Rejoue
+    move.w ScoreDuel,ScoreVague
+.vague
+    bsr NouvellePartie
+    clr.w PauseRecit
+    move.w #13,Bruit
+    st Verrou
+    move.w Rejoue,d0
+    clr.w Rejoue
+    cmp.w #2,d0
+    beq EntreeRoi
+    rts
+
+DepartVague
+    tst.w Rejoue
+    beq.s .depart
+    move.w ScoreVague,Points
+    move.w AncienSecteur,Secteur
+    move.w AncienTotal,TotalVagues
+    subq.w #1,TotalVagues
+    move.w AncienCycle,CycleRaid
+    move.w AncienTour,TourSurvie
+    move.l AncienneCamera,Camera
+    cmp.w #2,Rejoue
+    beq.s .fin
+    move.w AncienneVague,Vague
+    subq.w #1,Vague
+    rts
+.depart
+    tst.w Lecon
+    bne.s .fin
+    tst.w Port
+    bne.s .fin
+    tst.w Epreuve
+    bne.s .fin
+    cmp.w #5,NiveauDepart
+    bhs.s .fin
+    move.w NiveauDepart,Secteur
+.fin
+    rts
+
+    include "raid/asm/menu.i"

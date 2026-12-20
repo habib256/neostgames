@@ -165,33 +165,34 @@ def vallee(horizon: nil)
     t.r(49-i*7,77+i*5,12+i*13,1,10)
     t.r(49-i*7,78+i*5,12+i*13,1,12)
   end
-  [24,55,81].each do |x|
-    y=x==55 ? 86 : 119
-    [0,12,13,10,14,13].each_with_index{|c,i|t.disque(x,y,8-i,c)}
-    t.r(x-4,y,9,1,11);t.r(x,y-4,1,9,11)
+  # La façade ouverte laisse voir la pièce où Bram commence sa journée.
+  [0,12,13,10,14,13].each_with_index{|c,i|t.disque(55,86,8-i,c)}
+  t.r(51,86,9,1,11);t.r(55,82,1,9,11)
+  t.r(16,98,68,47,0)
+  8.times do |j|
+    y=101+j*5
+    t.r(19,y,62,4,10);t.r(19,y,62,1,11)
+    t.r(22+j%3*16,y+1,12,1,11)
   end
-  [0,3,4,1,10].each_with_index do |c,i|
-    w=18-i
-    t.disque(55,117,w,c);t.r(55-w,117,2*w+1,29,c)
+  [14,77].each do |x|
+    t.r(x,99,7,46,1);t.r(x+1,99,4,45,11);t.r(x+1,99,1,45,13)
+    [102,137].each{|y|t.r(x-1,y,9,4,2);t.r(x-1,y,9,1,5);t.p(x+3,y+1,14)}
   end
-  41.step(69,5) do |x|
-    y=118-Math.sqrt(14**2-(x-55)**2).to_i
-    t.r(x,y,4,144-y,11);t.r(x,y,1,144-y,12)
+  t.r(12,97,73,4,10);t.r(12,97,73,1,13)
+  # Lanterne suspendue et feu dans la cheminée.
+  t.r(29,101,1,8,1)
+  [10,11,12,13,14].each_with_index{|c,i|t.disque(29,113,8-i,c)}
+  [108,117].each{|y|t.r(25,y,9,2,1)}
+  t.r(28,110,2,6,6)
+  t.r(60,121,16,19,2);t.r(58,120,19,3,3);t.r(58,120,19,1,5)
+  t.r(62,125,12,14,0)
+  [5,9,6].each_with_index do |h,i|
+    x=64+i*4
+    poly[15,x-3,139,x,138-h,x+3,139]
+    t.r(x-1,141-h,2,h-2,14)
   end
-  [116,136].each do |y|
-    t.r(42,y,27,3,1);t.r(43,y,25,1,3)
-    44.step(68,6){|x|t.p(x,y,5)}
-  end
-  t.disque(63,127,3,0);t.disque(63,127,2,13);t.p(62,126,14);t.p(63,127,11)
-  8.times do |i|
-    a=Math::PI*i/7
-    t.fil(55+(14*Math.cos(a)).round,117-(14*Math.sin(a)).round,55+(18*Math.cos(a)).round,117-(18*Math.sin(a)).round,1)
-  end
-  [36,71].each do |x|
-    t.r(x,116,5,29,1);t.r(x+1,116,3,28,3);t.r(x+2,117,1,26,4)
-    [115,140].each{|y|t.r(x-1,y,7,4,10);t.r(x-1,y,7,1,14);t.r(x,y+1,5,2,12)}
-  end
-  3.times{|i|t.r(33-i*2,144+i*3,45+i*4,3,2);t.r(33-i*2,144+i*3,45+i*4,1,5)}
+  t.r(20,140,57,5,11);t.r(20,143,57,1,13)
+  3.times{|i|t.r(21-i*2,144+i*3,56+i*4,3,2);t.r(21-i*2,144+i*3,56+i*4,1,5)}
   poly[12,34,153,80,153,159,165,49,165]
   t.r(0,158,320,10,12);t.r(0,158,320,1,13)
   240.times do

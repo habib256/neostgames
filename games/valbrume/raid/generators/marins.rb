@@ -2,6 +2,7 @@
 # les pieds en 47, le bassin en 32 et retourne les dessins au chargement
 # des banques graphiques par le générateur.
 require_relative '../../../../assets/valbrume/nain'
+require_relative 'empreinte'
 
 require_relative '../../animations/hybrid/parts'
 
@@ -277,7 +278,6 @@ opaques={}; blocs={}; index=[]; flux=''.b
 poses.each do |pose|
   [1,-1].each do |sens|
     [0,4,8,12].each do |dx|
-      index << flux.size
       mots=[]; pleins=[]
       pose.l.each_with_index do |ligne,y|
         groupes={}
@@ -296,6 +296,7 @@ poses.each do |pose|
         end
       end
       raise 'Empty masked sprite' if mots.empty?
+      index << empreinte_acteur(flux.size,mots,pleins)
       flux << [mots.size/2-1,*mots,pleins.size/2-1,*pleins].pack('n*')
     end
   end
@@ -348,3 +349,10 @@ indices.concat([0,4,1,1,2,2,3,3,4,4,5,5,5,5,6,6,7,7,8,8].map{|i|adresses[i]})
   raise "Bank overflow #{nom}" if data.size>taille
   File.binwrite("#{dir}/#{nom}",data.ljust(taille,"\0"))
 end
+
+# La fin libre des motifs des marins voyage dans le même lot comprimé.
+require_relative 'depart'
+bateau=depart
+taille=File.size('out/horde.blc')
+raise 'No room for ship' if masques.size+bateau.size>taille
+File.binwrite("#{dir}/horde.blc",masques.ljust(taille-bateau.size,"\0")+bateau)

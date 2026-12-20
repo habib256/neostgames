@@ -28,12 +28,15 @@ FileUtils.mkdir_p('releases') if mode=='release'
  'Etincelle'=>'games/etincelle/out/Etincelle.st'
 }.each do |nom,image|
   next if mode=='demos' && image.start_with?('games/')
-  cible="releases/#{nom}.st"
+  # La RC16 garde sa propre référence pendant que Valbrume.st distribue
+  # encore la campagne précédente. Une publication conserve son nom usuel.
+  reference=mode=='check' && nom=='Valbrume' ? 'Valbrume-I-RC16' : nom
+  cible="releases/#{reference}.st"
   actuel=contenu(image)
   identique=File.file?(cible) && contenu(cible)==actuel
   unless identique
-    abort "Disk mismatch: #{nom}" unless mode=='release'
+    abort "Disk mismatch: #{reference}" unless mode=='release'
     FileUtils.cp(image,cible)
   end
-  puts "#{nom}: #{actuel.size} files OK"
+  puts "#{reference}: #{actuel.size} files OK"
 end

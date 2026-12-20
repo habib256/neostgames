@@ -1,6 +1,7 @@
 require_relative '../../../assets/valbrume/nain'
 
 require_relative '../animations/hybrid/render'
+require_relative 'assauts'
 
 # Mémoriser aussi les pixels masqués. Lors d'une rotation, le raster
 # peut alors faire repasser la lame sous la visière sans trou.
@@ -178,6 +179,9 @@ class Gobelin < Toile
     angle=pas=leve=arriere=0
     retard=Math.sin(a-0.9).round
     case rang
+    when 7..10
+      b,v,sx,sy,ex,ey,x,y,u,z,pas,leve,angle=Assauts::COUTELAS.values.fetch(rang-7).fetch(k)
+      retard=[0,1,-1,0].fetch(k)
     when 6
       # Désarmé, tête en avant, les bras lancés en opposition.
       v=[30,31,31,30,29,28,27,28][k%8]
@@ -254,7 +258,7 @@ class Gobelin < Toile
     vent=(2.5*Math.sin(a-0.5)).round+retard
     tete([sx-3+retard,43].min,[[sy-6+retard,34].min,12].max,k,[4,5].include?(rang),oreille,vent,angle)
     # Coude indépendant du poignet, replié à l’armé puis déployé à l’impact.
-    ex=(sx+x)/2+4;ey=[(sy+y)/2+5,40].min
+    ex||=(sx+x)/2+4;ey||=[(sy+y)/2+5,40].min
     if rang==2
       ex+=[0,0,1,2,3,3,2,0,-3,-3,-2,-1,0,0,0,0][k]
       ey-=[0,0,1,2,3,4,4,3,3,2,1,0,0,0,0,0][k]

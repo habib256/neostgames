@@ -1,10 +1,12 @@
 ; Quatre articulations sur une base fixe. La table pointe dans la banque
 ; active, indépendamment de son adresse de chargement.
 PeintRoi
+    ifnd CONTINENT
     cmp.w #2,Port
     beq Gardien
     tst.w Port
     bne Kraken
+    endc
     move.w RoiPhase,d0
     move.w RoiPas,d1
     tst.w d0
@@ -82,4 +84,6 @@ AttitudesRoi
     dc.b 0,19,20,22,24,25,26,34,35,35,35,35,34,34,33,32
     dc.b 32,32,32,32,33,34,35,36,37,38,39,40,43,44,45,46
 
+    ifnd CONTINENT
     include "raid/asm/gardien.i"
+    endc

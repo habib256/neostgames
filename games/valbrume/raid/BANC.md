@@ -1,7 +1,8 @@
 # Banc de Valbrume
 
-Depuis `games/valbrume`, générer les banques avec `./raid/build.sh`, puis lancer
-`ruby raid/banc.rb`. Le script utilise le même VASM, NeoST headless, mtools et
+Pour le premier épisode, générer les banques avec `make valbrume-i` à la racine.
+Depuis `games/valbrume`, lancer ensuite `VALBRUME_I=1 ruby raid/banc.rb`.
+Le script utilise le même VASM, NeoST headless, mtools et
 les ROM locales que le test du jeu. Il assemble dans un répertoire temporaire,
 y installe un disque vide et un C isolé, et lit la trace au fil de l'eau.
 Aucun fichier de jeu existant n'est monté en écriture.
@@ -309,3 +310,332 @@ PORT.PAK 142 848 et MINES.PAK 68 096. Il reste 4 096 octets sur la disquette.
 
 Sur le parcours direct des Mines en émulation PAL 1 Mo, le ST atteint
 47,16 images/s et le STE 47,15, avec un retard maximal d’un top.
+
+## RC6 — Deux épisodes indépendants
+
+`ruby raid/voyage.rb` démarre chaque image séparément sur ST 1 Mio PAL
+avec TOS 1.04. Le test lit les cartouches de la démo dans les captures
+du Shifter. Sur le continent il lance la démo avec D, entre au port par
+Droite + Feu, combat sur les quais et vérifie le texte de fin. Sur les
+îles il attend la démo automatique, puis contrôle le rappel de l’histoire
+en mer et l’apparition du tableau de bord du Kraken.
+
+| Image 720 Kio | RAID.PRG | Banques | Octets libres avant sauvegarde |
+| --- | ---: | --- | ---: |
+| Continent.st | 475 012 | VAL 66 048 + PORT 138 752 | 28 672 |
+| Iles.st | 474 954 | MER 58 880 + MINES 152 064 | 22 528 |
+
+Les deux lanceurs occupent chacun 18 693 octets. La campagne conserve
+les miroirs des 1 400 blocs les plus fréquents. Les autres sont inversés
+à la demande. Le cache Intact contient la vue du port
+pendant la démo. Le premier combat reprend cet espace pour restaurer le fond.
+
+## RC11 — Défilement en jeu
+
+Les six panoramas de 320 × 128 restent fixes. Deux frises de 256 pixels
+défilent au quart et à la moitié de la vitesse du sol. Leurs crêtes
+découpées occupent six et huit lignes de masque. Les 24 et 16 lignes
+suivantes sont opaques. En forêt, la frise médiane reprend les racines
+et le premier plan assombrit les branches au pied des combattants.
+Les planches de `raid/art` passent par ImageMagick 7 puis par le générateur
+Ruby qui choisit les encres et entrelace les quatre plans du Shifter.
+
+En combat, les phases du pont laissent place à 32 Kio de décalages du
+premier plan, aux lignes de travail et aux 8 Kio du chemin. Le 68000 calcule
+d’abord la position visible, puis prépare les suivantes pendant l’attente
+vidéo. Les pages qui partagent la même vue reprennent le fond intact.
+Quand la caméra avance, le moteur vérifie les quatre rectangles mobiles
+avant de conserver les lignes 84 à 125. Une pose aérienne dans cette zone
+déclenche sa restauration.
+
+`ruby raid/course.rb` rejoue les gestes de campagne en GEMDOS sur ST PAL
+1 Mio avec TOS 1.04. Chaque changement d’image au Shifter compte une fois.
+Les intervalles excluent les dialogues. Les sprints durent respectivement
+1,10 et 0,90 seconde. Ces moyennes locales ne garantissent pas une cadence
+minimale sur tout le niveau.
+
+| Passage | Trames | RC10 (images/s) | RC11 (images/s) |
+| --- | --- | ---: | ---: |
+| Combat dans les champs | 300–459 | 39,4 | 39,1 |
+| Course dans les champs | 470–524 | 20,9 | 42,7 |
+| Combat en forêt | 780–959 | 43,6 | 43,6 |
+| Course en forêt | 980–1024 | 35,6 | 47,8 |
+| Combat du pont | 1250–1429 | 40,8 | 40,6 |
+
+### Démo et disquettes
+
+`ruby raid/voyage.rb` contrôle les sept vues du continent et les quatre vues
+des îles. Le SDK prépare en RAM un ordre de transition de 250 octets par
+vue avant compression. La VBL copie au plus douze pavés par passage pendant
+42 trames. Chaque vue dure 680 VBL (13,6 secondes) avec la transition.
+Chaque image publiée déplace la caméra d’un pixel. Entre les trames 4500
+et 4600, le ciel reste en place, les deux frises avancent de 20 et 40 pixels
+et le chemin de 80. Les onze moyennes sur douze secondes hors transition
+vont de 34,3 à 48,8 images/s.
+
+Au titre, trois pages servent à l’affichage. La quatrième contient les deux
+escales du premier disque. Les 19 lignes basses de chaque escale occupent
+les anciennes marges des panoramas. Le combat récupère les quatre pages.
+`ruby raid/pont.rb` contrôle 128 paires de trames successives. Les arches
+parcourent 43 pixels et le sol 86, sans recul ni saut de pixel.
+
+Le rangement par colonnes des motifs et des tables de poses précède
+RaidPack. Les disquettes de 720 Kio conservent 28 672 et 60 416 octets
+libres avant sauvegarde. `ruby raid/chargements.rb` mesure la lecture et
+la décompression avec le lecteur A émulé à vitesse normale.
+
+## RC12 — Les vingt vagues avant le roi
+
+Sur ST 1 Mio PAL, TOS 1.04, `ruby raid/course.rb` choisit Facile au
+joystick et vérifie les cinq vagues de chaque décor, les trois dialogues
+et la chute du roi. Les moyennes comptent les changements d’image à la
+sortie du Shifter sur les fenêtres de jeu du script.
+
+| Décor | Combat (images/s) | Course (images/s) |
+| --- | ---: | ---: |
+| Champs | 41,5 | 46,7 |
+| Forêt | 43,3 | 43,8 |
+| Ponts | 39,8 | 45,0 |
+| Ville | 40,0 | 44,4 |
+
+Avec les pignons masqués, `ruby raid/pont.rb` mesure 46 pixels pour les
+arches et 92 pour le sol en 128 intervalles, sans recul ni saut.
+`ruby raid/manette.rb` vérifie les quatre attaques, les hauteurs de
+garde et les couleurs d’impact sur ST et STE. Les onze vues de la démo
+mesurées par `ruby raid/voyage.rb` donnent de 37,4 à 48,7 images/s.
+Les disquettes gardent respectivement 24 576 et 56 320 octets libres.
+
+## RC14 — Défilement et combats à 50 Hz
+
+Mesures dans NeoST sur 68000 PAL, 1 Mio, TOS UK 1.04 sur ST et 1.62
+sur STE. La référence RC13 précède les changements de rendu. Le jeu reste
+en 320 × 200 sur quatre plans. Aucun résultat n’a été relevé sur un Atari
+physique. La capture locale `../../../media/valbrume/Valbrume-RC14.mp4` montre les combats et les ponts.
+
+### Coût du dessin
+
+`MACHINES="st ste" EXTRA=0 FRAMES=45 SCENES="1 2 3" ruby raid/banc.rb`
+donne les moyennes suivantes pour TOTAL, en cycles par image calculée.
+Chaque fenêtre couvre 45 VBL de 160 256 cycles.
+
+| Scène | ST RC13 | ST RC14 | STE RC14 | Maximum ST RC14 |
+| --- | ---: | ---: | ---: | ---: |
+| Deux gobelins | 95 843 | 75 422 | 76 384 | 128 040 |
+| Roi | 117 032 | 106 893 | 104 865 | 167 788 |
+| Course | 175 754 | 130 745 | 130 667 | 137 336 |
+
+La RC14 publie 45 pages dans chacune des six fenêtres. La course ST
+passait par 41 publications en RC13. Le pic du roi dépasse une VBL,
+ce que la page d’avance a absorbé sur cet échantillon.
+
+### Parcours au joystick
+
+`ruby raid/course.rb` couvre les vingt vagues du continent et le roi.
+`ruby raid/epreuve.rb` entre directement dans la ville des îles, franchit
+ses vingt vagues jusqu’au Gardien et renvoie une bombe par décor.
+Les deux tests utilisent le PRG sous GEMDOS, en Facile. Les trois dialogues
+et les chargements sont exclus. Un manque est une VBL sans changement de
+page. La dernière colonne compare les images réellement sorties du Shifter,
+y compris les poses tenues et les arrêts sur impact.
+
+| Parcours | VBL d’action | Manques | Pages/s | Changements visibles/s |
+| --- | ---: | ---: | ---: | ---: |
+| Continent ST RC13 | 8 570 | 420 | 47,55 | 38,06 |
+| Continent ST RC14 | 8 572 | 88 | 49,49 | 39,63 |
+| Continent STE RC14 | 8 573 | 94 | 49,45 | 39,51 |
+| Îles ST RC13 | 6 043 | 447 | 46,30 | 41,98 |
+| Îles ST RC14 | 6 045 | 197 | 48,37 | 43,45 |
+| Îles STE RC14 | 6 045 | 197 | 48,37 | 43,40 |
+
+Sur ST, les manques diminuent de 79 % sur le continent et de 56 % sur
+les îles. Sur les deux machines, le retard logique en action atteint au
+plus un top sur le continent et deux sur les îles. Les trajectoires peuvent
+varier de quelques tops à commandes identiques.
+
+`ruby raid/pont.rb` suit 128 intervalles. Le sol avance de 128 pixels et
+les arches de 64, sans saut ni recul. Sur les disquettes, `ruby raid/voyage.rb`
+compare 600 intervalles par décor après le rideau. Les sept vues du I
+donnent 50,0 changements/s et les quatre vues du II 49,8.
+
+### Mémoire et disquettes
+
+Le 68000 combine le décalage, le dessin et la mise en cache des poses de
+Bram. Chaque index de gobelin ou de marin contient aussi les bornes du
+rectangle à restaurer. Le jeu prépare les décalages du décor deux lignes
+à la fois pendant l’attente de la VBL. Une phase encore incomplète est
+terminée avant son premier affichage.
+
+| Octets | RC13 | RC14 |
+| --- | ---: | ---: |
+| TEXT du PRG de test | 41 550 | 44 974 |
+| DATA | 722 268 | 722 268 |
+| BSS | 173 398 | 169 520 |
+| Total des trois segments | 937 216 | 936 762 |
+| Programme comprimé du I | 459 594 | 461 520 |
+| Programme comprimé du II | 458 730 | 460 642 |
+
+La RC14 laisse 22 528 octets libres sur le I et 54 272 sur le II avant
+sauvegarde. Conserver les banques de la même version que le programme.
+
+Lors de la mise au point, deux programmes 68000 ont comparé le rendu
+de référence et le rendu optimisé dans NeoST. Le cache et les pixels de
+Bram concordent sur 384 poses, 16 décalages et deux orientations. Pour
+les chutes, les deux programmes de dessin produisent les mêmes écrans
+après balayage des 16 décalages pour chaque âge et chaque orientation
+avec les banques du continent et du port.
+
+### Contrôle de la disquette
+
+`DISQUETTE=1 ruby raid/course.rb` démarre le I par AUTO, passe le prologue,
+joue au joystick et recherche le bandeau de victoire dans l’image finale.
+Ce contrôle lit uniquement les images du Shifter, sans utiliser les adresses
+du PRG de développement. Les captures RC14 affichent 32 700 points à la
+victoire sur ST et STE. Voici le nombre de changements visibles par seconde
+dans les fenêtres de combat du test.
+
+| Machine | Champs | Forêt | Ponts | Ville |
+| --- | ---: | ---: | ---: | ---: |
+| ST | 48,0 | 48,9 | 41,2 | 45,0 |
+| STE | 47,5 | 43,3 | 41,5 | 44,1 |
+
+## RC15 — The Goblin Raid
+
+Mesures en émulation NeoST, machines couleur de 1 Mio sans accélérateur.
+La référence de la RC14 faisait intervenir moins d’adversaires et ne
+comprenait ni archers ni sort de zone. Les trois scènes courtes servent
+à isoler le coût des routines. Le parcours au joystick sert à estimer
+la cadence sur une partie avec les nouvelles rencontres.
+
+```sh
+VALBRUME_I=1 SHORT=1 SCENES="1 2 3" EXTRA=0 FRAMES=30 ruby raid/banc.rb
+ruby raid/campagne_i.rb
+```
+
+### Coût moyen en cycles sur trente tops PAL
+
+| Machine | Deux combattants ennemis | Roi | Course |
+| --- | ---: | ---: | ---: |
+| ST | 74 953 | 108 432 | 131 165 |
+| STE | 75 854 | 106 382 | 131 208 |
+
+Chaque scène produit 30 pages en 30 tops pour un budget de 160 256 cycles
+par top. Le maximum atteint 155 984 cycles face au roi. Ces échantillons
+ne couvrent pas les plus grosses patrouilles ni la magie.
+
+### Partie complète en Normal
+
+Le parcours [route_i.rb](route_i.rb) part du titre sur ST sous TOS 1.04 UK.
+Les 25 vagues et le roi sont vaincus sans reprise. Le score au retour au
+menu vaut 39 450. À chaque VBL, la sonde observe le changement du numéro
+de page et de l’empreinte vidéo. Les fenêtres retiennent les combats et
+le déplacement avec une vague active, hors dialogues, chargements et menus.
+
+| Zone | Tops observés | Pages publiées par seconde | Changements visibles par seconde |
+| --- | ---: | ---: | ---: |
+| Champs | 2 078 | 48,05 | 39,41 |
+| Forêt | 1 880 | 45,00 | 40,77 |
+| Ponts | 1 950 | 41,97 | 38,28 |
+| Ville | 1 816 | 43,31 | 39,07 |
+| Roi | 475 | 49,05 | 31,37 |
+| Quais | 1 790 | 48,49 | 42,88 |
+| Ensemble | 9 989 | 45,56 | 39,62 |
+
+Pendant les 472 tops d’orage, la scène de combat est suspendue. La
+restitution du fond et le dessin des éclairs ramènent la publication
+à 21,08 pages par seconde. Les changements de palette portent les
+changements visibles à 26,27 par seconde pendant l’effet. Hors orage,
+les deux moyennes sont de 46,77 et 40,29. En démonstration, les sept
+fenêtres de douze secondes ont chacune présenté 50 changements par seconde.
+
+### Mémoire et disque
+
+Le programme de disquette avant compression contient 53 610 octets de
+texte, 720 150 de données et 158 820 de BSS. La réduction des phases
+de muret a libéré 8 704 octets. L’index compact de l’orbe en libère
+3 400 supplémentaires. Les miroirs des chutes sont reconstruits au dessin.
+
+| Fichier | Avant compression | Octets sur le disque hors arrondi FAT |
+| --- | ---: | ---: |
+| AUTO/BRAM.PRG | — | 25 053 |
+| RAID.PRG | 778 130 | 468 824 |
+| VAL.PAK | 98 304 | 95 744 |
+| PORT.PAK | 217 420 | 131 072 |
+
+L’image de 720 Kio laisse 7 168 octets libres avant les deux copies du
+profil. Le premier affichage et le titre animé partagent le même blason.
+Le test de disquette contrôle aussi les limites du sous-titre sur le ST
+et le STE dans les deux fréquences vidéo.
+
+## RC16 — Le moulin et les quais
+
+Mesures du 20 décembre 2026 dans NeoST headless, 68000, 1 Mio, PAL à
+50 Hz, TOS 1.04 UK sur ST et 1.62 UK sur STE. La sonde lit l'écran du
+Shifter à chaque VBL. Une nouvelle image compte quand les pixels changent.
+Ce ne sont pas des mesures sur machine physique.
+
+### Port
+
+Avec le niveau 5 sélectionné au démarrage sur une copie de Continent.st,
+appuyer sur Feu aux trames 3600, 4490 et 4650 et relâcher aux trames
+3609, 4500 et 4660. Mesurer de 5585 à 5849 inclus sur ST, soit
+264 intervalles pendant le passage du bateau gobelin. Une trame PAL
+vaut 160 256 cycles. Les intervalles incluent l'attente de la VBL.
+
+| Dessin du navire d'Eira | Changements | Images/s | Cycles écoulés par nouvelle image |
+| --- | ---: | ---: | ---: |
+| Masque rectangulaire complet décalé à chaque rendu | 62 | 11,74 | 682 380 |
+| Huit décalages et suppression des groupes vides | 150 | 28,41 | 282 051 |
+| Ciel fixe sur chaque page | 196 | 37,12 | 215 855 |
+| Cache des mâts et des haubans | 224 | 42,42 | 188 873 |
+
+Le départ de Bram donne 194 changements en 259 intervalles, de 7500 à
+7759 dans la capture consacrée au départ, soit 37,45 images/s.
+`VALBRUME_I=1 ruby raid/voyage.rb` mesure les sept vues de la démo
+à 50,0 images/s et le départ à 37,8 images/s entre 11930 et 12130.
+Le test recompose les pixels du panorama, des deux frises, des mâts et
+des voiles à partir des données planes. Une comparaison complémentaire
+avec les dessins non décalés couvre les huit phases sur 272 images
+d'Eira et 239 de Bram, y compris les éclats et la sortie par la droite.
+
+- Les 108 lignes de `quais.dat` occupent 17 280 octets. On double 20
+  lignes d'eau avant de dessiner les frises. L'ancien parcours lisait
+  19 992 octets. Les frises occupent 8 000 octets, avec respectivement
+  six et huit lignes masquées.
+- `flotte.dat` occupe 8 448 octets dont 4 096 pour les bateaux,
+  512 de masque et 3 840 de ciel. Les 16 lignes de mâts sont recomposées
+  au changement de phase de la rade.
+- Une seule phase de coque est stockée sur la disquette. Dans les 10 400
+  octets réservés, Eira utilise 4 608 octets de silhouette et 5 120
+  d'éclats. Bram utilise 7 744 octets de silhouette et 2 560 de cache.
+  Les sept autres phases réemploient `Intact`, la fin de `Paysages` et,
+  pour Bram, une partie de `Berges`, reconstruite au retour. Le suivi du
+  cache et de la palette des voiles ajoute 10 octets de BSS.
+
+### Prologue et disquette
+
+Le moulin utilise un fond de 32 000 octets et un portrait de 4 480
+octets. Les 28 poses d'Eira et les 14 poses de porteurs alimentent
+un dictionnaire de 65 440 octets, 42 324 octets de listes et 12 682
+octets de commandes. Les listes empruntent temporairement les deux
+dernières pages vidéo. Les 424 images à quatre VBL ont été comparées
+au rendu sur l'hôte, soit 27 136 000 pixels. Le test disquette vérifie
+aussi la cadence à 50 et 60 Hz sur ST et STE.
+
+Le programme brut avec lanceur occupe 55 710 octets de texte, 740 534
+de données et 146 446 de BSS. La disquette de 720 Kio conserve 7 168
+octets libres avant les sauvegardes.
+
+| Fichier | Avant compression | Octets sur le disque hors arrondi FAT |
+| --- | ---: | ---: |
+| AUTO/BRAM.PRG | — | 25 053 |
+| RAID.PRG | 800 702 | 466 854 |
+| VAL.PAK | 98 304 | 95 744 |
+| PORT.PAK (VBP9) | 220 748 | 132 608 |
+
+Avec `VALBRUME_I=1 SHORT=1 SCENES="1 2 3" EXTRA=0 FRAMES=30 ruby raid/banc.rb`,
+les trois scènes publient 30 pages en 30 VBL sur chaque machine.
+
+| Cycles moyens de la routine mesurée | Deux gobelins | Roi | Course |
+| --- | ---: | ---: | ---: |
+| ST | 74 953 | 108 432 | 131 201 |
+| STE | 75 854 | 106 382 | 131 244 |

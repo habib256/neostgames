@@ -70,6 +70,10 @@ PartitionRaid
 
 ChoixMusique
     moveq #0,d0
+    ifd CONTINENT
+    cmp.w #5,Bilan
+    beq.s .fin
+    endc
     cmp.w #3,Bilan
     beq.s .fin
     moveq #5,d0
@@ -105,6 +109,7 @@ ChoixMusique
 ; Un seul appel en attente. La rupture de garde prime sur la série,
 ; la série sur la parade. Aucun registre du combat n'est emprunté.
 EchoParade
+    bsr PierreParade
     tst.w AppelMusical
     bne.s .fin
     move.w #1,AppelMusical

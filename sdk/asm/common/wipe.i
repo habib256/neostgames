@@ -32,3 +32,59 @@ ngWipeY set ngWipeY+160
     dbra d1,.pave
 .fin
     rts
+
+; A0 = 250 octets, A1 = 500 mots alignés, zones disjointes.
+; Tri stable des deux rangs par octet. Détruit D0-D6/A0/A2-A3, CCR.
+; Compter les rangs réels préserve les bornes, même pour un rang unique.
+NgWipeExpand
+    lea -32(sp),sp
+    move.l sp,a2
+    move.l a2,a3
+    rept 8
+    clr.l (a3)+
+    endr
+    move.l a0,a3
+    move.w #249,d6
+    moveq #0,d0
+.compte
+    move.b (a3)+,d0
+    move.w d0,d1
+    lsr.w #4,d0
+    and.w #15,d1
+    add.w d0,d0
+    add.w d1,d1
+    addq.w #2,(a2,d0.w)
+    addq.w #2,(a2,d1.w)
+    dbra d6,.compte
+    moveq #0,d2
+    moveq #15,d6
+    move.l a2,a3
+.departs
+    move.w (a3),d3
+    move.w d2,(a3)+
+    add.w d3,d2
+    dbra d6,.departs
+    moveq #0,d2
+    moveq #24,d6
+.ligne
+    moveq #9,d5
+.paire
+    move.b (a0)+,d0
+    move.w d0,d1
+    lsr.w #4,d0
+    and.w #15,d1
+    add.w d0,d0
+    add.w d1,d1
+    move.w (a2,d0.w),d3
+    move.w d2,(a1,d3.w)
+    addq.w #2,(a2,d0.w)
+    addq.w #8,d2
+    move.w (a2,d1.w),d3
+    move.w d2,(a1,d3.w)
+    addq.w #2,(a2,d1.w)
+    addq.w #8,d2
+    dbra d5,.paire
+    add.w #1120,d2
+    dbra d6,.ligne
+    lea 32(sp),sp
+    rts

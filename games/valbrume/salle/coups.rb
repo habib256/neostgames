@@ -4,16 +4,17 @@ require_relative '../mouvements/catalogue'
 # fer. Chaque attaque part de la garde commune et y revient en douceur.
 class FrappeSalle < Forgeron
   ARCS=[
-    # Rasant : flexion profonde, fente, puis balayage devant les tibias.
+    # Tibia. Bassin, épaule, genou, pointe de la botte. Le genou se
+    # replie puis la semelle descend vers la cheville aux phases 8 à 11.
     [
-      GARDE[0],[26,32,27,23,31,28,40,19],
-      [25,33,25,24,28,28,33,16],[24,34,23,25,24,28,23,15],
-      [23,35,22,26,21,29,14,18],[23,36,22,27,20,30,10,22],
-      [25,36,24,27,22,32,10,29],[28,36,28,28,29,34,22,37],
-      [31,36,33,28,37,35,49,38],[34,36,37,28,40,35,52,38],
-      [35,35,38,27,40,34,52,37],[34,35,37,26,39,32,52,33],
-      [32,34,35,25,37,30,50,29],[30,33,32,24,35,29,47,25],
-      [28,32,30,23,33,28,44,21],[27,31,29,22,32,27,43,19]
+      [27,31,28,22,35,34,41,42],[26,32,27,23,35,33,40,41],
+      [25,33,25,24,34,32,39,39],[24,33,24,23,34,32,38,38],
+      [24,32,23,22,35,31,38,37],[25,31,23,21,36,30,39,36],
+      [26,30,23,20,37,29,41,35],[28,30,24,20,39,31,46,35],
+      [31,31,26,21,41,35,49,38],[33,32,27,22,42,36,52,38],
+      [33,32,27,22,42,36,52,37],[32,32,26,22,41,34,52,33],
+      [30,31,25,21,40,32,47,34],[28,31,26,22,37,32,42,36],
+      [27,32,27,23,35,32,40,39],[27,31,28,22,35,34,41,42]
     ],
     # Remontant : le fer plonge, les deux jambes poussent et le poignet
     # continue de tourner après le passage devant le menton adverse.
@@ -41,8 +42,44 @@ class FrappeSalle < Forgeron
     ]
   ]
 
+  def coup_bas(k)
+    bx,by,sx,sy,u,v,x,y=ARCS[0][k]
+    # Appui arrière planté au sol. La masse reste derrière la tête.
+    membre(bx,by,24,35,3,0);membre(24,35,18,40,3,0)
+    membre(bx,by,24,35,2,3);membre(24,35,18,40,2,6)
+    soleret(18,43)
+    marteau(bx-5,by-5,bx-14,by-18)
+    membre(bx,by-3,sx,sy,7,0);membre(bx,by-3,sx,sy,6,2)
+    piece(:buckle,bx-7,by-3)
+    visage(sx,sy,false,ARCS[0][k-1][2]-sx,false)
+    membre(sx-3,sy,sx-8,sy+6,3,0)
+    membre(sx-8,sy+6,sx+3,sy+4,3,0)
+    membre(sx-8,sy+6,sx+3,sy+4,2,7)
+    piece(:fist,sx,sy+1)
+    epauliere(sx-3,sy)
+    # La protection de tibia et la semelle utilisent la même extrémité
+    # que la table de contact lue par le 68000.
+    membre(bx,by,u,v,4,0);membre(u,v,x-5,y-2,3,0)
+    membre(bx,by,u,v,2,3);membre(u,v,x-5,y-2,2,6)
+    # Le bord du cuissard et la genouillère séparent la jambe de la barbe.
+    fil(bx+1,by-1,u,v-2,4)
+    fil(bx+1,by+2,u,v+2,2)
+    fil(u,v,x-5,y-2,7)
+    fil(u+1,v,x-4,y-2,8)
+    disque(u,v,3,1);disque(u,v,2,3)
+    r(u-1,v-2,3,1,5);r(u-2,v-1,2,2,4)
+    p(u-1,v-1,10);p(u+2,v,7)
+    # Botte cloutée, bout ferré et semelle sombre.
+    %w[000000.. 0889700. 07221000 07213450 06113560 07777700 0000000.].each_with_index do |row,j|
+      row.chars.each_with_index{|c,i|p(x-6+i,y-4+j,c.to_i) unless c=='.'}
+    end
+    p(x,y,10)
+    self
+  end
+
   def dessine(type,k,cle=nil,arc: ARCS.fetch(type))
     return combat(3,0) if k.zero?
+    return coup_bas(k) if type.zero?
     bx,by,sx,sy,gx,gy,hx,hy=cle || arc[k]
     # Appui avant fixe à l'impact, talon arrière pivotant sur la pointe.
     pas=[0,0,0,0,0,0,1,4,6,6,6,6,6,4,2,0][k]

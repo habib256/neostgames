@@ -8,17 +8,22 @@ const arm=[
   [38,27,39,33],[38,27,39,33],[39,27,40,33],[40,27,41,33],
   [41,27,42,33],[42,27,44,32],[44,26,49,29],[46,24,54,23],
   [47,20,56,16],[47,17,56,10],[46,16,54,8],[45,16,51,7],[44,16,48,7]]
-// De face, deux ailes de moustache surplombent les mèches de cuivre.
-// Le fermoir clair resserre la pointe centrale, loin du contour des gants.
-function barbe(sourire){
+// Les sourcils décollent de la visière. Un trait sombre sépare le nez
+// de la moustache, dont les pointes se relèvent pendant le salut.
+function visage(sourire){
   const demi=[
-    '..0067000679a',
-    '..06799a98689',
-    '.0679a9988766',
-    '.0689a9987600',
-    '06789987600'+(sourire?'aa':'00'),
-    '0689876600000',
-    '0788760678889',
+    sourire?'.020600789606':'.020600000066',
+    sourire?'.020689660006':'.020689997606',
+    '.030600000068',
+    '.02060aaa0078',
+    '..02005a007a9',
+    '..06000007899',
+    '..06789876067',
+    sourire?'.06799aa98760':'..06799a98760',
+    sourire?'.089987776000':'..07899876000',
+    sourire?'.07887600aaaa':'.067898766000',
+    sourire?'.0676600000aa':'.078876600000',
+    sourire?'..06067866000':'0678760678889',
     '0687606789998',
     '06760679a9876',
     '0660679987667',
@@ -36,7 +41,7 @@ function barbe(sourire){
     '..........000']
   return demi.map(r=>r+[...r.slice(0,-1)].reverse().join(''))
 }
-const repos=barbe(false), sourire=barbe(true)
+const repos=visage(false), sourire=visage(true)
 const palm=[
  '.....0.....',
  '..0.090.0..',
@@ -114,16 +119,8 @@ function draw(g,k,idle=false){
     g.layer(6);sleeve()
   }else{
     const x=hx-12,y=hy-11
-    stamp(front.face.slice(0,14),x,y)
-    // La tête tourne avant le torse. Le nez reste décalé à mi-profil.
-    for(const s of [-1,1]){
-      const u=hx+s*4+(turn===3?1:0)
-      g.rect(u-2,y+10,5,4,0)
-      g.rect(u-1,y+11,3,2,10)
-      g.rect(u,y+11,1,2,1)
-      g.line(u-2,y+9,u+2,y+9,8)
-    }
-    stamp(n>=6?sourire:repos,x,y+14)
+    stamp(front.face.slice(0,9),x,y)
+    stamp(n>=6?sourire:repos,x,y+9)
   }
   return p
 }

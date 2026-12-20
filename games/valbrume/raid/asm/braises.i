@@ -1,42 +1,91 @@
 ; Les banques du port et des mines ne transportent que la phase zéro.
-; Boucler à la fin de chaque rangée, y compris les 64 pixels du raccord.
+; Boucler à la fin de chaque rangée sans garder de raccord en mémoire.
 DecaleDecor
+    ; Les remparts et la flottille disposent de la même découpe.
+    cmp.w #2,Port
+    beq.s .phases
+    tst.w EnMer
+    bne.s .phases
+    ; Mettre le fond hors des sept phases à reconstruire.
+    lea Village+4608,a1
+    lea Village+36864,a0
+    move.w #959,d7
+.fond
+    move.l (a1)+,(a0)+
+    dbra d7,.fond
+.phases
+    bsr ReprendRive
+    lea Muret,a0
+    ; La phase comprimée conserve son format de transport. Éliminer
+    ; sur place les 32 octets redondants avant de faire les 15 suivantes.
+    move.l a0,a1
+    move.l a0,a2
+    moveq #16,d7
+.sol
+    rept 16
+    move.l (a1)+,(a2)+
+    endr
+    lea 32(a1),a1
+    dbra d7,.sol
+    move.w #1088,d3
+    moveq #16,d4
+    moveq #27,d5
+    bra.s DecaleRangs
+
+; Restaurer uniquement les plans écrasés par les phases de course.
+; Les seize phases du sol restent intactes pendant toute la partie.
+ReprendRive
+    cmp.w #2,Port
+    beq.s .talus
+    tst.w EnMer
+    bne.s .talus
+    bsr RefaitPignons
+    bra.s .eau
+.talus
     lea Village,a0
     move.w #5120,d3
     moveq #39,d4
     moveq #59,d5
-    bsr.s .plan
+    bsr.s DecaleRangs
+.eau
+RefaitBerges
     lea Berges,a0
     move.w #3328,d3
     moveq #12,d4
     moveq #123,d5
-    bsr.s .plan
-    lea Muret,a0
-    move.w #1632,d3
-    moveq #16,d4
-    moveq #43,d5
-.plan
+DecaleRangs
     lea (a0,d3.w),a1
+    moveq #2,d2
+    cmp.w #1088,d3
+    bne.s .phase
     moveq #1,d2
 .phase
+    bsr.s DecalePlan
+    addq.w #1,d2
+    cmp.w #1088,d3
+    beq.s .phaseSol
+    addq.w #1,d2
+.phaseSol
+    cmp.w #16,d2
+    blo.s .phase
+    rts
+DecalePlan
     move.l a0,a2
     move.w d4,d7
 .ligne
     move.l a2,a3
     move.w d5,d6
+    lsr.w #2,d6
 .mot
-    move.w (a2),d0
+    rept 4
+    move.w (a2)+,d0
     swap d0
-    move.w 8(a2),d0
+    move.w 6(a2),d0
     lsl.l d2,d0
     swap d0
     move.w d0,(a1)+
-    addq.l #2,a2
+    endr
     dbra d6,.mot
-    cmp.w #1632,d3
-    bne.s .boucle
-    lea 32(a3),a3
-.boucle
     rept 4
     move.w (a2)+,d0
     swap d0
@@ -46,9 +95,6 @@ DecaleDecor
     move.w d0,(a1)+
     endr
     dbra d7,.ligne
-    addq.w #1,d2
-    cmp.w #16,d2
-    blo .phase
     rts
 
 ; Trois encres espacées d'un tiers de cycle font couler la lave.

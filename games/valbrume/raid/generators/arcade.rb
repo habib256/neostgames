@@ -49,13 +49,33 @@ File.open('out/orage.dat','wb') do |f|
     t.l.each{|l|f.write([l.reduce(0){|m,v|m*2+v}].pack('N'))}
   end
 end
-# Trois niveaux puis quatre conseils. Un seul plan suffit aux lettres.
+# Trois niveaux, commandes et conseils contextuels. Un seul plan suffit aux lettres.
 FONT.merge!('+' => [0,4,4,31,4,4,0], '↓' => [4,4,4,4,31,14,4],
             '↑' => [4,14,31,4,4,4,4], '→' => [0,4,6,31,6,4,0], '←' => [0,4,12,31,12,4,0])
 File.open('out/conseils.dat','wb') do |f|
-  ['↓ NORMAL','↓ HARD','↓ EASY','→+FIRE PORT','↑+FIRE KING','TAP ↓ PARRY','←+FIRE MINES'].each do |nom|
+  ['↓ NORMAL','↓ HARD','↓ EASY','FIRE TO PLAY','→+FIRE PORT','↑+FIRE KING','←+FIRE ISLES',
+   'F1 MODE','F2 RUNE','P PAUSE','TAP ↓ PARRY',
+   'THREE ACTS','BEAT CLOCK','THREE BOSSES','HOLD OUT','RESUME',
+   'NO BONUS','FAST CHARGE','2 HIT THUNDER','PARRY HEALS'].each do |nom|
     t=Toile.new(80,16,0)
     texte(t.l,40-3*nom.size,4,nom,1,[1]*7)
     t.l.each{|l|l.each_slice(16){|s|f.write([s.reduce(0){|m,v|m*2+v}].pack('n'))}}
   end
 end
+
+# Le titre réutilise le blit des cartouches sur un plan. Séparer le
+# libellé de la rune permet de composer chaque combinaison à la volée.
+File.open('out/serments.dat','wb') do |f|
+  ['← RAID →','← SIEGE →','← BOSS RUN →','← SURVIVAL →','LOAD PORT','LOAD ISLES',
+   '↑ NO RUNE','↑ EMBER','↑ STORM','↑ STONE','PAUSED','P TO RESUME'].each do |nom|
+    raise "Title overflow #{nom}" if nom.size>13
+    t=Toile.new(80,16,0)
+    texte(t.l,40-3*nom.size,4,nom,1,1)
+    [0,14].each{|y|t.r(3,y,74,1,1)}
+    t.l.each{|l|f.write([l.join].pack('B*'))}
+  end
+end
+
+File.binwrite('out/runes.fnt',(' '..'Z').map do |lettre|
+  FONT.fetch(lettre,[0]*7).map{|ligne|ligne<<2}.pack('C*')+"\0"
+end.join)

@@ -1,0 +1,46 @@
+    include "../../sdk/asm/common/wipe.i"
+
+; -1 prépare la première vue dans Dos, 1..500 réserve cette page au
+; SDK. La page précédente est celle du Shifter après la bascule VBL.
+ArmeRideau
+    move.l Dos,a0
+    suba.l #32000,a0
+    tst.w Page
+    bne.s .pret
+    adda.l #96000,a0
+.pret
+    move.l a0,PageRideau
+    move.w IndexRideau,d0
+    lea TablesRideau,a0
+    adda.w d0,a0
+    lea OrdreRideau,a1
+    bsr NgWipeExpand
+    move.w IndexRideau,d0
+    add.w #250,d0
+    cmp.w #FinRideaux-TablesRideau,d0
+    blo.s .suivant
+    moveq #0,d0
+.suivant
+    move.w d0,IndexRideau
+    move.w #1,EffetDemo
+    rts
+
+; Douze pavés par VBL, environ 6 200 cycles avant la zone visible.
+; La page source reste immobile jusqu'à la fin ou une entrée du joueur.
+RideauVbl
+    movem.l d0-d2/a0-a5,-(sp)
+    move.l PageRideau,a0
+    move.l Dos,a1
+    lea OrdreRideau,a2
+    move.w EffetDemo,d0
+    subq.w #1,d0
+    moveq #12,d1
+    bsr NgWipe
+    addq.w #1,d0
+    cmp.w #501,d0
+    blo.s .pas
+    moveq #0,d0
+.pas
+    move.w d0,EffetDemo
+    movem.l (sp)+,d0-d2/a0-a5
+    rts

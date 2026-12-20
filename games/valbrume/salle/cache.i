@@ -33,7 +33,11 @@ MiroirBloc macro
     move.w (a4)+,d1
     add.l d1,d1
     lea (a3,d1.l),a0
+    ifd DISQUETTE
+    cmp.l #TailleReflets,d1
+    else
     cmp.l #BlocsActifs-Reflets,d1
+    endc
     bhs.s .rareG\@
 mot set col
     rept 5
@@ -42,7 +46,12 @@ mot set mot+12
     endr
     bra .suiteG\@
 .rareG\@
+    ifd DISQUETTE
+    lea BlocsActifs,a0
+    adda.l d1,a0
+    else
     adda.l #BlocsActifs-Reflets,a0
+    endc
     moveq #0,d2
 mot set col
     rept 5

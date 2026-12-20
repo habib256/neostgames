@@ -64,6 +64,7 @@ Activer NG_YM ou inclure ym.i avant l’emploi de la macro `NgYm11 Ports`. A0 po
 NG_PAL et NG_IKBD définissent des macros. NG_SYSTEME fournit les routines auxquelles elles font appel. Les macros sont développées sur place sans saut supplémentaire. Le [diagnostic des entrées](../examples/entrees/pad.s) illustre la séquence complète.
 
 - `NgEntreePAL Retour,Prepare` teste le mode monochrome et saute à Retour si nécessaire. Le second argument est facultatif. En mode couleur, la macro empile D2–D7 et A2–A6, appelle la préparation éventuelle, empile SR et masque les interruptions. Elle appelle SauveSysteme et CoupeIkbd puis sélectionne la basse résolution à 50 Hz. Réserver NG_SYSTEM_BYTES octets pour EtatSysteme et conserver la pile superviseur. Les registres D0, D1, A0, A1 et CCR servent de travail.
+- `NgEntreeCouleur Retour,Prepare` conserve la fréquence vidéo courante lors du passage en basse résolution. La pile, les registres et la sortie par `NgSortiePAL` sont identiques. Le bit 1 de `$ffff820a` est à 1 en 50 Hz et à 0 en 60 Hz. Le programme peut ainsi adapter un délai exprimé en secondes tout en gardant un pas de jeu par VBL.
 - `NgAligneEcran Pixels,Dos` arrondit l’adresse vers le haut à 256 octets et la met dans D0.L et dans le long Dos. Prévoir 32 000 octets par page et 255 octets de marge pour l’ensemble. `NgAfficheEcran` programme la base depuis D0.L et utilise A0. `NgPalette Palette` transfère les seize mots en utilisant D0–D7.
 - `NgInstalleRaster Balise,Vertical` prend le timer B en acquittement automatique et branche la VBL. La macro réactive les interruptions. Dans la VBL, `NgArmeRaster 152` lance le décompte en mode événement. Le gestionnaire `NgSignaleRaster Pret` arrête le timer, écrit $FF dans l’octet Pret et finit par RTE. La ligne choisie et la remise à zéro du drapeau restent à la charge de la scène.
 - Revenir à SR=$2700 avant de débrancher les extensions. Utiliser `NgStopRaster` pour le timer B. Pour les lecteurs de musique, `NgSauveMix Ancien,Ports` lit R7 avant lecture et `NgRendMix Ancien` coupe les volumes puis rétablit le mélangeur. Terminer avec `NgSortiePAL` puis RTS. Le chemin de refus monochrome saute directement au RTS.
@@ -362,6 +363,17 @@ après décodage du bit faible STE en position 3 de chaque quartet.
 Choisir le format de la machine au moment de la génération.
 
 ## NG_WIPE
+
+**NgUI::WIPES** énumère 39 motifs. Le générateur choisit les motifs
+à exporter. `NgUI::CLASSIC_WIPES` conserve les six motifs historiques.
+
+**NgWipeExpand** lit en A0 les 250 octets de `NgUI.wipe_compact(motif)`
+et écrit en A1 une table de 1 000 octets alignée, distincte de la source.
+Chaque demi-octet donne un rang parmi seize, le demi-octet fort en premier.
+À rang égal, les pavés suivent l’ordre de lecture. Pour conserver l’ordre
+exact, utiliser `NgUI.wipe(motif)` directement. Prévoir 32 octets de pile.
+Détruit D0 à D3, D5, D6, A0, A2, A3 et CCR. Réutiliser la table entre
+deux transitions et effectuer le décodage hors interruption.
 
 **NgWipe** prend en A0 la page à modifier, en A1 l'image finale stable
 et en A2 la table de NgUI.wipe. Trois adresses paires et disjointes.

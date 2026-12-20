@@ -1,10 +1,26 @@
 BlocNain macro
     moveq #0,d1
     move.w indice(a4),d1
+    ifd RAID
+    beq.s .vide\@
+    endc
     add.l d1,d1
     lea (a3,d1.l),a1
+    iflt sensbloc
+    ifd DISQUETTE
+    cmp.l #TailleReflets,d1
+    else
+    cmp.l #BlocsActifs-Reflets,d1
+    endc
+    blo.s .pret\@
+    lea RefletsRares,a1
+    bsr RetourneBloc
+.pret\@
+    endc
     move.w (a1)+,d0
+    ifnd RAID
     beq.s .vide\@
+    endc
     not.w d0
     move.w d0,d2
     swap d0
@@ -24,7 +40,9 @@ indice set indice+sensbloc
 ; Sur le bord de la zone de suivi, le sprite commence au bit 15.
 ; Lire directement les quatre blocs par ligne sans copie ni décalage.
 Peint macro
+    ifnd RAID
     moveq #47,d7
+    endc
 .ligne\@
     move.w (a2)+,d1
     lea (a6,d1.w),a4
@@ -39,6 +57,19 @@ sensbloc set \2
     rts
     endm
 Aligne
+    ifd RAID
+    ; Sur les deux bords du suivi de caméra, l'ancre tombe sur un mot.
+    ; Lire le dictionnaire à rebours dispense de décaler le retour.
+    adda.w d5,a0
+    move.l a5,a2
+    lea LignesActives+32768,a6
+    tst.w Sens
+    bpl .droite
+    lea Reflets,a3
+    Peint 6,-2
+.droite
+    lea BlocsActifs,a3
+    else
     move.w Pose,d0
     cmp.w #512,d0
     blo.s .normal
@@ -53,4 +84,5 @@ Aligne
     adda.l d0,a2
     lea BlocsActifs,a3
     lea LignesActives+32768,a6
+    endc
     Peint 0,2

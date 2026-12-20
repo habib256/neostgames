@@ -10,6 +10,8 @@ ruby raid/generators/arcade.rb
 ruby raid/generators/titre.rb
 if [ -f raid/generators/port.rb ]; then ruby raid/generators/port.rb; fi
 if [ -f raid/generators/marins.rb ]; then ruby raid/generators/marins.rb; fi
-ruby raid/generators/mines.rb
-ruby raid/generators/monstres.rb
+if [ "${VALBRUME_I:-0}" != 1 ]; then
+  ruby raid/generators/mines.rb
+  ruby raid/generators/monstres.rb
+fi
 ./raid/assemble.sh

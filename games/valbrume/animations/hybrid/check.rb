@@ -5,30 +5,50 @@ Dir.chdir(File.expand_path('../..',__dir__))
 def data(name)
   File.binread("out/#{name}")
 end
-normal=data('route.blc')
-residents=data('reflets.blc')
-inverse=data('inverse.dat').bytes
-raise 'Invalid bit reversal' unless 256.times.all?{|i|inverse[i]==i.to_s(2).rjust(8,'0').reverse.to_i(2)}
-raise 'Invalid mirror size' unless residents.bytesize%10==0 && residents.bytesize<=normal.bytesize
-colors=[0,1,2,3,4,5,10,11,12,13,6,12,7,8,8,14]
-blocks=data('actifs.blc').unpack('n*').each_slice(10).to_a
-raise 'Invalid forward bank' unless normal.bytesize==blocks.size*10
-blocks.each_with_index do |words,i|
-  raw=normal.byteslice(i*10,10)
-  mirror=residents.byteslice(i*10,10)
-  if !mirror || mirror.empty?
-    mirror=raw.bytes.each_slice(2).flat_map{|a,b|[inverse[b],inverse[a]]}.pack('C*')
-  end
-  [raw,mirror].each_with_index do |bytes,side|
-    mask,*planes=bytes.unpack('n5')
-    original=words.slice(side*5,5)
-    raise 'Mask mismatch' unless mask==original.shift
-    16.times do |bit|
-      ink=planes.each_with_index.sum{|v,j|v[bit]<<j}
-      src=original.each_with_index.sum{|v,j|v[bit]<<j}
-      raise "Palette mismatch #{i}" unless ink==colors.fetch(src)
+[['actifs','route','reflets'],['campagne','raid','miroirs']].each do |bank,route,mirror_bank|
+  normal=data("#{route}.blc")
+  residents=data("#{mirror_bank}.blc")
+  inverse=data('inverse.dat').bytes
+  raise 'Invalid bit reversal' unless 256.times.all?{|i|inverse[i]==i.to_s(2).rjust(8,'0').reverse.to_i(2)}
+  raise 'Invalid mirror size' unless residents.bytesize%10==0 && residents.bytesize<=normal.bytesize
+  colors=[0,1,2,3,4,5,10,11,12,13,6,12,7,8,8,14]
+  blocks=data("#{bank}.blc").unpack('n*').each_slice(10).to_a
+  raise 'Invalid forward bank' unless normal.bytesize==blocks.size*10
+  blocks.each_with_index do |words,i|
+    raw=normal.byteslice(i*10,10)
+    mirror=residents.byteslice(i*10,10)
+    if !mirror || mirror.empty?
+      mirror=raw.bytes.each_slice(2).flat_map{|a,b|[inverse[b],inverse[a]]}.pack('C*')
+    end
+    [raw,mirror].each_with_index do |bytes,side|
+      mask,*planes=bytes.unpack('n5')
+      original=words.slice(side*5,5)
+      raise 'Mask mismatch' unless mask==original.shift
+      16.times do |bit|
+        ink=planes.each_with_index.sum{|v,j|v[bit]<<j}
+        src=original.each_with_index.sum{|v,j|v[bit]<<j}
+        raise "Palette mismatch #{i}" unless ink==colors.fetch(src)
+      end
     end
   end
+  puts "#{bank}: verified #{blocks.size} blocks in both directions"
+end
+# La disquette transpose les octets et change les indices sans déplacer
+# un seul motif de part et d'autre de la limite des miroirs résidents.
+def decolonnes(nom,largeur)
+  flux=data(nom)
+  flux.bytes.each_slice(flux.size/largeur).to_a.transpose.flatten.pack('C*')
+end
+raise 'Disk pose offsets' unless decolonnes('colonnes.dat',2)==data('campagne.dat')
+original=data('raid.blc')
+compact=decolonnes('colonnes.blc',10)
+seuil=data('miroirs.blc').size
+lignes=data('campagne.lig').unpack('n*')
+indices=data('colonnes.lig').unpack('n*')
+raise 'Disk line count' unless indices.size==lignes.size && original.size==compact.size
+lignes.zip(indices).each do |avant,apres|
+  raise 'Mirror residency' unless (avant*2<seuil)==(apres*2<seuil)
+  raise 'Disk sprite motif' unless original.byteslice(avant*2,10)==compact.byteslice(apres*2,10)
 end
 # Contrôler l'entrelacement de la marche et de la course, les décalages
 # signés des lignes compactées et la priorité des retouches de l'auteur.
@@ -54,15 +74,42 @@ raise 'Low thrust path' unless low==PORTEES[1]
   x,y=low.fetch(k)
   raise 'Invalid thrust heights' unless tips[k][1]<=18 && y>=32 && ASSAUT[1][k].l[y][x]==10
 end
+# La pointe ferrée doit coïncider avec la zone de frappe du pied.
+kick=data('fers.dat').byteslice(32,32).bytes.each_slice(2).to_a
+raise 'Low kick path' unless kick==FERS.first
+(8..11).each do |k|
+  x,y=kick.fetch(k)
+  raise 'Low kick contact' unless y>=33 && COUPS.first.fetch(k).l[y][x]==10
+end
+# Même silhouette à la jonction saut/attaque. Le marteau est solidaire
+# du poing et le 68000 lit exactement sa trajectoire dans la banque.
+clips=ValbrumeEdits.forge_project.fetch('clips').to_h{|c|[c.fetch('action'),c]}
+dive=clips.fetch('Diving hammer')
+raise 'Jump transition' unless dive.fetch('frames').first==clips.fetch('Battle jump').fetch('frames')[7]
+arc=dive.fetch('rigs').map do |r|
+  fer=r.fetch('hammer')
+  main=r.fetch('hand')
+  longueur=Math.hypot(fer['x']-main['x'],fer['y']-main['y'])
+  raise 'Detached hammer' unless fer['parent']=='hand' && (longueur-13).abs<0.01
+  fer.values_at('x','y').map(&:round)
+end
+raise 'Air hammer arc' unless arc.first[0]<10 && arc[2][1]<8 && arc[5][0]>50 && arc[5][1]>=32
+unless ENV['VALBRUME_FORGE']=='0' || ENV['ATLAS_ORIGINAL']=='1'
+  raise 'Air hammer contact' unless data('fers.dat').byteslice(176,16)==arc.flatten.pack('C*')
+end
 checked=0
-{'actifs'=>(0..6).to_a+(13..31).to_a+[42,43,44], 'reserve'=>(7..12).to_a+(32..41).to_a}.each do |bank,order|
+{'actifs'=>ACTIFS_NAIN,'campagne'=>ACTIFS_NAIN, 'reserve'=>(7..12).to_a+(32..41).to_a}.each do |bank,order|
   rows=data("#{bank}.lig").unpack('n*')
   poses=data("#{bank}.dat").unpack('s>*')
   dictionary=data("#{bank}.blc").unpack('n*').each_slice(10).map do |words|
     mask,*planes=words.first(5)
     15.downto(0).map{|b|mask[b]==0 ? -1 : planes.each_with_index.sum{|v,j|v[b]<<j}}
   end
-  expected=order.flat_map{|i|BANQUES_NAIN.fetch(i)}
+  expected=order.flat_map do |i|
+    BANQUES_NAIN.fetch(i).map.with_index do |t,k|
+      bank=='campagne' && !pose_raid?(i,k) ? BANQUES_NAIN[0].first : t
+    end
+  end
   raise 'Invalid frame count' unless poses.size==expected.size*48
   expected.each_with_index do |t,k|
     t.l.each_with_index do |line,y|
@@ -73,10 +120,10 @@ checked=0
       end
       raise "Wrong pixels #{bank} #{k} row #{y}" unless decoded==line
     end
-    checked+=1
+    checked+=1 unless bank=='campagne'
   end
 end
 raise 'Missing poses' unless checked==560
 timeline=data('envol.dat').unpack('n*').each_slice(2).map(&:last)
 raise 'Death order' unless timeline.map{|v|v>>8}.uniq==(0..9).to_a && timeline.all?{|v|(v&255)<10}
-puts "Verified #{blocks.size} blocks in both directions, #{checked} active and reserve poses and death order"
+puts "Verified #{checked} active and reserve poses and death order"

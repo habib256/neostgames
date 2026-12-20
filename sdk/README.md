@@ -324,8 +324,11 @@ whitespace and respects explicit newlines. Keep the matching font and
 layout together. Use `lines.bytesize / 4` as the character count.
 
 Fade endpoints accept 32-byte palettes, `:black` or `:white`. Use
-`target: :ste` for STE encoding. Wipe patterns are `:curtain`, `:checker`,
-`:dissolve`, `:center`, `:blinds` and `:diagonal`.
+`target: :ste` for STE encoding. `NgUI::WIPES` lists 39 patterns.
+Coastal Radio uses the six in `NgUI::CLASSIC_WIPES`. Export only the
+patterns your production uses. `NgUI.wipe_compact(:spiral)` stores
+250 bytes per pattern. Call [NgWipeExpand](docs/CONTRATS.md#ng_wipe)
+before playback to build the 1,000-byte table in RAM.
 
 ## Hardware state and replay diagnostics
 

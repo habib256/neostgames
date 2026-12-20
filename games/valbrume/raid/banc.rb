@@ -17,6 +17,7 @@ def mesure(work,machine,mode,extra,n)
     FileUtils.cp("#{base}/sym",listing)
   else
     flags=replay ? [] : ["-DBENCH=#{mode}"]
+    flags << '-DCONTINENT=1' if ENV['VALBRUME_I']=='1' && !replay
     flags << "-DEXTRA=#{extra}" if extra>0 && !replay
     system(asm,*flags,'-DROUTE=1','-DRAID=1','-m68000','-Ftos','-nosym','-no-opt',
            '-L',listing,'-o',prog,'salle/salle.s',out:File::NULL,exception:true)

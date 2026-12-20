@@ -1,15 +1,103 @@
+SuiteArches ds.b 16*46*64-(FinBlason-Arches)
+HautIntact ds.b 1
+CheminPret ds.b 1
+SourceCourse ds.l 1
+; Le mot haut décrit les 16 phases du plan médian, le bas celles de
+; l'avant-plan. Les trois banques de défilement restent à taille fixe.
+MilieuxManquants ds.w 1
+PhasesManquantes ds.w 1
+LigneCourse ds.w 1
+PhaseCourse ds.w 1
+; Arches (bits 0..15), maisons (17..23) et berges (25..31).
+PontManquant ds.l 1
+CourseActive equ Arches+16*2048
+MilieuA equ Village+5120
+MilieuB equ Berges+3328
+    ifgt MilieuA+10*3072-Village-36864
+    fail "Middle cache overlaps skyline"
+    endc
+    ifgt MilieuB+6*3072-Berges-26624
+    fail "Middle cache overlaps backdrop"
+    endc
+PhaseMilieu ds.b 4*6
+; Le pont et les frises ne sont jamais visibles ensemble.
+CacheFrises equ Arches+4*2944
+CacheMilieu equ Arches+7*2944
+CacheAvant equ CacheMilieu+42*160
+CacheChemin equ Arches+16*2944-16*512
+    ifgt CacheAvant+24*160-CacheChemin
+    fail "Demo cache overflow"
+    endc
+    ifgt CourseActive+6*160+8*160-CacheChemin
+    fail "Bridge cache overflow"
+    endc
+DecorCache ds.w 1
+CleMilieu ds.w 1
+CleAvant ds.w 1
+CielDemo ds.w 4
+PositionToits ds.w 4
+TexteDemo ds.w 4
+LectureProfil ds.b 34
 Vues ds.l 4
+Paysage ds.w 1
+Ciels ds.w 4
+DelaiDemo ds.w 1
+SeuilDemo ds.w 1
+PlanDemo ds.w 1
+EffetDemo ds.w 1
+PageRideau ds.l 1
+OrdreRideau ds.w 500
+IndexRideau ds.w 1
+Traversee ds.w 1
+FilmMer ds.w 1
+PagesMer ds.w 1
+CleRade ds.w 1
+VoilePrete ds.w 1
+VoileSuivante ds.w 1
+VoileVisible ds.w 1
+ChoixAvant ds.b 1
+PauseAvant ds.b 1
+PauseRecit ds.w 1
+PageRecit ds.w 1
+EtatRecit ds.w 1
+Suspendu ds.w 1
+HauteurEcu ds.w 1
+DirectionEcu ds.w 1
+PierreUse ds.w 1
+CycleRaid ds.w 1
+TourSurvie ds.w 1
+Assauts ds.b 1
+Feintes ds.b 1
+TempsVague ds.w 1
+TotalVagues ds.w 1
+InfoPage ds.w 4
+PluiePage ds.w 4*20
+LigneDefi ds.b 16
 Scores ds.w 4
 Coeurs ds.w 1
 Vague ds.w 1
+Secteur ds.w 1
+ChocX ds.w 1
+ChocY ds.w 1
+CameraChoc ds.w 1
+DureeChoc ds.w 1
+TeinteChoc ds.w 1
 Bilan ds.w 1
 Protection ds.w 1
 VieCible ds.w 1
 Repit ds.w 1
 Bande ds.b 2*TailleG
+Eclaireur ds.b TailleG
+Archer ds.b TailleG
+FlecheX ds.w 1
+FlecheY ds.w 1
+SensFleche ds.w 1
+ChuteFleche ds.w 1
+TirsArcher ds.w 1
+CleArcher ds.w 1
+RepitParade ds.w 1
 AvanceRaid ds.w 1
 Passage ds.l 1
-Arches ds.b 16*46*64
 ; Les deux banques échangent leur contenu au passage de niveau.
 RoiArt equ BanqueRaid
 Adresses equ RoiArt
@@ -25,15 +113,18 @@ Couronne ds.w 1
 SignalVbl ds.w 1
 HorlogeJeu ds.w 1
 VueFond ds.l 1
-Zones ds.b 4*16
+Zones ds.b 4*32
 DerniereCle ds.w 1
-CachePose ds.b 240*14+2
+    include "out/cachepose.i"
+CachePose ds.b GroupesPose*14+2
     ifd EXTRA
 SilhouetteTest ds.b TailleG
     endc
 OndeRoi ds.w 1
 Envol ds.w 1
 ChuteRoi ds.w 1
+PalierGardien ds.w 1
+ProchaineTranche ds.w 1
 Bruit ds.w 1
 SonActif ds.w 1
 SonPas ds.w 1

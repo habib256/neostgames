@@ -1,6 +1,11 @@
-; Le logo s'ouvre en deux volets depuis son axe. Sur les quatre pages,
+; Le logo s'ouvre en deux volets depuis son axe. Sur les trois pages,
 ; conserver la hauteur déjà peinte et ne copier que les nouvelles lignes.
 Accueil
+    bsr AvanceDemo
+    ifnd CONTINENT
+    bsr ChoixTitre
+    cmp.w #Reprise,Epreuve
+    beq.s .ouvre
     ; Un seul cran par pression, même si Bas reste enfoncé.
     move.b Manche,d0
     and.b #2,d0
@@ -19,14 +24,22 @@ Accueil
     bra.s .ouvre
 .relache
     clr.b BasTitre
+    endc
 .ouvre
     cmp.w #32,Intro
     bhs.s .defile
     addq.w #1,Intro
 .defile
+    tst.w EffetDemo
+    bgt.s .immobile
     ; Aligner le bord du nain (X-29) sur un mot du Shifter pour
     ; emprunter le dessin direct pendant tout le générique.
     move.w #109,X
+    ; Une seule avance par image, même pendant l'ouverture du blason.
+    ; La minuterie de la démo, elle, suit tous les tops PAL.
+    move.w HorlogeJeu,d0
+    cmp.w SignalVbl,d0
+    bne.s .immobile
     addq.l #1,Camera
     cmp.l #73728,Camera
     blo.s .pas
@@ -45,79 +58,122 @@ Accueil
     add.w #256,d0
 .montre
     move.w d0,Pose
+.immobile
     rts
 
-; Intact est libre avant la partie. Les 104 lignes fixes recouvrent
-; le bas de l’horizon, que Palmares rétablit ensuite sur chaque page.
+; Le blason occupe les lignes 16 à 79. Le premier paysage de chaque
+; épisode défile juste dessous, dans les couleurs du jeu.
 ChampsTitre
+    tst.w PlanDemo
+    bne TourDemo
+    moveq #1,d0
+    tst.w AccueilIles
+    beq.s .choix
+    moveq #6,d0
+.choix
+    ; Le ciel sous le blason reste immobile jusqu'à la ligne 137.
+    lea CielDemo,a2
+    adda.w Page,a2
+    cmp.w #-1,(a2)
+    beq FondEtape
+    move.w #-1,(a2)
+    ; Les images suivantes attendent dans FondEtape, après la préparation
+    ; des frises. Ici le premier accès écran intervient dès le ciel fixe.
+    bsr AttendPage
+    move.w d0,-(sp)
+    bsr Lointain
+    lea 64*160(a1),a1
     move.l Dos,a0
     lea 80*160(a0),a0
-    lea Intact,a1
+    moveq #57,d7
     suba.l a6,a6
-    moveq #103,d7
-    ; Au réemploi de la page, le ciel et la ville sont encore intacts.
-    lea Rideau,a2
-    adda.w Page,a2
-    tst.w (a2)
-    beq.s .copie
-    lea 48*160(a0),a0
-    lea 48*160(a1),a1
-    moveq #55,d7
-.copie
     bsr CopieRoute
-    ; Le chemin est périodique sur 64 pixels. Décaler quatre groupes
-    ; planaires puis répéter la ligne cinq fois sans banque de phases.
-    move.w Camera+2,d2
-    move.w d2,d0
-    and.w #15,d2
-    and.w #48,d0
-    lsr.w #1,d0
-    adda.w d0,a1
-    moveq #15,d7
-.ligne
-    moveq #15,d6
-.mot
-    move.w (a1),d0
-    swap d0
-    move.w 8(a1),d0
-    lsl.l d2,d0
-    swap d0
-    move.w d0,(a0)+
-    addq.l #2,a1
-    dbra d6,.mot
-    lea 40(a1),a1
-    movem.l -32(a0),d0-d1/d3-d5/a2-a4
-    rept 4
-    movem.l d0-d1/d3-d5/a2-a4,(a0)
-    lea 32(a0),a0
-    endr
-    dbra d7,.ligne
-    rts
+    move.w (sp)+,d0
+    bra FondEtape
 
 TitreRaid
+    tst.w PlanDemo
+    bne LegendeDemo
     lea ConseilVu,a2
     adda.w Page,a2
+    ifd CONTINENT
+    tst.w (a2)
+    bne .logo
+    move.w #1,(a2)
+    lea .titre(pc),a2
+    move.l Dos,a0
+    moveq #79,d7
+.cadre
+    clr.l (a0)
+    clr.l 14*160(a0)
+    addq.l #4,a0
+    dbra d7,.cadre
+    moveq #39,d7
+    bsr TexteVoyage
+    bra.s .logo
+.titre dc.b '    FIRE / MAIN MENU      D / DEMO      '
+    else
     move.w HorlogeJeu,d0
     lsr.w #7,d0
-    and.w #3,d0
+    and.w #7,d0
     addq.w #1,d0
     cmp.w (a2),d0
-    beq.s .logo
+    beq .logo
+    ; Un conseil périodique ne change que le panneau de droite.
+    ; Le changement de mode, de rune ou de difficulté remet la clé à zéro.
+    move.w (a2),-(sp)
     move.w d0,(a2)
     subq.w #1,d0
+    cmp.w #1,d0
+    beq.s .demo
+    tst.w AccueilIles
+    beq.s .normal
+    lea NomsEtapes+14*160,a1
+    cmp.w #2,d0
+    beq.s .dessine
+    moveq #0,d0
+    bra.s .conseil
+.demo
+    lea NomsEtapes+13*160,a1
+    bra.s .dessine
+.normal
     ; À gauche, le niveau choisi. À droite, les raccourcis défilent.
+    cmp.w #4,d0
+    beq.s .conseilMode
+    cmp.w #5,d0
+    bne.s .conseil
+    move.w Serment,d0
+    cmp.w #Reprise,Epreuve
+    bne.s .conseilRune
+    move.w RuneSauvee,d0
+.conseilRune
+    add.w #13,d0
+    bra.s .conseil
+.conseilMode
+    move.w Epreuve,d0
+    addq.w #8,d0
+.conseil
     mulu #160,d0
     lea Conseils+480,a1
     adda.w d0,a1
+.dessine
     move.l Dos,a0
     lea 120(a0),a0
     bsr Cartouche
+    tst.w (sp)+
+    bne.s .logo
     move.w Difficulte,d0
+    cmp.w #Reprise,Epreuve
+    bne.s .niveau
+    move.w NiveauSauve,d0
+.niveau
     mulu #160,d0
     lea Conseils,a1
     adda.w d0,a1
     move.l Dos,a0
     bsr Cartouche
+    bsr OptionsTitre
+    endc
 .logo
     lea Rideau,a2
     adda.w Page,a2
@@ -199,6 +255,8 @@ Palmares
     tst.w (a1)
     beq.s .score
     clr.w (a1)
+    cmp.w #6,Paysage
+    bhs.s .score
     move.l Dos,a0
     lea 2560(a0),a0
     lea Horizon+2560,a1
@@ -285,16 +343,24 @@ Plaquette
 
 ; Un arc est son propre masque d'effacement. Le retirer avant toute
 ; restauration de décor, puis l'appliquer à la toute fin de la page.
+BrancheArc macro
+    move.w (a1)+,d0
+    beq.s .vide\@
+    eor.w d0,2+\1(a0)
+    eor.w d0,4+\1(a0)
+    eor.w d0,6+\1(a0)
+.vide\@
+    endm
 RetireArc
     lea AnciensArcs,a1
     adda.w Page,a1
     move.w (a1),d0
-    beq.s FinArc
+    beq FinArc
     clr.w (a1)
     bra.s TraceArc
 PoseArc
     tst.w Foudre
-    beq.s FinArc
+    beq FinArc
     move.w Abscisse,d0
     subq.w #8,d0
     and.w #$fff0,d0
@@ -315,23 +381,26 @@ TraceArc
     move.l Dos,a0
     lea 4480(a0),a0
     adda.w d0,a0
-    move.w #143,d7
+    moveq #35,d7
 .rang
-    move.w (a1)+,d0
-    eor.w d0,2(a0)
-    eor.w d0,4(a0)
-    eor.w d0,6(a0)
-    move.w (a1)+,d0
-    eor.w d0,10(a0)
-    eor.w d0,12(a0)
-    eor.w d0,14(a0)
+    rept 4
+    BrancheArc 0
+    BrancheArc 8
     lea 160(a0),a0
+    endr
     dbra d7,.rang
 FinArc
     rts
 
 Renom
+    ifd CONTINENT
+    tst.w Lecon
+    bne.s .fin
+    endc
     add.w d0,Points
+    bcc.s .borne
+    move.w #-1,Points
+.borne
     move.w Points,d0
     cmp.w Record,d0
     bls.s .fin
@@ -355,33 +424,54 @@ ImpactRaid
     mulu #100,d0
     bsr Renom
     movem.l (sp)+,d0-d2
+    cmp.w #RuneOrage,Serment
+    bne.s .trois
+    cmp.w #2,Serie
+    bhs.s .eclair
+.trois
     cmp.w #3,Serie
-    blo.s .fin
+    blo .fin
+.eclair
     clr.w Serie
     bsr EchoSerie
     move.w #12,Bruit
     move.w (a5),Abscisse
     move.w #9,Foudre
     move.w #5,Gel
-    addq.w #2,d0
+    addq.w #1,d0
+    cmp.w #RuneOrage,Serment
+    beq.s .onde
+    addq.w #1,d0
+.onde
     ; L'onde de choc interrompt aussi la lame dans le dos du nain.
     tst.w Couronne
     bne.s .fin
     lea Bande,a0
-    cmpa.l a0,a5
-    bne.s .autre
-    lea TailleG(a0),a0
 .autre
+    cmpa.l a0,a5
+    beq.s .suivant
     tst.w VieG(a0)
-    beq.s .fin
+    beq.s .suivant
+    cmp.w #5,ModeG(a0)
+    beq.s .suivant
     move.w X,d1
     sub.w (a0),d1
     add.w #72,d1
     cmp.w #144,d1
-    bhi.s .fin
+    bhi.s .suivant
+    cmpa.l #Archer,a0
+    bne.s .lame
+    clr.w TempsG(a0)
+    clr.w PoseG(a0)
+    rts
+.lame
     clr.w ModeG(a0)
     move.w #20,TempsG(a0)
     move.w #12,PoseG(a0)
+.suivant
+    lea TailleG(a0),a0
+    cmpa.l #Archer+TailleG,a0
+    blo.s .autre
 .fin
     rts
 
@@ -432,6 +522,7 @@ GardeEclair
 
 FenetresParade dc.b 6,4,9,0
 PareLame
+    bsr ChocEcu
     bsr EchoParade
     clr.b Contre
     move.w #4,Ruban

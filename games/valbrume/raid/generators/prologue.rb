@@ -2,7 +2,9 @@
 # de l'écran et les masques sur l'hôte. Le ST ne rejoue que les listes.
 require_relative 'recit'
 require_relative 'renverse'
-require_relative 'vallee'
+require_relative 'moulin'
+require_relative 'bracelet'
+require_relative '../../mouvements/porteur'
 require_relative '../../mouvements/gobelin'
 require_relative '../../salle/exercices'
 require_relative '../../../../assets/valbrume/lettres'
@@ -57,27 +59,67 @@ class Railleur < Gobelin
 end
 
 class Matin
-  PAS=[8,160,152,144,168,136,176].freeze
+  # Chaque tintement est séparé du suivant par huit poses (32 VBL).
+  SIGNAL=36
+  COUPS=3.times.map{|i|SIGNAL+8*i}.freeze
+  EIRA=156
+  DUREE=424
+  OMBRE=[0,0,1,1,2,3,10,10,11,12,4,11,7,7,8,13].freeze
+  COEUR=%w[
+    .000..000.
+    0fff00fff0
+    0feffffff0
+    0efffffff0
+    .0ffffff0.
+    ..0ffff0..
+    ...0ff0...
+    ....00....
+  ].map{|l|l.chars.map{|c|c=='.' ? -1 : c.hex}}.freeze
   NAIN=[0,1,2,3,4,5,10,11,12,13,6,12,7,8,8,14]
   BRONZE=[0,1,10,11,12,14,10,11,12,13,14,15,7,8,9,14]
   VERT=[0,1,2,3,5,6,10,11,12,13,14,15,7,8,9,14]
   def initialize
-    @fond=vallee
+    @fond=Moulin.paysage
     @fond.r(0,0,320,12,0);@fond.r(0,178,320,22,0)
     @fond.r(0,178,320,1,11)
     @fond.r(0,179,320,1,12)
     @fond.r(0,11,320,1,11)
     texte(@fond.l,8,2,'VALBRUME',1,14)
     texte(@fond.l,247,2,'FIRE / SKIP',1,5)
-    @dico={};@poses={};@listes=''.b;@film=''.b
+    @dico={[-1]*16=>0};@liens=[];@poses={};@listes=''.b;@film=''.b
     @nain=JSON.parse(IO.popen(['node','animations/hybrid/bank.js'], &:read)).fetch('clips').to_h do |clip|
       [clip['action'],clip['frames'].map{|s|s.chars.map{|c|c=='.' ? -1 : c.hex}.each_slice(64).to_a}]
     end
     @chute=EXERCICES[4].take(3)+5.times.map{|i|Renverse.new.dessine(i)}
     @course=Gobelin.hybride(16.times.map{|i|Gobelin.new.pose(6,i)})
     @raid=Gobelin.hybride(16.times.map{|i|Gobelin.new.pose(2,i)})
-    @amie=5.times.map{|i|compagne(i).l.map(&:reverse)}
-    @portee=[3,4].map{|k|captive(k,24).l}
+    @portes=[nil]+(1..4).map{|k|Moulin.porte(k)}
+    @medaillon=Bracelet.portrait
+    @geste=8.times.map{|k|Bracelet.bras(k).l}
+    @porteurs=Gobelin.hybride(14.times.map{|i|Porteur.new.porte(i)})
+    poignets=Eira.articulations('coup0').values_at('poignet','bracelet')
+    @contact=[EIRA-48,102].each_with_index.map{|p,i|p+(poignets.sum{|a|a[i==0 ? 'x' : 'y']}/2).round}
+    @eclats=[5,9,7].each_with_index.map do |r,k|
+      t=Toile.new(19,19)
+      8.times do |i|
+        a=i*Math::PI/4
+        d=i.even? ? r : r-2
+        debut=k==2 ? d-2 : 0
+        t.fil(9+(debut*Math.cos(a)).round,9+(debut*Math.sin(a)).round,
+              9+(d*Math.cos(a)).round,9+(d*Math.sin(a)).round,i.even? ? 6 : 14)
+      end
+      t.disque(9,9,3-k,6) if k<2
+      t.l
+    end
+    @corde=2.times.map do |i|
+      t=Toile.new(27,8)
+      [0,14,12,10].each_with_index{|c,y|t.r(1,y+2,25,1,c)}
+      [4-i,22+i].each{|x|poing(t,x,3)}
+      t.l
+    end
+    @prises=Toile.new(31,8)
+    [4,26].each{|x|poing(@prises,x,3)}
+    @prises=@prises.l
     @rire=6.times.map{|k|Railleur.new.ricane(k).l}
     @ha=Toile.new(12,7)
     texte(@ha.l,0,0,'HA',1,14)
@@ -85,39 +127,49 @@ class Matin
     @peur.r(1,0,3,6,14);@peur.r(1,8,3,2,14)
   end
 
-  # Une entrée par groupe de 16 pixels visibles. Le même index peut
-  # servir à plusieurs costumes, positions et images de la séquence.
+  # Une liste par dessin, indépendamment du décalage sur le Shifter.
+  # Chaque ligne commence par le nombre de groupes moins un et le
+  # décalage du premier pixel. La sortie à droite est écrêtée au
+  # dessin afin de conserver les mêmes listes jusqu'au dernier pas.
   def plan(rows,x,y,palette=nil)
-    gauche=x.div(16)
-    phase=x%16
-    mots=[]
+    return if x>=320
+    lignes=[]
+    premier=nil
     rows.each_with_index do |row,j|
-      next if row.all?(&:negative?)
-      ([-1]*phase+row).each_slice(16).with_index do |g,i|
-        next if (gauche+i).negative? || gauche+i>=20 || g.all?(&:negative?)
-        g+= [-1]*(16-g.length)
-        g.map!{|c|c<0 ? -1 : palette[c]} if palette
-        mots << (j*160+i*8) << (@dico[g] ||= @dico.length)
+      raise 'Missing sprite row' unless row
+      gauche=[0,-x].max
+      droite=row.length-1
+      gauche+=1 while gauche<=droite && row[gauche]<0
+      next if gauche>droite
+      droite-=1 while row[droite]<0
+      premier||=j
+      raise 'Vertical clipping' unless (y+j).between?(0,199)
+      groupes=row[gauche..droite].each_slice(16).map do |g|
+        g.map!{|c|c<0 ? -1 : palette.fetch(c)} if palette
+        g.fill(-1,g.size...16)
+        @dico[g] ||= @dico.size
       end
+      raise 'Invalid line' if gauche>255 || x+gauche>=512 || groupes.size>20
+      lignes[j-premier]=[groupes.size-1,gauche,*groupes]
     end
-    return if mots.empty?
-    raise 'Vertical clipping' unless y>=0 && y+rows.size<=200
-    pos=@poses[mots] ||= begin
+    return if lignes.empty?
+    pos=@poses[lignes] ||= begin
       off=@listes.size
-      # Treize bits pour le motif et trois pour le pas écran.
-      # Les écarts rares sont suivis du déplacement en clair.
-      @listes << [mots.size/2-1].pack('n')
-      precedent=0
-      mots.each_slice(2) do |adr,id|
-        delta=adr-precedent
-        pas=PAS.index(delta)
-        @listes << [(id<<3)|(pas||7)].pack('n')
-        @listes << [delta].pack('n') unless pas
-        precedent=adr
+      @listes << [lignes.size-1].pack('n')
+      lignes.each do |ligne|
+        if ligne
+          @listes << ligne.take(2).pack('CC')
+          ligne.drop(2).each do |id|
+            @liens << @listes.size
+            @listes << [id].pack('n')
+          end
+        else
+          @listes << "\xff\x00".b
+        end
       end
       off
     end
-    @calques << y*160+gauche*8 << pos
+    @calques << x << (y+premier)*160 << pos
   end
 
   def gob(x,y,pas,sens,attaque=nil,escorte: true)
@@ -125,73 +177,193 @@ class Matin
     plan(sens==1 ? l.map(&:reverse) : l,x-(sens==1 ? 29 : 34),y-43,escorte ? BRONZE : VERT)
   end
 
+  def poing(t,x,y)
+    t.disque(x,y,3,0)
+    t.disque(x,y,2,8)
+    t.r(x-1,y-1,4,1,9)
+    t.p(x+1,y+1,7)
+  end
+
+  def sortie(t)
+    # Aux premiers pas, le jambage masque encore la silhouette de Bram.
+    battant=[(t-5)/2,(35-t)/2,4].min
+    plan(@portes[battant],Moulin::AXE-16,Moulin::SOMMET) if battant>0
+    return if t<12
+    if t<19
+      n=t-12
+      x=25+n*2
+      y=109+n
+      corps=@nain['Walk'][n*2]
+      if n<=3
+        corps=corps.each_with_index.map do |ligne,j|
+          ligne.each_with_index.map{|c,i|Moulin.ouverture(i+x,j+y) ? c : -1}
+        end
+      end
+      plan(corps,x,y,n<2 ? OMBRE : NAIN)
+    elsif t<29
+      n=t-19
+      plan(@nain['Walk'][(14+n*2)%32],39+n*3,116+n*5/9,NAIN)
+    else
+      n=t.between?(55,68) ? 1 : 0
+      plan(@nain['Idle'][n*3],68+n*2,121,NAIN)
+    end
+  end
+
+  def signal(t)
+    # Le plan large et le gros plan gardent le même poignet à chaque
+    # phase, y compris pendant la levée et la fin du troisième coup.
+    phase=([t,COUPS.last].min-SIGNAL)%8 if t.between?(30,54)
+    nom=case t
+    when 7..8,23,85 then 'cligne'
+    when 24..27 then 'ecoute'
+    when 28..29,55..56 then 'bracelet'
+    when 30..54 then "coup#{phase}"
+    when 57..61,69..70 then 'sourit'
+    when 62..77 then 'ecoute'
+    when 94..100 then 'surprise'
+    when 101..118 then 'alerte'
+    when 119..129 then 'appel'
+    when 130..137 then 'surprise'
+    else 'attente'
+    end
+    plan(Eira.pose(nom).l,EIRA-48,102)
+    plan(@geste[phase],Bracelet::X,Bracelet::Y) if phase
+    return unless t.between?(SIGNAL,77)
+    # L'éclat part du point de contact réel des deux bracelets.
+    # Les trois cœurs se posent dans le sens de lecture, entre les visages.
+    COUPS.each_with_index do |debut,i|
+      n=t-debut
+      next if n<0
+      if n<3
+        plan(@eclats[n],@contact[0]-9,@contact[1]-9)
+        plan(@eclats[n],Bracelet::X+25,Bracelet::Y+48)
+      end
+      next if n<2
+      d=[n-2,6].min
+      x=(@contact[0]-16)*(6-d)+(104+14*i)*d
+      y=(@contact[1]-12)*(6-d)+(i==1 ? 95 : 101)*d
+      plan(COEUR,x/6,y/6)
+    end
+  end
+
+  def gros_plan?(t)
+    t.between?(27,57)
+  end
+
+  def embuscade(t)
+    n=t-78
+    if n>=36
+      h=n-36
+      x=184-[h*7,64].min
+      y=h<=10 ? 164-2*h*(10-h) : 164
+      gob(x,y,n*3,-1,h>=8 ? [h-4,15].min : nil)
+    else
+      gob([320-4*n,184].max,164,n*2,-1)
+    end
+    gob([328-4*(n-18),184].max,164,n*2,-1) if n>=18
+  end
+
+  def porteur(x,k,droite)
+    pose=@porteurs[k].l
+    plan(droite ? pose.map(&:reverse) : pose,x-(droite ? 29 : 34),121,BRONZE)
+  end
+
+  def enlevement(t)
+    # Lier les bras, serrer le nœud, puis réunir les pieds. Les deux
+    # mains vertes restent au premier plan pendant la traction.
+    if t<169
+      n=t-138
+      k=case n
+        when 0..5 then 0
+        when 6..10 then 1
+        when 11..15 then 0
+        when 16..21 then 2
+        else 3
+        end
+      ecart=[28-n,21].max
+      porteur(EIRA-ecart,k,true)
+      porteur(EIRA+ecart,k,false)
+      nom=n<7 ? 'saisie' : n<14 ? 'taille' : n<22 ? 'noeud' : 'pieds'
+      plan(Eira.pose(nom).l,EIRA-48,102)
+      if n>=3
+        y=[141,136,146,156][k]
+        plan(@corde[n%2],EIRA-13,y-3) unless n.between?(10,12)
+      end
+    elsif t<183
+      # Le porteur de tête se retourne pendant que celui de derrière
+      # passe sa main sous l'omoplate. Les pieds quittent le sol en dernier.
+      n=t-169
+      k=[3,3,3,3,4,4,4,4,4,5,5,5,5,5][n]
+      ecart=[21-n,15].max
+      porteur(EIRA-ecart,k,true)
+      porteur(EIRA+ecart,k,n>=7)
+      nom=%w[bascule1 bascule2 bascule3 portee0][n/4]
+      plan(Eira.pose(nom).l,EIRA-48,107-20*n/13)
+    else
+      n=t-183
+      x=EIRA+4*n
+      h=124+Porteur::ROULIS[n%8]
+      porteur(x+15,6+(n+4)%8,true)
+      porteur(x-15,6+n%8,true)
+      plan(Eira.pose("portee#{n/2%4}").l,x-48,h-37)
+      plan(@prises,x-15,h+3)
+    end
+  end
+
   def image(t)
     @calques=[]
-    # Une main tendue, puis la surprise. Le couple regarde la vallée
-    # avant de se retrouver face à face.
-    if t<87
-      plan(@nain['Idle'][0],68+(t.between?(22,46) ? 3 : 0),121,NAIN)
-    elsif t<96
-      plan(@nain['Guard'][(t-87)*2%16],68,121,NAIN)
-    elsif t<283
-      n=(t-96).clamp(0,7)
-      n=282-t if t>=275
-      plan(@chute[n].l,68-5*[(t-96),7].min,121,NAIN)
-    elsif t<297
-      plan(@nain['Guard'][(t-283)%16],33,121,NAIN)
+    if t<116
+      sortie(t)
+    elsif t<125
+      plan(@nain['Guard'][(t-116)*2%16],68,121,NAIN)
+    elsif t<346
+      n=(t-125).clamp(0,7)
+      n=345-t if t>=338
+      plan(@chute[n].l,68-5*[t-125,7].min,121,NAIN)
+    elsif t<360
+      plan(@nain['Guard'][(t-346)%16],33,121,NAIN)
     else
-      n=t-297
-      plan(@nain['Run'][n*2%32],33+4*n,121,NAIN)
+      n=t-360
+      # Après douze foulées, accélérer d'un pixel pour que le marteau
+      # quitte lui aussi le bord droit avant le changement de décor.
+      plan(@nain['Run'][n*2%32],33+4*n+[n-12,0].max,121,NAIN)
     end
-    if t.between?(24,46)
-      plan(Recit::COEUR,115,117-(t-24)/2)
+    if t<138
+      embuscade(t) if t>=78
+      signal(t)
+    elsif t<236
+      enlevement(t)
+    else
+      retardataires(t-236)
     end
-    # Les deux ravisseurs arrivent depuis la ville. Le premier bondit
-    # au-dessus du couple et frappe le nain avant de se retourner.
-    if t>=49 && t<109
-      n=t-49
-      x=[320-4*n,176].max
-      if t>=85
-        h=t-85
-        x=176-[h*6,56].min
-        y=h<=10 ? 164-2*h*(10-h) : 164
-        gob(x,y,n*3,-1,h>=8 ? [h-4,15].min : nil)
-      else
-        gob(x,164,n*2,-1)
-      end
-    end
-    if t>=67 && t<109
-      n=t-67
-      gob([328-4*n,168].max,164,n*2,-1)
-    end
-    if t<109
-      k=t<16 ? 0 : t<51 ? 1 : t<77 ? 0 : 2
-      plan(@amie[k],120,121)
-    elsif t<172
-      n=[t-118,0].max
-      x=144+4*n
-      h=[(t-109)*4,31].min+[0,1,2,1][n%4]
-      gob(x+24,164,n*2+6,1)
-      gob(x-24,164,n*2,1)
-      plan(@portee[t/4%2],x-24,121-h)
-    end
+    titre=Recit::MATIN.reverse_each.find{|debut,_|debut<=t}.last
+    mot=Toile.new(titre.size*6,7)
+    texte(mot.l,0,0,titre,1,[6,14,14,14,14,13,13])
+    plan(mot.l,160-titre.size*3,186)
+    son={SIGNAL=>19,108=>2,125=>6,143=>20,160=>20,177=>8,292=>4,315=>4,344=>2,359=>8}.fetch(t,0)
+    n=@calques.size/3
+    raise 'Invalid frame header' unless n.between?(1,128) && son<128
+    @film << [((n-1)<<8)|(gros_plan?(t) ? 128 : 0)|son,*@calques].pack('n*')
+  end
+
+  def retardataires(t)
     # L'escorte a quitté le champ. Les deux traînards s'arrêtent,
     # désignent le héros à terre puis démarrent l'un après l'autre.
     [112,176].each_with_index do |x,i|
-      depart=173+i*16
+      depart=i*16
       next if t<depart
-      panique=282+i*4
-      course=296-i*3
-      if t<225
+      panique=109+i*4
+      course=123-i*3
+      if t<52
         n=t-depart
         gob(320-4*n,164,n*2,-1,escorte: false)
       elsif t<course
-        phase=(t-225+i*4)%10
+        phase=(t-52+i*4)%10
         geste=if t>=panique
           5
-        elsif t<229
+        elsif t<56
           0
-        elsif (t<252)==i.zero?
+        elsif (t<79)==i.zero?
           phase<5 ? 1 : 2
         else
           phase<5 ? 3 : 4
@@ -207,31 +379,35 @@ class Matin
         gob(x+4*n,164,n*2+4,1,escorte: false)
       end
     end
-    titre=Recit::MATIN.reverse_each.find{|debut,_|debut<=t}.last
-    mot=Toile.new(titre.size*6,7)
-    texte(mot.l,0,0,titre,1,[6,14,14,14,14,13,13])
-    plan(mot.l,160-titre.size*3,186)
-    son={30=>19,79=>2,96=>6,111=>8,120=>19,229=>4,252=>4,281=>2,296=>8}.fetch(t,0)
-    @film << [son,@calques.size/2-1,*@calques].pack('n*')
   end
 
   def export
-    361.times{|t|image(t)}
+    DUREE.times{|t|image(t)}
     @film << [65535].pack('n')
-    blocs=''.b
-    @dico.each_key do |g|
+    # Une entrée vide en tête sert de marge aux deux extrémités.
+    # Les octets de même rang se suivent sur disque, comme dans la
+    # banque de combat. Restaurer les cinq mots au chargement.
+    blocs=@dico.keys.map do |g|
       masque=g.reduce(0){|m,c|m*2+(c<0 ? 1 : 0)}
       plans=4.times.map{|b|g.reduce(0){|m,c|m*2+(c<0 ? 0 : c[b])}}
-      blocs << [masque,*plans].pack('n*')
+      [masque,*plans].pack('n*').bytes
     end
+    ordre=[0]+(1...blocs.size).sort_by{|i|blocs[i]}
+    index=ordre.each_with_index.to_h
+    # Chaque entrée fait cinq mots. Un index en mots couvre toute
+    # la réserve du village, y compris les motifs au-delà de 64 Kio.
+    @liens.each{|off|@listes[off,2]=[5*index.fetch(@listes.unpack1('n',offset:off))].pack('n')}
+    motifs=ordre.map{|i|blocs[i]}.transpose.flatten.pack('C*')
     fond=StringIO.new(''.b)
     @fond.export(fond)
-    puts "Prologue: #{blocs.size} blocks, #{@listes.size} lists, #{@film.size} cues"
-    raise 'Story dictionary overflow' if blocs.size>81920 || @listes.size>65536
+    puts "Prologue: #{motifs.size} blocks, #{@listes.size} lists, #{@film.size} cues"
+    raise 'Story lists overflow' if @listes.size>64_000
+    raise 'Prologue memory overflow' if motifs.size+[@listes.size-36_864,0].max>73_472 || @film.size>13_440
+    File.open('out/bracelet.dat','wb'){|f|@medaillon.export(f)}
+    File.binwrite('out/matin.pal',Moulin::ENCRES.pack('n*'))
     File.binwrite('out/matin.dat',fond.string+@film)
-    File.binwrite('out/motifs.dat',blocs)
-    raise 'Prologue memory overflow' if blocs.size>76800 || @listes.size>33480 || @film.size>8920
-    File.binwrite('out/scenes.dat',@listes.ljust(33480,"\0"))
+    File.binwrite('out/motifs.dat',motifs)
+    File.binwrite('out/scenes.dat',@listes.ljust(36_864,"\0"))
   end
 end
-Matin.new.export
+Matin.new.export if $PROGRAM_NAME==__FILE__

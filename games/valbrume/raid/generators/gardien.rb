@@ -196,8 +196,30 @@ def pieces_gardien
   BossLayers.paint('guardian',pieces,{15 => 'piston',16 => 14,17 => 12})
 end
 
-def table_gardien
-  # Un même rectangle couvre les deux poings, le foyer, les fissures
-  # et les quinze tranches du corps à la fin du combat.
-  [84*160+80,103,88,-36,-1].pack('n*')
+def table_gardien(pieces)
+  # Seuls les poings, le foyer, les fissures et les éclats bougent.
+  # Le cimier est au-dessus du cache, l'effondrement a son propre fond.
+  bandes=Array.new(104){[]}
+  ajoute=lambda do |piece,dx,dy|
+    piece.l.each_with_index do |ligne,y|
+      colonnes=ligne.each_index.select{|x|ligne[x]>=0}
+      next if colonnes.empty?
+      raise 'Guardian outside arena' unless (y+dy).between?(84,187)
+      bandes[y+dy-84].concat(colonnes.minmax.map{|x|(x+dx)/16})
+    end
+  end
+  42.times{|dy|[0,32].each{|dx|ajoute.call(pieces[15],dx,dy)}}
+  pieces[16..24].each{|piece|ajoute.call(piece,0,0)}
+  # Un enregistrement par suite de rangées de même largeur.
+  y=84
+  table=[]
+  bandes.each_slice(4).map{|l|l.flatten.minmax}.chunk_while{|a,b|a==b}.each do |g|
+    a,b=g.first
+    if a
+      n=(b-a+1)*8
+      table.concat([y*160+a*8,g.size*4-1,160-n,-n/2])
+    end
+    y+=g.size*4
+  end
+  [*table,-1].pack('n*')
 end

@@ -1,14 +1,33 @@
 ; Le point de contact se situe sur la jambière avant, à gauche du bassin.
 EntreeRoi
+    ifd CONTINENT
+    move.w Mana,ManaVague
+    clr.w Flacon
+    endc
     move.w Points,ScoreDuel
     move.w #8,Bruit
     bsr ChargeRoi
+    ; Le roi bloque la rue, le Kraken aborde le navire.
+    tst.w EnMer
+    bne.s .bateau
+    tst.w Epreuve
+    bne.s .local
+    cmp.w #2,Port
+    beq.s .local
+.bateau
+    move.w Port,Paysage
+    addq.w #4,Paysage
+    bra.s .pretDecor
+.local
+    clr.w Paysage
+.pretDecor
     ; La caméra se verrouille. Construire une fois la cape et les jambes
     ; sur le fond, avant toute nouvelle empreinte des combattants.
     move.l Dos,-(sp)
     move.l #Intact-84*160,Dos
-    bsr PublieRoute
+    bsr DessineEtape
     move.l Dos,a0
+    ifnd CONTINENT
     cmp.w #2,Port
     beq.s .gardien
     tst.w Port
@@ -16,11 +35,20 @@ EntreeRoi
     bsr SocleKraken
     bra.s .fond
 .gardien
+    ; Conserver la mine nue dans la moitié droite du cache. La moitié
+    ; gauche recevra la statue complète durant les quinze premiers tops.
+    clr.w ProchaineTranche
+    lea Intact+80,a1
+    lea MemoMines+16*160+80,a0
+    moveq #103,d7
+    bsr CopieGardien
+    move.l Dos,a0
     moveq #2,d4
     moveq #15,d5
     bsr Tranches
     bra.s .fond
 .roi
+    endc
     jsr Couronnebas
 .fond
     move.l (sp)+,Dos
@@ -57,6 +85,10 @@ EntreeRoi
     clr.w Canal
     clr.b Suivant
     clr.b Finale
+    clr.w DureeReserve
+    clr.w DureeBond
+    clr.w FenetreEcu
+    clr.b MemoSaut
     clr.w Fenetre
     clr.w Etat
     clr.w Temps
@@ -73,6 +105,7 @@ EntreeRoi
     move.w #224,Bande
     move.w #68,RoiPause
 .cible
+    bsr DebutDuel
     move.w #1,Bande+VieG
     move.w #-1,Bande+DirG
     bra Cible
@@ -105,6 +138,7 @@ TourRoi
     bsr VagueRoi
     tst.w Coeurs
     beq .perdu
+    ifnd CONTINENT
     ; Le volet du foyer se referme dès que les pistons se lèvent.
     cmp.w #2,Port
     bne.s .ouvert
@@ -121,6 +155,7 @@ TourRoi
     move.w #3,Bruit
     bra.s .ferme
 .ouvert
+    endc
     lea Bande,a5
     bsr Rival
 .ferme
@@ -129,6 +164,9 @@ TourRoi
     tst.w RoiVie
     beq .fin
     bsr GardeRoi
+    ifd CONTINENT
+    bra DuelRoyal
+    else
     tst.w Port
     beq DuelRoyal
     tst.w RoiPhase
@@ -197,13 +235,14 @@ TourRoi
     cmp.w #126,X
     blt .fin
     moveq #-1,d2
-    bsr PareDeFace
+    bsr PareHaut
     beq .fin
     bsr BlesseNain
     tst.w Coeurs
     beq .perdu
     subq.w #1,Coeurs
     bne .fin
+    endc
 .perdu
     bra PerdVie
 .chute
@@ -241,10 +280,19 @@ TourRoi
     move.w #2000,d0
     bsr Renom
     move.w #1,Bilan
-    rts
+    bra ValideActe
 
 BlesseRoi
     move.w #4,RoiChoc
+    ifd CONTINENT
+    tst.w Tempete
+    beq.s .marteau
+    ; La magie éclate au-delà de la garde. Le roi reste un duel.
+    move.w ForceSort,d0
+    addq.w #1,d0
+    bra.s .vie
+.marteau
+    endc
     tst.w Port
     bne.s .vie
     bsr HeurteArmure
@@ -272,6 +320,7 @@ BlesseRoi
 .fin
     rts
 .mort
+    bsr PrimeSiege
     move.w #7,Bruit
     clr.w OndeRoi
     clr.w RoiVie
@@ -279,17 +328,26 @@ BlesseRoi
     move.w #4,RoiPhase
     clr.w RoiPas
     move.w #7,Gel
+    ifnd CONTINENT
     cmp.w #2,Port
     bne.s .termine
     move.w #17,Bruit
-    ; Effacer le socle fixe avant de redessiner les tranches qui coulent.
-    move.l Dos,-(sp)
-    move.l #Intact-84*160,Dos
-    bsr PublieRoute
-    move.l (sp)+,Dos
+    ; Sur le coup final, rétablir les neuf colonnes du socle. Le reste
+    ; du pont, de la lave et des berges n'a pas changé durant le duel.
+    clr.w PalierGardien
+    cmp.w #15,ProchaineTranche
+    bhs.s .restaure
+    move.w #-1,PalierGardien
+.restaure
+    clr.w ProchaineTranche
+    lea MemoMines+16*160+80,a1
+    lea Intact+80,a0
+    moveq #103,d7
+    bsr CopieGardien
     move.w #9,Bruit
     move.w #10,RoiChoc
 .termine
+    endc
     rts
 
 ; La vague part du marteau. Une esquive ou un saut la laisse passer.
@@ -321,9 +379,9 @@ VagueRoi
     moveq #-1,d2
     tst.w Port
     bne.s .simple
-    bra DefenseRoyale
+    bra DefenseProjectile
 .simple
-    bsr PareDeFace
+    bsr PareBas
     beq.s .fin
     bra BlesseNain
 .fin

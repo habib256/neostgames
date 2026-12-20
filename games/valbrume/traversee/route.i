@@ -20,6 +20,15 @@ Suivi
     ifd RAID
     sub.w d0,Bande
     sub.w d0,Bande+TailleG
+    sub.w d0,Eclaireur
+    sub.w d0,Archer
+    ifd CONTINENT
+    sub.w d0,FlaconX
+    endc
+    tst.w SensFleche
+    beq.s .sansTrait
+    sub.w d0,FlecheX
+.sansTrait
     tst.w TirMine
     beq.s .fixe
     sub.w d0,TirMine
@@ -55,8 +64,11 @@ Brasero
 .fin
     rts
 .jeu
+    tst.w Paysage
+    bne.s .fin
     cmp.w #2,Port
     beq Cendres
+    jsr Grain
     endc
     move.l Dos,a0
     lea 170*160(a0),a0
@@ -75,6 +87,13 @@ Ballade
     blo.s .joue
     clr.l HorlogeRoute
 .joue
+    ifd CONTINENT
+    tst.w Tempete
+    bne .musique
+    ; Le décor du menu ne reprend ni la furie du roi ni le ciel du défi.
+    tst.w Panneau
+    bne .musique
+    endc
     move.w HorlogeRoute+2,d0
     lsr.w #1,d0
     and.w #14,d0
@@ -94,14 +113,30 @@ Ballade
     beq.s .val
     cmp.w #2,Port
     bne.s .marin
+    tst.w Paysage
+    bne .jour
     bsr Fusion
-    bra.s .jour
+    bra .jour
 .marin
+    cmp.w #2,VoileVisible
+    bne.s .voile
+    move.w #$247,$ffff825e.w
+    bra.s .bleu
+.voile
+    cmp.w #1,VoileVisible
+    bne.s .bleu
+    move.w #$712,$ffff825e.w
+.bleu
     move.w #$246,$ffff8246.w
     move.w #$467,$ffff8248.w
     move.w #$677,$ffff824a.w
     bra.s .jour
 .val
+    cmp.w #13,PlanDemo
+    bne.s .vallee
+    move.w #$712,$ffff825e.w
+    bra.s .bleu
+.vallee
     cmp.w #3,Vague
     blo.s .jour
     move.w #$534,$ffff8248.w
@@ -130,10 +165,19 @@ Ballade
     move.w #$775,$ffff8252.w
     move.w #$777,$ffff825e.w
 .chant
+    ; Pendant la blessure, réserver l'encre de flamme au rouge vif.
+    tst.w DureeChoc
+    beq.s .ciel
+    cmp.w #15,TeinteChoc
+    bne.s .ciel
+    move.w #$710,$ffff825e.w
+.ciel
+    jsr CielEpreuve
     else
     move.w (a1,d0.w),$ffff8252.w
     endc
     ifd RAID
+.musique
     bsr PartitionRaid
     else
     move.w Mesure,d0

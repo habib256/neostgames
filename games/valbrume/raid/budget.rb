@@ -83,8 +83,8 @@ end
 prg=File.binread('out/RAID.PRG')
 texte,donnees,bss=prg.byteslice(2,12).unpack('N3')
 banques={
-  'scenery'=>%w[route.pal horizon.dat rue.dat rive.dat pont.dat rempart.dat torche.dat],
-  'dwarf'=>%w[lourd.dat fers.dat actifs.lig actifs.dat route.blc reflets.blc inverse.dat sort.dat],
+  'scenery'=>%w[route.pal horizon.dat citadelle.ciel maisons.pair rive.pair arches.dat rempart.dat torche.dat quais.dat val.plans champs.dat],
+  'dwarf'=>%w[lourd.dat fers.dat campagne.lig campagne.dat raid.blc miroirs.blc inverse.dat sort.dat],
   'enemies'=>%w[horde.dat horde.blc horde.idx pleins.dat roi.dat onde.dat hache.dat fuite.idx],
   'falls'=>%w[envol.dat chute.dat chute.blc],
   'interface'=>%w[raid-hud.dat arcade.dat orage.dat titre.dat conseils.dat],
@@ -96,7 +96,11 @@ reste=prg.byteslice(28+texte,donnees)
 total=prg.size
 banques.each do |nom,fichiers|
   originaux=fichiers.map do |f|
-    bloc=File.binread("out/#{f}")
+    bloc=case f
+         when 'horizon.dat' then File.binread("out/#{f}",2560)
+         when 'champs.dat' then File.binread("out/#{f}",1152,16640)
+         else File.binread("out/#{f}")
+         end
     pos=reste.index(bloc) or raise "Rebuild RAID.PRG before measuring #{f}"
     reste[pos,bloc.size]=''.b
     bloc

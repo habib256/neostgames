@@ -136,6 +136,20 @@ ImpactRoyal
 .fin
     rts
 
+; Même ordre que SeuilRoi. Les tirs en vol gardent leur hauteur
+; même si le roi a déjà armé une autre attaque.
+HauteursRoi dc.b 1,-1,0,1,0,-1,1,1
+DefenseProjectile
+    tst.w RoiHache
+    beq.s .onde
+    bsr PareHaut
+    bra.s .teste
+.onde
+    bsr PareBas
+.teste
+    bne ContreRoyal
+    rts
+
 ; L'écu protège sans limite. Bas juste avant le choc provoque
 ; un contre automatique, sans téléporter le héros vers un projectile.
 DefenseRoyale
@@ -146,14 +160,31 @@ DefenseRoyale
     cmp.w #25,Action
     beq .fin
     moveq #-1,d2
+    move.w RoiStyle,d0
+    lea HauteursRoi(pc),a0
+    tst.b (a0,d0.w)
+    bmi.s .bas
+    bne.s .haut
     bsr PareDeFace
+    bra.s .resultat
+.haut
+    bsr PareHaut
+    bra.s .resultat
+.bas
+    bsr PareBas
+.resultat
     beq .fin
+    bra.s ContreRoyal
+.fin
+    rts
+ContreRoyal
     tst.b Contre
     beq.s .blesse
     tst.b Bas
     beq.s .blesse
     tst.w Action
     bne.s .blesse
+    bsr ChocEcu
     bsr EchoParade
     clr.b Contre
     move.w #4,Bruit
@@ -166,7 +197,7 @@ DefenseRoyale
     bsr UseGarde
     moveq #27,d1
     clr.w Puissance
-    bra Lance
+    jmp Lance
 .blesse
     bsr BlesseNain
     tst.w Coeurs
@@ -185,6 +216,8 @@ HeurteArmure
     tst.w Orbe
     bne.s .distance
     cmp.w #20,Etat
+    beq.s .charge
+    cmp.w #30,Etat
     beq.s .charge
     cmp.w #23,Etat
     beq.s .fort

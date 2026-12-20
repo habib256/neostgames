@@ -4,19 +4,30 @@ SallesMine
     dc.b 0,3,0,0, 2,2,0,3, 1,4,3,3, 4,5,5,3, 2,3,1,4
 ReleveMine
     lea MemoMines,a0
-    moveq #1,d0
+    moveq #7,d0
 .cache
     move.w #-1,(a0)
-    move.w #-1,1450(a0)
-    move.w #-1,4146(a0)
-    move.w #-1,6842(a0)
-    move.w #-1,9538(a0)
-    lea 12400(a0),a0
+    lea PhaseMine(a0),a0
     dbra d0,.cache
-    move.w Vague,d0
+    bsr Formation
+    tst.w Epreuve
+    bne.s .formation
+    ; Faire tourner les cinq familles de rencontres d'un paysage à l'autre.
+    add.w Secteur,d0
     subq.w #1,d0
+    cmp.w #5,d0
+    blo.s .formation
+    subq.w #5,d0
+.formation
     lsl.w #2,d0
     lea SallesMine(pc),a0
+    cmp.w #Siege,Epreuve
+    beq.s .autre
+    cmp.w #Survie,Epreuve
+    bne.s .table
+.autre
+    lea Galeries(pc),a0
+.table
     adda.w d0,a0
     move.w #274,(a5)
     move.w #-1,DirG(a5)
@@ -198,7 +209,18 @@ PenseMine
     bhi.s .fin
     bsr PeutBlesser
     bne.s .fin
+    tst.w d3
+    beq.s .tibia
+    cmp.w #4,d3
+    beq.s .masse
     bsr PareDeFace
+    bra.s .pare
+.masse
+    bsr PareHaut
+    bra.s .pare
+.tibia
+    bsr PareBas
+.pare
     beq.s .fin
     tst.b Contre
     beq.s .touche
@@ -282,11 +304,14 @@ AileMine
     move.w #5,PoseG(a5)
     cmp.w #41,d1
     bhi.s .fin
+    cmp.w #6,Action
+    beq.s .garde
     tst.b Bas
     bne.s .fin
+.garde
     bsr PeutBlesser
     bne.s .fin
-    bsr PareDeFace
+    bsr PareHaut
     bne BlesseNain
     rts
 .remonte
@@ -380,7 +405,13 @@ VolMine
     bne.s .fin
     clr.w TirMine
     asr.w #1,d2
+    cmp.w #5,GenreTir
+    bne.s .flamme
+    bsr PareHaut
+    bra.s .impact
+.flamme
     bsr PareDeFace
+.impact
     beq.s .fin
     bra BlesseNain
 .renvoi

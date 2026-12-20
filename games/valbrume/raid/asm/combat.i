@@ -21,6 +21,10 @@ Relance
     move.b d0,d2
     and.b #$80,d0
     or.b Touches+$1d,d0
+    ifd CONTINENT
+    or.b Touches+$1c,d0
+    or.b Touches+1,d0
+    endc
     move.b Feu,d1
     move.b d0,Feu
     beq .fin
@@ -28,14 +32,58 @@ Relance
     bne .fin
     cmp.w #1,Bilan
     bne.s .titre
+    ifd CONTINENT
+    tst.w Epreuve
+    bne OuvreMenu
+    move.w #1,Transition
+    rts
+    else
     cmp.w #2,Port
     beq .joue
+    bsr RelaisDuel
+    cmp.w #DefiRois,Epreuve
+    bne.s .suiteActe
+    tst.w Port
+    beq.s .embarque
+.suiteActe
     move.w Port,Transition
     addq.w #1,Transition
     rts
+    endc
 .titre
+    ifnd CONTINENT
     cmp.w #3,Bilan
-    bne.s .revanche
+    bne .revanche
+    endc
+    clr.w EffetDemo
+    clr.w PlanDemo
+    ifd LANCEUR
+    ; À partir du premier combat, Intact redevient le fond de l'arène.
+    ; Utiliser la page TOS invisible pour garder la prochaine étape.
+    ifd CONTINENT
+    tst.w VisiteUsee
+    bne.s .deja
+    endc
+    move.w d2,-(sp)
+    jsr ProchaineVue
+    move.w (sp)+,d2
+.deja
+    endc
+    ifd CONTINENT
+    bra OuvreMenu
+    else
+    tst.w AccueilIles
+    beq.s .continent
+    clr.w AccueilIles
+    cmp.w #Reprise,Epreuve
+    beq ReprendActe
+    cmp.w #Survie,Epreuve
+    beq .joue
+.embarque
+    jmp VersMer
+.continent
+    cmp.w #Reprise,Epreuve
+    beq ReprendActe
     btst #2,d2
     bne.s .mines
     tst.b Touches+$4b
@@ -48,18 +96,25 @@ Relance
     btst #0,d2
     bne.s .duel
     tst.b Touches+$48
-    beq.s .joue
+    beq .joue
 .duel
+    st Raccourci
     bsr NouvellePartie
     st Verrou
     bra EntreeRoi
 .suite
+    st Raccourci
     move.w #1,Transition
     rts
 .mines
+    st Raccourci
     move.w #2,Transition
     rts
 .revanche
+    tst.w EnMer
+    beq.s .terre
+    jmp RejoueKraken
+.terre
     ; En facile, reprendre au boss sans cumuler les points des essais.
     cmp.w #Facile,Difficulte
     bne.s .joue
@@ -70,14 +125,32 @@ Relance
     bra EntreeRoi
 .joue
     move.w #13,Bruit
-    bra NouvellePartie
+    bsr NouvellePartie
+    cmp.w #DefiRois,Epreuve
+    beq EntreeRoi
+    endc
 .fin
     rts
 NouvellePartie
+    ifnd CONTINENT
     bsr NettoieGardien
+    else
+    jsr EffacePanneau
+    clr.w Flacon
+    clr.w Tempete
+    clr.w PrepareMagie
+    clr.w PauseRecit
+    clr.w Suspendu
+    clr.w OndeRoi
+    clr.w HauteurEcu
+    clr.w DirectionEcu
+    clr.w TemoinLecon
+    clr.w AttenteLecon
+    endc
     clr.l TracesTir
     clr.l TracesTir+4
     clr.b FrontFeu
+    clr.w DureeChoc
     clr.w Points
     clr.w Serie
     clr.w DureeSerie
@@ -89,6 +162,9 @@ NouvellePartie
     move.l #-1,AncienScore+4
     clr.w Envol
     clr.w ChuteRoi
+    clr.w SensFleche
+    clr.w ChuteFleche
+    move.w #-1,CleArcher
     bsr ChargeBande
     move.w #-1,DerniereCle
     move.l #-1,VueFond
@@ -114,6 +190,12 @@ NouvellePartie
     move.w #1,Sens
     move.w #8,Coeurs
     clr.w Vague
+    move.w #1,Secteur
+    clr.w CycleRaid
+    clr.w TourSurvie
+    clr.w TotalVagues
+    clr.l InfoPage
+    clr.l InfoPage+4
     clr.w Protection
     clr.w Bilan
     clr.w Repit
@@ -126,18 +208,59 @@ NouvellePartie
     dbra d0,.pages
     clr.l Scores
     clr.l Scores+4
+    ifd CONTINENT
+    bsr DepartVague
+    endc
 Renforts
+    ifd CONTINENT
+    clr.w PrepareMagie
+    move.l Camera,AncienneCamera
+    move.w Points,ScoreVague
+    move.w Mana,ManaVague
+    clr.w Distribue
+    ; La potion non ramassée reste sur le chemin, dans son chapitre.
+    tst.w Vague
+    bne.s .memeLieu
+    clr.w Flacon
+.memeLieu
+    endc
+    clr.w PierreUse
+    clr.w RepitParade
+    clr.w DureeBond
+    clr.w FenetreEcu
+    clr.w Assauts
+    move.w #300,TempsVague
+    addq.w #1,TotalVagues
     move.w Coeurs,Integrite
     addq.w #1,Vague
+    ; À la frontière, même une page à caméra identique change de fond.
+    bsr ChoisitEtape
+    jsr OuvreChapitre
     lea Bande,a5
-    moveq #TailleG/2-1,d0
+    moveq #(4*TailleG)/4-1,d0
 .vide
     clr.l (a5)+
     dbra d0,.vide
     lea Bande,a5
     clr.w TirMine
+    clr.w TirsArcher
+    ifd CONTINENT
+    tst.w Lecon
+    bne PlaceEcole
+    endc
+    ifnd CONTINENT
     cmp.w #2,Port
     beq ReleveMine
+    endc
+    cmp.w #Siege,Epreuve
+    beq.s .tenaille
+    cmp.w #Survie,Epreuve
+    bne.s .normale
+.tenaille
+    jmp Tenaille
+.normale
+    tst.w Port
+    beq Patrouille
     move.w #278,(a5)
     move.w #-1,DirG(a5)
     move.w Vague,d0
@@ -166,9 +289,15 @@ Cible
     lea Bande,a5
     bsr.s Examine
     lea Bande+TailleG,a5
+    bsr.s Examine
+    lea Eclaireur,a5
+    bsr.s Examine
+    lea Archer,a5
 Examine
     tst.w VieG(a5)
     ble.s .fin
+    cmp.w #5,ModeG(a5)
+    beq.s .fin
     bsr DistanceG
     cmp.w d5,d1
     bhs.s .fin
@@ -197,32 +326,63 @@ Affrontement
     rts
     endc
     endc
+    ifd CONTINENT
+    tst.w Flacon
+    beq.s .etat
+    bsr Ramasse
+.etat
+    endc
     tst.w Protection
     beq.s .libre
     subq.w #1,Protection
 .libre
     tst.w Couronne
     bne TourRoi
+    tst.w RepitParade
+    beq.s .bande
+    subq.w #1,RepitParade
+.bande
     lea Bande,a5
     bsr Rival
     lea Bande+TailleG,a5
     bsr Rival
+    lea Eclaireur,a5
+    bsr Rival
+    lea Archer,a5
+    bsr Rival
+    tst.w SensFleche
+    beq.s .sansFleche
+    bsr VolFleche
+.sansFleche
+    ifnd CONTINENT
     tst.w TirMine
     beq.s .espace
     bsr VolMine
+    endc
 .espace
     bsr EspaceG
     bsr Cible
+    ifd CONTINENT
+    tst.w Lecon
+    bne TourEcole
+    endc
     tst.w Coeurs
     bne.s .suite
     bra PerdVie
 .suite
     move.w Bande+VieG,d0
     or.w Bande+VieG+TailleG,d0
+    or.w Eclaireur+VieG,d0
+    or.w Archer+VieG,d0
+    or.w SensFleche,d0
     bne .fin
     clr.w TirMine
     tst.w AvanceRaid
     bne .marche
+    tst.w Repit
+    bne.s .attente
+    jsr PrimeSiege
+.attente
     addq.w #1,Repit
     moveq #18,d0
     cmp.w #5,Vague
@@ -234,8 +394,22 @@ Affrontement
     clr.w Repit
     cmp.w #5,Vague
     blo.s .avance
+    cmp.w #Survie,Epreuve
+    beq.s .avance
+    cmp.w #1,Port
+    bne.s .dansLesTerres
+    jmp LargueAmarres
+.dansLesTerres
+    tst.w Epreuve
+    bne.s .chef
+    cmp.w #4,Secteur
+    blo.s .avance
+.chef
     bra EntreeRoi
 .avance
+    ifd CONTINENT
+    bsr GagneNiveau
+    endc
     move.w Coeurs,d0
     cmp.w Integrite,d0
     bne.s .aide
@@ -247,6 +421,11 @@ Affrontement
     ; Aucune, une ou deux gemmes entre les vagues, sans dépasser huit.
     cmp.w #Difficile,Difficulte
     beq.s .aucun
+    cmp.w #Survie,Epreuve
+    bne.s .soins
+    cmp.w #5,Vague
+    bne.s .aucun
+.soins
     addq.w #1,Coeurs
     cmp.w #Facile,Difficulte
     bne.s .plafond
@@ -270,6 +449,12 @@ Affrontement
     cmp.l #92,d0
     blt.s .fin
     clr.w AvanceRaid
+    cmp.w #5,Vague
+    bne Renforts
+    cmp.w #Survie,Epreuve
+    beq FinTour
+    addq.w #1,Secteur
+    clr.w Vague
     bra Renforts
 .fin
     rts
@@ -278,6 +463,34 @@ Affrontement
 EspaceG
     lea Bande,a5
     lea TailleG(a5),a4
+    bsr.s PaireG
+    tst.w Eclaireur+VieG
+    beq.s .tireur
+    lea Eclaireur,a5
+    lea Bande,a4
+    bsr.s PaireG
+    lea Eclaireur,a5
+    lea Bande+TailleG,a4
+    bsr.s PaireG
+.tireur
+    tst.w Archer+VieG
+    beq.s .fin
+    lea Archer,a5
+    lea Bande,a4
+    bsr.s PaireG
+    lea Archer,a5
+    lea Bande+TailleG,a4
+    bsr.s PaireG
+    lea Archer,a5
+    lea Eclaireur,a4
+    bra.s PaireG
+.fin
+    rts
+PaireG
+    cmp.w #5,ModeG(a5)
+    beq.s .fin
+    cmp.w #5,ModeG(a4)
+    beq.s .fin
     tst.w VieG(a5)
     beq.s .fin
     tst.w VieG(a4)
@@ -288,17 +501,34 @@ EspaceG
     exg a4,a5
     neg.w d0
 .ecart
-    cmp.w #26,d0
+    moveq #38,d3
+    cmpa.l #Archer,a5
+    beq.s .arc
+    cmpa.l #Archer,a4
+    bne.s .mesure
+.arc
+    moveq #44,d3
+.mesure
+    cmp.w d3,d0
     bhs.s .fin
+    ; Rétablir l'écart en marchant, y compris si Bram vient de sauter
+    ; derrière un groupe. Ne jamais déplacer un acteur de toute sa largeur.
+    sub.w d0,d3
+    cmp.w #3,d3
+    bls.s .pousse
+    moveq #3,d3
+.pousse
     move.w (a5),d0
     cmp.w X,d0
     blt.s .gauche
-    move.w (a4),d0
-    add.w #26,d0
+    cmp.w #280,d0
+    bge.s .fin
+    add.w d3,d0
     move.w d0,(a5)
     bra BorneG
 .gauche
-    sub.w #26,d0
+    move.w (a4),d0
+    sub.w d3,d0
     move.w d0,(a4)
     move.l a4,a5
     bra BorneG
@@ -318,6 +548,8 @@ Rival
     clr.w ModeG(a5)
     rts
 .vivant
+    cmp.w #5,ModeG(a5)
+    beq ArriveG
     bsr BorneG
     bsr DistanceG
     tst.w Orbe
@@ -329,6 +561,7 @@ Rival
     add.w #18,d0
     cmp.w #36,d0
     bhi.s .marteau
+    ifnd CONTINENT
     cmp.w #2,Port
     bne.s .impact
     tst.w Couronne
@@ -341,6 +574,7 @@ Rival
     bhs.s .impact
     move.w #8,Explosion
     bra ParadeMine
+    endc
 .impact
     move.w #8,Explosion
     move.w #2,Gel
@@ -389,6 +623,7 @@ Rival
     add.w d0,d0
 .test
     move.w d0,PhaseCoup
+    ifnd CONTINENT
     ; La pince reste près du sol. Le coup rasant et la charge
     ; traversent la carapace, les coups hauts passent au-dessus.
     cmp.w #2,Port
@@ -396,6 +631,7 @@ Rival
     tst.w Couronne
     bne.s .contact
     bra MarteauMine
+    endc
 .port
     tst.w Port
     beq.s .contact
@@ -433,10 +669,19 @@ Rival
 .ia
     tst.w Couronne
     bne .fin
+    lea Archer,a0
+    cmpa.l a0,a5
+    beq PenseArcher
+    ifnd CONTINENT
     cmp.w #2,Port
     beq PenseMine
+    endc
     cmp.w #2,ModeG(a5)
     beq .blesse
+    cmp.w #6,ModeG(a5)
+    beq .blesse
+    cmp.w #4,ModeG(a5)
+    beq RetraitRaid
     tst.w ModeG(a5)
     bne .lame
     move.w d2,DirG(a5)
@@ -450,11 +695,8 @@ Rival
     rts
 .approche
     ; L'éclaireur de gauche arme à distance puis se jette en avant.
-    lea Bande+TailleG,a0
-    cmpa.l a0,a5
-    bne.s .normal
-    cmp.w #3,Vague
-    blo.s .normal
+    bsr EstLancier
+    beq.s .normal
     cmp.w #50,d1
     bls.s .arme
 .normal
@@ -475,8 +717,18 @@ Rival
 .pret
     move.w #1,ModeG(a5)
     move.w #4,PoseG(a5)
+    tst.b Feintes
+    beq.s .choix
+    bsr FeinteRaid
+    cmp.w #4,ModeG(a5)
+    beq .fin
+.choix
+    tst.w Port
+    beq ArmeG
     rts
 .lame
+    tst.w Port
+    beq EscrimeG
     addq.w #1,TempsG(a5)
     move.w TempsG(a5),d0
     cmp.w #32,d0
@@ -484,11 +736,8 @@ Rival
     lsr.w #2,d0
     addq.w #4,d0
     move.w d0,PoseG(a5)
-    lea Bande+TailleG,a0
-    cmpa.l a0,a5
-    bne.s .frappe
-    cmp.w #3,Vague
-    blo.s .frappe
+    bsr EstLancier
+    beq.s .frappe
     cmp.w #8,TempsG(a5)
     blo .fin
     cmp.w #16,TempsG(a5)
@@ -516,7 +765,17 @@ Rival
     beq .fin
     cmp.w #25,Action
     beq .fin
+    ; La pince du crabe frappe les jambes.
+    cmp.w #1,Port
+    bne.s .torse
+    lea Bande+TailleG,a0
+    cmpa.l a0,a5
+    bne.s .torse
+    bsr PareBas
+    bra.s .bloque
+.torse
     bsr PareDeFace
+.bloque
     beq .fin
     tst.b Contre
     beq BlesseNain
@@ -535,6 +794,20 @@ Rival
 .blesse
     bra RepliG
 BlesseNain
+    ifd CONTINENT
+    tst.w Lecon
+    beq.s .joue
+    move.w #16,Protection
+    move.w #6,Bruit
+    bra ChocBram
+.joue
+    endc
+    bsr ChocBram
+    clr.w Plonge
+    clr.w Rebond
+    clr.w DureeBond
+    clr.w FenetreEcu
+    clr.b MemoSaut
     move.w #6,Bruit
     clr.w Serie
     clr.w Ruban
@@ -550,6 +823,7 @@ BlesseNain
     clr.w Fenetre
     clr.b Suivant
     clr.b Finale
+    clr.w DureeReserve
     neg.w d2
     move.w d2,Sens
     moveq #24,d1
@@ -563,6 +837,10 @@ RepliG
     sub.w d2,(a5)
     sub.w d2,(a5)
 .soin
+    cmp.w #6,ModeG(a5)
+    bne.s .normal
+    lsr.w #1,d0
+.normal
     lsr.w #2,d0
     cmp.w #3,d0
     blo.s .recule
@@ -576,7 +854,18 @@ RepliG
     move.w d0,PoseG(a5)
     bra.s BorneG
 Blessure
+    bsr ChocEnnemi
     bsr ImpactRaid
+    ifd CONTINENT
+    tst.w Lecon
+    beq.s Degats
+    cmp.w #1,Lecon
+    bne.s .exercice
+    st TemoinLecon
+.exercice
+    moveq #1,d0
+Degats
+    endc
     tst.w Couronne
     bne BlesseRoi
     move.w d2,DirG(a5)
@@ -591,6 +880,9 @@ Blessure
     clr.w VieG(a5)
     move.w #3,ModeG(a5)
     clr.w PoseG(a5)
+    ifd CONTINENT
+    jsr DeposeFlacon
+    endc
 BorneG
     cmp.w #40,(a5)
     bge.s .droite
@@ -602,5 +894,11 @@ BorneG
 .fin
     rts
 
+    include "raid/asm/escrime.i"
+    include "raid/asm/archer.i"
+    ifnd CONTINENT
     include "raid/asm/bestiaire.i"
+    endc
     include "raid/asm/dessin.i"
+
+    include "raid/asm/impacts.i"

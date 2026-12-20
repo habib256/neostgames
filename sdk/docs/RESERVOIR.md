@@ -4,6 +4,13 @@ Analyse des sources [GODLIB](https://github.com/ReservoirGods/GODLIB/tree/ae600a
 et [TOOLS.RG](https://github.com/ReservoirGods/TOOLS.RG/tree/6e1830ae927741043240bedd46f8034092d8f396).
 Les propositions ci-dessous sont indépendantes de leur code.
 
+## Transitions
+
+Le module [WIPE de GODLIB](https://github.com/ReservoirGods/GODLIB/blob/ae600aae192f35c8fe8a7e8164ec0e4caaa7e6e9/WIPE/WIPE_S.S)
+décrit 39 effets par masques. Le SDK propose 39 motifs originaux calculés
+sur sa grille de 20 × 25 pavés. Il ne reprend ni les masques ni les routines
+de GODLIB. Chaque jeu exporte sa sélection avec `NgUI.wipe_compact`.
+
 ## Troisième lecture pendant NG_DMA
 
 Révisions identiques à celles de la deuxième lecture. Les constats sur

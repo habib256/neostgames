@@ -22,8 +22,21 @@ const keys=[
   [28,31,33,16,26,22,37,26,-24,41,25, 38,33,36,40,25,35,20,40],
   [28,30,31,14,25,21,36,24,-36,40,22, 37,32,36,40,25,34,20,40]
 ]
-function pose(p,k){
-  const [x,y,h,v,s,t,u,w,angle,a,b,n,m,f,g,i,j,r,q]=keys[k]
+// La rotation part de la suspension du saut. Le fer conserve un bras de
+// levier de treize pixels. La main libre rejoint le manche à la descente.
+const dive=[
+  keys[7],
+  [29,33,33,18,24,23,18,18,-122,45,19, 40,28,39,35,23,37,15,34],
+  [29,32,33,17,26,21,24,19,-94,42,18, 40,28,39,35,23,36,16,34],
+  [30,31,34,16,29,20,34,18,-66,37,15, 41,29,40,36,24,36,17,35],
+  [31,31,36,16,33,20,42,22,-24,38,24, 42,31,41,38,25,36,18,36],
+  [32,34,39,20,35,24,43,29,21,39,27, 43,34,42,40,26,36,19,40],
+  [31,35,38,21,34,25,40,31,25,36,29, 42,35,41,40,25,36,19,40],
+  [29,32,33,17,29,23,37,27,-16,34,28, 39,34,38,40,24,35,19,40]
+]
+function pose(p,k,plunge=false){
+  p.stowed=false
+  const [x,y,h,v,s,t,u,w,angle,a,b,n,m,f,g,i,j,r,q]=(plunge?dive:keys)[k]
   const set=(name,x,y)=>Object.assign(p[name],{x,y})
   set('hips',x,y);set('head',h,v)
   set('knee',n,m);set('foot',f,g)

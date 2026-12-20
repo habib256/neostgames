@@ -47,6 +47,21 @@ Gardien
     moveq #0,d4
     moveq #2,d5
     bsr.s Tranches
+    ; Avant les poings, les fissures et le héros, le socle correspond
+    ; exactement au premier palier. Le garder par tranches de huit lignes.
+    move.w ProchaineTranche,d0
+    cmp.w #15,d0
+    bhs.s .pret
+    addq.w #1,ProchaineTranche
+    mulu #1280,d0
+    lea 68*160+80(a0),a1
+    adda.w d0,a1
+    lea MemoMines,a0
+    adda.w d0,a0
+    moveq #7,d7
+    bsr CopieGardien
+    move.l Dos,a0
+.pret
     ; Une lézarde par palier de cinq points de vie perdus.
     moveq #20,d4
     move.w RoiVie,d5
@@ -120,32 +135,123 @@ Gardien
     bra Calque
 Pistons dc.b 5,2,0,1,3,7,13,21,31,41,41,41,39,35,30,26,22,19
 
-; Les anneaux explosent avant que le métal ne s'enfonce dans la lave.
+; Les monstres ont quitté l'arène. Leurs huit caches de phase accueillent
+; deux vues de la statue, côte à côte (72 octets chacune, pas de 160).
+; Un palier descend de huit pixels tous les quatre tops. Préparer quatre
+; tranches du palier suivant par image plutôt que de rejouer le corps.
+    ifgt 120*160-8*PhaseMine
+    fail "Guardian cache overflow"
+    endc
 Effondrement
-    moveq #0,d0
-    Marque 1,3
-    bsr CielGardien
     move.w RoiPas,d6
-    cmp.w #16,d6
-    blo.s .explose
     sub.w #16,d6
+    bpl.s .descend
+    moveq #0,d6
+.descend
     lsr.w #2,d6
-    moveq #15,d5
-    sub.w d6,d5
-    ble.s .fin
-    mulu #1280,d6
-    adda.w d6,a0
-    moveq #0,d4
-    bra Tranches
-.explose
-    moveq #0,d4
-    moveq #15,d5
-    bsr Tranches
+    cmp.w #15,d6
+    bls.s .attend
+    moveq #15,d6
+.attend
+    cmp.w PalierGardien,d6
+    beq.s .avance
+    ; En cas de rattrapage de plusieurs tops, achever la vue requise.
+    cmp.w #15,ProchaineTranche
+    bhs.s .publie
+    bsr ForgePalier
+    bra.s .attend
+.publie
+    addq.w #1,PalierGardien
+    clr.w ProchaineTranche
+    bra.s .attend
+.avance
+    cmp.w #4,RoiPas
+    blo.s .affiche
+    cmp.w #15,d6
+    bhs.s .affiche
+    cmp.w #15,ProchaineTranche
+    bhs.s .affiche
+    bsr ForgePalier
+.affiche
+    lea MemoMines,a1
+    btst #0,d6
+    beq.s .pair
+    lea 80(a1),a1
+.pair
+    ; Le cache contient aussi le ciel et le fond de la mine. Il remplace
+    ; directement la zone animée, sans effacement par ZoneMobile.
+    move.l Dos,a0
+    lea 68*160+80(a0),a0
+    moveq #119,d7
+    bsr CopieGardien
+    move.w RoiPas,d6
     lsr.w #2,d6
     cmp.w #3,d6
-    beq.s .fin
+    bhs.s .fin
     moveq #25,d0
     add.w d6,d0
+    move.l Dos,a0
     bra Calque
 .fin
+    rts
+
+ForgePalier
+    move.w ProchaineTranche,d4
+    move.w d4,d5
+    addq.w #4,d5
+    cmp.w #15,d5
+    bls.s .limite
+    moveq #15,d5
+.limite
+    move.w d5,ProchaineTranche
+    lea MemoMines,a0
+    btst #0,PalierGardien+1
+    bne.s .pair
+    lea 80(a0),a0
+.pair
+    move.l a0,-(sp)
+    move.w d4,-(sp)
+    move.w d4,d0
+    mulu #1280,d0
+    adda.w d0,a0
+.fond
+    move.w d4,d0
+    mulu #1280,d0
+    lea Horizon+68*160+80,a1
+    cmp.w #2,d4
+    blo.s .haut
+    lea Intact-16*160+80,a1
+.haut
+    adda.w d0,a1
+    moveq #7,d7
+    bsr.s CopieGardien
+    addq.w #1,d4
+    cmp.w d5,d4
+    blo.s .fond
+    move.w (sp)+,d4
+    move.l (sp)+,a0
+    move.w PalierGardien,d0
+    addq.w #1,d0
+    sub.w d0,d5
+    ble.s .fin
+    sub.w d0,d4
+    bpl.s .corps
+    moveq #0,d4
+.corps
+    mulu #1280,d0
+    lea -68*160-80(a0),a0
+    adda.w d0,a0
+    bra Tranches
+.fin
+    rts
+
+; Neuf groupes de seize pixels, x=160..303. Conserver D4-D6.
+CopieGardien
+    movem.l (a1),d0-d3/a2-a6
+    movem.l d0-d3/a2-a6,(a0)
+    movem.l 36(a1),d0-d3/a2-a6
+    movem.l d0-d3/a2-a6,36(a0)
+    lea 160(a1),a1
+    lea 160(a0),a0
+    dbra d7,CopieGardien
     rts

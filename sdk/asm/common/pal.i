@@ -1,8 +1,9 @@
 ; Macros pour un programme en superviseur avec systeme.i. Pas de code émis
 ; hors des appels. Chaque entrée validée exige une sortie sur la même pile.
-; NgEntreePAL retour[,préparation] : refuser le monochrome avant de toucher
-; à la pile. La préparation éventuelle s'exécute avant le blocage des IRQ.
-NgEntreePAL macro
+; NgEntreeCouleur retour[,préparation] garde la fréquence du TOS.
+; Refuser le monochrome avant de toucher à la pile. La préparation
+; éventuelle s'exécute avant le blocage des IRQ.
+NgEntreeCouleur macro
     btst #1,$ffff8260.w
     bne \1
     movem.l d2-d7/a2-a6,-(sp)
@@ -29,6 +30,15 @@ NgEntreePAL macro
     clr.b $fffffa09.w
     clr.b $fffffa1b.w
     clr.b $ffff8260.w
+    endm
+
+; Les productions calées sur le PAL conservent le même code machine.
+NgEntreePAL macro
+    ifnb \2
+    NgEntreeCouleur \1,\2
+    else
+    NgEntreeCouleur \1
+    endc
     move.b #2,$ffff820a.w
     endm
 

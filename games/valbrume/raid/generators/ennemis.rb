@@ -1,4 +1,5 @@
 require_relative '../../mouvements/gobelin'
+require_relative 'empreinte'
 
 # Les copies de raccord sont remplacées par une lecture circulaire.
 [['village','rue',128],['berges','rive',256]].each do |src,dst,n|
@@ -13,15 +14,15 @@ opaques={}
 blocs={}
 index=[]
 pas=(0...16).step(2).to_a
-armee=Gobelin.hybride(7.times.flat_map{|r|16.times.map{|k|Gobelin.new.pose(r,k)}}).each_slice(16).to_a
+rangs=[[0,[0,8]],[1,pas],*[7,8,9,10].map{|i|[i,(0..3).to_a]},[4,[2,6,11]],[6,(0...16).to_a]]
+armee=Gobelin.hybride(rangs.flat_map{|rang,poses|poses.map{|k|Gobelin.new.pose(rang,k)}})
 File.open('out/horde.dat','wb') do |f|
-  [[0,[0,8]],[1,pas],[2,pas],[4,[2,6,11]],[6,(0...16).to_a]].each do |rang,poses|
+  rangs.each do |rang,poses|
     poses.each do |k|
-      pose=armee[rang][k]
+      pose=armee.shift
       (rang==6 ? [-1] : [1,-1]).each do |sens|
         # Le pas est calé sur la position, sans stocker les décalages inutiles.
-        (rang>=6 ? [0] : rang==1 ? [(sens*k)%16] : [0,4,8,12]).each do |dx|
-          index << f.pos
+        (rang>=7 ? [0,8] : rang==6 ? [0] : rang==1 ? [(sens*k)%16] : [0,4,8,12]).each do |dx|
           mots=[]; pleins=[]
           pose.l.each_with_index do |ligne,y|
             groupes={}
@@ -39,6 +40,7 @@ File.open('out/horde.dat','wb') do |f|
             end
           end
           raise 'Empty masked sprite' if mots.empty?
+          index << empreinte_acteur(f.pos,mots,pleins)
           f.write([mots.size/2-1,*mots,pleins.size/2-1,*pleins].pack('n*'))
         end
       end
@@ -55,6 +57,9 @@ File.open('out/horde.blc','wb') do |f|
     f.write([masque,*plans].pack('n5'))
   end
 end
+# Le port réutilise cet emplacement pour 40 920 octets de masques
+# et le voilier. Le remplissage par colonnes se comprime à l'assemblage.
+File.open('out/horde.blc','ab'){|f|f.write(0.chr*[55880-f.size,0].max)}
 File.open('out/pleins.dat','wb') do |f|
   opaques.each_key do |pixels|
     f.write(4.times.map{|b|pixels.reduce(0){|m,c|m*2+c[b]}}.pack('n4'))
