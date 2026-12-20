@@ -109,15 +109,31 @@ points(masque) do |x,y|
   t.p(x,y,ton)
 end
 
-'THE GOBLIN RAID'.chars.each_with_index do |c,i|
-  texte(t.l,101+i*8,52,c,1,10)
-  texte(t.l,101+i*8,51,c,1,[6,14,14,13,13,13,12])
-end
 [[50,8],[106,38],[171,8],[259,28]].each do |x,y|
   (-4..4).each do |i|
     c=i.abs<2 ? 6 : i.abs==2 ? 14 : 5
     t.p(x+i,y,c);t.p(x,y+i,c)
   end
 end
-File.open('out/titre.dat','wb'){|f|t.export(f)}
-raise 'Invalid title size' unless File.size('out/titre.dat')==10240
+[['titre','THE GOBLIN RAID'],['titre2','II   THE ISLES']].each do |nom,titre|
+  next if nom=='titre2' && ENV['VALBRUME_I']=='1'
+  image=Toile.new(320,64)
+  t.l.each_with_index{|l,y|image.l[y]=l.dup}
+  # 5 pixels par lettre, 3 de chasse et 1 pour l'ombre à droite.
+  # Les deux filets s'arrêtent en 97 et 222, hors du cartouche.
+  largeur=(titre.size-1)*8+6
+  raise 'Subtitle overlaps ornaments' unless largeur<=118
+  image.r(98,50,124,10,0)
+  titre.chars.each_with_index do |c,i|
+    x=(320-largeur)/2+i*8
+    texte(image.l,x+1,52,c,1,10)
+    texte(image.l,x,51,c,1,[6,14,14,13,13,13,12])
+  end
+  File.open("out/#{nom}.dat",'wb'){|f|image.export(f)}
+  raise 'Invalid title size' unless File.size("out/#{nom}.dat")==10240
+  # Seuls les huit groupes du cartouche sont réécrits pendant la lecture.
+  if nom=='titre'
+    plans=File.binread('out/titre.dat')
+    File.binwrite('out/cartouche.dat',(49..60).map{|y|plans.byteslice(160*y+48,64)}.join)
+  end
+end

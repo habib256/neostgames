@@ -18,7 +18,7 @@ def controle_musique(trace,fichier,attendus)
   trace.each_with_index do |h,n|
     top=h.fetch('SignalVbl')
     if top==1 && h['Vague']==1 && h['SousPas']==1
-      acte+=1
+      acte+=1 unless h.fetch('FilmMer')==3
       pistes=Partition.pistes(acte)
       harmonie=Partition.accords(acte)
       precedent=nil

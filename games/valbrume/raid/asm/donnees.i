@@ -1,21 +1,33 @@
     ifd DISQUETTE
-Village incbin "out/rue.dat",0,5120
+Village incbin "out/maisons.pair",0,4608
+    incbin "out/maisons.pair",36864,3840
 MasquesMatin incbin "out/motifs.dat"
-    dcb.b 15*5120-(*-MasquesMatin),0
+FinMasquesMatin
+    ; Le reliquat des motifs 16 bits peut accueillir la fin des listes.
+FinListesMatin incbin "out/scenes.dat",36864
+FinMatin
+    dcb.b 81920-(*-Village),0
     else
-Village incbin "out/rue.dat"
+Village incbin "out/maisons.pair"
+    incbin "out/val.vue",0,40960
     endc
     ifd DISQUETTE
 Berges incbin "out/rive.dat",0,3328
 FondMatin incbin "out/matin.dat"
-    dcb.b 15*3328-9000-(*-FondMatin),0
-ListeB incbin "out/scenes.dat",0,9000
+    dcb.b 15*3328-4480-(*-FondMatin),0
+BraceletMatin incbin "out/bracelet.dat"
     else
-Berges incbin "out/rive.dat"
+Berges incbin "out/rive.pair"
+    incbin "out/val.vue",40960,26624
     endc
-PontBrut incbin "out/pont.dat"
+PontBrut incbin "out/arches.dat"
+    ifd DISQUETTE
+Horde incbin "out/horde.col"
+Motifs incbin "out/motifs.col"
+    else
 Horde incbin "out/horde.dat"
 Motifs incbin "out/horde.blc"
+    endc
 BanqueRaid incbin "out/horde.idx"
     incbin "out/pleins.dat"
 FinRaid
@@ -29,24 +41,98 @@ BraiseRoi incbin "out/onde.dat"
 FerVolant incbin "out/hache.dat"
 FuiteIndex incbin "out/fuite.idx"
 Trajectoire incbin "out/envol.dat"
+CadresChutes incbin "out/chute.cadres"
 Chutes incbin "out/chute.dat"
-BlocsChutes incbin "out/chute.blc"
-Arcade incbin "out/arcade.dat"
-Orage incbin "out/orage.dat"
-    ifd EXTRA
-    ; Le banc entre en combat directement. Réserver la place des figurants.
-Blason equ Horizon
+    ifd DISQUETTE
+BlocsChutes incbin "out/chute.col"
     else
-Blason incbin "out/titre.dat"
+BlocsChutes incbin "out/chute.simple"
     endc
+Arcade incbin "out/arcade.dat"
+    ifd ILES
+IndexArcher equ Chutes
+IndexTrait equ Chutes
+BoisArcher equ BlocsChutes
+    else
+IndexTrait incbin "out/traits.idx"
+IndexArcher incbin "out/archer.idx"
+    ifd DISQUETTE
+BoisArcher incbin "out/archer.col"
+FinBoisArcher
+    else
+BoisArcher incbin "out/archer.simple"
+    endc
+    endc
+Orage incbin "out/orage.dat"
+AlphabetRaid incbin "out/runes.fnt"
+    ifd CONTINENT
+PauseJeu incbin "out/serments.dat",1600,320
+TitresMenu incbin "out/menu.dat"
+Objets incbin "out/potions.dat"
+MasseCeleste incbin "out/marteau.dat"
+DirectionsSort equ MasseCeleste+3440
+    else
+ChoixJeu incbin "out/serments.dat"
+PauseJeu equ ChoixJeu+1600
 Conseils incbin "out/conseils.dat"
+    endc
+    ifnd CONTINENT
     iflt FinPieces-PiecesRoi-24576
     fail "Kraken storage too small"
     endc
-    iflt BanqueRaid-Horde-69120-2*12400
+    iflt BanqueRaid-TirsMines-3840
     fail "Mine sprite cache overflow"
     endc
+    endc
 
-; Le cache de combat est initialisé avec le paysage du titre.
-Intact incbin "out/champs.dat"
+; Avant le premier combat, la prochaine vue occupe le cache de fond.
+Intact
+    ifd ILES
+    incbin "out/au-large.dat"
+    else
+    ifd DISQUETTE
+    incbin "out/val.vue",0,116*160
+    else
+    incbin "out/quais.dat"
+    endc
+    endc
     dcb.b 116*160-(*-Intact),0
+Portraits incbin "out/portraits.dat"
+TablesRideau
+    ifd ILES
+    incbin "out/ile.rideaux"
+    else
+    incbin "out/val.rideaux"
+    endc
+FinRideaux
+SentierChamps incbin "out/champs.dat",16640,1152
+Paysages incbin "out/val.plans"
+    ifnd ILES
+    incbin "out/quai.plans"
+    endc
+NomsEtapes
+    ifnd ILES
+    ifgt 4*CoqueLoin-(Portraits-Intact)
+    fail "Small ship cache overflow"
+    endc
+    ifgt 2*CoquePres-(Portraits-Intact)
+    fail "Large ship cache overflow"
+    endc
+    ifgt 15760+2*CoquePres-(NomsEtapes-Paysages)
+    fail "Ship cache overlaps destinations"
+    endc
+    ifgt 15760+3*CoqueLoin-(NomsEtapes-Paysages)
+    fail "Ship cache overlaps destinations"
+    endc
+    ifgt 3328+3*CoquePres-26624
+    fail "Ship cache overlaps skyline"
+    endc
+    endc
+    ifd CONTINENT
+    ; Les deux commandes de la visite renvoient au menu et au titre.
+    incbin "out/voyage.dat",0,10*160
+    incbin "out/voyage.dat",18*160,2*160
+    incbin "out/voyage.dat",12*160,6*160
+    else
+    incbin "out/voyage.dat",0,18*160
+    endc

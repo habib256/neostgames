@@ -22,7 +22,7 @@ if depart
   base=vecteur-sym.fetch('Vertical')+File.binread(prog,8,2).unpack('N2').sum
   raise 'Invalid VBL vector' unless base.between?(0,0xfffff)
   print '--probe-every 1'
-  %w[Page HorlogeJeu SignalVbl].each do |nom|
+  (%w[Page HorlogeJeu SignalVbl]+ARGV.drop(4)).each do |nom|
     print " --probe #{nom}=#{(base+sym.fetch(nom)).to_s(16)}:2"
   end
   exit

@@ -269,3 +269,9 @@ if ARGV[0]
     end
   end
 end
+
+# Au large, la lune et les crêtes des vagues remplacent les tours du port.
+large=Port.new(320,84,0)
+large.ciel
+large.r(0,77,320,7,7)
+File.open('out/port/large.dat','wb'){|f|large.export(f)}

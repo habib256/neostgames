@@ -5,12 +5,12 @@ cd "$(dirname "$0")/.."
 # Sans chemin explicite, ne pas accumuler les captures des deux TOS.
 if [ "$#" -eq 0 ]; then
   work=$(mktemp -d /tmp/raid.XXXXXX)
-  trap 'rm -f "$work/c/PORT.PAK" "$work/c/MINES.PAK" "$work/mesure.lst" "$work/mesure.prg" "$work/resultats" "$work"/*.probe "$work"/st*.ppm "$work"/st*.log "$work/empty.st" "$work/c/RAID.PRG"; rmdir "$work/c" "$work"' EXIT
+  trap 'rm -f "$work/c/PORT.PAK" "$work/c/MER.PAK" "$work/c/MINES.PAK" "$work/mesure.lst" "$work/mesure.prg" "$work/resultats" "$work"/*.probe "$work"/st*.ppm "$work"/st*.log "$work/empty.st" "$work/c/RAID.PRG"; rmdir "$work/c" "$work"' EXIT
 else
   work=${1:?}
 fi
 mkdir -p "$work/c"
-cp out/RAID.PRG out/PORT.PAK out/MINES.PAK "$work/c/"
+cp out/RAID.PRG out/PORT.PAK out/MER.PAK out/MINES.PAK "$work/c/"
 echo "Raid captures in $work"
 dd if=/dev/zero of="$work/empty.st" bs=1024 count=720 2>/dev/null
 mformat -i "$work/empty.st" -a -t 80 -h 2 -s 9 ::

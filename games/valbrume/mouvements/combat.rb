@@ -33,8 +33,9 @@ class Forgeron
     [28,34,29,24,42,21,7],[30,33,31,23,45,19,6],
     [31,33,32,23,46,18,5],[29,34,28,24,40,20,7],
     [26,35,25,26,36,23,9],[25,35,25,26,37,24,9],
-    [26,34,27,25,40,22,8],[28,33,29,24,43,20,6],
-    [29,32,30,23,44,21,6],[28,32,29,23,41,25,8],
+    # Garde haute puis basse, chacune avec son recul au contact.
+    [27,32,28,22,39,10,5],[26,33,26,23,36,12,5],
+    [28,35,30,26,43,32,8],[26,36,27,27,39,33,9],
     [27,32,28,23,36,29,5],[27,31,28,22,32,28,1]
   ]
   # La tête part avant le bassin. Le talon arrière cherche un nouvel
@@ -96,11 +97,21 @@ class Forgeron
     tension=[gx-sx,0].max
     ex=(sx+gx)/2-4+tension/3
     ey=[(sy+gy)/2+6-tension/3,by].min
+    if garde && k.between?(10,11)
+      ex=sx+4
+      ey=sy+2
+    end
     membre(sx-3,sy,ex,ey,3,0);membre(ex,ey,gx,gy,3,0)
     membre(ex,ey,gx,gy,2,7);fil(ex,ey-2,gx,gy-2,9)
     epauliere(sx-3,sy)
     if garde
-      bouclier(gx,gy,hx)
+      if k==10 || k==11
+        # Le poignet se lève derrière le moyeu. La tranche supérieure
+        # revient au-dessus du casque, même pendant le recul.
+        bouclier_haut(gx,gy,hx,k==11 ? 65 : 56)
+      else
+        bouclier(gx,gy,hx)
+      end
     else
       [0,4].each do |i|
         u=gx+(co*i).round;v=gy+(si*i).round
@@ -108,6 +119,37 @@ class Forgeron
       end
     end
     self
+  end
+
+  # Projection du disque autour de la poignée, avec deux pixels de
+  # tranche sous le bois. Échantillonner depuis la cible évite les trous.
+  def bouclier_haut(x,y,a,degres)
+    angle=degres*Math::PI/180
+    co=Math.cos(angle);si=Math.sin(angle)
+    [2,0].each do |bord|
+      (-10..10).each do |j|
+        (-13..13).each do |i|
+          u=i*co-j*si+bord
+          v=i*si+j*co
+          rayon=Math.hypot(u/a,v/13)
+          next if rayon>1
+          c=if rayon>0.92 then 0
+            elsif bord>0 then 2
+            elsif rayon>0.73 then v<0 ? 9 : 8
+            elsif rayon>0.62 then 0
+            else [1,6,7,6][(u*1.6).floor%4]
+            end
+          p(x+i,y+j,c)
+        end
+      end
+    end
+    8.times do |n|
+      u=0.82*a*Math.cos(n*Math::PI/4)
+      v=10.5*Math.sin(n*Math::PI/4)
+      p(x+(co*u+si*v).round,y+(co*v-si*u).round,10)
+    end
+    [0,4,3,2].each_with_index{|c,i|disque(x+1,y-1,4-i,c)}
+    p(x,y-3,5);p(x+1,y-1,9)
   end
 
   def bouclier(x,y,a)

@@ -15,15 +15,19 @@ def teinte(source,cible,taille)
     end
   end
 end
-teinte('actifs.blc','route.blc',1)
 teinte('orbes.dat','sort.dat',6)
 
 # Sur la route les deux orientations sont séparées. La seconde banque
 # conserve les blocs fréquents. Les autres sont retournés au décodage.
-blocs=File.binread('out/route.blc').scan(/.{20}/m)
-# Réserver 24 Ko au roi et à la poursuite du titre sur ST 1 Mo.
-nombre=[blocs.size,3600].min
-File.binwrite('out/route.blc',blocs.map{|b|b[0,10]}.join)
-File.binwrite('out/reflets.blc',blocs.take(nombre).map{|b|b[10,10]}.join)
+%w[actifs campagne].each do |source|
+  cible=source=='actifs' ? 'route' : 'raid'
+  miroir=source=='actifs' ? 'reflets' : 'miroirs'
+  teinte("#{source}.blc","#{cible}.blc",1)
+  blocs=File.binread("out/#{cible}.blc").scan(/.{20}/m)
+  nombre=[blocs.size,source=='campagne' ? 1400 : 3600].min
+  File.binwrite("out/#{cible}.blc",blocs.map{|b|b[0,10]}.join)
+  File.binwrite("out/#{miroir}.blc",blocs.take(nombre).map{|b|b[10,10]}.join)
+  puts "#{cible}: resident mirrors #{nombre}/#{blocs.size}, saved #{(blocs.size-nombre)*10-256} bytes"
+end
 File.binwrite('out/inverse.dat',256.times.map{|i|i.to_s(2).rjust(8,'0').reverse.to_i(2)}.pack('C*'))
-puts "Resident mirrors #{nombre}/#{blocs.size}, saved #{(blocs.size-nombre)*10-256} bytes"
+File.write('out/miroirs.i',"TailleReflets equ #{File.size('out/miroirs.blc')}\n")

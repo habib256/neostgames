@@ -4,6 +4,14 @@ CopieRoute
 Panorama
     move.l Dos,a0
     moveq #3,d6
+    ifd RAID
+    tst.w ValCharge
+    beq.s .toutes
+    tst.w Port
+    bne.s .toutes
+    moveq #2,d6
+.toutes
+    endc
     suba.l a6,a6
 .page
     lea Horizon,a1
@@ -15,6 +23,7 @@ Panorama
 
 ; Les bandes du pont et du muret se répètent tous les 128 pixels.
 ; Charger deux moitiés de travée une fois puis les afficher en alternance.
+    ifnd RAID
 Travee
     move.w d0,d1
     and.w #15,d1
@@ -33,26 +42,40 @@ Travee
     movem.l (a1),d0-d5/a3-a4
     movem.l d0-d5/a3-a4,32(a0)
     movem.l d0-d5/a3-a4,96(a0)
-    ifd RAID
-    adda.w a6,a1
-    adda.w a6,a2
-    else
     lea 96(a1),a1
     lea 96(a2),a2
-    endc
     lea 160(a0),a0
     dbra d7,.ligne
     rts
+    endc
 
 PublieRoute
+    ifd RAID
+    tst.w PlanDemo
+    bne.s .demo
+    jsr RestituePont
+.demo
+    endc
     move.l Dos,a0
     lea 84*160(a0),a0
     move.l Camera,d6
     move.l d6,d0
     lsr.l #2,d0
     ifd RAID
+    ifnd CONTINENT
+    cmp.w #2,Port
+    beq.s .talus
+    tst.w EnMer
+    bne.s .talus
+    endc
+    jsr AffichePignons
+    ifnd CONTINENT
+    bra.s .arches
+.talus
     moveq #39,d7
     bsr AfficheTalus
+.arches
+    endc
     else
     lea Village,a1
     move.w d0,d1
@@ -70,7 +93,13 @@ PublieRoute
     lsr.w #1,d0
     lea Arches,a1
     ifd RAID
+    tst.w PlanDemo
+    beq.s .phase
+    jsr PontDemo
+    bra.s .rive
+.phase
     bsr PontCompact
+.rive
     else
     move.w #4416,d2
     moveq #45,d7
@@ -95,13 +124,20 @@ PublieRoute
     bsr CopieRoute
     endc
     move.w d6,d0
+SolRoute
     lea Muret,a1
     ifd RAID
-    move.w #96,a6
-    endc
+    move.w d0,d1
+    and.w #15,d1
+    mulu #1088,d1
+    adda.l d1,a1
+    moveq #16,d7
+    bsr TraveeCompacte
+    else
     move.w #1632,d2
     moveq #16,d7
     bsr Travee
+    endc
     lea Ancien,a3
     adda.w Page,a3
     rts
@@ -149,9 +185,10 @@ PontCompact
     and.w #15,d1
     mulu #2944,d1
     adda.l d1,a1
+    moveq #45,d7
+TraveeCompacte
     and.w #112,d0
     lsr.w #3,d0
-    moveq #45,d7
     lea .table(pc),a2
     move.w (a2,d0.w),d0
     jmp (a2,d0.w)

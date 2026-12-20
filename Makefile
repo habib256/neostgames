@@ -9,19 +9,19 @@ V = games/valbrume
 E = games/etincelle
 .PHONY: all sdk c demos games megademo belier megademo2 scrolling etincelle valbrume prototypes run-valbrume run-etincelle test-sdk test-valbrume test-etincelle test-demos test test-long test-changed check bench release
 .PHONY: forge run-forge test-forge bake-forge kaykit run-kaykit hybrid run-hybrid hybrid-disk
-.PHONY: update-valbrume animations run-animations test-animations import-animations
+.PHONY: update-valbrume valbrume-i run-valbrume-i test-valbrume-i animations run-animations test-animations import-animations
 .PHONY: vibe run-vibe test-vibe test-valbrume-disk test-selection help
 all: sdk demos games
 help:
 	@printf '%s\n' \
-	  'Run       make run-valbrume | run-etincelle | run-vibe' \
+	  'Run       make run-valbrume-i | run-valbrume | run-etincelle | run-vibe' \
 	  'Forge     make run-forge | test-forge | bake-forge | run-kaykit | run-hybrid | hybrid-disk' \
 	  'Studio    make animations | run-animations | test-animations' \
-	  'Games     make games | valbrume | update-valbrume | etincelle | prototypes' \
+	  'Games     make games | valbrume | valbrume-i | update-valbrume | etincelle | prototypes' \
 	  'Demos     make demos | megademo | belier | megademo2 | scrolling | vibe' \
 	  'SDK       make sdk | c | test-sdk | bench' \
 	  'Check     make check (rebuild and compare all seven disks)' \
-	  'Tests     make test | test-long | test-changed | test-valbrume | test-valbrume-disk | test-etincelle | test-vibe | test-demos' \
+	  'Tests     make test | test-long | test-changed | test-valbrume-i | test-valbrume | test-valbrume-disk | test-etincelle | test-vibe | test-demos' \
 	  'Package   make release (update local releases/ only)'
 vibe:
 	sh demos/vibedemo/build.sh
@@ -80,6 +80,17 @@ run-animations: animations
 	@if command -v open >/dev/null; then open $(V)/out/Animations.html; else xdg-open $(V)/out/Animations.html; fi
 valbrume:
 	sh $(V)/raid/build.sh
+valbrume-i:
+	VALBRUME_I=1 sh $(V)/raid/build.sh
+run-valbrume-i:
+	VALBRUME_I=1 sh $(V)/raid/dev.sh
+test-valbrume-i: valbrume-i
+	ruby $(V)/raid/manette.rb
+	ruby $(V)/raid/patrouilles.rb
+	ruby $(V)/raid/aventure.rb
+	ruby $(V)/raid/campagne_i.rb
+	VALBRUME_I=1 ruby $(V)/raid/disquette.rb
+	VALBRUME_I=1 ruby $(V)/raid/voyage.rb
 etincelle:
 	sh $(E)/build.sh
 prototypes:

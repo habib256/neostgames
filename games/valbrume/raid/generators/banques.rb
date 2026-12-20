@@ -1,6 +1,5 @@
 require_relative '../../../../sdk/tools/pack'
-require_relative 'kraken'
-require_relative 'gardien'
+require_relative 'depart'
 # Le socle est peint une seule fois. Tous les autres calques sont
 # indexés en groupes de seize pixels avec une liste opaque séparée.
 def assemble_corps(pieces)
@@ -24,6 +23,93 @@ def assemble_corps(pieces)
   corps.ljust(24576,"\0")
 end
 
+# Les phases suivantes du panorama sont produites sur le 68000.
+def decor(rep)
+  %w[horizon rue rive pont rempart].map do |nom|
+    taille=File.size("out/#{nom}.dat")
+    taille/=16 if %w[rue rive rempart].include?(nom)
+    data=File.binread("out/#{rep}/#{nom}.dat",taille)
+    data[2560,10880]=File.binread("out/#{rep}.ciel") if nom=="horizon"
+    if rep=="port" && nom=="rue"
+      taille=8448
+      data=File.binread("out/flotte.dat")
+    end
+    raise "Invalid size #{nom}" unless data.size==taille
+    data
+  end
+end
+
+def archive(rep,signature,blocs,table,pieces)
+  unless rep=='val'
+    base=rep=='mer' ? 'port' : rep
+    hud=File.binread("out/#{base}/raid-hud.dat")
+    raise 'Invalid HUD' unless hud.size==File.size('out/raid-hud.dat')
+    n=File.size('out/roi.dat')
+    raise 'Boss masks overflow' if table.size>n
+    blocs << hud
+    blocs.push(table.ljust(n,"\0"),assemble_corps(pieces)) if pieces
+    # Partition interactive, directement exploitable dans la zone Musique.
+    musique=File.binread("out/#{base}.mus")
+    raise 'Invalid score' unless musique.size==2304*11
+    blocs << musique
+  end
+  raise "Archive index overflow" if blocs.length>14
+  File.open("out/#{rep.upcase}.PAK",'wb') do |f|
+    index=signature.b
+    f.seek(512)
+    # Lot principal, puis éventuellement une seconde lecture. Ne
+    # compléter le dernier secteur qu'une fois par lot.
+    debut=512
+    lot=0
+    blocs.each do |brut|
+      code=RaidPack.compresse(brut,lazy:true)
+      raise 'Input buffer overflow' if code.size>128000
+      somme=code.each_byte.reduce(0){|s,b|(((s<<1)|(s>>31))+b)&0xffffffff}
+      if f.pos-debut+code.size>128000
+        raise 'Too many batches' unless lot.zero?
+        lot=f.pos-debut
+        f.write("\0"*(-lot%512))
+        debut=f.pos
+      end
+      index << [code.size,somme].pack('N2')
+      f.write(code)
+    end
+    reste=f.pos-debut
+    f.write("\0"*(-reste%512))
+    index << "\0"*(116-index.size)
+    index << (lot.zero? ? [reste,0] : [lot,reste]).pack('N2')
+    f.rewind
+    f.write(index.ljust(512,"\0"))
+    f.seek(0,IO::SEEK_END)
+    puts "#{rep} #{blocs.sum(&:size)} -> #{f.pos} bytes"
+  end
+end
+
+blocs=decor('port')
+[%w[horde.dat],%w[horde.blc],%w[horde.idx pleins.dat],%w[chute.dat],%w[chute.simple]].each do |noms|
+  blocs << noms.map do |nom|
+    data=File.binread("out/port/#{nom}")
+    raise "Invalid size #{nom}" unless data.size==File.size("out/#{nom}")
+    data
+  end.join
+end
+archive('port','VBP9',blocs+[depart(:eira)],'',nil)
+def horizons(nom)
+  data=File.binread("out/#{nom}.vue")
+  [data[0,40960],data[40960,26624]]
+end
+# Le moulin se trouve déjà dans le programme, visible pendant la lecture
+# de VAL.PAK. Les quais prennent sa place dans le cache d'arène.
+pres,suite=horizons('val')
+quais=File.binread('out/quais.dat').ljust(116*160,"\0")
+raise 'Invalid harbor preview' unless quais.size==116*160
+archive('val','VBVA',[quais,pres[116*160..],suite,File.binread('out/escales.dat')],nil,nil)
+# Les entrées sont décompactées avant la zone source des deux nouvelles vues.
+raise 'Val archive overlaps scenery' if File.size('out/VAL.PAK')-512>96256
+exit if ENV['VALBRUME_I']=='1'
+
+require_relative 'kraken'
+require_relative 'gardien'
 pieces=pieces_kraken
 # Les trois pièces mobiles sont restaurées sur la page qui les a portées.
 bandes=[]
@@ -48,55 +134,48 @@ end
 pos=bandes.size*2
 table=bandes.map{|s|debut=pos;pos+=s.size;debut}.pack('n*')+bandes.join
 raise 'Kraken masks overflow' if table.size>File.size('out/roi.dat')
-# Les phases suivantes du panorama sont produites sur le 68000.
-def decor(rep)
-  %w[horizon rue rive pont rempart].map do |nom|
-    taille=File.size("out/#{nom}.dat")
-    taille/=16 if %w[rue rive rempart].include?(nom)
-    data=File.binread("out/#{rep}/#{nom}.dat",taille)
-    raise "Invalid size #{nom}" unless data.size==taille
-    data
-  end
-end
-
-def archive(rep,signature,blocs,table,pieces)
-  hud=File.binread("out/#{rep}/raid-hud.dat")
-  raise 'Invalid HUD' unless hud.size==File.size('out/raid-hud.dat')
-  n=File.size('out/roi.dat')
-  raise 'Boss masks overflow' if table.size>n
-  blocs.push(hud,table.ljust(n,"\0"),assemble_corps(pieces))
-  # Partition interactive, directement exploitable dans la zone Musique.
-  musique=File.binread("out/#{rep}.mus")
-  raise 'Invalid score' unless musique.size==2304*11
-  blocs << musique
-  File.open("out/#{rep.upcase}.PAK",'wb') do |f|
-    index=signature.b
-    f.seek(512)
-    blocs.each do |brut|
-      code=RaidPack.compresse(brut)
-      raise 'Input buffer overflow' if code.size>128000
-      somme=code.each_byte.reduce(0){|s,b|(((s<<1)|(s>>31))+b)&0xffffffff}
-      index << [code.size,somme].pack('N2')
-      f.write(code.ljust((code.size+511)&~511,"\0"))
+large=File.binread('out/port/large.dat',2560)+File.binread('out/large.ciel')
+pont=File.binread('out/port/pont.dat')
+sol=File.binread('out/port/rempart.dat',1632)
+voiles=File.binread('out/navire.dat')
+archive('mer','VBS8',[large,pont,sol,depart(:mer),voiles],table,pieces)
+# Un seul exemplaire de chaque groupe de 16 pixels. Le ST retourne
+# chaque groupe une seule fois à l'entrée des îles, jamais en combat.
+def bestiaire
+  brut=File.binread('out/mines/monstres.dat')
+  raise 'Invalid bestiary' unless brut.size==6*8*1440
+  dico={"\0".b*10=>0}
+  lignes=[]
+  poses=brut.unpack('a30'*48*48).each_slice(48).map do |rangs|
+    bits=rangs.map{|r|r.unpack('nx8nx8n').reduce(0){|a,b|(a<<16)|b}}
+    tous=bits.reduce(:|)
+    raise 'Empty monster' if tous.zero?
+    haut=bits.index(&:positive?)
+    bas=bits.rindex(&:positive?)
+    gauche=48-tous.bit_length
+    droite=(tous & -tous).bit_length-1
+    raise 'Monster too narrow' if 48-gauche-droite<=16
+    index=48*8+4+lignes.size*6
+    rangs[haut..bas].each do |r|
+      lignes << r.unpack('a10a10a10').map{|bloc|dico[bloc] ||= dico.size*10}
     end
-    f.rewind
-    f.write(index.ljust(512,"\0"))
-    f.seek(0,IO::SEEK_END)
-    puts "#{rep} #{blocs.sum(&:size)} -> #{f.pos} bytes"
+    [index,haut*160,bas-haut,gauche,droite].pack('n3C2')
   end
+  # Rapprocher les formes puis les couleurs homologues pour RaidPack.
+  # Le masque et les deux plans hauts discriminent le mieux les motifs.
+  ordre=dico.keys.sort_by{|bloc|bloc.unpack('nnnnn').values_at(0,3,4,1,2)}
+  positions=Array.new(dico.size)
+  ordre.each_with_index{|bloc,i|positions[dico.fetch(bloc)/10]=i*10}
+  raise 'Invalid blank block' unless positions.first==0
+  indices=lignes.flatten.map{|offset|positions.fetch(offset/10)}
+  index=poses.join+[lignes.size-1,dico.size*5-1].pack('n2')+indices.pack('n*')
+  raise 'Monster index overflow' if index.size>12000
+  raise 'Monster dictionary overflow' if dico.size>2800
+  colonnes=ordre.join.ljust(28000,"\0").bytes.each_slice(10).to_a.transpose
+  index.ljust(12000,"\0")+colonnes.flatten.pack('C*')
 end
-
-blocs=decor('port')
-[%w[horde.dat],%w[horde.blc],%w[horde.idx pleins.dat],%w[chute.dat],%w[chute.blc]].each do |noms|
-  blocs << noms.map do |nom|
-    data=File.binread("out/port/#{nom}")
-    raise "Invalid size #{nom}" unless data.size==File.size("out/#{nom}")
-    data
-  end.join
-end
-archive('port','VBP4',blocs,table,pieces)
-monstres=File.binread('out/mines/monstres.dat')
-raise 'Invalid bestiary' unless monstres.size==6*8*1440
+monstres=bestiaire
 tirs=File.binread('out/mines/tirs.dat')
 raise 'Invalid shots' unless tirs.size==3840
-archive('mines','VBM4',decor('mines')+[monstres,tirs],table_gardien,pieces_gardien)
+gardien=pieces_gardien
+archive('mines','VBM9',decor('mines')+[monstres,tirs,File.binread('out/ile.plans')]+horizons('ile'),table_gardien(gardien),gardien)

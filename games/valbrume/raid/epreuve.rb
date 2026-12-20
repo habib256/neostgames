@@ -5,90 +5,12 @@ require 'fileutils'
 require 'open3'
 Dir.chdir(File.expand_path('..',__dir__))
 
-def entrees
-  gestes={248=>0x84,254=>0}
-  frappe=lambda do |t,n,pas,bouton,duree=4,repos=0|
-    n.times do |i|
-      gestes[t+i*pas]=bouton
-      gestes[t+i*pas+duree]=repos
-    end
-  end
-  course=lambda do |t,duree,dir=8|
-    gestes.merge!(t=>dir,t+4=>0,t+6=>dir,t+duree=>0)
-  end
-  frappe.call(422,3,35,0x82)
-  course.call(530,95)
-  frappe.call(650,1,0,0x81)
-  frappe.call(694,2,31,0x82)
-  course.call(785,54)
-  frappe.call(840,1,0,0x80,15)
-  course.call(893,91,4)
-  frappe.call(985,4,31,0x82)
-  course.call(1120,89)
-  frappe.call(1214,11,15,0x80)
-  frappe.call(1390,6,17,0x80)
-  course.call(1530,60)
-  frappe.call(1596,2,36,0x81)
-  frappe.call(1744,1,0,0x80,20)
-  course.call(1818,29)
-  frappe.call(1847,18,15,0x88,4,8)
-  gestes[2120]=0
-  gestes.sort
-end
-
-# Approche, contre juste avant la masse, armé, rupture et coup chargé
-# à genoux. Même séquence en accès direct et dans la campagne.
-def duel(t)
-  {10=>8,57=>0,73=>2,80=>0,106=>128,134=>0,182=>128,220=>0,
-   270=>128,300=>0,336=>2,342=>0,370=>128,408=>0}.transform_keys{|n|n+t}
-end
-
-# Les trois actes sans raccourci. Feu seul après chaque bilan.
-def campagne
-  gestes={}
-  # La fente interrompt la dernière riposte dans les deux premières
-  # arènes. Les cinq vagues du port passent désormais en cinq séries.
-  # Avancer les départs de douze VBL pour le chargement des partitions.
-  [[260,5,nil,nil,2668],[2885,5,4300,4325,5318]].each do |debut,tours,recul,tir,suite|
-    tours.times do |n|
-      t=debut+n*300
-      dernier=n==tours-1
-      (dernier ? 15 : 14).times do |i|
-        gestes[t+i*15]=0x80
-        gestes[t+i*15+4]=0
-      end
-      unless dernier
-        gestes[t+205]=8
-        gestes[t+209]=0
-        # Le dernier combo retarde la reprise de quelques tops.
-        intervalle=(n==3 ? 8 : debut==2885 && n==2 ? 7 : 6)
-        gestes[t+205+intervalle]=8
-        gestes[t+295]=0
-      end
-    end
-    unless recul
-      gestes.merge!(duel(1671))
-      gestes[suite]=0x80
-      gestes[suite+4]=0
-      next
-    end
-    gestes[recul]=4
-    gestes[recul+20]=0
-    4.times do |i|
-      t=tir+88*i
-      gestes.merge!(t=>0x80,t+4=>0x88,t+8=>0x80,t+54=>0)
-    end
-    gestes[suite]=0x80
-    gestes[suite+4]=0
-  end
-  entrees.each{|t,v|gestes[t+5070]=v if t>300}
-  gestes.sort
-end
+require_relative 'parcours'
 
 # Comparer les lignes du récit avec le plan de texte de chaque banque.
 # Le cadre reste affiché jusqu'à Feu, sans interrompre la musique.
 def verifie_recit(rep)
-  [2600,5200,7400].zip(%w[out out/port out/mines]).each do |n,dossier|
+  [3200,6800,9600].zip(%w[out out/port out/mines]).each do |n,dossier|
     image=File.binread(format('%s/acte%05d.ppm',rep,n)).split("\n",4).last
     texte=File.binread("#{dossier}/raid-hud.dat",1280,8448+640).unpack1('B*')
     pixels=40.times.map do |y|
@@ -100,7 +22,7 @@ end
 
 Dir.mktmpdir('mines-','/tmp') do |w|
   Dir.mkdir("#{w}/c")
-  FileUtils.cp(%w[out/RAID.PRG out/PORT.PAK out/MINES.PAK],"#{w}/c")
+  FileUtils.cp(%w[out/RAID.PRG out/PORT.PAK out/MER.PAK out/MINES.PAK],"#{w}/c")
   disque="#{w}/empty.st"
   File.open(disque,'wb'){|f|f.truncate(720*1024)}
   system('mformat','-i',disque,'-a','-t','80','-h','2','-s','9','::',exception:true)
@@ -111,8 +33,8 @@ Dir.mktmpdir('mines-','/tmp') do |w|
     base=sondes[/Page=(\h+)/,1].hex-sym.fetch('Page')
     cmd=[File.join(ENV.fetch("NEOST_ROOT"),"build/neost-headless"),File.join(ENV.fetch("NEOST_ROOT"),"roms/tos#{rom}uk.img"),'--machine',m,'--mem','1m',
          '--disk',disque,'--disk-ro','--gemdos',"#{w}/c",'--gemdos-ro','--auto','RAID.PRG',
-         '--frames',(2330+dt).to_s,*sondes.split]
-    %w[Vague Bilan TirMine GenreTir RoiVie Points].each do |nom|
+         '--frames',(7200+dt).to_s,*sondes.split]
+    %w[Vague Bilan TirMine GenreTir RoiVie Points Paysage Traversee FilmMer Secteur PauseRecit].each do |nom|
       cmd+=['--probe',"#{nom}=#{(base+sym.fetch(nom)).to_s(16)}:2"]
     end
     # Entrée depuis le titre sans écriture en mémoire. Le bouclier
@@ -131,10 +53,14 @@ Dir.mktmpdir('mines-','/tmp') do |w|
         ligne.scan(/(\w+)=0x(\h+)/).to_h.transform_values(&:hex)
       end
     end
-    corps=royal.call(duel(250),780)
+    corps=royal.call(duel(m=='ste' ? 249 : 250),780)
     raise 'No melee victory' unless corps.last.values_at('Bilan','Coeurs','RoiVie')==[1,8,0] && corps.all?{|h|h['Orbe']==0}
     raise 'Guard never broke' unless corps.any?{|h|h['RoiPhase']==5 && h['GardeFer']==0}
-    garde=royal.call({262=>128,269=>132,280=>128},1220)
+    # Se placer aussi à portée de la botte, puis ajuster la hauteur
+    # pendant les armés du roi, sans jamais relâcher Feu.
+    garde=royal.call({260=>8,282=>0,284=>128,290=>132,297=>129,
+                      390=>130,480=>129,575=>128,665=>130,
+                      755=>128,850=>129,1190=>130},1220)
     styles=garde.select{|h|h['RoiPhase']==2}.map{|h|h['RoiStyle']}.uniq.sort
     raise "Shield failure #{styles}" unless styles==(0..7).to_a && garde.last['Coeurs']==8
     puts "#{m} king OK: eight attacks, shield, guard break and melee victory"
@@ -169,23 +95,30 @@ Dir.mktmpdir('mines-','/tmp') do |w|
         raise "#{nom} healing" unless test.last.values_at('Vague','Coeurs')==[2,6+soin]
         rep=File.join(w,nom)
         Dir.mkdir(rep)
-        trames=parcours.call(choix+campagne,7500,rep,[0,1,3,4,5])
+        trames=parcours.call(choix+campagne,9800,rep,[0,1,3,4,5])
+        films=trames.select{|h|h['Traversee'].between?(270,319)}.map{|h|h['FilmMer']}.uniq
+        raise "Missing voyage #{films}" unless films==[1,2,3]
         bilans=trames.select{|h|h['Bilan']==1}.map{|h|h['Points']}.uniq
-        raise "#{nom} campaign scores #{bilans}" unless bilans==[10450,19800,27950]
+        raise "#{nom} campaign scores #{bilans}" unless bilans==[10550,19900,28050]
         raise "#{nom} parry" unless trames.map{|h|h['Contre']}.max==parade
         actes=trames.chunk{|h|h['Vague']>0}.select(&:first).map(&:last)
-        raise "#{nom} transitions" unless actes.size==3
-        actes.each do |acte|
+        raise "#{nom} transitions" unless actes.size==4
+        sequence=actes.map{|a|a.select{|t|t['Vague'].between?(1,5)}.map{|t|t['Paysage']}.chunk(&:itself).map(&:first)}
+        raise "Unexpected scenery #{sequence}" unless sequence==[[1,2,0,4],[0],[0,5],[6,7,8,0]]
+        raise 'Kraken at the quay' if actes[1].any?{|h|h['RoiVie']>0}
+        raise 'No Kraken at sea' unless actes[2].any?{|h|h['RoiVie']==20}
+        actes.each_with_index do |acte,i|
           raise "#{nom} protection" unless acte.map{|h|h['Protection']}.max==repit
+          next if i==1
           raise "#{nom} boss health" unless acte.find{|h|h['RoiVie']==20}.fetch('Coeurs')==vie
         end
         verifie_recit(rep)
         puts "ST #{nom} campaign, adaptive music and story OK: #{bilans.join(' / ')}"
       end
       # Gagner des points pendant le duel, perdre puis réclamer une revanche.
-      approche=campagne.take_while{|t,_|t<1671}
-      defaite=[[1681,8],[1728,0],[1777,128],[1805,0],[1809,8],[2460,0],[2490,128],[2495,0]]
-      essai=parcours.call(facile+approche+defaite,2520)
+      approche=campagne.take_while{|t,_|t<2271}
+      defaite=[[1681,8],[1728,0],[1777,128],[1805,0],[1809,8],[2460,0],[2490,128],[2495,0]].map{|t,b|[t+600,b]}
+      essai=parcours.call(facile+approche+defaite,3120)
       score=essai.find{|h|h['RoiVie']==20}.fetch('Points')
       raise 'Missing defeat' unless essai.any?{|h|h['Bilan']==2 && h['Points']>score}
       raise 'Easy rematch' unless essai.last.values_at('Vague','Bilan','Coeurs','RoiVie','Points')==[6,0,8,20,score]
@@ -200,19 +133,30 @@ Dir.mktmpdir('mines-','/tmp') do |w|
     partie=trace.lines.map do |ligne|
       next unless ligne.start_with?('probe frame=')
       next if ligne[/frame=(\d+)/,1].to_i<400+dt
-      ligne.scan(/(\w+)=0x(\h+)/).to_h.transform_values(&:hex)
+      ligne.scan(/(\w+)=0x(\h+)/).to_h.transform_values(&:hex).merge('Image'=>ligne[/screen=(\h+)/,1])
     end
-    partie.compact!
-    raise 'Waves' unless partie.map{|p|p['Vague']}.uniq==(1..6).to_a
-    raise 'Bomb return' unless partie.any?{|p|p['TirMine']>0 && p['GenreTir']==0}
+    # La nouvelle banque insulaire peut encore être en cours de lecture.
+    partie=partie.compact.drop_while{|p|p['Vague'].zero?}
+    vagues=partie.map{|p|p.values_at('Secteur','Vague','Paysage')}.chunk(&:itself).map(&:first)
+    attendu=[6,7,8,0].each_with_index.flat_map{|decor,i|(1..5).map{|v|[i+1,v,decor]}}+[[4,6,0]]
+    raise "Island waves #{vagues.inspect}" unless vagues==attendu
+    dialogues=partie.filter_map{|p|p['Secteur'] if p['PauseRecit']>0}.uniq
+    raise "Island interludes #{dialogues.inspect}" unless dialogues==[2,3,4]
+    bombes=partie.filter_map{|p|p['Secteur'] if p['TirMine']>0 && p['GenreTir']==0}.uniq
+    raise "Bomb returns #{bombes.inspect}" unless bombes==[1,2,3,4]
     raise 'Guardian' unless partie.any?{|p|p['RoiVie']==20} && partie.last['RoiVie']==0
     raise 'Victory' unless partie.last['Bilan']==1
     score=partie.last['Points']
     partie=partie.take_while{|p|p['Bilan']==0}
-    pages=partie.each_cons(2).sum{|a,b|(b['Page']-a['Page'])%8/2}
-    ticks=partie.last['HorlogeJeu']-partie.first['HorlogeJeu']
-    retard=partie.map{|p|p['SignalVbl']-p['HorlogeJeu']}.max
-    printf "%s mines OK, frames=%d ticks=%d fps=%.2f max_lag=%d score=%d\n",m,partie.size-1,ticks,50.0*pages/(partie.size-1),retard,score
+    action=partie.each_cons(2).reject{|_,b|b['PauseRecit']>0}
+    pages=action.count{|a,b|a['Page']!=b['Page']}
+    images=action.count{|a,b|a['Image']!=b['Image']}
+    retard=action.map{|_,p|(p['SignalVbl']-p['HorlogeJeu'])&0xffff}.max
+    cadence=50.0*pages/action.size
+    visibles=50.0*images/action.size
+    printf "%s mines OK, 20 waves, 4 bomb returns, %d VBL, %d missed, %.2f pages/s, %.2f visible changes/s, max_lag=%d score=%d\n",
+           m,action.size,action.size-pages,cadence,visibles,retard,score
+    raise 'Island frame pacing regression' if cadence<48 || visibles<42 || retard>2
     if m=='st' && ENV['FILM']
       system('ffmpeg','-loglevel','error','-y','-framerate','50','-start_number','400','-i',"#{w}/vue%05d.ppm",
              '-ss','7.98','-i',"#{w}/son.wav",'-vf','crop=320:200:48:38,scale=1280:800:flags=neighbor',

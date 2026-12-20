@@ -36,6 +36,7 @@ function build(){
     const motion=motions.clips[name]
     add(action,motion.frames.length,k=>adapt(name,motion,k).p)
   }
+  add('Diving hammer',8,k=>adapt('Jump_Full_Short',motions.clips.Jump_Full_Short,7+k).p)
   const leap=require('./leap')
   add('Jump',leap.n,leap.pose)
   add('Idle',require('./greeting').souffle.length)

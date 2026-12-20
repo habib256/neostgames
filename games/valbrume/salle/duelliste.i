@@ -18,6 +18,11 @@ PasGarde
     move.w #1,Etat
     clr.b Amorti
     move.w X,d0
+    ifd ROUTE
+    ; Suivi recentre X après le pas. La période de la caméra (73728)
+    ; est multiple des 16 pixels du cycle, y compris au retour à zéro.
+    add.w Camera+2,d0
+    endc
     muls Sens,d0
     asr.w #1,d0
     and.w #7,d0
@@ -37,6 +42,11 @@ PasBas
 .pas
     bsr Limites
     move.w X,d0
+    ifd ROUTE
+    ; Suivi recentre X après le pas. La période de la caméra (73728)
+    ; est multiple des 16 pixels du cycle, y compris au retour à zéro.
+    add.w Camera+2,d0
+    endc
     muls Sens,d0
     asr.w #1,d0
     and.w #7,d0
@@ -173,6 +183,8 @@ Plongeon
     move.w GX,d0
     sub.w X,d0
     muls Sens,d0
+    tst.w d0
+    bmi.s .frappe
     cmp.w #30,d0
     bge.s .frappe
     sub.w #30,d0
@@ -185,22 +197,23 @@ Plongeon
 .frappe
     move.w #30,Etat
     move.w Plonge,d0
-    cmp.w #15,Hauteur
-    bls.s .impact
-    cmp.w #6,d0
+    ; Le même compteur continue au sol si le bouton arrive tard.
+    ; Deux tops par pose, fer abaissé jusqu'au contact des semelles.
+    tst.w Action
+    beq.s .reception
+    cmp.w #10,d0
     bhs.s .arme
     addq.w #1,Plonge
+    bra.s .arme
+.reception
+    clr.w Plonge
+    clr.b Amorti
+    move.w #30,Action
+    move.w d0,Temps
+    addq.w #1,Temps
 .arme
     lsr.w #1,d0
     add.w #416,d0
     move.w d0,Pose
-    rts
-.impact
-    move.w #420,Pose
-    tst.w Action
-    bne.s .fin
-    clr.w Plonge
-    move.w #30,Action
-    move.w #10,Temps
 .fin
     rts

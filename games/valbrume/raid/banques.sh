@@ -1,5 +1,7 @@
 #!/bin/sh
 set -eu
 ruby raid/generators/banques.rb
-mcopy -i "$1" out/PORT.PAK ::PORT.PAK
-mcopy -i "$1" out/MINES.PAK ::MINES.PAK
+case "$(basename "$1")" in
+  Iles.st|Valbrume-II-*) mcopy -o -i "$1" out/MER.PAK out/MINES.PAK :: ;;
+  *) mcopy -o -i "$1" out/VAL.PAK out/PORT.PAK :: ;;
+esac

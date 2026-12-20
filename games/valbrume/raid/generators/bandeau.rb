@@ -2,23 +2,23 @@
 require_relative '../../../../assets/valbrume/nain'
 require_relative 'recit'
 
-# Portraits de profil, un chiffre hexadécimal par pixel.
+# Bram de face et gobelin de profil, un chiffre hexadécimal par pixel.
 NAIN = %w[
-  0000023332000000
-  00023665533c0000
-  00236553332dc000
-  00365333222dc200
-  02edcddedccedc00
-  02cbbbccbbbcb000
-  02332cb0060dc000
-  02332bcc00dedc00
-  02dc2ddcdcccb000
-  002bcdbbbddcb000
-  000bdc0e0bcb0000
-  000bcccbbccb0000
-  0000bcdbcbb00000
-  00000bcbbb000000
-  000000bb00000000
+  0000345dc4300000
+  0035655ed5543000
+  0354333dc3334300
+  04eddddeddcddc30
+  0321110b01111230
+  03bdcc0000ccdb30
+  0400660cc0660040
+  030060dedc060030
+  00bccdcbbcdccb00
+  0bcddcb00bcddcb0
+  0cdb00666600bdc0
+  0bb0bb0000bb0bb0
+  00bbccdddccbbb00
+  000bbcdedcbbb000
+  00000bcccb000000
 ]
 GOBELIN = %w[
   0000000233320000
@@ -107,7 +107,7 @@ File.open('out/raid-hud.dat','wb') do |f|
     titre(t,5,n.to_s,OR)
     t.export(f)
   end
-  bilan('VICTORY','FIRE TO SAIL').export(f)          # 3456
+  bilan('VICTORY','FIRE TO PORT').export(f)          # 3456
   bilan('DEFEAT','FIRE TO RETRY').export(f)            # 4736
   raise unless f.pos==6016
 end
@@ -131,7 +131,7 @@ Dir.mkdir('out/port') unless Dir.exist?('out/port')
 File.open('out/port/raid-hud.dat','wb') do |f|
   f.write(File.binread('out/raid-hud.dat'))
   f.seek(3456)
-  bilan('VICTORY','FIRE TO MINES').export(f)
+  bilan('VICTORY','FIRE TO LAND').export(f)
   f.seek(7936)
   roi=plaque(64)
   titre(roi,14,'KRAKEN',OR)

@@ -2,8 +2,53 @@
     include "../../sdk/asm/common/ym.i"
     include "../../sdk/asm/common/pal.i"
     section text
+    ifd DISQUETTE
+    include "raid/asm/colonnes.i"
+    endc
     ifd RAID
 Campagne
+    ifd LANCEUR
+    ifd CONTINENT
+    move.l 4(sp),BaseEnfant
+    endc
+    jsr MemoriseTitre
+    endc
+    ifd DISQUETTE
+    Recompose MasquesMatin,FinMasquesMatin,10
+    Recompose Horde,Motifs,4
+    Recompose Motifs,BanqueRaid,2
+    Recompose Actifs,Inverse,2
+    Recompose BlocsActifs,FinBlocs,10
+    Recompose BlocsChutes,Arcade,10
+    ifnd ILES
+    Recompose BoisArcher,FinBoisArcher,10
+    endc
+    ; Reconstituer une fois les reflets fréquents, avant toute entrée
+    ; en jeu. La pile TOS est intacte et les pages vidéo encore libres.
+    lea Inverse,a0
+    lea BlocsActifs,a1
+    lea Reflets,a2
+    moveq #0,d0
+    move.w #TailleReflets/2-1,d1
+.miroir
+    move.b (a1)+,d0
+    move.b (a0,d0.w),1(a2)
+    move.b (a1)+,d0
+    move.b (a0,d0.w),(a2)
+    addq.l #2,a2
+    dbra d1,.miroir
+    endc
+    jsr LitProfil
+    ifd CONTINENT
+    ifd LANCEUR
+    jsr RecoitRetour
+    tst.l d0
+    bne.s .sortie
+    endc
+    endc
+    jsr DisqueInitial
+    tst.l d0
+    bne.s .sortie
 .acte
     ; Revenir en mode utilisateur pour les lectures GEMDOS entre les actes.
     pea Demarre
@@ -12,16 +57,42 @@ Campagne
     addq.l #6,sp
     tst.w Transition
     beq.s .sortie
-    bsr Embarque
+    ifd CONTINENT
+    cmp.w #5,Transition
+    bne.s .lit
+    jsr RetourVal
+    tst.l d0
+    beq .acte
+    bra.s .sortie
+.lit
+    endc
+    jsr Embarque
     tst.l d0
     beq .acte
 .sortie
+    jsr EcritProfil
     clr.w -(sp)
     trap #1
     endc
     include "../../sdk/asm/common/systeme.i"
 Demarre
+    ifd RAID
+    ifnd ILES
+    NgEntreeCouleur Retour
+    ; Le TOS a déjà choisi le mode vidéo. Seule l'attente de la
+    ; démo se compte en secondes. Les gestes restent en tops VBL.
+    move.w #30*50,SeuilDemo
+    btst #1,$ffff820a.w
+    bne.s .video
+    move.w #30*60,SeuilDemo
+.video
+    else
     NgEntreePAL Retour
+    move.w #30*50,SeuilDemo
+    endc
+    else
+    NgEntreePAL Retour
+    endc
     NgAligneEcran Ecran,Dos
     move.w #160,X
     ifd ROUTE
@@ -39,10 +110,48 @@ Demarre
     bsr NouvellePartie
     tst.w Port
     beq.s .accueil
+    tst.w AccueilIles
+    bne.s .accueil
     move.w Butin,Points
+    ifd CONTINENT
+    move.w Butin,ScoreVague
+    endc
     move.w Meilleur,Record
+    cmp.w #DefiRois,Epreuve
+    beq.s .duel
+    cmp.w #1,Port
+    bne SuiteDepart
+    tst.w EnMer
+    bne.s .calme
+    cmp.w #Siege,Epreuve
+    bhi.s SuiteDepart
+    moveq #1,d0
+    jsr FilmPort
+    bra.s SuiteDepart
+.calme
+    moveq #3,d0
+    jsr FilmPort
+    bra.s SuiteDepart
+.duel
+    jsr EntreeRoi
     bra.s SuiteDepart
 .accueil
+    ifd CONTINENT
+    tst.w TitreDemande
+    beq.s .selection
+    jsr TitreRecharge
+    bra.s SuiteDepart
+.selection
+    tst.w RetourDirect
+    beq.s .titre
+    clr.w RetourDirect
+    ifd LANCEUR
+    jsr ProchaineVue
+    endc
+    jsr LanceChoix
+    bra.s SuiteDepart
+.titre
+    endc
     include "raid/asm/essai.i"
 SuiteDepart
     endc
@@ -68,7 +177,11 @@ NG_IKBD_ETAT equ 1
     ifd DISQUETTE
     tst.w Port
     bne.s Boucle
-    bsr Prologue
+    tst.w ValCharge
+    bne.s Boucle
+    jsr Prologue
+    move.w #4,Transition
+    bra Fin
     endc
 Boucle
     ifd RAID
@@ -94,10 +207,15 @@ Boucle
 .commandes
     bsr Commandes
     ifd RAID
-    bsr GardeEclair
+    jsr GardeEclair
     endc
+    ifnd CONTINENT
     tst.b Touches+1
     bne Fin
+    else
+    tst.w Tempete
+    bne FinPas
+    endc
     tst.w Gel
     beq.s .joue
     subq.w #1,Gel
@@ -109,7 +227,7 @@ Boucle
 .joue
     bsr Mouvement
     ifd RAID
-    bsr ReposNain
+    jsr ReposNain
     endc
     bsr Plongeon
     bsr Fente
@@ -123,6 +241,26 @@ FinPas
     move.w SignalVbl,d0
     cmp.w HorlogeJeu,d0
     bne TickRaid
+    ifd CONTINENT
+    tst.w Panneau
+    beq.s .jeu
+    tst.w ARepeindre
+    beq Boucle
+    bra.s .dessin
+.jeu
+    endc
+    ; Le Shifter peut conserver un panneau fixe pendant que la VBL,
+    ; la manette et la préparation des frises continuent à chaque VBL.
+    move.w PauseRecit,d0
+    beq.s .dessin
+    moveq #1,d1
+    cmp.w #126,d0
+    bhi.s .panneau
+    addq.w #1,d1
+.panneau
+    cmp.w EtatRecit,d1
+    beq Boucle
+    move.w d1,EtatRecit
     else
     tst.b PasRoute
     beq.s .dessin
@@ -133,7 +271,18 @@ FinPas
     bsr Sentinelle
     endc
 .dessin
+    ifd RAID
+    tst.w EffetDemo
+    bgt Boucle
+    endc
     bsr Affiche
+    ifd RAID
+    tst.w EffetDemo
+    bpl.s .publie
+    jsr ArmeRideau
+    bra Boucle
+.publie
+    endc
     ; Le Shifter peut encore lire l'écran précédent. Trois pages permettent
     ; de préparer la suivante sans réécrire celle en cours de balayage.
     move.l Dos,d0
@@ -143,7 +292,21 @@ FinPas
     ; peut déjà travailler sur la troisième page.
 .attend
     tst.w EnAttente
+    ifd RAID
+    beq.s .liberee
+    move.l MilieuxManquants,d1
+    beq.s .attend
+    move.l d0,-(sp)
+    jsr AnticipeCourse
+    move.l (sp)+,d0
+    bra.s .attend
+.liberee
+    ; Publier la teinte avec la page. En quittant le film avec Feu,
+    ; la voile doit rester rouge jusqu'au dernier balayage du navire.
+    move.w FilmMer,VoilePrete
+    else
     bne.s .attend
+    endc
     move.w d0,EnAttente
     else
     clr.b Pret
@@ -158,6 +321,25 @@ FinPas
     ifd ROUTE
     ; La page prête peut attendre une VBL. Garder séparées la page
     ; balayée, celle du prochain balayage, la file et le dessin.
+    ifd RAID
+    cmp.w #3,Bilan
+    ifd CONTINENT
+    beq.s .accueil
+    cmp.w #1,Panneau
+    bne.s .quatre
+.accueil
+    tst.w VisiteUsee
+    bne.s .quatre
+    else
+    bne.s .quatre
+    endc
+    cmp.w #6,Page
+    blo Boucle
+    clr.w Page
+    sub.l #96000,Dos
+    bra Boucle
+.quatre
+    endc
     cmp.w #8,Page
     blo Boucle
     clr.w Page
@@ -172,6 +354,7 @@ FinPas
 Vertical
     ifd RAID
     addq.w #1,SignalVbl
+    move.w VoileSuivante,VoileVisible
     endc
     ifd ROUTE
     tst.w EnAttente
@@ -180,9 +363,28 @@ Vertical
     move.w EnAttente,d0
     lea $ffff8201.w,a0
     movep.w d0,0(a0)
+    ifd RAID
+    move.w VoilePrete,VoileSuivante
+    endc
     clr.w EnAttente
     movem.l (sp)+,d0/a0
 .musique
+    ifd RAID
+    ifd CONTINENT
+    tst.l TeinteSort
+    beq.s .sansSort
+    movem.l d0-d7/a0,-(sp)
+    move.l TeinteSort,a0
+    clr.l TeinteSort
+    NgPalette (a0)
+    movem.l (sp)+,d0-d7/a0
+.sansSort
+    endc
+    tst.w EffetDemo
+    ble.s .son
+    jsr RideauVbl
+.son
+    endc
     bsr Ballade
     else
     st Pret
@@ -190,7 +392,11 @@ Vertical
     rte
 
     include "salle/pilote.i"
+    ifnd RAID
     include "salle/cache.i"
+    else
+    include "raid/asm/pose.i"
+    endc
     ifnd ROUTE
     include "salle/sentinelle.i"
     endc
@@ -434,9 +640,28 @@ Limites
     move.w d0,X
     rts
 
+; Réintroduire les marges implicites des orbes de campagne.
+PaireOrbe macro
+    ifeq \2-4
+    ifeq \1
+    moveq #0,\4
+    move.w \3(a1),\4
+    endc
+    ifeq \1-2
+    move.l \3(a1),\4
+    endc
+    ifeq \1-4
+    moveq #0,\4
+    move.w 2+\3(a1),\4
+    swap \4
+    endc
+    else
+    move.l \1+\3(a1),\4
+    endc
+    endm
 ; Éviter les quatre décalages et écritures des groupes transparents.
 Groupe macro
-    move.l \1(a1),d0
+    PaireOrbe \1,\2,0,d0
     lsr.l d6,d0
     tst.w d0
     bne.s .plein\@
@@ -446,7 +671,7 @@ Groupe macro
     not.w d0
 plan set 0
     rept 4
-    move.l 12+plan*12+\1(a1),d1
+    PaireOrbe \1,\2,\2+plan*\2,d1
     lsr.l d6,d1
     move.w (a0),d2
     and.w d0,d2
@@ -464,8 +689,26 @@ plan set plan+1
 Affiche
     ifd ROUTE
     ifd RAID
+    ifd CONTINENT
+    tst.w Panneau
+    bne DessineMenu
+    endc
+    tst.w Traversee
+    beq.s .terre
+    jmp DepartValbrume
+.terre
+    tst.w PauseRecit
+    beq.s .action
+    jmp ImageChapitre
+.action
     bsr RetireArc
     bsr PrepareFond
+    ifd CONTINENT
+    tst.w Flacon
+    beq.s .acteurs
+    jsr DessineFlacon
+.acteurs
+    endc
     bsr DessineHorde
     lea Ancien,a3
     adda.w Page,a3
@@ -520,17 +763,18 @@ Affiche
     mulu #160,d1
     add.w d1,d0
     move.w d0,(a3)
-    ifd RAID
-    Marque 0,2
-    endc
     move.l Dos,a0
     adda.w d0,a0
+    ifd RAID
+    bsr CadreNain
+    endc
     ifd ROUTE
     tst.w d6
     bne.s .decale
-    ; Le cache commun sait aussi retourner les blocs rares au décalage zéro.
+    ifnd RAID
     tst.w Sens
     bmi.s .decale
+    endc
     bsr Aligne
     bra .decor
 .decale
@@ -541,11 +785,11 @@ Affiche
     bsr Prepare
     moveq #47,d7
 .ligne
-    Groupe 0
-    Groupe 2
-    Groupe 4
-    Groupe 6
-    Groupe 8
+    Groupe 0,12
+    Groupe 2,12
+    Groupe 4,12
+    Groupe 6,12
+    Groupe 8,12
     lea 60(a1),a1
     lea 120(a0),a0
     dbra d7,.ligne
@@ -555,12 +799,31 @@ Affiche
     bsr Brasero
     bsr DessineOrbe
     ifd RAID
-    bsr Etincelles
     bsr Sorties
+    jsr PeintFleche
+    bsr DessineChoc
     bsr Statut
-    bsr JaugeRoyale
+    tst.w Suspendu
+    beq.s .jauge
+    jsr PanneauPause
+    bra.s .points
+.jauge
+    jsr JaugeRoyale
+.points
     bsr Palmares
+    jsr CartelDefi
     bsr PoseArc
+    ifd CONTINENT
+    tst.w Bilan
+    bne.s .finAffiche
+    jsr AfficheReserve
+    tst.w Tempete
+    bne DessineTempete
+    tst.w Lecon
+    beq.s .finAffiche
+    jsr Consignes
+.finAffiche
+    endc
     endc
     rts
     else
@@ -613,6 +876,29 @@ Affiche
     endc
 
 Fin
+    ifd CONTINENT
+    ifd LANCEUR
+    tst.w TitreDemande
+    bne.s .montre
+    cmp.w #5,Transition
+    bne.s .garde
+.montre
+    jsr VueRetour
+.garde
+    endc
+    endc
+    ifd ILES
+    ; Après la traversée, montrer la ville insulaire dès le premier
+    ; secteur lu. Les quatre pages du jeu vont servir de tampon disque.
+    cmp.w #2,Transition
+    bne.s .rendre
+    tst.w EnMer
+    beq.s .rendre
+    lea Berges+26624,a1
+    lea NomEscale,a2
+    jsr VueAttente
+.rendre
+    endc
     move.w #$2700,sr
     NgStopRaster
     NgDebrancheIkbd Vecteur,Masque
@@ -626,6 +912,11 @@ Retour
     include "traversee/route.i"
     ifd RAID
     include "raid/asm/combat.i"
+    ifd CONTINENT
+    include "raid/asm/aventure.i"
+    include "raid/asm/ecole.i"
+    include "raid/asm/potions.i"
+    endc
     include "raid/asm/memoire.i"
     include "raid/asm/nain.i"
     include "raid/asm/envol.i"
@@ -635,16 +926,34 @@ Retour
     include "raid/asm/regne.i"
     include "raid/asm/roi.i"
     include "raid/asm/campagne.i"
+    include "raid/asm/record.i"
+    include "raid/asm/serments.i"
+    include "raid/asm/depart.i"
+    include "raid/asm/chapitre.i"
+    include "raid/asm/rideaux.i"
+    ifd CONTINENT
+    include "raid/asm/retour.i"
+    endc
     ifd DISQUETTE
     include "raid/asm/prologue.i"
     endc
+    ifd LANCEUR
+    include "raid/asm/attente.i"
+    endc
+    ifnd CONTINENT
     include "raid/asm/kraken.i"
+    endc
     include "../../sdk/asm/common/pack.i"
     endc
 SolNain equ 140
     section data
 Palette incbin "out/route.pal"
+    ifd RAID
+Horizon incbin "out/horizon.dat",0,2560
+    incbin "out/citadelle.ciel"
+    else
 Horizon incbin "out/horizon.dat"
+    endc
     ifd RAID
     include "raid/asm/donnees.i"
     else
@@ -654,9 +963,13 @@ Berges incbin "out/berges.dat"
     endc
     ifd DISQUETTE
 Muret incbin "out/rempart.dat",0,1632
-ListeC incbin "out/scenes.dat",9000,24480
+    dcb.b 16*1088-1632,0
+    else
+    ifd RAID
+Muret incbin "out/muret.dat"
     else
 Muret incbin "out/rempart.dat"
+    endc
     endc
 Vasque incbin "out/torche.dat"
     ifd RAID
@@ -664,7 +977,11 @@ Musique incbin "out/pont.mus"
     else
 Musique incbin "out/ballade.ym"
     endc
+    ifd RAID
+Orbes incbin "out/sort.idx"
+    else
 Orbes incbin "out/sort.dat"
+    endc
     else
     section data
 SolNain equ 122
@@ -677,6 +994,22 @@ Fers incbin "out/fers.dat"
 Palette incbin "out/salle.pal"
 Fond incbin "out/salle.dat"
     endc
+    ifd RAID
+    ifd DISQUETTE
+    include "out/miroirs.i"
+LignesActives incbin "out/colonnes.lig"
+Actifs incbin "out/colonnes.dat"
+Inverse incbin "out/inverse.dat"
+BlocsActifs incbin "out/colonnes.blc"
+FinBlocs
+    else
+LignesActives incbin "out/campagne.lig"
+Actifs incbin "out/campagne.dat"
+Inverse incbin "out/inverse.dat"
+Reflets incbin "out/miroirs.blc"
+BlocsActifs incbin "out/raid.blc"
+    endc
+    else
 LignesActives incbin "out/actifs.lig"
     ifnd ROUTE
 LignesReserve incbin "out/reserve.lig"
@@ -686,6 +1019,34 @@ Actifs incbin "out/actifs.dat"
 Inverse incbin "out/inverse.dat"
 Reflets incbin "out/reflets.blc"
 BlocsActifs incbin "out/route.blc"
+    endc
+    endc
+    ifd ROUTE
+    ifd RAID
+CadresNain incbin "out/cadres.dat"
+    ; Sur disque, récupérer le blason du lanceur dans le tampon des
+    ; arches. En développement, le logo est à la fin de DATA.
+Arches
+    ifd LANCEUR
+Blason equ Arches
+    dcb.b 10240,0
+    else
+    ifd EXTRA
+Blason equ Horizon
+    else
+    ifd ILES
+Blason incbin "out/titre2.dat"
+    else
+Blason incbin "out/titre.dat"
+    endc
+    endc
+    endc
+    ifd DISQUETTE
+    ; Les listes du prologue sont consommées avant les premières frises.
+ListesMatin incbin "out/scenes.dat",0,36864
+    endc
+FinBlason
+    endc
     section bss
     ifd RAID
     include "raid/asm/variables.i"
@@ -753,12 +1114,26 @@ Feu ds.b 1
 Suivant ds.b 1
 Finale ds.b 1
 Touche ds.b 1
+    ifd RAID
+ViseeSuivante ds.b 1
+ViseeFinale ds.b 1
+GesteReserve ds.b 1
+SensReserve ds.b 1
+DureeReserve ds.w 1
+FenetreEcu ds.w 1
+DureeBond ds.w 1
+SensBond ds.w 1
+    endc
     even
 Vecteur ds.l 1
 Cles ds.w 2
 Valides ds.w 2
 Victime ds.w 1
+    ifd RAID
+RefletsRares ds.b 4*10
+    else
 Courante ds.b 2880
+    endc
     ifnd ROUTE
 Cases ds.b 92160
     endc
@@ -798,6 +1173,9 @@ FractionX ds.w 1
 Touches ds.b 128
     ifd ROUTE
 Ecran ds.b 128256
+    ifd DISQUETTE
+Reflets ds.b TailleReflets
+    endc
     else
 Ecran ds.b 96256
     endc

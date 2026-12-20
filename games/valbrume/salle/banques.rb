@@ -37,7 +37,8 @@ def banque(nom,rangs)
   lignes={}
   poses=[]
   rangs.each do |i|
-    BANQUES_NAIN[i].each do |pose|
+    BANQUES_NAIN[i].each_with_index do |pose,k|
+      pose=BANQUES_NAIN[0].first if block_given? && !yield(i,k)
       pose.l.each do |ligne|
         raise 'Bad sprite width' unless ligne.size==64
         poses << (lignes[ligne] ||= lignes.size)
@@ -45,7 +46,7 @@ def banque(nom,rangs)
     end
   end
   rows=lignes.each_key.map { |ligne| ligne.each_slice(16).map { |b| blocs[b] ||= blocs.size*5 } }
-  if nom=='actifs'
+  if nom!='reserve'
     # Les premiers indices ont un miroir résident sur la route.
     # Compter les occurrences réelles, y compris les lignes répétées.
     poids=Array.new(blocs.size,0)
@@ -76,5 +77,17 @@ def banque(nom,rangs)
   end
   puts "#{nom}: #{lignes.size} rows, #{blocs.size} blocks, #{File.size("out/#{nom}.dat")+blocs.size*20+words.size*2} bytes"
 end
-banque('actifs',(0..6).to_a+(13..31).to_a+[42,43,44])
+ACTIFS_NAIN=(0..6).to_a+(13..31).to_a+[42,43,44]
+banque('actifs',ACTIFS_NAIN)
+# Garder des indices fixes pour les deux lecteurs 68000. Les cases
+# inaccessibles partagent les lignes de la garde au lieu de leurs motifs.
+def pose_raid?(i,k)
+  case i
+  when 5 then [0,2,4,6,8].include?(k)              # flexion de Mouvement
+  when 6 then [2,3,4,7,8,10,11,12,13].include?(k) # PoseEcu
+  when 13,14,20,26 then false # blessure de salle, échelle, écrasant simple, contre-pied
+  else true
+  end
+end
+banque('campagne',ACTIFS_NAIN){|i,k|pose_raid?(i,k)}
 banque('reserve',(7..12).to_a+(32..41).to_a)

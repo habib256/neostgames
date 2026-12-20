@@ -62,16 +62,43 @@ def champs
 end
 
 def chemin
-  t=Toile.new(64,16,12)
+  t=Toile.new(64,16,0)
   rng=Random.new(204)
-  [[0,14],[1,13],[5,11],[10,10],[13,7]].each do |y,c|
-    t.r(0,y,64,16-y,c)
-    15.times{t.r(rng.rand(64),y+rng.rand(1..3),rng.rand(1..6),1,[c,12].sample(random:rng))}
+  # Pavés de schiste. Décaler les joints, tailler les arêtes exposées
+  # à la lumière du ciel et assombrir la tranche sous les bottes.
+  [[0,0,[8,5,11,7,9,10,6,8]],[-6,4,[15,9,16,13,11]],
+   [3,10,[17,13,22,12]]].each do |x,y,largeurs|
+    largeurs.each do |w|
+      h=y==0 ? 4 : 6
+      haut,face,flanc,bas=case y
+      when 0 then [13,12,11,10]
+      when 4 then [12,11,10,1]
+      else [4,2,1,0]
+      end
+      b=rng.rand(1..3)
+      (w-1).times do |i|
+        u=(x+i)%64
+        bord=i==0 || i==w-2
+        e=(i==b && w>9) ? 1 : 0
+        t.p(u,y+e,i<b ? face : haut) unless bord
+        t.p(u,y+1,bord || e==1 ? flanc : face)
+        t.p(u,y+2,i==0 || rng.rand(4)==0 ? flanc : face)
+        next if h==4
+        t.p(u,y+3,rng.rand(5)==0 ? face : flanc)
+        t.p(u,y+4,i>1 && i<w-3 ? flanc : bas)
+        t.p(u,y+5,bas) unless bord
+      end
+      t.p((x+b+1)%64,y,14) if y==0
+      x+=w
+    end
   end
-  27.times do
-    x=rng.rand(64)
-    t.fil(x,15,x-1,rng.rand(9..14),8)
-    t.p(x,14,9)
+  [1,15,34,41,57].each do |x|
+    5.times do
+      u=x+rng.rand(-1..3)
+      v=rng.rand(10..15)
+      t.fil(u,15,u-1,v,7)
+      t.p(u-1,v,8)
+    end
   end
   # Deux périodes et un groupe de garde pour la lecture décalée.
   boucle=Toile.new(144,16)

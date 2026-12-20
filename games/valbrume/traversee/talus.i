@@ -30,6 +30,7 @@ AfficheTalus
     move.w d0,d1
     and.w #15,d1
     ifd RAID
+    lsr.w #1,d1
     mulu #5120,d1
     lea Village,a1
     else
@@ -40,6 +41,10 @@ AfficheTalus
     lsr.w #1,d0
     adda.l d1,a1
     adda.w d0,a1
+CopieTalus
+    ifd RAID
+    movem.l d4/a4,-(sp)
+    endc
     lea PortsTalus(pc),a2
     lsr.w #2,d0
     move.w (a2,d0.w),d0
@@ -47,19 +52,64 @@ AfficheTalus
 PortsTalus
     dc.w T0-PortsTalus,T1-PortsTalus,T2-PortsTalus,T3-PortsTalus,T4-PortsTalus,T5-PortsTalus,T6-PortsTalus,T7-PortsTalus,T8-PortsTalus,T9-PortsTalus,T10-PortsTalus,T11-PortsTalus,T12-PortsTalus,T13-PortsTalus,T14-PortsTalus,T15-PortsTalus
 
+    ifd RAID
+; Lire chaque groupe de 64 pixels une seule fois. La largeur visible
+; reprend les 64 premiers pixels après la période de 256. Au raccord,
+; les deux MOVEM remplissent des registres complémentaires.
+QuartTalus macro
+    ifle n-96
+    movem.l n-origine(a1),d0-d5/a3-a4
+    endc
+    ifeq n-104
+    movem.l 104-origine(a1),d0-d5
+    movem.l -origine(a1),a3-a4
+    endc
+    ifeq n-112
+    movem.l 112-origine(a1),d0-d3
+    movem.l -origine(a1),d4-d5/a3-a4
+    endc
+    ifeq n-120
+    movem.l 120-origine(a1),d0-d1
+    movem.l -origine(a1),d2-d5/a3-a4
+    endc
+    movem.l d0-d5/a3-a4,\1(a0)
+    ifeq \1
+    movem.l d0-d5/a3-a4,128(a0)
+    endc
+n set n+32
+    ifge n-128
+n set n-128
+    endc
+    endm
+    endc
 Toiture macro
 T\1
 n set 0
+    ifd RAID
+origine set \1*8
+    ; A1 désigne déjà le premier pixel. Les débordements sont
+    ; calculés vis-à-vis du début de la ligne.
+n set origine
+    QuartTalus 0
+    QuartTalus 32
+    QuartTalus 64
+    QuartTalus 96
+    lea 160(a0),a0
+    else
     rept 20
     move.l n(a1),(a0)+
     move.l n+4(a1),(a0)+
 n set n+8
     ifeq n+\1*8-128
-n set -\1*8
+n set n-128
     endc
     endr
+    endc
     lea 128(a1),a1
     dbra d7,T\1
+    ifd RAID
+    movem.l (sp)+,d4/a4
+    endc
     rts
     endm
     Toiture 0
@@ -109,6 +159,9 @@ PrepareRive
 AfficheRive
     move.w d0,d1
     and.w #15,d1
+    ifd RAID
+    lsr.w #1,d1
+    endc
     mulu #3328,d1
     and.w #496,d0
     lsr.w #1,d0

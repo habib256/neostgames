@@ -30,6 +30,11 @@ File.open('out/gestes.dat','ab') do |f|
   end
 end
 trajectoires=[Forgeron::BALAYAGE.map{|p|p[6,2]},*FERS,*PORTEES,[[47,22]]*8]
+# Le centre du fer vient du même squelette que le sprite en vol.
+if ENV['VALBRUME_FORGE']!='0' && ENV['ATLAS_ORIGINAL']!='1'
+  plongee=ValbrumeEdits.forge_project.fetch('clips').find{|c|c['action']=='Diving hammer'}
+  trajectoires[7]=plongee.fetch('rigs').map{|r|r.fetch('hammer').values_at('x','y').map(&:round)}
+end
 File.binwrite('out/fers.dat',trajectoires.flatten.pack('C*'))
 
 # Remplacer uniquement le premier quart de la jauge quand le sort est prêt.

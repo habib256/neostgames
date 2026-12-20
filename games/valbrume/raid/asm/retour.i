@@ -1,0 +1,164 @@
+; PORT.PAK occupe les banques de la vallée. En revenant des quais,
+; seule la sélection et la progression survivent au changement de banque.
+RetourDirect dc.w 0
+    ifd LANCEUR
+BaseEnfant dc.l 0
+
+; Les trois ciels fixes sont restés dans les phases inutilisées.
+; Une vue du val accompagne le trajet de retour depuis la côte.
+VueRetour
+    tst.w TitreDemande
+    bne.s .champs
+    move.w NiveauDepart,d0
+    tst.w Lecon
+    bne.s .champs
+    tst.w Epreuve
+    bne.s .ville
+    cmp.w #3,d0
+    bhs.s .ville
+    bra.s .montre
+.ville
+    moveq #4,d0
+    bra.s .montre
+.champs
+    moveq #1,d0
+.montre
+    jsr Lointain
+    lea .val(pc),a2
+    jmp VueAttente
+.val dc.b ' VALBRUME VALE  '
+
+; La queue de commande du lanceur reste vide. La zone 132..163 est
+; réservée au relais privé, avant l'entête de RAID.PRG à l'octet 228.
+RetourVal
+    move.l BaseEnfant,a0
+    lea 132(a0),a0
+    move.l #'VB1R',(a0)+
+    move.w NiveauDepart,(a0)+
+    move.w NiveauMax,(a0)+
+    move.w ModeMenu,(a0)+
+    move.w Lecon,(a0)+
+    move.w Difficulte,(a0)+
+    move.w Serment,(a0)+
+    move.w Record,(a0)+
+    move.l EtapeSauvee,(a0)+
+    move.l ModeSauve,(a0)+
+    move.w NiveauSauve,(a0)+
+    move.w TitreDemande,(a0)+
+    move.w #$5642,-(sp)
+    move.w #$4c,-(sp)
+    trap #1
+RecoitRetour
+    move.l BaseEnfant,a0
+    lea 132(a0),a0
+    cmp.l #'VB1R',(a0)+
+    bne.s .normal
+    clr.l -4(a0)
+    move.w (a0)+,NiveauDepart
+    move.w (a0)+,NiveauMax
+    move.w (a0)+,ModeMenu
+    move.w (a0)+,Lecon
+    move.w (a0)+,Difficulte
+    move.w (a0)+,Serment
+    move.w (a0)+,Record
+    move.l (a0)+,EtapeSauvee
+    move.l (a0)+,ModeSauve
+    move.w (a0)+,NiveauSauve
+    move.w (a0)+,TitreDemande
+    move.w #1,RetourDirect
+    move.w Record,Meilleur
+    bra.s RechargeVal
+.normal
+    moveq #0,d0
+    rts
+    else
+; En GEMDOS, le programme de développement est un PRG non comprimé.
+; Relire uniquement les données graphiques et musicales, sans toucher
+; au code, aux relogements, au profil ni aux réglages en mémoire.
+RetourVal
+    lea .nom(pc),a0
+    jsr OuvrePort
+    tst.l d0
+    bpl.s .ouvert
+    lea .autre(pc),a0
+    jsr OuvrePort
+    tst.l d0
+    bmi .fin
+.ouvert
+    move.w d0,FichierPort
+    lea .blocs(pc),a5
+.bloc
+    move.l (a5)+,d4
+    beq .pret
+    move.l (a5)+,d5
+    sub.l d4,d5
+    move.l d4,d6
+    sub.l #Campagne-28,d6
+    clr.w -(sp)
+    move.w FichierPort,-(sp)
+    move.l d6,-(sp)
+    move.w #$42,-(sp)
+    trap #1
+    lea 10(sp),sp
+    cmp.l d6,d0
+    bne.s .erreur
+    move.l d4,-(sp)
+    move.l d5,-(sp)
+    move.w FichierPort,-(sp)
+    move.w #$3f,-(sp)
+    trap #1
+    lea 12(sp),sp
+    cmp.l d5,d0
+    beq.s .bloc
+.erreur
+    bsr FermePort
+    moveq #-1,d0
+.fin
+    rts
+.nom
+    ifd DISQUETTE
+    dc.b 'AVENTURE.PRG',0
+    else
+    dc.b 'RAID.PRG',0
+    endc
+.autre dc.b 'VALBRUM1.PRG',0
+    even
+.blocs
+    dc.l Horizon,FinRaid,Bandeau,PiecesRoi,Chutes,Arcade
+    dc.l Paysages,NomsEtapes,Muret,Orbes,Intact,Portraits
+    dc.l Blason,Blason+10240,0
+.pret
+    bsr FermePort
+    move.w #1,RetourDirect
+    move.w Record,Meilleur
+    clr.w Port
+    ifd DISQUETTE
+    Recompose Horde,Motifs,4
+    Recompose Motifs,BanqueRaid,2
+    Recompose BlocsChutes,Arcade,10
+    else
+    lea Vues,a0
+    lea Ecran,a1
+.raz
+    clr.w (a0)+
+    cmpa.l a1,a0
+    blo.s .raz
+    move.w Meilleur,Record
+    clr.w Transition
+    moveq #0,d0
+    rts
+    endc
+    endc
+    ifd DISQUETTE
+RechargeVal
+    lea Intact,a1
+    lea Village+40960,a0
+    moveq #115,d7
+    suba.l a6,a6
+    jsr CopieRoute
+    move.w #4,Transition
+    bsr Embarque
+    move.w Meilleur,Record
+    tst.l d0
+    rts
+    endc

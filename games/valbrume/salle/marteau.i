@@ -12,6 +12,18 @@ Armer
     subq.w #1,Fenetre
 .etat
     ifd RAID
+    ifd CONTINENT
+    jsr EssaieMagie
+    bne .fin
+    endc
+    ; Quatre tops vidéo, quelle que soit la vitesse de l'animation.
+    ; Le premier top libre peut encore consommer le quatrième.
+    tst.w DureeReserve
+    beq.s .garde
+    tst.w Action
+    beq.s .garde
+    subq.w #1,DureeReserve
+.garde
     cmp.w #6,Action
     beq MaintienEcu
     endc
@@ -22,18 +34,38 @@ Armer
     ; Tolérance pour les diagonales : haut peut arriver quelques
     ; trames avant le bouton et lancer le début du saut.
     cmp.w #3,Action
-    bne.s .enchaine
+    bne .enchaine
     tst.b d5
     beq .fin
     tst.b d3
     bne .fin
     tst.w Plonge
     bne .fin
+    ifd RAID
+    move.w MancheAvant,d0
+    beq.s .temps
+    move.w d0,Sens
+    move.w d0,Traverse
+.temps
+    endc
     cmp.w #3,Temps
     blo .haut
-    move.w #1,Plonge
-    move.w #-32,VitesseY
-    clr.w Puissance
+    ; Raccorder le bras à sa position actuelle, y compris si le fer
+    ; a déjà commencé à revenir devant Bram en fin de descente.
+    moveq #1,d0
+    cmp.w #57,Pose
+    blo.s .arc
+    moveq #2,d0
+    cmp.w #58,Pose
+    blo.s .arc
+    moveq #4,d0
+    cmp.w #59,Pose
+    blo.s .arc
+    moveq #8,d0
+.arc
+    move.w d0,Plonge
+    move.w #-48,VitesseY
+    move.w #32,Puissance
     clr.b Touche
     clr.w Fenetre
     rts
@@ -49,27 +81,13 @@ Armer
     cmp.w #28,Action
     ifd RAID
     beq.s .deux
-    ; Mémoriser une seule pression pendant les six derniers tops
-    ; de récupération, même après une esquive ou une frappe lourde.
+    ; La série 27, 28, 4 conserve sa saisie anticipée. Pour les autres
+    ; gestes, seule la pression la plus récente compte.
     cmp.w #31,Action
     bhi .fin
-    tst.b Suivant
-    bne .fin
-    moveq #10,d0
-    cmp.w #22,Action
-    bhs.s .court
-    moveq #22,d0
-    cmp.w #20,Action
-    bne.s .court
-    moveq #26,d0
-.court
-    cmp.w Temps,d0
-    bhi .fin
     moveq #27,d1
-    move.b Gauche,d0
-    sub.b Droite,d0
+    move.w MancheAvant,d0
     beq.s .vise
-    ext.w d0
     moveq #29,d1
     cmp.w Sens,d0
     beq.s .vise
@@ -102,20 +120,61 @@ Armer
     beq.s .range
     moveq #18,d1
 .range
+    ifd RAID
+    cmp.w #27,Action
+    beq.s .serie
+    cmp.w #28,Action
+    beq.s .serie
+    move.b d1,GesteReserve
+    move.b MancheAvant+1,SensReserve
+    move.w #4,DureeReserve
+    rts
+.serie
+    endc
     tst.b Suivant
     bne.s .dernier
+    ifd RAID
+    move.b MancheAvant+1,ViseeSuivante
+    endc
     move.b d1,Suivant
     rts
 .dernier
+    ifd RAID
+    move.b MancheAvant+1,ViseeFinale
+    endc
     move.b d1,Finale
     rts
 .dispo
     moveq #0,d1
     move.b Suivant,d1
-    beq.s .choix
+    beq.s .reserve
     move.b Finale,Suivant
     clr.b Finale
+    ifd RAID
+    move.b ViseeSuivante,d0
+    move.b ViseeFinale,ViseeSuivante
+    clr.b ViseeFinale
+    bra.s .execute
+.reserve
+    tst.w DureeReserve
+    beq.s .choix
+    clr.w DureeReserve
+    tst.b d5
+    beq.s .reprend
+    tst.b d3
+    beq.s .choix
+.reprend
+    move.b GesteReserve,d1
+    move.b SensReserve,d0
+.execute
+    ext.w d0
+    beq .part
+    move.w d0,Sens
+    bra .part
+    else
     bra .lance
+.reserve
+    endc
 .choix
     tst.w Canal
     bne Concentre
@@ -216,12 +275,16 @@ Armer
     bhs .fin
     addq.w #1,Charge
     ifd RAID
+    jsr ForgeCharge
     cmp.w #48,Charge
     bne .fin
     move.w #14,Bruit
     endc
     bra .fin
 .lache
+    ifd RAID
+    bsr.s .oriente
+    endc
     move.w Charge,d0
     clr.w Charge
     cmp.w #10,d0
@@ -249,8 +312,18 @@ Armer
     bne.s .lance
     moveq #4,d1
 .lance
+    ifd RAID
+    bsr.s .oriente
+.part
+    endc
     clr.w Puissance
     bra.s Lance
+    ifd RAID
+.oriente
+    move.w MancheAvant,d0
+    beq.s .fin
+    move.w d0,Sens
+    endc
 .fin
     rts
 
@@ -473,6 +546,11 @@ Contact
 .manche
     ifd RAID
     ; L'intérieur du marteau touche aussi à bout portant.
+    cmp.w #30,Etat
+    bne.s .ordinaire
+    cmp.w #26,d4
+    bra.s .limite
+.ordinaire
     cmp.w #20,d4
     else
     cmp.w #15,d4
