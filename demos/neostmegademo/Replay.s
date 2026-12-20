@@ -5,6 +5,7 @@ InitVol
     move.b $ffff8800.w,ancienMix
     move.l #Partition,lecture
     rts
+; Entrée par la VBL, registres sauvés par l’appelant. Modifie d0-d1 et a0-a3.
 JoueVol
     move.l lecture,a0
     ifd SHOW
@@ -13,10 +14,16 @@ JoueVol
     move.w SousPas,d1
     lea Notes,a1
     adda.w d1,a1
-    rept 3
+    ; Le premier mot désigne la paire basse / accompagnement.
     move.w (a0)+,d0
+    lea DuoYM,a3
+    adda.w d0,a3
+    rept 2
+    move.w (a3)+,d0
     move.w 0(a1,d0.w),(a2)+
     endr
+    move.w (a0)+,d0
+    move.w 0(a1,d0.w),(a2)+
     move.w (a0)+,d0
     add.w d1,d0
     add.w d1,d0
@@ -69,6 +76,7 @@ lecture dc.l 0
 Paquet ds.b 12
 SousPas dc.w 0
 Notes incbin "export/notes.bin"
+DuoYM incbin "export/duo.bin"
 Partition incbin "export/partition.bin"
     else
 Partition incbin "export/vol.ymraw"
