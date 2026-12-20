@@ -27,7 +27,7 @@ long = NgUI.fade(:black,:white,steps:1100)
 raise 'Long fade' unless long.size==35234
 orders = NgUI::WIPES.map{|pattern|NgUI.wipe(pattern)}
 offsets = (0...25).flat_map{|y|20.times.map{|x|y*1280+x*8}}
-raise 'Wipe coverage' unless orders.uniq.size==6 && orders.all?{|s|s.unpack('n*').sort==offsets}
+raise 'Wipe coverage' unless orders.uniq.size==39 && orders.all?{|s|s.unpack('n*').sort==offsets}
 raise 'Dissolve seed' unless orders[2]==NgUI.wipe(:dissolve) && orders[2]!=NgUI.wipe(:dissolve,seed:1)
 [-> { NgUI.fade(a,:black,steps:3) },-> { NgUI.fade(:white,:black,steps:0) },
  -> { NgUI.wipe(:other) },-> { font.layout("A\nB",y:192) },-> { font.layout('M',width:4) },
@@ -39,7 +39,14 @@ raise 'Dissolve seed' unless orders[2]==NgUI.wipe(:dissolve) && orders[2]!=NgUI.
   end
   raise 'Invalid UI asset accepted'
 end
-puts 'UI: font metrics, layout, palette steps and six wipe orders OK'
+packed=NgUI::WIPES.map{|mode|NgUI.wipe_compact(mode)}
+raise 'Compact wipe coverage' unless packed.uniq.size==39
+packed.zip(orders).each do |data,order|
+  levels=data.unpack('H*').first.chars.map(&:hex)
+  raise 'Invalid wipe size' unless levels.size==500
+  raise 'Invalid reveal order' unless order.unpack('n*').map{|o|levels[offsets.index(o)]}==500.times.map{|i|i*16/500}
+end
+puts 'UI: font metrics, layout, palette steps and 39 wipe orders OK'
 exit unless ARGV.include?('--video')
 require_relative 'probe'
 
@@ -61,7 +68,10 @@ Dir.mktmpdir do |w|
   orders[2].unpack('n*').first(13).each do |off|
     8.times{|i|pos=off+i*160;partial[pos,8]=source[pos,8]}
   end
-  {font:font.data,fixed:fixed.data,dialog:dialog,reference:ref.string,partial:partial,
+  compact=packed[6]
+  ranks=compact.unpack1('H*').chars
+  expanded=offsets.each_with_index.sort_by{|_,i|[ranks[i],i]}.map(&:first).pack('n*')
+  {compact:compact,expanded:expanded,font:font.data,fixed:fixed.data,dialog:dialog,reference:ref.string,partial:partial,
    source:source,order:orders[2],st:st,ste:ste,long:long}.each{|k,v|File.binwrite("#{w}/#{k}",v)}
   File.write("#{w}/test.s",File.read('tests/ui.s'))
   labels = %w[Letter EndLetter Score EndScore Tiles EndTiles]

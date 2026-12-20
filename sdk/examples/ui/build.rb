@@ -66,14 +66,14 @@ FileUtils.mkdir_p(dir)
   File.open("#{dir}/#{day ? 'day' : 'night'}.bin",'wb'){|f|coast(day).export(f)}
 end
 File.binwrite("#{dir}/fade.bin",NgUI.fade(:black,palette.pack('n*'),steps:24,target:target))
-File.binwrite("#{dir}/orders.bin",NgUI::WIPES.map{|pattern|NgUI.wipe(pattern)}.join)
+File.binwrite("#{dir}/orders.bin",NgUI::CLASSIC_WIPES.map{|pattern|NgUI.wipe(pattern)}.join)
 font = NgUI::Font.new
 File.binwrite("#{dir}/font.bin",font.data)
 File.binwrite("#{dir}/fixed.bin",NgUI::Font.new(fixed:6).data)
 File.binwrite("#{dir}/header.bin",font.layout('COASTAL RADIO',x:12,y:7,width:150)+
   font.layout('SCORE',x:233,y:7,width:40)+font.layout('SPACE TO EXIT',y:189,center:true))
 File.open("#{dir}/messages.bin",'wb') do |f|
-  NgUI::WIPES.each_with_index do |pattern,i|
+  NgUI::CLASSIC_WIPES.each_with_index do |pattern,i|
     message = i.even? ? 'THE TIDE IS TURNING. FOLLOW THE COAST.' : 'LIGHT ON THE HORIZON. KEEP IT TO STARBOARD.'
     text = font.layout("#{i+1} / #{pattern.to_s.upcase}\n#{message}",y:155,center:true,leading:13)
     f.write([text.size/4].pack('n')+text)

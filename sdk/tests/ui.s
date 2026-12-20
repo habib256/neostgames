@@ -108,6 +108,15 @@ EndTiles
     bsr NgFade
     cmp.w #$fff,30(a1)
     bne Echec
+    lea CompactOrder,a0
+    lea DecodedOrder,a1
+    bsr NgWipeExpand
+    lea ExpandedOrder,a0
+    move.w #499,d7
+.CompareOrder
+    cmpm.w (a0)+,(a1)+
+    bne Echec
+    dbra d7,.CompareOrder
     tst.l Before
     bne Echec
     tst.l After
@@ -139,6 +148,8 @@ Font incbin "font"
 Fixed incbin "fixed"
 Dialogue incbin "dialog"
 Ordre incbin "order"
+CompactOrder incbin "compact"
+ExpandedOrder incbin "expanded"
 Reference incbin "reference"
 Partial incbin "partial"
 Source incbin "source"
@@ -147,6 +158,7 @@ FadeSTE incbin "ste"
 FadeLong incbin "long"
     section bss
 EtatSysteme ds.b NG_SYSTEM_BYTES
+DecodedOrder ds.w 500
 Before ds.l 1
 Page ds.b 32000
 After ds.l 1
