@@ -48,11 +48,37 @@ NeoST Megademo est une création originale de VERHILLE Arnaud. Les groupes et le
 
 ## Moteur et musique
 
-Sequence.s compte 31 008 interruptions verticales, dont neuf interludes de 576 trames chacun (11,52 s hors préparation), et pilote le timer B pour ouvrir la bordure basse. spectacle.c dessine les scènes en fonction du temps écoulé. La cadence de calcul varie selon la complexité. Les changements de tableau prennent effet à la prochaine image prête. Le ciel et les sprites sont préparés pendant le logo. La partition longue de « Courant ascendant » utilise les trois voix du YM2149, avec un passage plus doux à 0:15 et un fondu final. Les scènes partagent trois pages de 39 936 octets. Les sections du programme décompressé totalisent 944 150 octets. Le PRG compressé occupe 242 468 octets.
+Sequence.s compte 31 008 interruptions verticales, dont neuf interludes de 576 trames chacun (11,52 s hors préparation), et pilote le timer B pour ouvrir la bordure basse. spectacle.c dessine les scènes en fonction du temps écoulé. La cadence de calcul varie selon la complexité. Les changements de tableau prennent effet à la prochaine image prête. Le ciel et les sprites sont préparés pendant le logo. Les scènes partagent trois pages de 39 936 octets. Les sections du programme décompressé totalisent 942 532 octets. Le PRG compressé occupe 249 248 octets.
+
+### Courant ascendant
+
+Les 323 mesures de « Courant ascendant » gardent une pulsation de 125 BPM. Dès le logo, deux ré courts lancent un la tenu. On retrouve cet appel au-dessus des montagnes, sur la corniche, puis dans le vol de l’aigle. La grosse caisse marque les quatre temps du refrain et les octaves de basse répondent à contretemps. Sur le lac, la caisse claire passe au troisième temps. Les toms annoncent la seconde moitié des phrases et un roulement conclut les huit mesures.
+
+Le défilement réunit la marche, le thème du vol et celui de Caldeira. Au dernier refrain du défilement, une deuxième voix rejoint la mélodie à la sixte inférieure. Deux montées de quatre mesures, la seconde un ton plus haut, préparent le rappel du générique en mi mineur. La cadence finale tient la tonique une mesure entière avant la reprise du logo.
+
+Dans flight_music.py, SCENES donne la première mesure de chaque arrangement. Chaque double croche dure six VBL. La voix A partage la basse et la grosse caisse, la voix B alterne arpèges, contrechant et bruit de percussion, la voix C porte la mélodie. Replay.s lit trois mots par double croche. Le premier renvoie à une paire de motifs A et B, les deux autres à la mélodie et au mélangeur avec ses volumes. Les tables occupent 48 356 octets contre 50 356 auparavant. Le générateur vérifie les onze registres sur chacune des 31 008 trames avant d’écrire les fichiers.
 
 worlds.py engendre le panorama et une projection polaire du vortex au moment de la compilation. Le ST dessine le cube avant de composer le reflet en décalant la lecture des lignes à chaque image. Le timer B assombrit les teintes sous l’horizon. Les particules utilisent cinq tailles de halos alignés au pixel. Les trois animaux sont décrits plus bas. Le mouvement dans le vortex combine une déformation des lignes et un cycle de douze couleurs.
 
 L’illustration originale pilot.png a été générée avec OpenAI pour cette démo. artwork.py la convertit en seize couleurs et prépare les six textures du cube. La rotation alterne deux axes. Les quatre côtés utilisent quatorze largeurs de colonnes de huit pixels, puis le basculement vertical expose les faces du dessus et du dessous par lignes de 112 pixels. Le bolide et le 1040STf rejoignent la pilote, le lac, le vortex et le logo. Une traînée d’étoiles, les reflets du lac, six phases de tunnel, le brillant du lettrage, les feux du bolide et le balayage du moniteur animent ces vues. Les effets sont dessinés dans les coordonnées des textures pendant la projection. La zone centrale est effacée après la première utilisation des trois pages. lettering.py fournit les capitales et les chiffres inclinés. Le bandeau change de dégradé pendant la lecture. Le vortex accélère sur les temps et passe au turquoise à mi-parcours.
+
+### Niveaux sonores
+
+La correction se fait dans flight_music.py avant l’encodage. Au lac et pendant les quatre premières mesures de chaque essor, les voix A et B reculent d’un cran au lieu de deux et la mélodie garde son niveau. Lorsqu’une attaque de grosse caisse atteint 15 avec la caisse claire ou la cymbale à 14 ou 15, seule la percussion de la voix B recule d’un cran. Sur la boucle complète, les 260 trames où les voix A et B atteignaient 15 ensemble disparaissent. Les registres 0 à 7 restent identiques. Les hauteurs, le bruit et le rythme ne changent donc pas.
+
+Sur ST émulé, la [comparaison des 47 passages](tests/mix.txt) montre que la transition de Caldeira à la forteresse passe de 7,3 à 4,2 LU d’écart. Les trois passages calmes gagnent environ 3 LU. La sonie intégrée passe de −15,5 à −15,4 LUFS, la plage de sonie de 6 à 3 LU et la crête vraie de −1,5 à −2,0 dBTP. Les captures indépendantes peuvent présenter de petits écarts de phase, particulièrement sur les crêtes. Sur STE émulé avec TOS 1.62, le contrôle des huit premières mesures donne −13,5 LUFS et −2,6 dBTP après correction, contre −13,4 LUFS et −1,6 dBTP avant correction.
+
+Pour mesurer la sortie de NeoST, monter une copie du disque sur ST 1 Mo avec TOS 1.04 et enregistrer le démarrage jusqu’au retour du titre. Depuis le répertoire de la démo, avec NEOST_ROOT exporté et FFmpeg installé, utiliser les commandes suivantes.
+
+```sh
+work=$(mktemp -d)
+cp 'out/NeoST Megademo.st' "$work/demo.st"
+"$NEOST_ROOT/build/neost-headless" "$NEOST_ROOT/roms/tos104uk.img" --machine st --mem 1m \
+    --disk "$work/demo.st" --disk-ro --frames 33400 --sound-dump "$work/st.wav"
+python3 niveaux.py "$work/st.wav"
+```
+
+Le script repère les deux départs du logo dans le WAV et répartit les 323 mesures entre eux. Il calcule la sonie intégrée en LUFS, la plage de sonie en LU et la crête vraie en dBTP avec le filtre ebur128 de FFmpeg. Les mesures commencent à zéro et la borne de fin est exclue. La plage de sonie se lit surtout sur la boucle entière, les passages courts comportant peu de fenêtres de trois secondes.
 
 ### Interludes Spectrum 512
 
