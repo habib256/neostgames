@@ -3,6 +3,7 @@
 set -eu
 cd "$(dirname "$0")"
 : "${NEOST_ROOT:?Set NEOST_ROOT to the NeoST directory}"
+ruby controle-musique.rb
 work=$(mktemp -d)
 trap 'rm -f "$work"/x*.ppm "$work/test.st" "$work/menu.wav"; rmdir "$work"' EXIT
 for model in st ste; do
@@ -22,10 +23,22 @@ image=lambda { |n| File.binread(format('%s/x%05d.ppm',dir,t.to_i+n)).split("\n",
 # Échantillon au milieu de la pastille, avant le chiffre.
 selection=lambda do |n|
   pixels=image.call(n)
-  (0..4).select { |i| pixels.getbyte(((38+75+i*23)*416+48+41)*3+1)>210 }
+  (0..4).select { |i| pixels.getbyte(((38+75+i*23)*416+48+31)*3+1)>210 }
 end
 raise 'Initial selection' unless selection.call(0)==[0]
 raise 'Up did not wrap to Etincelle' unless selection.call(200)==[2]
+# Relire les chiffres 26 à 28 au centre des pixels doublés de la police.
+last=image.call(200)
+digit=lambda do |row,x|
+  7.times.map do |y|
+    offset=((38+69+row*23+y*2)*416+48+x+1)*3
+    5.times.reduce(0) { |bits,i| bits*2+(last.getbyte(offset+i*6+1)==0 ? 1 : 0) }
+  end
+end
+units=[[14,16,16,30,17,17,14],[31,1,2,4,8,8,8],[14,17,17,14,17,17,14]]
+units.each_with_index do |unit,row|
+  raise "Expected menu item #{26+row}" unless digit.call(row,33)==[14,17,1,2,4,8,31] && digit.call(row,45)==unit
+end
 # Le soulignement doit passer de la première vitesse à la deuxième.
 def vitesse(pixels)
   (0..3).select { |i| pixels.getbyte(((38+162)*416+48+160+32*i)*3+1)>210 }

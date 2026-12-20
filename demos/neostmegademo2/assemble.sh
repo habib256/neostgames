@@ -9,6 +9,7 @@ sh ../../sdk/tools/disque.sh out/Inside.st INSIDE out/INSIDE.PRG
 case "$asm" in */*) asm="$(cd "$(dirname "$asm")" && pwd)/$(basename "$asm")";; esac
 dest="$PWD/out"
 "$asm" -DSUITE=1 -DCOLLECTION=1 ${OPTIONS:-} -m68000 -Ftos -nosym -no-opt -o out/SHOW.PRG voyage.s
+ruby orbite.rb
 (cd ../vibedemo && "$asm" -DCOLLECTION=1 -m68000 -Ftos -nosym -no-opt -o "$dest/VIBE.PRG" vibe.s)
 (cd ../../games/etincelle && "$asm" -DCOLLECTION=1 -m68000 -Ftos -nosym -no-opt -o "$dest/SPARK.PRG" vol.s)
 ruby portail.rb

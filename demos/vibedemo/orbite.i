@@ -43,8 +43,15 @@ VibeMusicTick
 .joue
     move.w d1,d2
     lsr.w #4,d2
+    ifd COLLECTION
+    ; Quatre mesures de batterie, la dernière avec une relance.
+    move.w d2,d5
+    and.w #3,d5
+    lsl.w #5,d5
+    else
     lea VmSuite(pc),a2
     move.b (a2,d2.w),d2
+    endc
     lsl.w #6,d2
     andi.w #15,d1
     add.w d1,d1
@@ -53,6 +60,9 @@ VibeMusicTick
     move.w (a2,d2.w),d3
     move.w 32(a2,d2.w),d4
     lea VmImpact(pc),a2
+    ifd COLLECTION
+    adda.w d5,a2
+    endc
     move.w (a2,d1.w),d5
     lea VmRythme(pc),a2
     adda.w d5,a2
@@ -97,6 +107,17 @@ VibeMusicTick
 
 VmEtat
     dc.l 0,0,0,0
+    ifd COLLECTION
+VmVolume
+    dc.b 13,12,11,10,9,7
+    dc.b 12,11,10,10,9,8
+    dc.b 13,12,11,10,9,8
+VmImpact
+    dc.w 0,72,48,72,24,72,48,0,0,72,48,72,24,72,48,72
+    dc.w 0,72,48,0,24,72,48,72,0,72,0,72,24,72,48,48
+    dc.w 0,72,48,72,24,72,0,72,72,0,48,72,24,72,48,0
+    dc.w 0,72,48,72,24,72,48,0,0,72,48,24,24,48,24,48
+    else
 VmSuite
     dc.b 0,1,2,3,0,1,7,5,4,5,6,0,2,1,3,3
 VmVolume
@@ -105,6 +126,7 @@ VmVolume
     dc.b 12,11,11,10,9,8
 VmImpact
     dc.w 0,72,48,72,24,72,48,0,0,72,48,72,24,48,48,72
+    endc
 ; Par impact, six valeurs de période, bruit, mélange et volume.
 VmRythme
     dc.b 24,56,95,134,155,160, 2,1,1,1,1,1
@@ -116,6 +138,9 @@ VmRythme
     dc.b 0,0,0,0,0,0, 2,1,1,1,1,1
     dc.b $1c,$1c,$1c,$1c,$1c,$1c, 8,6,4,3,0,0
 VmAccords
+    ifd COLLECTION
+    incbin "../neostmegademo2/out/orbite.bin"
+    else
 ; Lam
     dc.w 2273,1136,2273,2273,1517,2273,1136,2273,2273,1136,2273,1517,2273,1136,1517,1136
     dc.w 568,478,379,284,253,379,478,379,568,379,253,478,379,284,478,379
@@ -140,3 +165,4 @@ VmAccords
 ; Sol sus4
     dc.w 2551,1276,2551,2551,1703,2551,1276,2551,2551,1276,2551,1703,2551,1276,1703,1276
     dc.w 638,478,426,319,358,426,478,426,638,426,358,478,426,319,478,426
+    endc

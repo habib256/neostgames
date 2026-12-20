@@ -65,6 +65,7 @@ tableaux=['PLAY ALL','THE GLASS','MOTHERBOARD','MEMORY CITY','68000',
           'DESOLDERING','BREAKING BORDERS','THE GREAT WAVE','OUTSIDE']
 FONT['5']=[31,16,16,30,1,1,30]
 FONT['6']=[14,16,16,30,17,17,14]
+FONT['7']=[31,1,2,4,8,8,8]
 FONT['8']=[14,17,17,14,17,17,14]
 FONT['9']=[14,17,17,15,1,1,14]
 tableaux += ['VIBE CUBE','VIBE SPIRAL','VIBE KNOT','VIBE FLOWER',
@@ -86,10 +87,12 @@ ecrans=tableaux.each_slice(5).with_index.map do |noms,page|
     21.times do |j|
       x=34+(20-j)/3
       e[y+j][x,244]=[j==20 ? 2 : 0]*244
-      e[y+j][x,24]=[c]*24
+      # Élargir la pastille vers la gauche pour loger deux chiffres.
+      e[y+j][x-10,34]=[c]*34
       e[y+j][x+240,4]=[c]*4
     end
-    texte(e,45,y+3,(i+1).to_s,2,0)
+    numero=(page*5+i+1).to_s
+    texte(e,45-6*numero.size,y+3,numero,2,0)
     texte(e,70,y+3,nom,2,c)
   end
   if page==5
@@ -102,19 +105,38 @@ ecrans=tableaux.each_slice(5).with_index.map do |noms,page|
   plans(e.drop(50))
 end.join
 
-# Huit mesures de seize doubles croches, six trames par pas.
-# Trois voix : basse, arpège, puis réponse dans l'aigu.
+# Appel et réponse en ré mineur, puis relance sur la dominante.
+require_relative 'instruments'
 musique=''.b
-[[45,48,52,55],[41,45,48,52],[48,52,55,59],[43,47,50,57],
- [45,48,52,55],[41,45,48,52],[38,41,45,48],[40,44,47,50]].each_with_index do |accord,i|
-  96.times do |t|
-    pas=t/6
-    notes=[accord[0]-12+(pas%8==6 ? 12 : 0),
-           accord[[0,1,2,3,2,1,3,2][pas%8]]+12,
-           accord[[2,3,1,2,3,2,1,0][pas/2]]+24]
-    periodes=notes.map { |n| (125000/(440*2**((n-69)/12.0))).round }
-    volumes=[10-t%12/2,8-t%6, i.even? || pas<4 ? 0 : 7-t%12/2]
-    musique << periodes.pack('v3') << [0,56,*volumes].pack('C5')
+accords=[[38,41,45,52],[34,38,41,45],[41,45,48,55],[36,40,43,50],
+         [38,41,45,48],[31,34,38,41],[34,38,41,45],[33,37,40,43]]
+# 0 prolonge la note, nil marque une respiration.
+refrain=[
+  [74,0,77,0,nil,81,0,0,79,0,77,0,76,0,nil,72],
+  [74,0,0,0,nil,70,0,72,74,0,77,0,81,0,0,nil],
+  [81,0,84,0,nil,86,0,0,84,0,81,0,79,0,77,0],
+  [76,0,0,0,72,0,nil,74,76,0,79,0,0,0,nil,nil],
+  [74,0,77,0,nil,81,0,0,84,0,81,0,77,0,76,0],
+  [79,0,0,0,77,0,nil,74,70,0,74,0,79,0,81,0],
+  [82,0,81,0,77,0,74,0,72,0,74,0,77,0,0,nil],
+  [76,0,0,0,73,0,69,0,nil,nil,69,0,73,0,76,0]]
+note=age=nil
+accords.each_with_index do |a,m|
+  refrain[m].each_with_index do |n,k|
+    note,age=n,0 unless n==0
+    6.times do |t|
+      frappe=[0,6,10].include?(k)
+      basse=a[0]+(k%4==3 ? 12 : 0)
+      basse+= [19,12,5][t] if frappe && t<3
+      corde=a[[0,2,1,3,2,1,3,2][k%8]]+12
+      caisse=k%8==4 && t<4
+      bruit=caisse ? 12 : (k%4==2 && t<2 ? 2 : 0)
+      v=bruit>0 ? (caisse ? 13-2*t : 10-3*t) : 9-t
+      chant=note && note+(age<10 ? 0 : 0.13*Math.sin(age*0.65))
+      musique << Instruments.trame([basse,corde,chant],
+        [frappe ? 14-t/2 : (k.odd? ? 8 : 11)-t/2,v,note ? 13-age/4 : 0],bruit)
+      age+=1
+    end
   end
 end
 raise 'Invalid panel size' unless ecrans.size==6*24000 && logo.size==8000 && musique.size==768*11

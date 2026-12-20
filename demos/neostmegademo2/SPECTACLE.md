@@ -30,7 +30,7 @@ Le banc utilise `out/Inside.st` pour démarrer directement le spectacle. Sur la 
 - Le 68000 projette la carte mère et remplit ses faces. Après le premier travelling, la caméra survole la mémoire, le YM et le blindage avant de replonger vers les rangées de RAM. Les hauteurs et les pistes restent des interprétations du plan du STF.
 - La pièce est une illustration originale générée pour ce disque. Les déformations de la vitre et les quatre plans utilisent la même image fixe. La coupe du lecteur, les rideaux et le logo sont construits par le générateur de décors.
 - Les billes empilent les zones recouvertes pour les restituer dans l’ordre inverse. La loupe échantillonne par blocs de 2 × 2. Le plasma, le rotozoom et les gouttes travaillent sur 80 × 50 points. Les contours agrandis restent visibles.
-- La partition YM2149 à 125 BPM occupe 46 948 octets, dictionnaires compris. Le lecteur suit les interruptions verticales, indépendamment du temps de dessin. Les événements servent aussi au logo et au clavier animé. Le piano ne requiert aucun périphérique MIDI.
+- La partition YM2149 à 125 BPM occupe 47 800 octets, dictionnaires compris. Le lecteur suit les interruptions verticales, indépendamment du temps de dessin. Les événements servent aussi au logo et au clavier animé. Le piano ne requiert aucun périphérique MIDI.
 - Sur le titre et la vague, le timer B commande les changements de fréquence en haut et en bas. Les rubans colorés passent dans les marges latérales par changement du fond. Les lettres restent dans les 320 pixels centraux. L’essai d’ouverture latérale a produit des trames noires et a été retiré.
 
 ## Contrôles et limites

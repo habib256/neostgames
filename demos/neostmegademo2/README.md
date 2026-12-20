@@ -8,11 +8,16 @@ Boot a copy of [MegademoII.st](../../releases/MegademoII.st) on a colour PAL ST 
 | --- | --- |
 | Up / Down | Move through the list, wrapping at both ends |
 | Left / Right | Turn the page |
-| Return / Space or 1–5 | Launch the highlighted item or the numbered row on this page |
+| Return / Space | Launch the highlighted item |
+| 1–5 | Launch by row position on the current page (1 = top row) |
 | A | Play all 26 effects in sequence and return to the menu |
 | M | Toggle menu music |
 | S on page 6 | Cycle through four starting speeds for Étincelle |
 | Escape in the menu | Return to the desktop |
+
+The menu numbers run across all six pages. Play All is 1, the effects are 2–27 and Étincelle is 28. For example, press 5 on page 2 to launch Unlimited Bobs (10).
+
+The menu, Inside the Atari, Vibe, Valbrume, Forges and Givre feature new YM2149 arrangements. Néon keeps its original score. The standalone Scrolling disk also includes the new Valbrume, Forges and Givre tracks.
 
 An individual [Inside the Atari](SPECTACLE.md) chapter loops until Space. N skips to the next chapter. Each [Vibe](../vibedemo/README.md) shape loops independently. Space returns from Vibe and individual [scrolling scenes](SCROLLING.md). During the automatic scrolling tour, Space advances and Escape cancels. In [Étincelle](../../games/etincelle/README.md), press Fire or Space to start and Escape to leave. The menu remembers the selected row.
 

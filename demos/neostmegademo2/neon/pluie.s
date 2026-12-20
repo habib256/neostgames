@@ -435,7 +435,7 @@ Grains incbin "out/pluie.bin"
 Ombres incbin "out/passants.bin"
 Vols incbin "out/trafic.bin"
 Voitures incbin "out/volantes.bin"
-Notes incbin "out/notes"
+Notes incbin "out/neon.notes"
 Partition incbin "out/neon.ym"
 Tours incbin "out/plans.bin"
 Poteau equ Tours+(48+30)*30*8

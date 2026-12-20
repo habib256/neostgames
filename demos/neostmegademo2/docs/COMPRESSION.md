@@ -1,8 +1,10 @@
 # Une disquette pour Megademo II
 
-Le menu permet de lancer séparément les 26 tableaux et Étincelle. Les sept exécutables totalisent 2 238 554 octets. Le chargeur commun utilise **LZ4 Fastest pour six programmes et ZX0 pour Vibe**. Les flux occupent 420 424 octets, contre 448 784 avec les prédictions et LZ4 seul. Le programme AUTO de 35 516 octets inclut les deux routines, les tables, la musique et l’illustration. La disquette de 720 Kio contient aussi les crédits et licences dans PACK68.TXT. Après allocation FAT, il reste **264 192 octets libres**, soit 21 504 de plus que dans la version précédente.
+Le menu permet de lancer séparément les 26 tableaux et Étincelle. Avec les nouveaux arrangements YM, les sept exécutables totalisent 2 240 000 octets. Le chargeur commun utilise **LZ4 Fastest pour six programmes et ZX0 pour Vibe**. Les flux occupent 423 861 octets. Le programme AUTO de 37 959 octets inclut les deux routines, les tables, la musique et l’illustration. La disquette de 720 Kio contient aussi les crédits et licences dans PACK68.TXT. Après allocation FAT, il reste **259 072 octets libres**.
 
-## Mesures sur les fichiers de la démo
+## Mesures de référence avant les nouveaux arrangements YM
+
+Les comparaisons ci-dessous portent sur la version de 420 424 octets de flux comprimés, avec 264 192 octets libres. Les temps de lecture dépendent de la disposition des fichiers sur cette disquette.
 
 Chaque ligne correspond à un PRG complet, y compris les informations de relogement. Les tailles des flux excluent les tables intégrées à AUTO. Les temps sont exprimés en trames PAL émulées. Le total va du début des lectures à la restitution du PRG, avant relogement. L’ouverture du fichier, la présentation de l’image d’attente, l’effacement de la BSS et l’initialisation de la scène restent hors mesure.
 
