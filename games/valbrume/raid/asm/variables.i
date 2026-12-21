@@ -25,6 +25,17 @@ CacheFrises equ Arches+4*2944
 CacheMilieu equ Arches+7*2944
 CacheAvant equ CacheMilieu+42*160
 CacheChemin equ Arches+16*2944-16*512
+    ifd CONTINENT
+    ifgt TableVisite+1024-FlotVisite
+    fail "Demo overlaps scrolling water"
+    endc
+    ifgt RiveVisite+3328-Arches-47104
+    fail "Demo overlaps end of bridge"
+    endc
+    ifgt DallesPont+1088-PontBrut
+    fail "Demo overlaps span"
+    endc
+    endc
     ifgt CacheAvant+24*160-CacheChemin
     fail "Demo cache overflow"
     endc
@@ -37,8 +48,20 @@ CleAvant ds.w 1
 CielDemo ds.w 4
 PositionToits ds.w 4
 TexteDemo ds.w 4
-LectureProfil ds.b 34
+LectureProfil ds.b 36
 Vues ds.l 4
+    ifd CONTINENT
+Quartier ds.w 1
+ObjetPort ds.w 1
+ObstacleX ds.w 1
+AgeObjet ds.w 1
+RestePiste ds.w 1
+NbPieges ds.w 1
+Pieges ds.l 10
+Attaches ds.w 4
+ProchainObjet ds.l 1
+EquipePort ds.l 1
+    endc
 Paysage ds.w 1
 Ciels ds.w 4
 DelaiDemo ds.w 1
@@ -46,7 +69,9 @@ SeuilDemo ds.w 1
 PlanDemo ds.w 1
 EffetDemo ds.w 1
 PageRideau ds.l 1
+    ifnd CONTINENT
 OrdreRideau ds.w 500
+    endc
 IndexRideau ds.w 1
 Traversee ds.w 1
 FilmMer ds.w 1
@@ -63,6 +88,12 @@ EtatRecit ds.w 1
 Suspendu ds.w 1
 HauteurEcu ds.w 1
 DirectionEcu ds.w 1
+    ifd CONTINENT
+ArriereRecent ds.w 1
+ArriereReserve ds.w 1
+ReversPossible ds.w 1
+RiposteArc ds.w 1
+    endc
 PierreUse ds.w 1
 CycleRaid ds.w 1
 TourSurvie ds.w 1
@@ -95,9 +126,43 @@ SensFleche ds.w 1
 ChuteFleche ds.w 1
 TirsArcher ds.w 1
 CleArcher ds.w 1
+    ifd CONTINENT
+; Les deux tireurs occupent la même fiche et ne peuvent pas lancer
+; deux projectiles simultanés. La mèche vit indépendamment de la fiche.
+Artificier ds.w 1
+TirsBombe ds.w 1
+RouleBombe ds.w 1
+MecheBombe ds.w 1
+SouffleBombe ds.w 1
+AgeBombe ds.w 1
+BombeX ds.w 1
+BombeY ds.w 1
+DepartBombe ds.w 1
+CibleBombe ds.w 1
+RenvoiBombe ds.w 1
+Fuites ds.w 1
+PertesVues ds.b 4
+DernierTemoin ds.l 1
+FinPoudre
+    ifne (FinPoudre-Artificier)&3
+    fail "Incomplete patrol reset"
+    endc
+; Les coureurs du titre redeviennent visibles si le joueur quitte
+; une rencontre puis redemande le titre. L'arc garde son propre cache.
+    include "out/cachearc.i"
+CacheArc ds.b GroupesArc*14+2
+; La visite ne peint aucun tireur. Réutiliser son cache pour les pavés.
+OrdreRideau equ CacheArc
+    iflt GroupesArc*14+2-1000
+    fail "Wipe exceeds archer cache"
+    endc
+    endc
 RepitParade ds.w 1
 AvanceRaid ds.w 1
 Passage ds.l 1
+    ifd CONTINENT
+PasDroite ds.w 1
+    endc
 ; Les deux banques échangent leur contenu au passage de niveau.
 RoiArt equ BanqueRaid
 Adresses equ RoiArt
@@ -128,7 +193,11 @@ ProchaineTranche ds.w 1
 Bruit ds.w 1
 SonActif ds.w 1
 SonPas ds.w 1
+    ifd CONTINENT
+ScoreComplet ds.w 1
+    else
 Record ds.w 1
+    endc
 Points ds.w 1
 Serie ds.w 1
 DureeSerie ds.w 1

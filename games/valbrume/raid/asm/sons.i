@@ -5,7 +5,11 @@ JoueBruit
     move.w Bruit,d0
     beq.s .lecture
     clr.w Bruit
+    ifd CONTINENT
+    cmp.w #27,d0
+    else
     cmp.w #21,d0
+    endc
     bhi.s .lecture
     lea PrioriteSon(pc),a2
     move.w SonActif,d1
@@ -22,7 +26,7 @@ JoueBruit
     lea IndexSon(pc),a2
     adda.w SonPas,a2
     move.w (a2)+,d1
-    bmi.s .termine
+    bmi .termine
     move.b (a2)+,d2
     addq.w #4,SonPas
     move.b -4(a0),d0
@@ -54,7 +58,19 @@ JoueBruit
     move.b #7,(a1)
     move.b d0,2(a1)
     move.b #10,(a1)
-    move.b (a2),2(a1)
+    move.b (a2),d0
+    ifd CONTINENT
+    cmp.w #26,SonActif
+    bne.s .volume
+    moveq #0,d1
+    move.w AppelEira,d1
+    subq.w #1,d1
+    divu #3,d1
+    add.w d1,d1
+    sub.b d1,d0
+.volume
+    endc
+    move.b d0,2(a1)
     rts
 .termine
     clr.w SonActif
@@ -63,6 +79,9 @@ JoueBruit
 
 PrioriteSon
     dc.b 0,1,1,3,4,2,4,5,6,4,7,7,5,7,2,3,4,7,1,7,3,7
+    ifd CONTINENT
+    dc.b 6,2,7,7,7,7
+    endc
     even
 IndexSon
     dc.w SonBond-IndexSon,SonVent-IndexSon,SonAcier-IndexSon
@@ -73,6 +92,10 @@ IndexSon
     dc.w SonMeche-IndexSon,SonRicochet-IndexSon,SonCreuset-IndexSon,SonLame-IndexSon
     dc.w SonEira-IndexSon,SonCorde-IndexSon
     dc.w SonTonnerre-IndexSon
+    ifd CONTINENT
+    dc.w SonPanique-IndexSon,SonPique-IndexSon
+    dc.w SonMaximum-IndexSon,SonBeffroi-IndexSon,SonSignal-IndexSon,SonEnclume-IndexSon
+    endc
 
 ; Une ligne par top. Période tonale (zéro pour bruit seul),
 ; période de bruit (zéro pour ton pur), volume et durée en trames.
@@ -83,7 +106,70 @@ NoteRaid macro
     endr
     endm
 
-; Claquement de la corde puis sifflement de l'empennage.
+    ifd CONTINENT
+; Un balayage ascendant se résout en octave au seuil de puissance.
+SonMaximum
+    NoteRaid 284,0,13,2
+    NoteRaid 213,0,13,2
+    NoteRaid 142,0,14,2
+    NoteRaid 106,0,14,2
+    NoteRaid 71,0,15,3
+    NoteRaid 71,0,11,3
+    NoteRaid 71,0,7,3
+    dc.w -1
+; Attaque sèche, chute de la fondamentale et retour du métal.
+SonEnclume
+    NoteRaid 0,3,15,1
+    NoteRaid 88,6,15,1
+    NoteRaid 542,18,15,1
+    NoteRaid 916,25,15,2
+    NoteRaid 1320,30,14,2
+    NoteRaid 1780,0,13,3
+    NoteRaid 1840,0,11,2
+    NoteRaid 142,0,8,2
+    NoteRaid 144,0,6,3
+    dc.w -1
+SonSignal
+    NoteRaid 106,2,15,1
+    NoteRaid 213,0,14,3
+    NoteRaid 213,0,12,3
+    NoteRaid 213,0,10,3
+    NoteRaid 213,0,8,4
+    NoteRaid 213,0,6,6
+    dc.w -1
+SonBeffroi
+    NoteRaid 142,2,15,1
+    NoteRaid 426,0,15,4
+    NoteRaid 213,0,13,2
+    NoteRaid 426,0,12,5
+    NoteRaid 427,0,10,5
+    NoteRaid 426,0,8,6
+    NoteRaid 427,0,6,6
+    NoteRaid 426,0,4,8
+    dc.w -1
+
+; Le fer siffle en descendant. L'impact garde la priorité.
+SonPique
+    NoteRaid 108,3,14,2
+    NoteRaid 162,6,14,2
+    NoteRaid 258,10,13,2
+    NoteRaid 420,16,11,2
+    NoteRaid 670,22,8,2
+    dc.w -1
+; Deux hoquets aigus, le second part en glissade.
+SonPanique
+    NoteRaid 178,3,12,2
+    NoteRaid 123,0,13,2
+    NoteRaid 82,0,11,2
+    NoteRaid 0,0,0,2
+    NoteRaid 132,2,13,2
+    NoteRaid 89,0,14,2
+    NoteRaid 76,0,12,2
+    NoteRaid 105,0,11,2
+    NoteRaid 168,0,9,2
+    NoteRaid 237,0,7,2
+    dc.w -1
+    endc
 SonTonnerre
     NoteRaid 89,2,15,1
     NoteRaid 193,6,15,2
@@ -97,6 +183,7 @@ SonTonnerre
     NoteRaid 0,30,7,4
     NoteRaid 0,31,5,5
     dc.w -1
+; Claquement de la corde puis sifflement de l'empennage.
 SonCorde
     NoteRaid 182,3,13,1
     NoteRaid 253,0,11,1

@@ -48,22 +48,49 @@ module ControleQuais
     [eau,bois]
   end
 
-  def flotte
-    data=File.binread('out/flotte.dat')
+  def flotte(data=File.binread('out/flotte.dat'))
     barques=decode(data[0,4096])
     data[4096,512].unpack1('B*').each_char.with_index{|m,i|barques[i]=nil if m=='1'}
     [barques.each_slice(256).to_a,decode(data[4608,3840]).each_slice(320).to_a]
   end
 
-  def rade(rgb,loin=false)
+  # Le ST de la sonde envoie 0x22 par niveau de DAC. Partir de la
+  # palette du jeu car certaines teintes n'apparaissent que sur les
+  # haubans ou sur le bateau, jamais dans le ciel.
+  def teintes(n,voile=false)
+    couleurs=File.binread('out/route.pal',32).unpack('n*')
+    couleurs[3,3]=File.binread('out/marees.pal',6,n*6).unpack('n*')
+    couleurs[9]=voile ? 0x362 : 0x353
+    rgb=->(v){[8,4,0].map{|s|((v>>s)&7)*34}.pack('C*')}
+    teintes=couleurs.take(15).each_with_index.to_h{|v,i|[rgb.call(v),i]}
+    # L'encre des lanternes scintille avant d'être réservée à la voile.
+    (voile ? [0x247] : [0x742,0x752,0x763,0x732]).each{|v|teintes[rgb.call(v)]=15}
+    teintes
+  end
+
+  def quartier(rgb,nom,n)
+    data=File.binread("out/port/#{nom}.dat")
+    image=rgb.scan(/.../mn).map(&teintes(n))
+    ciel=decode(data[0,10880])
+    bateaux,fond=flotte(data[10880,8448])
+    raise "Wrong #{nom} skyline" unless image[16*320,76*320]==ciel+fond.take(8).flatten
+    phase(image,0...320,92,bateaux,fond.drop(8).flatten,2)
+  end
+
+  def rade(rgb,loin=false,phare=nil)
     pixels=rgb.scan(/.../mn)
     # Sous le HUD et au-dessus de la grande voile. Le ciel ne contient
     # ni la couleur des gobelins ni celle du pavillon sur le ST de la sonde.
-    palette=check_picture(pixels[32*320,34*320],File.binread('out/port.ciel',34*160,16*160),'harbor sky')
-    palette[9]="\x66\xcc\x44".b
-    palette[15]=loin ? "\xee\x22\x44".b : "\x44\x88\xee".b
-    image=pixels.map(&palette.invert)
-    barques,fond=flotte
+    if phare
+      image=pixels.map(&teintes(5,true))
+      barques,fond=flotte(phare[10880,8448])
+    else
+      palette=check_picture(pixels[32*320,34*320],File.binread('out/port.ciel',34*160,16*160),'harbor sky')
+      palette[9]="\x66\xcc\x44".b
+      palette[15]=loin ? "\xee\x22\x44".b : "\x44\x88\xee".b
+      image=pixels.map(&palette.invert)
+      barques,fond=flotte
+    end
     # La proue entre à x>=54. Écarter les combattants et les deux
     # grands bateaux pour vérifier jusqu'aux pixels entre les haubans.
     d=phase(image,0...48,92,barques,fond.drop(8).flatten,2)
@@ -72,16 +99,21 @@ module ControleQuais
 
   # Lire la phase zéro du bloc de la disquette. Le début du second
   # lot est aligné sur un secteur, même quand le premier est incomplet.
-  def coque(loin)
+  def bloc_quai(indice)
     banque=File.binread('out/PORT.PAK')
-    raise 'Wrong harbor bank' unless banque.start_with?('VBP9')
-    indice=loin ? 10 : 6
-    tailles=banque[4,13*8].unpack('N*').each_slice(2).map(&:first)
+    raise 'Wrong harbor bank' unless banque.start_with?('VBPA')
+    tailles=banque[4,14*8].unpack('N*').each_slice(2).map(&:first)
     lot=banque[116,4].unpack1('N')
     debut=tailles.take(indice).sum
     debut+=(-lot)%512 if debut>=lot
     bloc=RaidPack.verifie(banque[512+debut,tailles[indice]])
-    loin ? bloc : bloc[-14960,14960]
+    return bloc unless [5,6].include?(indice)
+    pas=indice==5 ? 4 : 2
+    bloc.bytes.each_slice(bloc.size/pas).to_a.transpose.flatten.pack('C*')
+  end
+
+  def coque(loin)
+    loin ? bloc_quai(10) : bloc_quai(6)[-14960,14960]
   end
 
   def silhouette(bateau)
@@ -111,13 +143,16 @@ module ControleQuais
   # Refaire ensuite les 64 000 pixels, y compris les trous entre les
   # cordages et le bord gauche où une proue mal coupée peut réapparaître.
   def navire(rgb,loin)
-    d,image,barques,fond=rade(rgb,loin)
-    mer=decode(File.binread('out/port/pont.dat')).each_slice(144).map{|l|l.take(128)}
+    phare=File.binread('out/port/beacon.dat') unless loin
+    d,image,barques,fond=rade(rgb,loin,phare)
+    eau=loin ? File.binread('out/port/pont.dat') : phare[22656,3312]
+    mer=decode(eau).each_slice(144).map{|l|l.take(128)}
     t=(8*d...8*d+16).find{|n|mer.last.rotate(2*n)==image.last(320).take(128)}
     raise 'Broken foreground waves' unless t
 
     bateau=coque(loin)
-    base=decode(bateau[-2560,2560]+File.binread('out/port.ciel')).each_slice(320).to_a
+    ciel=loin ? File.binread('out/port.ciel') : phare[0,10880]
+    base=decode(bateau[-2560,2560]+ciel).each_slice(320).to_a
     base+=fond.take(8)
     base+=barques.each_with_index.map{|l,j|320.times.map{|i|l[(i+d)%256]||fond[j+8][i]}}
     base+=mer.take(30).map{|l|(l.rotate(t)*3).take(320)}

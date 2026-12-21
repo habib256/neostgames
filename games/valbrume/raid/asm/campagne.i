@@ -3,6 +3,13 @@
 AccueilIles dc.w 0
 EnMer dc.w 0
 DisqueInitial
+    ifd CONTINENT
+    ifnd DISQUETTE
+    ifnd BENCH
+    jmp LitVisite
+    endc
+    endc
+    endc
     ifd ILES
     move.w #1,AccueilIles
     move.w #2,Transition
@@ -67,6 +74,11 @@ Embarque
     bmi .erreur
 .ouvert
     move.w d0,FichierPort
+    ifd CONTINENT
+    clr.w FinChargee
+    cmp.w #6,Transition
+    beq LitPhare
+    endc
     ; Aligner toutes les lectures GEMDOS sur des secteurs complets.
     ; L'index reste dans la marge d’alignement des pages pendant le déploiement.
     move.l #512,d5
@@ -82,14 +94,14 @@ Embarque
     cmp.w #3,Transition
     beq.s .signature
     lea Destinations,a5
-    move.l #'VBP9',d1
+    move.l #'VBPA',d1
     cmp.w #2,Transition
     bne.s .signature
     lea DestMines,a5
     move.l #$56424d39,d1
     else
     lea Destinations,a5
-    move.l #'VBP9',d1
+    move.l #'VBPA',d1
     endc
 .signature
     cmp.l Ecran,d1
@@ -150,7 +162,21 @@ Embarque
 .pret
     or.l Ecran+128000+116,d7
     bne .invalide
+    ifd CONTINENT
+    cmp.w #1,Transition
+    bne.s .ferme
+    jsr LitQuartiers
+    bne .invalide
+.ferme
+    endc
     bsr FermePort
+    ; Les pages d'entrée sont de nouveau disponibles. Refaire les mots
+    ; des quais avant de rendre l'écran au jeu, voilier compris.
+    cmp.w #1,Transition
+    bne .efface
+    Recompose Horde,Motifs,4
+    Recompose Motifs,BanqueRaid,2
+.efface
     ; Les compteurs de pages et les anciens paquets IKBD repartent à zéro.
     lea Vues,a0
     lea Ecran,a1
@@ -188,6 +214,14 @@ Embarque
     endc
     jsr DecaleDecor
 .pretJeu
+    ifd CONTINENT
+    cmp.w #4,Transition
+    bne.s .sansVisite
+    jsr LitVisite
+    tst.l d0
+    bmi .erreur
+.sansVisite
+    endc
     clr.w Transition
     moveq #0,d0
     rts
@@ -257,7 +291,7 @@ Destinations
     dc.l Horizon,Village,Village,Village+8448,Berges,Berges+3328,PontBrut,Horde
     dc.l Muret,Muret+1632,Horde,Motifs,Motifs,BanqueRaid,BanqueRaid,FinRaid
     dc.l Chutes,BlocsChutes,BlocsChutes,Arcade,Paysages,FinFuite
-    dc.l Bandeau,PiecesRoi,Musique,Musique+25344,0
+    dc.l BanqueRoi,FinRoi,Bandeau,PiecesRoi,Musique,Musique+25344,0
 
     ifnd CONTINENT
 ; Les calques du Kraken ne se trouvent que dans la banque du large.

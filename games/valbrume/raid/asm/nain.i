@@ -49,7 +49,48 @@ ReposNain
 ; D5 = Feu. Absorber uniquement la direction qui sort le bouclier.
 ; Ensuite, chaque nouvelle direction horizontale impose le côté défendu.
 PrecisionEcu equ 6
+    ifd CONTINENT
+; D0 = côté demandé. L'écu protège dès le premier top. Si le joueur
+; tapote et qu'il n'a rien bloqué, les tops écoulés comptent déjà
+; pour la préparation du revers. Une parade ne frappe jamais toute seule.
+DelaiRevers equ 6
+GardeRapide
+    neg.w d0
+    move.w d0,Sens
+    move.w #DelaiRevers,ReversPossible
+    bra.s EntreEcu
+; L'attaque est allée jusqu'au bout. Retrouver la direction d'origine
+; même si le verrou sur la cible a changé au dernier top du geste.
+GardeReservee
+    move.w ArriereReserve,d0
+    neg.w d0
+    move.w d0,Sens
+    ; N'accorder aucun top de préparation pris sur la frappe précédente.
+    clr.w ReversPossible
+    clr.b Suivant
+    clr.b Finale
+    clr.w DureeReserve
+    bra.s EntreEcu
+ReversBref
+    move.w DirectionEcu,Sens
+    clr.w FenetreEcu
+    clr.w Puissance
+    moveq #31,d1
+    bsr Lance
+    ; Technique incrémente Temps pendant le top du relâchement.
+    moveq #DelaiRevers,d0
+    sub.w ReversPossible,d0
+    move.w d0,Temps
+    clr.w ReversPossible
+    rts
+    endc
 LeveEcu
+    ifd CONTINENT
+    clr.w ReversPossible
+EntreEcu
+    clr.w ArriereRecent
+    clr.w ArriereReserve
+    endc
     move.w MancheAvant,DirectionEcu
     clr.w Charge
     clr.w Puissance
@@ -69,6 +110,28 @@ MaintienEcu
 LitEcu
     clr.b MemoSaut
     clr.w Etape
+    ifd CONTINENT
+    tst.w ReversPossible
+    beq.s .garde
+    ; Toute correction de hauteur ou de direction confirme la garde.
+    move.b Haut,d0
+    or.b Bas,d0
+    bne.s .confirme
+    move.w MancheAvant,d0
+    beq.s .neutre
+    cmp.w DirectionEcu,d0
+    bne.s .confirme
+.neutre
+    tst.b d5
+    beq ReversBref
+    tst.w d0
+    beq.s .confirme
+    subq.w #1,ReversPossible
+    bra.s .garde
+.confirme
+    clr.w ReversPossible
+.garde
+    endc
     tst.b d5
     bne.s .oriente
     clr.w FenetreEcu
@@ -181,6 +244,9 @@ Intercepte
     bne.s RateEcu
     cmp.w Sens,d2
     beq.s RateEcu
+    ifd CONTINENT
+    clr.w ReversPossible
+    endc
     move.w #5,Temps
     move.w #4,Bruit
     bsr ChocEcu

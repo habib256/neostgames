@@ -5,6 +5,13 @@ OuvreChapitre
     bne.s .fin
     cmp.w #1,Vague
     bne.s .fin
+    ifd CONTINENT
+    move.w Quartier,d0
+    beq.s .vallee
+    addq.w #5,d0
+    bra.s .val
+.vallee
+    endc
     cmp.w #1,Secteur
     bls.s .fin
     cmp.w #4,Secteur
@@ -61,7 +68,7 @@ ImageChapitre
     bsr Portrait
     move.l Dos,a0
     lea 2*160(a0),a0
-    move.w #479,d7
+    move.w #559,d7
 .noirHaut
     clr.l (a0)+
     dbra d7,.noirHaut
@@ -109,3 +116,6 @@ BordRecit
     rts
 Dialogue
     incbin "out/recits.dat"
+    ifd CONTINENT
+    incbin "out/escales-port.dat"
+    endc

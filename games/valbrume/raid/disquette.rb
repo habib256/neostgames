@@ -61,9 +61,18 @@ def check_loading(prefix, machine, t)
   tableau=RaidPack.verifie(File.binread(File.join(__dir__,'../out/attente.dat')))
   raise 'Invalid packed title' unless tableau.start_with?(titre) && tableau.bytesize==32000
   image=capture(prefix,t-2500)
-  check_picture(image,tableau,'opening artwork')
+  encres=check_picture(image,tableau,'opening artwork')
   check_subtitle(image,0)
-  raise "#{machine}: unstable loading title" unless image==capture(prefix,t-1500)
+  # La décompression anime uniquement la couleur de fond et les bordures.
+  suite=capture(prefix,t-1500)
+  raise "#{machine}: damaged loading title" unless image.each_index.all? do |i|
+    image[i]==encres.fetch(0) || image[i]==suite[i]
+  end
+  bandes=(t-3300...t).step(100).any? do |n|
+    pixels=File.binread(format('%s%05d.ppm',prefix,n)).split("\n",4).last
+    (pixels.size/1248).times.map{|y|pixels.byteslice(y*1248,3)}.uniq.size>=5
+  end
+  raise "#{machine}: missing unpack rasters" unless bandes
   champs=capture(prefix,t+200)
   vue=File.binread(File.join(__dir__,'../out/val.vue'),108*160)
   check_picture(champs[67*320,108*320],vue,'fields preview')
@@ -87,7 +96,7 @@ end
     FileUtils.cp(source, disk)
     prefix = File.join(dir, machine)
     h=zone=='uk' ? 50 : 60
-    debut=t+(h==50 ? 700 : 800)
+    debut=t+(h==50 ? 700 : 900)
     trace,log,status = Open3.capture3("#{root}/build/neost-headless", "#{root}/roms/tos#{rom}#{zone}.img",
            '--machine',machine,'--quartz','auto','--mem','1m','--disk',disk,'--disk-ro',
            '--frames',(debut+1450).to_s,'--shot-from',(t-3300).to_s,'--shot-every','100',prefix,

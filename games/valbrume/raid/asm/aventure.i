@@ -5,6 +5,13 @@ NiveauDepart dc.w 1
 Reprises dc.w 3
 Mana dc.w 0
 ManaVague dc.w 0
+FoudrePrete dc.w 0
+FoudreVague dc.w 0
+; Le mot bas reste adressable comme sur les premières disquettes.
+; Le record entier survit au changement de banque (Vues..Ecran).
+RecordComplet dc.w 0
+Record dc.w 0
+ButinVague dc.w 0
 ScoreVague dc.w 0
 Lecon dc.w 0
 ModeMenu dc.w 0
@@ -31,6 +38,8 @@ AncienneCamera dc.l 0
 EffacePanneau
     clr.w Panneau
     clr.w ARepeindre
+    clr.l Attaches
+    clr.l Attaches+4
     clr.l Ciels
     clr.l Ciels+4
     clr.l Rideau
@@ -48,12 +57,11 @@ EffacePanneau
     rts
 
 OuvreMenu
-    ; Après la fuite de Bram, la rive doit être disponible pour
-    ; une nouvelle partie aux quais sans relire la disquette.
-    cmp.w #2,FilmMer
-    blo.s .pret
-    jsr RefaitBerges
-.pret
+    clr.w PasScene
+    clr.l DefiPort
+    clr.w CoursePort
+    clr.w Capitaine
+    clr.w ObjetPort
     clr.w EffetDemo
     clr.w PlanDemo
     clr.w Traversee
@@ -224,13 +232,15 @@ PiloteMenu
 Entrainement
     move.w #1,Lecon
 LanceChoix
+    clr.w GestesVus
     st VisiteUsee
     move.w ModeMenu,Epreuve
     move.w #3,Reprises
     move.w #13,Bruit
     clr.w Raccourci
     clr.w Mana
-    clr.w Points
+    clr.w FoudrePrete
+    clr.l ScoreComplet
     clr.w Panneau
     clr.w Rejoue
     tst.w Lecon
@@ -241,17 +251,29 @@ LanceChoix
     tst.w Epreuve
     bne.s .terre
     cmp.w #5,NiveauDepart
-    bne.s .terre
+    blo.s .terre
     ; La réserve de reprises appartient à la partie qui vient de
     ; commencer. Le trajet normal ville -> port ne repasse pas ici.
     tst.w Port
-    bne.s .quais
+    beq.s .relit
+    tst.w FinChargee
+    bne.s .relit
+    cmp.w #5,NiveauDepart
+    bhi.s .quartier
+    ; Après le marché, les quatre plans de la rade ont été remplacés.
+    tst.w Quartier
+    beq.s .quais
+.relit
     move.w #1,Transition
     rts
 .quais
     bsr NouvellePartie
     moveq #1,d0
     jmp FilmPort
+.quartier
+    jsr ReprendQuartier
+    bne OuvreMenu
+    bra NouvellePartie
 .terre
     tst.w Port
     beq.s .pret
@@ -260,6 +282,9 @@ LanceChoix
     rts
 .pret
     bsr NouvellePartie
+    ; Les phases provisoires de la visite ne sont plus valides.
+    ; Le cache de combat produira les phases utiles à la demande.
+    move.l #$fefeffff,PontManquant
     st Verrou
     cmp.w #DefiRois,Epreuve
     beq EntreeRoi
@@ -280,7 +305,7 @@ TitreRecharge
 
 ; Le menu partage les trois pages du titre jusqu'au premier combat.
 ; Une fois les arches réutilisées, retrouver le blason sur l'écran TOS.
-; Les deux escales de la visite ne sont relues qu'à la demande.
+; Les quartiers de la visite sont relus à la demande.
 RetourTitre
     tst.w Port
     bne.s .relit
@@ -318,6 +343,7 @@ RetourTitre
     move.w #1,Secteur
     clr.w PauseRecit
     bsr ChoisitEtape
+    clr.w PieceLibre
     move.w #3,Bilan
     clr.w Bande+VieG
     move.w #192,Pose
@@ -331,10 +357,19 @@ GagneNiveau
     bne.s .fin
     cmp.w #5,Vague
     bne.s .fin
+    tst.w Port
+    beq.s .terre
+    move.w Quartier,d0
+    cmp.w #NbQuartiers,d0
+    bhs.s .fin
+    addq.w #6,d0
+    bra.s .ouvre
+.terre
     move.w Secteur,d0
     addq.w #1,d0
     cmp.w #4,d0
     bhi.s .fin
+.ouvre
     move.w d0,NiveauDepart
     cmp.w NiveauMax,d0
     bls.s .fin
@@ -352,6 +387,7 @@ ReprendVague
     move.w CycleRaid,AncienCycle
     move.w TourSurvie,AncienTour
     move.w ManaVague,Mana
+    move.w FoudreVague,FoudrePrete
     tst.w Couronne
     beq.s .vague
     move.w #2,Rejoue
@@ -370,7 +406,7 @@ ReprendVague
 DepartVague
     tst.w Rejoue
     beq.s .depart
-    move.w ScoreVague,Points
+    move.l ButinVague,ScoreComplet
     move.w AncienSecteur,Secteur
     move.w AncienTotal,TotalVagues
     subq.w #1,TotalVagues
@@ -393,6 +429,67 @@ DepartVague
     bhs.s .fin
     move.w NiveauDepart,Secteur
 .fin
+    rts
+
+; Une direction conservée depuis le combat ne vaut pas un départ.
+; 0 = fin du répit, 2 = relâcher la droite, 1 = déplacement autorisé.
+; La distance est celle des bottes dans le monde, même si la caméra
+; est fixe ou repasse de zéro à la dernière colonne du décor.
+; Sortie Z tant que Bram reste dans la clairière. Détruit D0-D1.
+DepartDroite
+    moveq #0,d1
+    move.w X,d1
+    add.l Camera,d1
+    tst.b Droite
+    beq.s .pret
+    cmp.w #1,AvanceRaid
+    bne.s .relache
+    ; Ni recul, ni coup porté, ni saut, ni changement de garde.
+    move.w Etat,d0
+    subq.w #1,d0
+    cmp.w #1,d0
+    bhi.s .relache
+    move.l d1,d0
+    sub.l Passage,d0
+    cmp.l #-36864,d0
+    bge.s .mesure
+    add.l #73728,d0
+.mesure
+    tst.l d0
+    bmi.s .pret
+    cmp.l #32,d0
+    bhs.s .part
+    move.w d0,PasDroite
+    moveq #0,d0
+    rts
+.relache
+    move.w #2,AvanceRaid
+    bra.s .ancre
+.pret
+    move.w #1,AvanceRaid
+.ancre
+    move.l d1,Passage
+    clr.w PasDroite
+    rts
+.part
+    clr.w PasDroite
+    moveq #1,d0
+    rts
+
+; Une ligne d'or sous GO RIGHT, remplie depuis la gauche. Le fond est
+; l'encre 2 du bandeau, les deux plans hauts la font passer à 14.
+JaugeDepart
+    moveq #32,d1
+    sub.w PasDroite,d1
+    moveq #-1,d0
+    lsl.l d1,d0
+    move.l Dos,a0
+    lea 13*160+128(a0),a0
+    move.w d0,12(a0)
+    move.w d0,14(a0)
+    swap d0
+    move.w d0,4(a0)
+    move.w d0,6(a0)
     rts
 
     include "raid/asm/menu.i"

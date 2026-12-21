@@ -23,6 +23,18 @@ const idle=bank.clips.find(c=>c.action==='Idle')
 assert.equal(idle.frames.length,8)
 assert.ok(new Set(idle.frames).size>=6)
 for(const f of idle.frames)assert.equal(f.slice(38*64),idle.frames[0].slice(38*64))
+const rise=require('./hybrid/uppercut')
+const strike=bank.clips.find(c=>c.action==='Uppercut')
+const ready=bank.clips.find(c=>c.action==='Guard').frames[0]
+assert.equal(strike.frames[0],ready)
+assert.equal(strike.frames.at(-1),ready)
+for(let k=0;k<rise.n;k++){
+  const p=rise.pose(k)
+  assert.ok(Object.values(p.miss).every(d=>d<.01))
+  assert.deepEqual([p.foot,p.backFoot].map(f=>[Math.round(f.x),Math.round(f.y)]),[[36,40],[20,40]])
+  assert.ok(Math.abs(Math.hypot(p.hammer.x-p.hand.x,p.hammer.y-p.hand.y)-13)<.01)
+  if(k>=7&&k<=11)assert.ok(p.hammer.y<rise.pose(k-1).hammer.y)
+}
 const leap=require('./hybrid/leap')
 for(let k=0;k<leap.n;k++){
   const p=leap.pose(k)

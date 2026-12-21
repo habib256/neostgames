@@ -11,6 +11,7 @@ LitProfil
     move.l Profil+20,ModeSauve
     move.w Profil+24,NiveauSauve
     ifd CONTINENT
+    move.w Profil+28,RecordComplet
     move.w Profil+26,NiveauMax
     move.w NiveauMax,NiveauDepart
     endc
@@ -25,7 +26,7 @@ LitCopie
     bmi .protege
     move.w d0,FichierPort
     pea LectureProfil
-    move.l #33,-(sp)           ; un octet de plus pour détecter un excédent
+    move.l #35,-(sp)           ; un octet de plus pour détecter un excédent
     move.w d0,-(sp)
     move.w #$3f,-(sp)
     trap #1
@@ -46,18 +47,31 @@ LitCopie
     cmp.w #1,4(a0)
     beq .ancien
     ifd CONTINENT
+    ; V4 conserve les offsets de V3. Deux octets avant le CRC portent
+    ; le mot haut du record. Le butin d'avant les quais reste sur 16 bits.
+    cmp.w #4,4(a0)
+    bne.s .version3
+    cmp.l #34,d4
+    bne .fin
+    cmp.w #9,28(a0)
+    bhi .fin
+    cmp.w #5+NbQuartiers,26(a0)
+    bhi .fin
+    bra.s .niveau
+.version3
     cmp.w #3,4(a0)
     bne.s .version2
     cmp.l #32,d4
     bne .fin
-    cmp.w #1,26(a0)
-    blo .fin
     cmp.w #5,26(a0)
     bhi .fin
+.niveau
+    cmp.w #1,26(a0)
+    blo .fin
     tst.w 16(a0)
     beq.s .champs
     cmp.w #5,26(a0)
-    bne .fin
+    blo .fin
     bra.s .controle
 .version2
     endc
@@ -113,13 +127,17 @@ LitCopie
     clr.w 24(a1)
     ifd CONTINENT
     move.w #1,26(a1)
+    clr.w 28(a1)
     cmp.w #1,4(a0)
     beq.s .fin
     ; Un point de reprise V2 hérité du premier disque ouvrait le port.
     move.w #5,26(a1)
     cmp.w #3,4(a0)
-    bne.s .reprend
+    blo.s .reprend
     move.w 26(a0),26(a1)
+    cmp.w #4,4(a0)
+    bne.s .reprend
+    move.w 28(a0),28(a1)
 .reprend
     else
     cmp.w #2,4(a0)
@@ -144,6 +162,9 @@ EcritProfil
     cmp.l 12(a0),d0
     bne.s .modifie
     ifd CONTINENT
+    move.w RecordComplet,d1
+    cmp.w 28(a0),d1
+    bne.s .modifie
     move.w NiveauMax,d1
     cmp.w 26(a0),d1
     bne.s .modifie
@@ -163,6 +184,15 @@ EcritProfil
     move.w #3,4(a0)
     move.w #32,6(a0)
     move.w NiveauMax,26(a0)
+    ; Les premières étapes continuent à produire une sauvegarde V3.
+    move.w RecordComplet,28(a0)
+    bne.s .etendu
+    cmp.w #5,26(a0)
+    bls.s .court
+.etendu
+    move.w #4,4(a0)
+    move.w #34,6(a0)
+.court
     else
     tst.w EtapeSauvee
     beq.s .encode
@@ -228,6 +258,6 @@ Profil dc.l 'VBRM'
     dc.l 0
     dc.w Normal,0
     dcb.b 10,0
-    dc.w 1,0,0
+    dc.w 1,0,0,0
 DerniereCopie dc.l 0
 ProfilVerrou dc.w 0

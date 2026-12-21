@@ -93,6 +93,11 @@ CielEtape
 CielVue
     move.l Dos,a0
     lea 2560(a0),a0
+    bsr.s SourceCiel
+    suba.l a6,a6
+    moveq #67,d7
+    bra CopieRoute
+SourceCiel
     tst.w d0
     beq.s .local
     cmp.w #5,d0
@@ -105,14 +110,10 @@ CielVue
     cmp.w #9,d0
     bhs.s .local
 .propre
-    bsr Lointain
-    bra.s .copie
+    bra Lointain
 .local
     lea Horizon+2560,a1
-.copie
-    suba.l a6,a6
-    moveq #67,d7
-    bra CopieRoute
+    rts
 
 DessineEtape
     move.w Paysage,d0
@@ -421,8 +422,8 @@ AvanceDemo
     ifd LANCEUR
     tst.w VisiteUsee
     beq.s .prete
-    ; Les combats utilisent aussi la quatrième page. VAL.PAK apporte
-    ; les deux vues perdues et l'image des quais pour le dernier plan.
+    ; Les combats ont réutilisé la quatrième page et les phases du pont.
+    ; Recharger les quais et les six quartiers avant le prochain tour.
     move.w #2,TitreDemande
     move.w #4,Transition
     rts
@@ -444,7 +445,27 @@ AvanceDemo
     clr.l CielDemo+4
     clr.l TexteDemo
     clr.l TexteDemo+4
+    ifd CONTINENT
+    ; Dix rendez-vous de 545 tops suivis de 550. En NTSC, 654 puis
+    ; 660. Les rideaux et la préparation font partie des deux minutes.
+    moveq #1,d0
+    cmp.w #26,PlanDemo
+    bne.s .ordinaire
+    moveq #0,d0
+.ordinaire
+    move.w #550,d1
+    cmp.w #30*60,SeuilDemo
+    bne.s .pal
+    move.w #660,d1
+    sub.w d0,d1
+.pal
+    mulu #5,d0
+    sub.w d0,d1
+    move.w d1,DelaiDemo
+    endc
+    ifnd CONTINENT
     move.w #680,DelaiDemo
+    endc
 .fin
     rts
 .tour
@@ -453,6 +474,7 @@ AvanceDemo
     lea .ordre(pc),a0
     move.w PlanDemo,d0
     move.b (a0,d0.w),d0
+    ifnd CONTINENT
     tst.w ValCharge
     bne.s .choisi
     ; Le banc brut sans VAL.PAK ne contient pas les deux escales.
@@ -460,16 +482,24 @@ AvanceDemo
     blo.s .choisi
     move.b (a0,d0.w),d0
 .choisi
+    endc
     move.w d0,PlanDemo
     bra .attend
 .ordre
+    ifd CONTINENT
+    dc.b 0,2,3,4,13,0,0,0,0,0,0,0,0,21,0,0,0,0,0,0,0,22,23,24,25,26,1,0
+    else
     dc.b 0,2,17,4,18,0,7,8,9,6,0,0,0,1,0,0,0,3,13,0
+    endc
 .retour
     clr.w EffetDemo
     clr.w DelaiDemo
     tst.w PlanDemo
     beq.s .fin
     clr.w PlanDemo
+    ifd CONTINENT
+    jsr FinBalade
+    endc
     clr.l CielDemo
     clr.l CielDemo+4
     clr.l Rideau
@@ -493,6 +523,17 @@ BasEscale
 
 TourDemo
     move.w PlanDemo,d0
+    ifd CONTINENT
+    cmp.w #21,d0
+    bhs VisitePort
+    cmp.w #3,d0
+    beq VisitePort
+    tst.w VueVisite
+    beq.s .val
+    jsr FinBalade
+    move.w PlanDemo,d0
+.val
+    endc
     lea CielDemo,a2
     adda.w Page,a2
     cmp.w (a2),d0
@@ -597,6 +638,12 @@ LegendeDemo
     move.w #1,(a2)
     move.l Dos,a0
     move.w PlanDemo,d0
+    ifd CONTINENT
+    cmp.w #21,d0
+    blo.s .nom
+    subq.w #2,d0
+.nom
+    endc
     subq.w #1,d0
     mulu #160,d0
     lea NomsEtapes,a1

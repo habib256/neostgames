@@ -10,7 +10,17 @@ Patrouilles
     dc.w 240,3, 0,2,280,3,40,0, 2,0
     dc.w  48,3,12,3,262,4, 0,1, 1,2
     dc.w 258,5, 0,2, 44,4,18,0, 3,1
+    ifd CONTINENT
+    include "raid/asm/vallee.i"
+    endc
 Patrouille
+    ifd CONTINENT
+    tst.w Epreuve
+    bne.s .standard
+    cmp.w #2,Secteur
+    bhs PatrouilleVallee
+.standard
+    endc
     move.w Vague,d0
     subq.w #1,d0
     mulu #20,d0
@@ -38,6 +48,47 @@ Patrouille
     move.w (a0),d0
     move.b d0,Feintes
     bra PlacePatrouille
+
+    ifd CONTINENT
+; Chaque groupe passe par les deux bords. Le marin et la pince
+; arrivent dans un ordre différent, puis l'arc prend un flanc.
+PatrouilleQuai
+    tst.w Quartier
+    beq.s .rade
+    jmp PistePort
+.rade
+    move.w Vague,d0
+    subq.w #1,d0
+    mulu #9,d0
+    lea .quais(pc),a0
+    adda.w d0,a0
+    lea Bande,a5
+    bsr.s .entre
+    lea Bande+TailleG,a5
+    bsr.s .entre
+    lea Archer,a5
+    bsr.s .entre
+    bra Cible
+.entre
+    moveq #0,d0
+    move.b (a0)+,d0
+    move.w d0,VieG(a5)
+    move.b (a0)+,d0
+    ext.w d0
+    move.w d0,DirG(a5)
+    moveq #0,d0
+    move.b (a0)+,d0
+    move.w d0,TempsG(a5)
+    bra PlaceEntree
+;      Marin       Crabe       Archer      (vie, direction, délai)
+.quais
+    dc.b 2,-1, 0,   0, 0, 0,    0, 0, 0
+    dc.b 3,-1, 0,   2, 1,50,    0, 0, 0
+    dc.b 4, 1,30,   3,-1, 0,    0, 0, 0
+    dc.b 5,-1,36,   4, 1,72,    1, 1, 0
+    dc.b 5, 1,22,   4,-1,62,    1,-1, 0
+    even
+    endc
 
 ; Temps PAL en tops depuis l'armé. Préparation, contact, fin du geste,
 ; fin de la récupération, allonge, attente avant la prochaine décision.
@@ -77,15 +128,39 @@ CreneauG
     subq.w #1,d4
 .compte
     tst.w d6
-    bne.s .refus
+    bne .refus
     addq.w #1,d6
-    bsr.s .ecart
-    blo.s .refus
+    bsr .ecart
+    blo .refus
 .suite
     lea TailleG(a0),a0
     dbra d7,.sabre
     cmpa.l a5,a0
+    beq .libre
+    ifd CONTINENT
+    tst.w Artificier
+    beq.s .trait
+    ; La détonation est fixée au lâcher et survit au lanceur.
+    move.w MecheBombe,d4
+    beq.s .poudre
+    tst.w d6
+    bne .refus
+    subq.w #1,d4
+    bra.s .test
+.poudre
+    tst.w VieG(a0)
     beq.s .libre
+    tst.w ModeG(a0)
+    bne.s .libre
+    move.w TempsG(a0),d0
+    beq.s .libre
+    cmp.w #32,d0
+    bhs.s .libre
+    tst.w d6
+    bne.s .refus
+    bra.s .libre
+.trait
+    endc
     ; Même une flèche dont l'archer est tombé occupe une place.
     tst.w SensFleche
     beq.s .arc
@@ -141,6 +216,34 @@ CreneauG
     rts
 
 ArmeG
+    ifd CONTINENT
+    tst.w Port
+    beq.s .terre
+    ; Même calendrier que les gobelins. La pince alterne deux tempos
+    ; au ras du sol. Le capitaine arme un lourd toutes les deux passes.
+    move.w ChoixG(a5),d0
+    add.w Vague,d0
+    and.w #1,d0
+    add.w d0,d0
+    cmpa.l #Eclaireur,a5
+    bne.s .duo
+    ; Le mousse vient du chantier. Il alterne estoc et balayage,
+    ; le capitaine reste le seul à lever le sabre pour un lourd.
+    move.w ChoixG(a5),d0
+    and.w #1,d0
+    bra.s .normal
+.duo
+    cmpa.l #Bande,a5
+    beq.s .capitaine
+    addq.w #1,d0
+    bra.s .normal
+.capitaine
+    cmp.w #3,Vague
+    bhs.s .normal
+    moveq #0,d0
+    bra.s .normal
+.terre
+    endc
     move.w ChoixG(a5),d0
     and.w #7,d0
     lea EnchaineG(pc),a0
@@ -149,7 +252,11 @@ ArmeG
     tst.w Lecon
     beq.s .normal
     move.w Lecon,d0
-    bsr BotteEcole
+    cmp.w #LeconGarde,d0
+    bne.s .lecon
+    jmp LeveRondache
+.lecon
+    jsr BotteEcole
 .normal
     endc
     move.w d0,BotteG(a5)
@@ -166,10 +273,15 @@ ArmeG
     rts
 .pret
     addq.w #1,ChoixG(a5)
+    ifd CONTINENT
+    tst.w Port
+    bne.s .fin
+    endc
     move.w BotteG(a5),d0
     lsl.w #2,d0
     add.w #16,d0
     move.w d0,PoseG(a5)
+.fin
     rts
 
 EscrimeG
@@ -220,6 +332,22 @@ EscrimeG
     blo.s .pose
     addq.w #1,d4
 .pose
+    ifd CONTINENT
+    tst.w Port
+    beq.s .image
+    ; La table des quais possède deux images au contact du sabre.
+    and.w #3,d4
+    add.w d4,d4
+    addq.w #4,d4
+    cmp.w #8,d4
+    bne.s .image
+    moveq #2,d5
+    add.b 1(a1),d5
+    cmp.w d5,d0
+    blo.s .image
+    addq.w #1,d4
+.image
+    endc
     move.w d4,PoseG(a5)
     ; Une charge déjà engagée conserve sa direction. Les cinq derniers
     ; tops de l'armé déplacent aussi les pieds, de deux pixels par top.
@@ -258,6 +386,10 @@ EscrimeG
     beq.s .haut
     cmp.w #3,d3
     bne.s .centre
+    ifd CONTINENT
+    tst.w Port
+    bne.s .bas
+    endc
     ; Un revers passe au-dessus de la roulade ou du coup de pied bas.
     cmp.w #5,Etat
     beq .fin
@@ -280,7 +412,7 @@ EscrimeG
 .pare
     bne.s .passe
     tst.w FenetreEcu
-    beq.s .fin
+    beq .fin
     ; Trois poses de déséquilibre de huit tops. Le joueur choisit
     ; de riposter ou de garder l'écu pour le deuxième adversaire.
     move.w #6,ModeG(a5)
@@ -307,5 +439,47 @@ EscrimeG
     moveq #0,d0
     move.b 5(a1),d0
     move.w d0,TempsG(a5)
+    ifd CONTINENT
+    ; Après la récupération, le mousse décroche. Le marin prépare
+    ; une seule fausse attaque s'il a pu finir sa première passe.
+    tst.w Port
+    beq.s .terreFerme
+    cmpa.l #Eclaireur,a5
+    bne.s .marin
+    move.w #4,ModeG(a5)
+    move.w #9,TempsG(a5)
+    rts
+.marin
+    cmpa.l #Bande,a5
+    bne.s .fin
+    tst.w Capitaine
+    bne.s .fin
+    cmp.w #1,ChoixG(a5)
+    bne.s .fin
+    bset #0,Feintes
+    rts
+.terreFerme
+    tst.w Lecon
+    bne.s .fin
+    bsr EstLancier
+    beq.s .leger
+    ; Une charge esquivée laisse le lancier exposé à la riposte.
+    cmp.w #43,d1
+    bhi.s .ouvert
+    cmp.w DirG(a5),d2
+    beq.s .fin
+.ouvert
+    move.w #6,ModeG(a5)
+    clr.w TempsG(a5)
+    move.w #12,PoseG(a5)
+    rts
+.leger
+    ; Les petits gobelins raccourcissent leur repos dans le dos de Bram.
+    cmp.w #4,Secteur
+    bhs.s .fin
+    cmp.w Sens,d2
+    bne.s .fin
+    move.w #5,TempsG(a5)
+    endc
 .fin
     rts

@@ -7,6 +7,11 @@ CoqueLoin equ 4608
 CoquePres equ 7744
 FinFuite equ Paysages+15760
 LargueAmarres
+    ifd CONTINENT
+    ; Le lot final remplace les marins après la dernière victoire.
+    move.w #6,Transition
+    rts
+    endc
     moveq #2,d0
 FilmPort
     move.w d0,FilmMer
@@ -29,27 +34,8 @@ VersMer
 
 TempsMer
     ifd CONTINENT
-    cmp.w #4,FilmMer
-    bne.s .avance
-    ; Un nouvel appui sur Feu ramène au menu après le départ.
-    move.b Feu,d1
-    move.b Manche,d0
-    and.b #$80,d0
-    or.b Touches+$1d,d0
-    move.b d0,Feu
-    beq.s .houle
-    tst.b d1
-    bne.s .houle
-    cmp.w #562,Traversee
-    bhs OuvreMenu
-.houle
-    addq.w #1,Traversee
-    cmp.w #1024,Traversee
-    blo.s .attente
-    move.w #768,Traversee
-.attente
-    rts
-.avance
+    cmp.w #2,FilmMer
+    bhs SignalEira
     endc
     addq.w #1,Traversee
     move.b Feu,d1
@@ -76,18 +62,15 @@ TempsMer
     cmp.w #320,Traversee
     blo.s .suite
 .fin
+    ifnd CONTINENT
     cmp.w #2,FilmMer
-    ifd CONTINENT
-    bne.s .combat
-    move.w #4,FilmMer
-    st Feu
-    clr.b FrontFeu
-    move.w #512,Traversee
-    move.w #10,Bruit
-    rts
-.combat
-    else
     beq VersMer
+    endc
+    ifd CONTINENT
+    cmp.w #5,PasScene
+    bne.s .direct
+    jsr EntreScene
+.direct
     endc
     clr.w Traversee
     clr.w FilmMer
@@ -277,6 +260,10 @@ PeintRade
     jmp CopieTalus
 
 DepartValbrume
+    ifd CONTINENT
+    cmp.w #2,FilmMer
+    bhs DessinePhare
+    endc
     move.l Dos,a0
     suba.l a6,a6
     ; Une fois le cartouche et le ciel des quatre pages installés,
@@ -325,12 +312,6 @@ DepartValbrume
     add.w d0,d0
     lea Arches,a1
     jsr PontCompact
-    ifd CONTINENT
-    cmp.w #4,FilmMer
-    bne.s .depart
-    bsr Epilogue
-.depart
-    endc
     ifd ILES
     tst.w EnMer
     beq.s .depart
@@ -477,27 +458,6 @@ PeintCoque
     adda.w d5,a1
     dbra d7,.ligne
     rts
-    ifd CONTINENT
-Epilogue
-    lea .texte(pc),a2
-    move.l Dos,a0
-    lea 0*160(a0),a0
-    moveq #39,d7
-    bsr TexteVoyage
-    move.l Dos,a0
-    lea 96*160(a0),a0
-    moveq #39,d7
-    bsr TexteVoyage
-    move.l Dos,a0
-    lea 185*160(a0),a0
-    moveq #39,d7
-    bsr TexteVoyage
-    rts
-.texte
-    dc.b '         VALBRUME I    THE END          '
-    dc.b '    BRAM FOLLOWS EIRA INTO THE NIGHT    '
-    dc.b '          FIRE OR ESC FOR MENU          '
-    endc
     ifd ILES
 RecitMer
     lea .texte(pc),a2

@@ -95,8 +95,10 @@ class Matin
     @raid=Gobelin.hybride(16.times.map{|i|Gobelin.new.pose(2,i)})
     @portes=[nil]+(1..4).map{|k|Moulin.porte(k)}
     @medaillon=Bracelet.portrait
+    @paupiere=Bracelet.cligne.l
     @geste=8.times.map{|k|Bracelet.bras(k).l}
     @porteurs=Gobelin.hybride(14.times.map{|i|Porteur.new.porte(i)})
+    Eira.verifie
     poignets=Eira.articulations('coup0').values_at('poignet','bracelet')
     @contact=[EIRA-48,102].each_with_index.map{|p,i|p+(poignets.sum{|a|a[i==0 ? 'x' : 'y']}/2).round}
     @eclats=[5,9,7].each_with_index.map do |r,k|
@@ -212,22 +214,32 @@ class Matin
   def signal(t)
     # Le plan large et le gros plan gardent le même poignet à chaque
     # phase, y compris pendant la levée et la fin du troisième coup.
-    phase=([t,COUPS.last].min-SIGNAL)%8 if t.between?(30,54)
+    phase=(t-SIGNAL)%8 if gros_plan?(t)
     nom=case t
-    when 7..8,23,85 then 'cligne'
+    when 7..8,20,85 then 'cligne'
+    when 3..6,12..17,78..81,88..92 then 'inspire'
+    when 21..23,75..77 then 'invite'
     when 24..27 then 'ecoute'
     when 28..29,55..56 then 'bracelet'
     when 30..54 then "coup#{phase}"
     when 57..61,69..70 then 'sourit'
-    when 62..77 then 'ecoute'
+    when 62..74 then 'ecoute'
     when 94..100 then 'surprise'
-    when 101..118 then 'alerte'
+    when 101..103,114..118 then 'recule'
+    when 104..113 then 'alerte'
     when 119..129 then 'appel'
     when 130..137 then 'surprise'
     else 'attente'
     end
     plan(Eira.pose(nom).l,EIRA-48,102)
-    plan(@geste[phase],Bracelet::X,Bracelet::Y) if phase
+    plan(@paupiere,Bracelet::X+50,Bracelet::Y+29) if t==COUPS[1]
+    if phase
+      # Lors de l'entrée et de la sortie du médaillon, ne jamais
+      # effacer un avant-bras ni faire apparaître un quatrième contact.
+      phase=1 if t<30
+      phase=2 if t>54
+      plan(@geste[phase],Bracelet::X,Bracelet::Y)
+    end
     return unless t.between?(SIGNAL,77)
     # L'éclat part du point de contact réel des deux bracelets.
     # Les trois cœurs se posent dans le sens de lecture, entre les visages.

@@ -126,6 +126,17 @@ File.open('out/raid-hud.dat','ab') do |f|
   roi.export(f)
 end
 
+# Le premier épisode garde cette invite même après le chargement du
+# bandeau du port. Les neuf lignes remplacent uniquement les gemmes.
+droite=plaque(80)
+titre(droite,4,'GO RIGHT',OR)
+[55,64].each do |x|
+  9.times{|i|droite.r(x+4-(4-i).abs,3+i,4,1,OR[[i,6].min])}
+end
+invite=Toile.new(80,9)
+invite.l.replace(droite.l[3,9])
+File.open('out/droite.dat','wb'){|f|invite.export(f)}
+
 # Le port prend la place du bandeau de la première étape.
 Dir.mkdir('out/port') unless Dir.exist?('out/port')
 File.open('out/port/raid-hud.dat','wb') do |f|

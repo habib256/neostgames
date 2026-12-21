@@ -21,21 +21,36 @@ module Bracelet
       y=rng.rand(4..74)
       t.p(x,y,[0,0,2,2,3,11].sample(random:rng))
     end
-    palette=Moulin::ENCRES.map{|v|[8,4,0].map{|s|((v>>s)&7)*255/7}}
-    portrait=morceau('ouvertures',427,0,435,512,63,74,palette)
-    # Suivre la pommette, la pointe du nez et le menton. L'épaule
-    # de Bram, à gauche dans la peinture, reste hors du médaillon.
-    bord=[[0,10],[5,7],[12,5],[23,7],[30,11],[35,10],[40,6],[44,6],[48,9],
-          [55,11],[60,16],[63,20],[68,13],[73,6]]
-    bord_droit=[[0,36],[6,42],[10,51],[15,55],[23,58],[27,56],[34,62],[73,62]]
+    # Valeurs peintes de la planche originale qui correspondent aux encres
+    # du moulin. Isoler la chevelure cuivrée des demi-teintes de la peau.
+    palette=[0x210918,0x1d122c,0x382747,0x403867,0x6666bb,0x9888bb,0xfffbea,
+             0x062b36,0x076058,0x3daf87,0x47090d,0x8e2010,0xd84f23,
+             0xf69161,0xffc97e,0xd82912].map{|v|[16,8,0].map{|s|(v>>s)&255}}
+    # Cette vue reprend les deux yeux et le diadème du portrait de la
+    # passerelle. Le fond bleu nuit reste visible entre la tresse et le bras.
+    portrait=morceau('eira',0,0,1254,1254,72,72,palette)
     portrait.l.each_with_index do |ligne,y|
-      (a,x),(b,u)=bord.each_cons(2).find{|(h,_),(j,_)|y.between?(h,j)}
-      d=x+(u-x)*(y-a)/(b-a)
-      (a,x),(b,u)=bord_droit.each_cons(2).find{|(h,_),(j,_)|y.between?(h,j)}
-      r=x+(u-x)*(y-a)/(b-a)
-      t.l[y+3][46+d,r-d]=ligne[d...r]
-      t.p(45+d,3+y,0);t.p(46+r,3+y,0)
+      ligne.each_with_index{|c,x|t.p(x+37,y+4,c) unless c.zero?}
     end
+    # Un point blanc dans chaque iris garde le regard vers Bram, même
+    # sur le ST à trois bits par composante.
+    motif(t,69,29,%w[
+      ...........00.
+      .....0000000a.
+      ..a001760000..
+      .a0070786ed...
+      .b078079ecb...
+      ..a898cbb.....
+      ..cbbcd.......
+    ])
+    motif(t,51,34,%w[
+      ...00000....
+      .a0077000...
+      .0076077ea..
+      ..078096ea..
+      ...b89edc...
+      ....ccdc....
+    ])
     # Deux poignets cerclés d'or. Une paume reste ouverte et horizontale.
     [0,10,12,13,13,13,13,13,13,13,12,12,12,11,10,0].each_with_index{|c,i|t.fil(27,58+i,76,67+i,c)}
     motif(t,6,54,%w[
@@ -66,6 +81,27 @@ module Bracelet
     [5,LARGEUR-6].product([5,HAUTEUR-6]).each do |x,y|
       motif(t,x-4,y-4,%w[....0.... ...0d0... ..0ede0.. .0ebabc0. 0ddaefbc0 .0bfffc0. ..0cbc0.. ...0c0... ....0....])
     end
+    t
+  end
+
+  # Au milieu du signal, seuls les cils s'abaissent. Une petite couche
+  # transparente évite de transférer une seconde fois les 112 × 80 pixels.
+  def self.cligne
+    t=Toile.new(32,12)
+    motif(t,0,0,%w[
+      ....................bccccccbcc..
+      ...................bccddddcccb..
+      ..................bccdddeedccba.
+      ..................cccdddddbba00.
+      ..................abbbaaaa00bc..
+      ..bcccdccbb........caaaaabccd...
+      ..bcddddccc.........ccdddc......
+      ..acdddddcc.....................
+      ..0aabbbbac.....................
+      ...ca000abc.....................
+      ....bbbccd......................
+      .....ccdd.......................
+    ])
     t
   end
 
@@ -102,13 +138,13 @@ module Bracelet
   def self.bras(k)
     j=Eira.articulations("coup#{k}")
     bas,haut=j.values_at('bracelet','poignet')
-    h=[bas['y']-haut['y'],0].max
+    h=[bas['y']-haut['y']-2,0].max
     u=34+(haut['x']-bas['x']).round
-    v=49-(2.75*h).round
+    v=49-(2.4*h).round
     t=Toile.new(LARGEUR,HAUTEUR)
     x=58-(1.4*h).round
     y=70-((j['elbow']['y']-haut['y'])*0.45).round
-    y=[y,v+30].min
+    y=[y,v+37].min
     # Avant-bras en raccourci et manche brodée sur le coude.
     [[8,0],[7,10],[6,12],[5,13]].each{|r,c|t.membre(x,y,u,v,r,c)}
     t.fil(x+2,y-2,u+3,v-3,14)
@@ -131,23 +167,23 @@ module Bracelet
     t.fil(x-5,y+1,x+1,y+4,11)
     t.r(x-3,y+2,3,1,13);t.p(x+3,y-4,14)
     motif(t,x-2,y-2,%w[..d.. .d6d. d6acd .ccc. ..b..])
-    # La main fermée enveloppe le bord du bracelet. Les doigts restent
-    # visibles et la gemme des deux manchettes se trouve sur le même axe.
-    motif(t,u-21,v-12,%w[
-      ....000000000....
-      ...0ceddddeed00..
-      ..0ddedcccbdedd00
-      .0cebbaabcccdddde0
-      .0edcccbabbbccddd0
-      0cecbddedcbacccddb0
-      0ddbbecbdddcbcccdbb0
-      0cddcddbcbcccbcccbb0
-      .0bbceeddcbbaabcbba0
-      .0ddcbcddddccbbaaa0
-      .0ccccbbcccccbbba0
-      ..0bbccbbbbbbaaa0
-      ...0bbaaabaaa000
-      ....000000000
+    # Les doigts se replient doucement sous le pouce. Garder du jour
+    # au-dessus du poing et sous la paume à l'instant du contact.
+    motif(t,u-24,v-12,%w[
+      ........0000000....
+      ......00cdeeddb00..
+      ....00deeeddccdbb00
+      ..00deedddcccdeddcc0
+      .0deeddccccdeeedddcc0
+      0ddcccbcbdeedddddccc0
+      0cbbccdeeddccddddccc0
+      .00deedccbbdccddcccba
+      ..0dcbbaacccccccccba0
+      ..0aceedddccccccbba0.
+      ...0ccbbbcdbbbbaaa0..
+      ....00cddccbaaa000...
+      ......0bbaaa000......
+      .......00000.........
     ])
     manche(t,u,v,4+h.round)
     t.l.each_with_index{|l,i|l.fill(-1) if i>=75}

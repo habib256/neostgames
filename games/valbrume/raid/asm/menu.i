@@ -61,8 +61,11 @@ DessineMenu
     bne.s .difficulte
     move.w NiveauDepart,d0
     tst.w ModeMenu
-    beq.s .valeur
+    beq.s .niveau
     moveq #6,d0
+    bra.s .valeur
+.niveau
+    bsr IndexNiveau
     bra.s .valeur
 .difficulte
     moveq #7,d0
@@ -140,17 +143,19 @@ FicheBilan
     lea Arcade,a1
     move.l Dos,a0
     lea 80*160+24(a0),a0
-    move.w Points,d0
+    move.l ScoreComplet,d0
     jsr AffichePoints
     lea Arcade+576,a1
     move.l Dos,a0
     lea 80*160+88(a0),a0
-    move.w Record,d0
+    move.l RecordComplet,d0
     jsr AffichePoints
     move.w Secteur,d0
     tst.w Port
     beq.s .lieu
     moveq #5,d0
+    add.w Quartier,d0
+    bsr IndexNiveau
 .lieu
     lea ValeursMenu(pc),a2
     mulu #14,d0
@@ -262,6 +267,13 @@ NomsMenu
     dc.b 'COMBAT SCHOOL '
     dc.b 'TITLE SCREEN  '
     dc.b 'QUIT          '
+; Garder contigus les libellés existants des difficultés et des défis.
+IndexNiveau
+    cmp.w #5,d0
+    bls.s .fin
+    add.w #(EscalesMenu-ValeursMenu)/14-6,d0
+.fin
+    rts
 ValeursMenu
     dc.b 'GOBLIN RAID   '
     dc.b '1  FIELDS     '
@@ -284,6 +296,13 @@ ValeursMenu
     dc.b 'PRACTICE      '
     dc.b 'ESC           '
     dc.b 'DESKTOP       '
+EscalesMenu
+    dc.b '6  MARKET     '
+    dc.b '7  SHIPYARD   '
+    dc.b '8  FOUNDRY    '
+    dc.b '9  GROTTO     '
+    dc.b '10 LOCK       '
+    dc.b '11 BEACON     '
 AidesMenu
     dc.b '  UP DOWN / SELECT    FIRE / PLAY   '
     dc.b '   LEFT RIGHT / LEVEL   FIRE / PLAY '

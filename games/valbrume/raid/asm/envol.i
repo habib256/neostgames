@@ -8,6 +8,10 @@ PerdVie
     clr.w Orbe
     clr.w SensFleche
     clr.w ChuteFleche
+    ifd CONTINENT
+    clr.w MecheBombe
+    clr.w SouffleBombe
+    endc
     move.w #1,Envol
     rts
 
@@ -135,6 +139,10 @@ Cabrioles
     cmp.w #16,d4
     bne.s .corps
     move.w #2,2(a2)
+    ifd CONTINENT
+    tst.w Artificier
+    bne.s .corps
+    endc
     movem.l d2-d4/d6/a0-a2,-(sp)
     move.w d3,d0
     lsr.w #4,d0
@@ -153,6 +161,14 @@ Cabrioles
     add.w #10,d0
     tst.w Port
     beq.s .nain
+    ifd CONTINENT
+    cmp.w #16,d4
+    bne.s .pince
+    ; Au port, le quatrième poste conserve son corps de gobelin.
+    add.w #20,d0
+    bra.s .nain
+.pince
+    endc
     cmp.w #8,d4
     bne.s .nain
     add.w #10,d0
@@ -222,7 +238,20 @@ Cabrioles
     ; coup. SWAP remet les bits de débordement dans leur plan d'origine.
     lea Chutes,a1
     adda.w (a1,d0.w),a1
+    ifd CONTINENT
+    cmp.w #16,d4
+    bne PeintVol
+    tst.w Artificier
+    beq PeintVol
+    ; Restaurer la visière au premier plan, sur la même zone que la tête.
+    movem.l d2/d6/a0,-(sp)
+    bsr PeintVol
+    movem.l (sp)+,d2/d6/a0
+    moveq #14,d0
+    bra TraitEnVol
+    else
     bra.s PeintVol
+    endc
 .fin
     rts
 ; Le dictionnaire d'origine réserve 20 octets par paire. La banque

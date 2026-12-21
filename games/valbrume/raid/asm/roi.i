@@ -54,6 +54,8 @@ PeintRoi
     lsl.w #4,d0
     lea (a6,d0.w),a5
     lea PiecesRoi,a6
+    move.w RoiVie,d3
+    move.w RoiPhase,d4
     moveq #3,d6
 .piece
     move.w (a5)+,d1

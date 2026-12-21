@@ -35,11 +35,37 @@ BanqueRoi incbin "out/roi.dat"
     even
 FinRoi
 Bandeau incbin "out/raid-hud.dat"
+    ifd CONTINENT
+    ifnd LANCEUR
+RoiCompact equ 1
+    endc
+    endc
     include "out/couronne.i"
+    ifd RoiCompact
+    include "raid/asm/calque.i"
+    ; Le même emplacement sert aux décors après le duel.
+    ifgt Couronnebas+StockRoi-*
+    dcb.b Couronnebas+StockRoi-*,0
+    endc
+    endc
 FinPieces
+    ifd CONTINENT
+    ifgt ReserveMarche+StockMarche-Berges
+    fail "Market overlaps shore"
+    endc
+    ifgt ReserveCale+StockCale-PontBrut
+    fail "Shipyard overlaps sea"
+    endc
+    ifgt Couronnebas+StockRoi-FinPieces
+    fail "Harbor overlaps king effects"
+    endc
+    endc
 BraiseRoi incbin "out/onde.dat"
 FerVolant incbin "out/hache.dat"
 FuiteIndex incbin "out/fuite.idx"
+    ifd CONTINENT
+GardeIndex incbin "out/rondache.idx"
+    endc
 Trajectoire incbin "out/envol.dat"
 CadresChutes incbin "out/chute.cadres"
 Chutes incbin "out/chute.dat"
@@ -49,12 +75,25 @@ BlocsChutes incbin "out/chute.col"
 BlocsChutes incbin "out/chute.simple"
     endc
 Arcade incbin "out/arcade.dat"
+    ifd CONTINENT
+    incbin "out/riposte.dat"
+    endc
     ifd ILES
 IndexArcher equ Chutes
 IndexTrait equ Chutes
 BoisArcher equ BlocsChutes
     else
 IndexTrait incbin "out/traits.idx"
+    ifd CONTINENT
+IndexArcher incbin "out/tireurs.idx"
+    ifd DISQUETTE
+BoisArcher incbin "out/tireurs.col"
+FinBoisArcher
+    else
+BoisArcher incbin "out/tireurs.simple"
+    endc
+DessinsPoudre incbin "out/poudre.dat"
+    else
 IndexArcher incbin "out/archer.idx"
     ifd DISQUETTE
 BoisArcher incbin "out/archer.col"
@@ -63,14 +102,17 @@ FinBoisArcher
 BoisArcher incbin "out/archer.simple"
     endc
     endc
+    endc
 Orage incbin "out/orage.dat"
 AlphabetRaid incbin "out/runes.fnt"
     ifd CONTINENT
 PauseJeu incbin "out/serments.dat",1600,320
 TitresMenu incbin "out/menu.dat"
+InviteDroite incbin "out/droite.dat"
 Objets incbin "out/potions.dat"
 MasseCeleste incbin "out/marteau.dat"
-DirectionsSort equ MasseCeleste+3440
+VisageOdin equ MasseCeleste+1140
+RotationFer equ VisageOdin+1800
     else
 ChoixJeu incbin "out/serments.dat"
 PauseJeu equ ChoixJeu+1600
@@ -133,6 +175,7 @@ NomsEtapes
     incbin "out/voyage.dat",0,10*160
     incbin "out/voyage.dat",18*160,2*160
     incbin "out/voyage.dat",12*160,6*160
+    incbin "out/voyage.dat",20*160,6*160
     else
     incbin "out/voyage.dat",0,18*160
     endc

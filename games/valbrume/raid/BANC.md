@@ -17,6 +17,7 @@ MACHINES=st SCENES=1 EXTRA="0 1 2 3 4 5" FRAMES=100 SHORT=1 ruby raid/banc.rb
 | --- | --- |
 | MACHINES | `st ste` avec 1 Mo, TOS UK 1.04 et 1.62 respectivement |
 | SCENES | `1` deux gobelins, `2` roi, `3` course |
+| SCENES avec VALBRUME_I=1 | `9` lancer en cloche, `10` roulement, `11` forêt à trois, `12` ponts à quatre, `13` mèche courte, `14` mèche longue |
 | EXTRA | figurants supplémentaires par rendu de la scène 1, de 0 à 6 |
 | FRAMES | durée de l’échantillon en trames PAL, 40 par défaut |
 | REPLAY | reprendre les mêmes entrées et fenêtres que la référence avec le PRG courant (30 trames) |
@@ -639,3 +640,333 @@ les trois scènes publient 30 pages en 30 VBL sur chaque machine.
 | --- | ---: | ---: | ---: |
 | ST | 74 953 | 108 432 | 131 201 |
 | STE | 75 854 | 106 382 | 131 244 |
+
+## RC17 — Eira, bouclier et ripostes
+
+Mesures du 21 décembre 2026 avec NeoST headless, 1 Mio, PAL à 50 Hz,
+TOS 1.04 UK sur ST et 1.62 UK sur STE. Depuis la racine du dépôt,
+`make test-valbrume-i` reconstruit uniquement le premier épisode. Les
+commandes suivantes partent du dossier du jeu avec `NEOST_ROOT` défini.
+
+### Combat sur ST
+
+`ruby raid/campagne_i.rb` joue en Normal au joystick par GEMDOS. Les
+25 vagues et le roi donnent 40 750 points, huit gemmes et trois reprises
+au retour du port. Le test vérifie la rupture de garde, la magie conservée
+après l'orage, la riposte en vol et les deux cas du bonus sans blessure.
+Les compteurs excluent les menus, les dialogues et les lectures du TOS.
+Une page publiée peut conserver la pose précédente. Un changement de
+palette peut modifier l'image sans publication d'une nouvelle page.
+
+| Fenêtre | VBL | Pages publiées par seconde | Changements visibles par seconde |
+| --- | ---: | ---: | ---: |
+| Hors orage | 8 938 | 46,43 | 40,04 |
+| Orage | 537 | 27,37 | 31,84 |
+| Ensemble | 9 475 | 45,35 | 39,57 |
+
+Avec la restauration complète du décor, les orages du parcours précédent
+occupaient 543 VBL à 20,53 pages par seconde. Chaque page conserve désormais
+les positions du marteau, des éclairs et des 64 étincelles. Les phases à
+cinq colonnes restent les plus coûteuses. Sur la disquette, les sept vues
+de la démo tournent à 50,0 changements par seconde et le départ du navire
+à 36,8 dans la fenêtre de `VALBRUME_I=1 ruby raid/voyage.rb`.
+
+La commande `VALBRUME_I=1 SHORT=1 SCENES="1 2 3" EXTRA=0 FRAMES=30 ruby raid/banc.rb`
+donne 30 publications en 30 VBL sur chaque machine.
+
+| Cycles moyens de la routine mesurée | Deux gobelins | Roi | Course |
+| --- | ---: | ---: | ---: |
+| ST | 75 372 | 108 733 | 131 481 |
+| STE | 76 275 | 106 686 | 131 524 |
+
+### Prologue, mémoire et disquette
+
+`ruby raid/controle_moulin.rb` démarre une disquette en lecture seule et
+compare les 424 images à la composition directe des dessins. Chaque
+contact de bracelet, le clin d'œil et la prise sur les épaules des
+gobelins sont inclus. Le contrôle porte sur 27 136 000 pixels.
+
+Les cadres et les lignes de Bram passent de 38 400 à 24 456 octets.
+L'archer a son propre cache de 2 060 octets et laisse intacts les coureurs
+du titre. Il reste 25 600 octets sur la disquette avant sauvegarde.
+
+| Fichier | Avant compression | Octets sur le disque hors arrondi FAT |
+| --- | ---: | ---: |
+| AUTO/BRAM.PRG | — | 25 053 |
+| RAID.PRG | 796 199 | 472 144 |
+| VAL.PAK | 98 304 | 95 744 |
+| PORT.PAK (VBPA) | 223 794 | 108 032 |
+
+La banque du port gagne 24 Kio par rapport à la RC16. Sur deux
+compilations intermédiaires avec le même départ au port, entre le
+retour au vecteur VBL du TOS et la réinstallation de celui du jeu,
+la lecture passe de 920 à 760 VBL, soit de 18,40 à 15,20 secondes.
+La RC17 prend 751 VBL sur ce trajet, de la trame 4 392 à la trame
+5 143 avec le lecteur à sa vitesse normale.
+
+### Partie sur lecteur A
+
+`ruby raid/campagne_st.rb` joue du démarrage AUTO jusqu’au choix **Quit**
+sur une copie inscriptible du disque. Aucun profil initial, instantané
+ou accès à la RAM du jeu n’est nécessaire. Le combat de la dernière rue
+dure plus longtemps que dans le parcours GEMDOS. Les gestes sont adaptés
+au dernier archer et au chargement du port. Sur cette partie, la sauvegarde
+V3 contient 32 400 points au passage du roi, le niveau 5 ouvert et
+40 350 points de record. Le test compare les 32 octets, CRC compris.
+
+On peut aussi passer le chemin d’une copie vierge en argument aux deux
+contrôles `raid/campagne_st.rb` et `raid/controle_moulin.rb`.
+
+## RC18 — Artificier et départ des vagues
+
+Sur NeoST, ST PAL 1 Mio, TOS 1.04 UK, le 21 décembre 2026,
+`ruby raid/campagne_i.rb` et `ruby raid/campagne_st.rb` jouent les mêmes
+combats. Le second tient compte du chargement des quais sur le lecteur A.
+La partie en Normal traverse les 25 vagues et le duel. Elle valide
+24 départs à gauche, un renvoi de bombe sur les ponts, la fuite du lanceur
+dans le bois et le départ du navire. Le profil écrit par **Quit** garde
+34 800 points au passage du roi et 44 050 au retour du port. Les trois
+reprises restent intactes.
+
+Le relevé GEMDOS sépare les attentes volontaires du combat. La ligne des
+bombes est un sous-ensemble des combats hors orage. Les menus, les écrans
+de récit et les chargements sont exclus.
+
+| Fenêtre | VBL | Pages par seconde | Changements visibles par seconde |
+| --- | ---: | ---: | ---: |
+| Combat hors orage | 5 180 | 43,20 | 39,42 |
+| Dont mèche ou explosion visible | 429 | 38,11 | 38,81 |
+| Répit et marche entre les vagues | 4 550 | 48,92 | 32,27 |
+| Orage | 260 | 24,62 | 28,08 |
+| Ensemble | 9 990 | 45,33 | 35,87 |
+
+Pour isoler le coût des lanceurs, exécuter depuis `games/valbrume`
+
+```sh
+VALBRUME_I=1 SHORT=1 SCENES="9 10 11 12" EXTRA=0 FRAMES=144 ruby raid/banc.rb
+```
+
+Le banc ne déplace pas Bram. Les deux machines exécutent 144 tops par
+fenêtre. Les colonnes de cycles portent sur la moyenne de la routine
+`TOTAL`, avec le TOS 1.62 UK sur STE.
+
+| Scène | Cycles ST | Cycles STE | Pages sur 144 VBL, ST et STE |
+| --- | ---: | ---: | ---: |
+| 9 · Cloche | 84 735 | 82 971 | 143 |
+| 10 · Roulement | 85 884 | 85 792 | 143 |
+| 11 · Forêt à trois | 138 072 | 136 945 | 140 |
+| 12 · Ponts à quatre | 174 370 | 173 388 | 131 |
+
+`ruby raid/artificier.rb` suit les positions des deux lancers en PAL et
+NTSC sur ST et STE. Sur ST PAL, il lit aussi les quatre témoins de la
+coque dans chaque image du premier lancer et vérifie le clignotement
+final. Les bancs 13 et 14 contrôlent les deux autres longueurs de mèche.
+`ruby raid/aventure.rb` couvre le maintien de la gauche avant le signal,
+le ramassage à droite, l’attente au-delà des 30 secondes de la démo,
+la marche interrompue, le clavier et le départ en courant.
+
+Le lecteur A conserve 13 312 octets libres sur 720 Kio. Une construction
+depuis un dossier sans banques générées reproduit les quatre fichiers du
+disque, octet pour octet.
+
+## RC19 — Du moulin au phare
+
+Sur ST émulé, TOS 1.04 UK, 1 Mio et lecteur A à vitesse normale,
+`ruby raid/campagne_st.rb` joue en Normal à partir d'une disquette
+vierge. Le premier appui au titre tombe à la trame 4 423, le début du
+combat à 4 485 et le générique à 48 619. Il s’écoule 14 min 44 s entre
+le premier appui et le générique, dont 11 min 21 s depuis l’apparition
+du navire d’Eira. Les 55 vagues, les 148 obstacles ou bonus et le roi
+rapportent 107 900 points dans ce parcours. **Quit** écrit le niveau 11
+et le score dans un profil de 34 octets.
+
+Le parcours GEMDOS de `ruby raid/campagne_i.rb` utilise le dessin compact
+du roi et d’autres gestes pour les patrouilles. Il finit avec 108 300
+points. Les lignes ci-dessous excluent les dialogues et les cinématiques.
+Le décompte des bombes est inclus dans les combats. Une page publiée peut
+reprendre la même pose. Le Shifter peut aussi changer la palette sans
+changer de page.
+
+| Situation | Trames PAL | Pages/s | Images distinctes/s |
+| --- | ---: | ---: | ---: |
+| Ensemble | 40 399 | 42,54 | 39,41 |
+| Passages du port | 18 267 | 41,28 | 42,54 |
+| Combat | 13 312 | 41,65 | 39,40 |
+| Dont mèche ou explosion visible | 1 391 | 37,06 | 38,79 |
+| Attente du départ à gauche | 8 154 | 48,38 | 33,47 |
+| Orage | 666 | 23,20 | 26,65 |
+
+### Démo et départ
+
+`VALBRUME_I=1 ruby raid/voyage.rb` mesure neuf secondes après le rideau
+de chaque vue. Sur la disquette PAL, les champs, la forêt, la ville et
+les quais défilent à 50 images distinctes/s. Le pont atteint 48,8 et les
+six derniers quartiers de 48,6 à 48,9. La phase des toits est préparée
+par moitiés, puis composée une fois pour les trois pages. Le départ de
+Bram tient 35,5 images distinctes/s pendant quatre secondes, grande
+voile comprise. Six captures de chaque bateau sont recomposées et
+comparées au pixel près. Le [tour complet](../../../docs/valbrume-rc19.png)
+demande 6 000 tops PAL ou 7 200 NTSC après 30 secondes d’inactivité.
+
+### Occupation du disque
+
+| Fichier | Octets |
+| --- | ---: |
+| AUTO/BRAM.PRG | 25 053 |
+| RAID.PRG en mode dense | 408 172 |
+| VAL.PAK | 59 392 |
+| PORT.PAK avec les six quartiers | 185 344 |
+| Espace libre sur 720 Kio | 50 176 |
+
+La même image TOS de 818 884 octets demande 490 986 octets en mode
+`--lazy`. Les 82 814 octets gagnés couvrent le lot de 77 312 octets
+des six quartiers. La taille texte, données et BSS reste de 963 090
+octets. Sur ce ST, la base à `$b606` laisse 6 120 octets avant `$f8000`.
+
+### Coût du décompactage
+
+Sur ST PAL émulé, TOS 1.04 UK et 1 Mio, le lancement via GEMDOS
+d’`AVENTURE.PRG` permet d’écarter le temps de rotation et de recherche
+du lecteur. On relève la première trame où le vecteur `$70` pointe sur
+`Vertical`. L’écart avec le programme brut comprend le démarrage du
+décompacteur, le relogement et l’initialisation de la BSS. Le débit
+correspond aux 807 440 octets du programme brut divisés par ce délai.
+
+| Version de développement | Octets | Trame | Surcoût à 160 256 cycles/trame | Débit effectif |
+| --- | ---: | ---: | ---: | ---: |
+| Brute | 807 440 | 242 | — | — |
+| `--lazy` | 484 446 | 532 | 46,47 Mcycles | 136 Kio/s |
+| `--dense` | 404 632 | 989 | 119,71 Mcycles | 52,8 Kio/s |
+
+Le mode dense coûte ici 457 trames supplémentaires par rapport à
+`--lazy`, soit 9,14 s à 50 Hz. La disquette lit aussi moins de secteurs.
+Les changements de décor en cours de jeu utilisent les banques et ne
+relancent jamais le décompacteur de l’exécutable.
+
+## RC20 — Les deux chemins du port
+
+Sur ST PAL 1 Mio dans NeoST, le parcours Normal de `campagne_i.rb` prend les réserves à chaque embranchement. Il atteint le menu avec 102 950 points et trois reprises. Les 54 départs demandent un déplacement vers la droite. Le roi s’ajoute aux 55 vagues. Le capitaine et son renfort appartiennent à la dernière vague.
+
+| Séquence | Trames | Pages par seconde | Changements visibles par seconde |
+| --- | ---: | ---: | ---: |
+| Jeu actif | 42 431 | 46,10 | 40,76 |
+| Passages | 18 292 | 48,17 | 47,84 |
+| Combat | 12 875 | 41,96 | 39,50 |
+| Dont bombes | 1 588 | 37,03 | 38,35 |
+| Répit et déplacements entre vagues | 10 485 | 49,17 | 30,92 |
+| Orage | 779 | 24,97 | 28,11 |
+
+Les 18 détours contiennent 89 des 148 objets et occupent 10 824 trames sur ce parcours. Cela représente 3 min 36 s de marche et de franchissements à 50 Hz. Le temps total économisé en courant dépend aussi de la vie et des cristaux sacrifiés. Les deux parcours du marché et la reprise après une course sont couverts par `choix.rb` sur ST et STE.
+
+Au phare, le test attend la seconde garde, l’arrivée de l’artificier et le dernier coup. Il maintient Feu 80 tops pour vérifier que Bram envoie un seul signal, puis donne deux impulsions. Le bateau reste au quai pendant les 120 tops de réponse.
+
+Sur une copie inscriptible de la disquette RC20, le parcours de `campagne_st.rb` a atteint le générique puis le menu et enregistré le niveau 11 avec 106 400 points et 32 950 points à la sortie du duel royal. Les captures du départ donnent 34,25 changements visibles par seconde. Les enchaînements du parcours disquette diffèrent de ceux du parcours GEMDOS.
+
+## RC21 — Interceptions et riposte du capitaine
+
+Sur NeoST, ST PAL 1 Mio, le parcours Normal de `campagne_i.rb` a terminé les 55 vagues, les 54 départs à droite et les 148 objets avec 102 750 points, sans reprise. Le parcours de `campagne_st.rb` depuis une copie de la disquette a enregistré le niveau 11 et 105 800 points. Le navire a affiché 34,25 changements visibles par seconde.
+
+| Séquence | Trames | Pages par seconde | Changements visibles par seconde |
+| --- | ---: | ---: | ---: |
+| Jeu actif | 42 296 | 46,11 | 40,76 |
+| Passages | 18 292 | 48,16 | 47,84 |
+| Combat | 12 689 | 41,99 | 39,49 |
+| Dont bombes | 1 488 | 36,66 | 37,97 |
+| Répit et déplacements entre vagues | 10 485 | 49,17 | 30,91 |
+| Orage | 830 | 25,18 | 28,43 |
+
+### Comparaison au phare
+
+À partir du même état avant l’entrée du capitaine, Bram a huit cœurs et sa foudre en réserve. Après 530 tops, la séquence de la RC20 (14 frappes simples, course vers le tireur puis cinq frappes) a laissé trois gemmes au capitaine et cinq cœurs à Bram. Deux estocs, deux coups bas et un orage déclenché après l’entrée du tireur ont permis d’embarquer au top 237 avec huit cœurs. Cette mesure compare deux suites d’entrées précises. Elle ne prédit pas le temps de découverte du combat par un joueur.
+
+### Marché et quartiers
+
+Le banc `choix.rb` part d’un profil ouvrant le marché. Il vérifie la rupture de garde, le renvoi de bombe et la parade suivie du bond. Il contrôle aussi la reprise après KO et le bonus du chemin à pied. Un essai complémentaire à partir d’instantanés des six quartiers a laissé expirer chaque défi. Les dix-huit courses ont donné l’alerte et chaque quartier a proposé les trois adversaires.
+
+## RC22 — Vallée, port et lumière
+
+Sur NeoST en ST PAL 1 Mio, le parcours Normal au joystick de `campagne_i.rb` a terminé les 55 vagues, les 54 départs à droite et les 148 objets sans reprise. Le score au menu est de 105 000 points. Sur la copie de disquette, `campagne_st.rb` a retrouvé le niveau 11 et 104 150 points après la sortie. Les gestes de combat diffèrent entre les deux parcours.
+
+| Séquence GEMDOS | VBL | Pages par seconde | Changements visibles par seconde |
+| --- | ---: | ---: | ---: |
+| Partie active | 42 296 | 46,19 | 40,73 |
+| Passage | 18 293 | 48,16 | 47,82 |
+| Combat | 13 283 | 42,56 | 39,44 |
+| Bombe | 1 481 | 36,97 | 37,51 |
+| Orage | 803 | 25,84 | 29,39 |
+
+Le départ du navire sur disquette donne 35,25 changements visibles par seconde. La première capture de la série vient après la réponse d’Eira. Les six positions vérifiées par reconstruction complète correspondent aux tops 39, 88, 138, 188, 239 et 289.
+
+Pour la [critique](../CRITIQUE-RC22.md), on prend séparément tous les tops où `Port == 1`, `Quartier > 0` et `Bilan == 0`. Sur les 32 498 relevés, 19 492 ont un `ObjetPort` actif, 7 947 ont au moins un des quatre compteurs de vie ennemi positif, 1 200 sont en dialogue et 3 048 attendent une avance. Ces mesures portent sur le trajet à pied. La classe « Passage » du tableau utilise un filtre différent.
+
+### Le garde de la herse
+
+État commun après la vague 5 des ponts sur ST PAL, en Normal, avec 22 100 points, cinq cœurs et deux cristaux. Les dates partent de la sauvegarde de l’émulateur au top 6 498 du parcours GEMDOS. Maintenir Droite du top 1 au top 39, puis comparer les trois suites. Les pressions ordinaires durent quatre tops et commencent tous les quinze tops.
+
+| Suite | Mort du garde | AvanceRaid | Score final | Cœurs |
+| --- | ---: | ---: | ---: | ---: |
+| Feu à partir du top 262, 20 impulsions | 413 | 463 | 23 950 | 6 |
+| Feu à 262 et 277, Bas + Feu à 308 durant 6 tops, puis Feu à partir de 338 | 319 | 373 | 23 650 | 6 |
+| Même suite avec Haut + Feu à 308 | 321 | 375 | 23 650 | 6 |
+
+Les trois essais mesurent l’ouverture de la marche à droite. Les trois gagnent la prime technique au top 276 sur l’armé lourd. La rupture de garde ne peut plus rapporter cette prime sur la même fiche. Ce résultat porte sur un rythme précis et ne garantit pas la réussite de frappes à une cadence quelconque.
+
+## RC23 — Raccourcis et score du garde
+
+Les deux parcours complets utilisent uniquement le joystick sur NeoST ST PAL 1 Mio. Le [parcours GEMDOS](campagne_i.rb) a terminé les 55 vagues, les 54 départs à droite et les 148 objets avec les trois reprises et 94 400 points. Le [parcours sur disquette](campagne_st.rb) a sauvegardé 95 850 points au niveau 11, dont 30 600 à la mort du roi. Les six images du navire correspondent aux tops 42, 92, 143, 192, 242 et 293. Le départ donne 35,5 changements visibles par seconde.
+
+Les deux parcours complets prennent tous les détours. Le [test des raccourcis](breches.rb) part séparément de six profils débloqués. Il vérifie une ouverture dans chaque quartier et la reprise à la fonderie. Sur la première vanne de la fonderie, le crabe et le mousse restent à quatre et trois points de vie. Le lanceur est absent, y compris à la reprise. Dans la grotte, la première plongée ramène les deux adversaires de quatre à trois points chacun. Au phare, le test frappe la cloche de la deuxième vague. Un autre essai depuis la fin de la quatrième vague a confirmé la foudre en réserve au premier contact avec le capitaine.
+
+### Même duel de la herse, nouveau barème
+
+Reprise du protocole RC22 depuis un instantané de la nouvelle campagne au top 6 498. Bram entre avec 19 600 points, cinq cœurs et deux cristaux. Les trois suites conservent leurs dates de frappe et terminent avec six cœurs.
+
+| Geste | Marche disponible au top | Gain RC22 | Gain RC23 |
+| --- | ---: | ---: | ---: |
+| Feu toutes les 15 VBL | 463 | 1 850 | 1 550 |
+| Deux estocs, coup bas | 373 | 1 550 | 1 750 |
+| Deux estocs, remontant | 375 | 1 550 | 1 750 |
+
+Les six points de vie valent 600 points. Les trois suites obtiennent l’interruption, les 250 points de victoire et les 500 points de vague intacte. La rupture donne 200 points supplémentaires. Les records des versions précédentes restent lisibles. Un classement commun aux deux barèmes serait trompeur.
+
+| Séquence GEMDOS | VBL | Pages par seconde | Changements visibles par seconde |
+| --- | ---: | ---: | ---: |
+| Partie active | 42 296 | 46,18 | 40,71 |
+| Passage | 18 294 | 48,14 | 47,82 |
+| Combat | 13 281 | 42,56 | 39,39 |
+| Bombe | 1 481 | 36,93 | 37,51 |
+| Orage | 803 | 25,90 | 29,39 |
+
+## RC24 — Le remontant et le duel du phare
+
+Le [squelette du remontant](../animations/hybrid/uppercut.js) reprend la garde aux deux extrémités de ses 16 poses. Les deux chevilles gardent leurs appuis et la distance du poing au fer reste de 13 pixels. Le centre du fer arrive en (52, 16) puis (52, 12) aux phases 9 et 10. Le [contrôle des banques](../animations/hybrid/check.rb) vérifie que les coordonnées utilisées par le 68000 correspondent aux poses de l’atlas. Le GIF du guide ralentit le geste pour faciliter sa lecture.
+
+Le [parcours GEMDOS](campagne_i.rb) termine les 55 vagues, les 54 départs à droite et les 148 objets avec les trois reprises et 94 650 points sur ST PAL 1 Mio. Il mesure 39,33 changements visibles par seconde en combat et 28,88 pendant les orages. La version de développement garde dix motifs en miroir et retourne les autres à la demande. Le lanceur sur disquette en garde 1 400.
+
+### Trois réponses au signal
+
+Tops relatifs à la fin de la marche du phare, en difficulté normale. Reprendre les [entrées de la dernière patrouille](route_i.rb). Les deux premiers estocs font lever la garde. Bram frappe à 60, tente de répéter le geste à 91 puis change de hauteur à 120. Le dernier coup de pied part à 154.
+
+| Essai | Garde | Résultat |
+| --- | --- | --- |
+| GEMDOS, pied puis remontant | Basse au top 72 | Au top 134 le capitaine passe de quatre à deux gemmes. Son second disparaît de la file d’entrée. |
+| Disquette, remontant puis pied | Haute au top 74 | Au top 132 le pied coupe le signal. Dans les deux essais le capitaine tombe au top 166. |
+| GEMDOS, deux coups de pied puis attendre | Basse au top 72 | Le capitaine garde quatre gemmes, arme son lourd au top 157 et touche Bram au top 191. L’artificier entre par la gauche et lance une bombe. |
+
+Le [parcours continu sur disquette](campagne_st.rb) revient au menu et sauvegarde 96 450 points au niveau 11, dont 31 050 à la mort du roi. Les six captures du navire correspondent aux tops 35, 85, 134, 185, 235 et 285. Le départ donne 35,25 changements visibles par seconde. Le contrôle FAT du premier disque se lance à la racine avec `VALBRUME_I=1 ruby tools/disks.rb check`.
+
+## Le phare et le marteau
+
+Depuis le dossier du jeu, lancer `ruby raid/phare.rb` après la construction du disque I. Le banc 19 charge les données du port puis du phare. Il vérifie la marche, les trois frappes espacées à 50 Hz ou rapprochées à 60 Hz, les douze sons de réponse et le retour au menu. Un appui au large ne doit pas écourter la scène.
+
+Le bateau recule pendant 12 secondes. Les quatre séries commencent à 0,50 s, 3,60 s, 7,20 s et 10,40 s. Dans chaque série, les coups sont espacés de 0,64 s. Après le fondu, THE END reste seul pendant 1,80 s. Le carton du deuxième épisode apparaît à 15 s.
+
+Le banc 20 mesure les dégâts contre une cible sans garde de huit points de vie. Il contrôle notamment le dernier top avant la pleine charge, le premier top à pleine puissance et une attente prolongée avant de relâcher Feu.
+
+## RC25 — Valbrume
+
+`ruby raid/raccord.rb` suit la sortie des champs, celle du marché et celle du val. La page suivante attend que Bram soit sorti du cadre à droite. Après le dialogue, son abscisse passe de −32 à 160 en 96 tops. Pendant cette marche, le jeu suspend les ennemis et le chronomètre des obstacles. Les groupes planaires situés hors écran sont ignorés par la routine de rognage de l’archer.
+
+`ruby raid/rythme.rb` teste le titre et la démo, la collision entre deux adversaires après une charge et une patrouille par quartier. Le chantier, l’écluse et le phare ont une dernière rencontre sans obstacle. La fonderie et la grotte ont des traversées de sept et huit objets. Chaque nouveau combat attend toujours la droite.
+
+La musique du phare, *Trois coups au large*, occupe les canaux A et B. Le canal C reste libre pour la cloche et les bracelets. Le chant cesse au départ du bateau, la basse disparaît avant la quatrième réponse. La mélodie revient sur l’illustration finale.

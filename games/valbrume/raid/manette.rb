@@ -176,11 +176,20 @@ def parcours(cmd,sym,prog,t)
   clavier=essai.call('down + Ctrl',{},55,{10=>'50',13=>'1d'})
   clavier.call(14..20,'Action',18)
 
-  orbe=essai.call('fireball',{10=>0x80,16=>0x88,22=>0x80,39=>0})
-  orbe.call(17..25,'Canal',1)
-  orbe.call(40..48,'Action',42)
-  orbe.call(45..55,'Energie',27..31)
-  orbe.call(45..55,'Orbe',180..300)
+  # Les trois anciennes entrées du projectile lèvent la garde.
+  [
+    [{10=>128,16=>136,22=>128,39=>0},{}],
+    [{10=>2,13=>10,16=>8,19=>136,24=>128,39=>0},{}],
+    [{},{18=>'39'}]
+  ].each do |commandes,touches|
+    garde=essai.call('direct shield',commandes,55,touches) do |frames|
+      raise 'Unexpected projectile' if frames.values.any?{|f|
+        f['Canal']!=0 || f['Orbe']!=0 || f['Action']==42
+      }
+    end
+    garde.call(21..25,'Action',6)
+    garde.call(42..46,'Action',0)
+  end
 
   # Le premier gobelin approche. Tester le bout de la fente puis le corps à corps.
   [22,32,56].each do |depart|
@@ -213,6 +222,6 @@ Dir.mktmpdir('valbrume-joy-') do |w|
     cmd=[File.join(ENV.fetch("NEOST_ROOT"),"build/neost-headless"),File.join(ENV.fetch("NEOST_ROOT"),"roms/tos#{rom}uk.img"),'--machine',machine,'--mem','1m',
          '--disk',disque,'--disk-ro','--gemdos',"#{w}/c",'--gemdos-ro','--auto','RAID.PRG']
     parcours(cmd,sym,prog,t)
-    puts "#{machine} joystick 1 OK: title, start, greeting, movement, walk, double tap, jump, air hammer, high, low, charge, shield, fireball, combo, manual turns, four-tick buffer"
+    puts "#{machine} joystick 1 OK: title, start, greeting, movement, walk, double tap, jump, air hammer, high, low, charge, shield shortcuts, combo, manual turns, four-tick buffer"
   end
 end

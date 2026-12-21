@@ -2,7 +2,7 @@
 # La moitié basse des façades est opaque. La lucarne du raccord se
 # referme sur un pan de tuiles, jamais sur une pointe de pignon.
 def pignons
-  ciel=morceau('royaumes',0,2,1536,252,320,92)
+  ciel=morceau('clairiere',0,837,1254,415,320,92,paysage(2))
   fond=StringIO.new(''.b)
   ciel.export(fond)
   File.binwrite('out/citadelle.ciel',fond.string[0,68*160])

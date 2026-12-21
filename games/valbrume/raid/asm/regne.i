@@ -2,6 +2,7 @@
 EntreeRoi
     ifd CONTINENT
     move.w Mana,ManaVague
+    move.w FoudrePrete,FoudreVague
     clr.w Flacon
     endc
     move.w Points,ScoreDuel
@@ -412,7 +413,7 @@ TraceOnde
     moveq #0,d0
     moveq #2,d1
     moveq #16,d2
-    bra Silhouette
+    jmp Silhouette
 .fin
     rts
 

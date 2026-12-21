@@ -4,19 +4,60 @@ def choisit_facile
   {200=>2,210=>0,222=>2,232=>0}
 end
 
-# Laisser du temps pour les dialogues et les reprises après une blessure,
-# puis affronter le roi.
-def traverse_continent
+# PRG de développement, sans le menu du premier disque. L'ancien trajet
+# répétait les mêmes coups de face et laissait les archers hors de portée.
+# Échelonner les entrées au joystick puis rejoindre le roi au corps à corps.
+def traverse_continent(machine='st')
   gestes=choisit_facile
-  23.times do |i|
+  6.times do |i|
     t=260+i*370+(i/5)*200
-    18.times do |j|
-      gestes[t+j*15]=0x80
-      gestes[t+j*15+4]=0
-    end
-    gestes.merge!(t+265=>8,t+269=>0,t+273=>8,t+365=>0)
+    n=i==4 ? 23 : 18
+    n.times{|j|gestes.merge!(t+j*15=>128,t+j*15+4=>0)}
+    t+=n*15-5
+    gestes.merge!(t=>8,t+4=>0,t+8=>8,t+100=>0)
   end
-  gestes.sort
+  gestes.delete_if{|t,_|t>2635}
+  # Chaque séquence dure 86 tops. Les dates sont relatives au premier
+  # geste de la séquence, en comptant les temps d'armé et de récupération.
+  motifs={
+    marche: {2=>8,6=>0,10=>8,85=>0},
+    avance: {2=>8,6=>0,10=>8,69=>0,74=>128,78=>0},
+    attente: {1=>0},
+    charge: {2=>4,8=>0,10=>128,18=>132,61=>0,76=>128,80=>0},
+    boule: {2=>4,13=>0,16=>128,22=>132,37=>0,58=>128,62=>0,74=>128,78=>0},
+    fente: {2=>136,6=>0,21=>128,25=>0,44=>128,52=>136,69=>0},
+    tir: {3=>128,11=>136,33=>0,55=>128,60=>0,72=>128,78=>0},
+    retour: {3=>128,11=>132,33=>0,55=>128,60=>0,72=>128,78=>0}
+  }
+  {serie:128,haut:129,bas:130,gauche:132,droite:136}.each do |nom,bouton|
+    pas=[129,130].include?(bouton) ? 30 : 15
+    motifs[nom]=(3..83).step(pas).flat_map{|t|[[t,bouton],[t+4,0]]}.to_h
+  end
+  {ouest:4,est:8}.each do |nom,d|
+    motifs[nom]={2=>d,6=>0,10=>d,54=>0,56=>d+128,60=>0,71=>128,76=>0}
+    motifs[d==4 ? :tir_g : :tir_d]={2=>d,9=>0,11=>128,16=>d+128,20=>0,
+                                  48=>128,56=>d+128,63=>0,80=>128,84=>0}
+  end
+  suite=lambda do |t,actions|
+    actions.each do |nom|
+      motifs.fetch(nom).each{|debut,v|gestes[t+debut]=v}
+      t+=86
+    end
+    t
+  end
+  t=suite.call(2635,%i[charge serie marche serie est est marche serie ouest ouest
+                       marche tir est tir_d avance serie avance haut serie])
+  # Sur STE le passage du deuxième pont tombe une trame plus tôt.
+  # Partir dès la chute de la cible et ajuster deux assauts sur le pont.
+  ste=machine=='ste'
+  t-=19 if ste
+  gestes.delete_if{|date,_|date>t}
+  pont=ste ? %i[marche fente ouest ouest marche serie] : %i[marche fente ouest tir_g marche fente]
+  t=suite.call(t,pont+%i[gauche est marche droite ouest retour tir_g marche
+                         attente attente marche serie avance gauche serie ouest ouest marche])
+  t=suite.call(t,[ste ? :bas : :droite]+%i[est serie marche bas serie boule
+                                            marche haut haut est tir_d])
+  gestes.merge!(duel(ste ? t : t+1)).sort
 end
 
 def gestes_iles

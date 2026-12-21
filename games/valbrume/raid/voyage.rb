@@ -2,16 +2,11 @@
 # VALBRUME_I=1 limite tous les accès au seul disque de la vallée.
 require 'open3'
 require_relative 'sonde'
-require_relative 'parcours'
+require_relative 'route_i'
 require_relative 'controle_attente'
 require_relative 'controle_quais'
 require 'tmpdir'
 Dir.chdir(File.expand_path('..',__dir__))
-
-def rendu(prefix,t)
-  data=File.binread(format('%s%05d.ppm',prefix,t)).split("\n",4).last
-  200.times.map{|y|data.byteslice(((38+y)*416+48)*3,320*3)}.join
-end
 
 def lance(prefix,disque,fin,*entrees)
   root=ENV.fetch('NEOST_ROOT')
@@ -27,23 +22,14 @@ def lance(prefix,disque,fin,*entrees)
     '--probe-every','1','--probe','v=70:4','--frames',fin.to_s,'--shot-from','3000','--shot-every','50',prefix,*entrees)
   raise log unless status.success? && !log.include?('halted')
   frames=trace.scan(/^probe frame=(\d+) screen=(\h+)/).to_h
-  # Écarter les rideaux et mesurer douze secondes de défilement par vue.
-  debut,nombre=disque=='Continent' ? [4380,7] : [5116,4]
+  # Laisser le rideau et le cache de la première page se terminer.
+  debut,nombre,duree,mesure=disque=='Continent' ? [4980,11,545,450] : [5116,4,680,600]
   nombre.times do |i|
-    t=debut+i*680
-    # 601 images couvrent exactement 600 intervalles PAL.
-    images=(t-1...t+600).map{|j|frames.fetch(j.to_s)}
-    cadence=images.each_cons(2).count{|a,b|a!=b}/12.0
+    t=debut+i*duree
+    images=(t..t+mesure).map{|j|frames.fetch(j.to_s)}
+    cadence=images.each_cons(2).count{|x,y|x!=y}*50.0/mesure
     puts '%s view %d: %.1f fps'%[disque,i+1,cadence]
     raise "Slow demo view #{i+1}" if cadence<48
-  end
-  if disque=='Continent'
-    # Quatre secondes au départ de Bram. Inclure la grande voile et
-    # sa découpe à droite, avant que le navire ne sorte de l'écran.
-    images=(11930..12130).map{|t|frames.fetch(t.to_s)}
-    cadence=images.each_cons(2).count{|a,b|a!=b}/4.0
-    puts 'Departure: %.1f fps'%cadence
-    raise 'Slow departure' if cadence<30
   end
 end
 
@@ -62,7 +48,7 @@ end
 
 # Chercher le meilleur raccord sur chaque plan en laissant passer les acteurs.
 def parallaxe(prefix)
-  avant,apres=[4500,4600].map{|t|rendu(prefix,t)}
+  avant,apres=[5100,5200].map{|t|rendu(prefix,t)}
   positions=[60,110,148,170,190].map do |y|
     # Le chemin a une période de 64 pixels. Retenir la période parcourue.
     (y==190 ? (48..106) : (0..100)).max_by do |d|
@@ -83,39 +69,33 @@ end
 def parcours(w)
   a="#{w}/terre"
   b="#{w}/mer"
-  # Départ manuel sur le continent, automatique sur les îles.
-  # Couper la scène d'Eira avec Feu à un top connu. Les gestes du quai
-  # restent calés sur le combat si la taille du programme comprimé change.
-  quai=campagne.select{|t,b|t.between?(3800,5200)}.flat_map do |t,b|
-    ['--joy-at',(t+6593).to_s,'%02x'%b]
+  %w[horde.dat horde.blc].each_with_index do |nom,i|
+    raise "Harbor column mismatch: #{nom}" unless ControleQuais.bloc_quai(5+i)==File.binread("out/port/#{nom}")
   end
-  lance(a,'Continent',12900,'--joy-at','3600','80','--joy-at','3608','00',
-    '--key-hold','10','--scancode-at','4300','20',
-    '--joy-at','9200','80','--joy-at','9210','00',
-    '--joy-at','9340','80','--joy-at','9348','00',
-    '--joy-at','10350','80','--joy-at','10358','00',*quai,
-    # La dernière frappe reste appuyée jusqu'au générique.
-    '--joy-at','12600','00','--joy-at','12720','80','--joy-at','12728','00')
+  # Départ par D. Laisser revenir le pont au tour suivant puis choisir
+  # le port. Le voyage complet de Bram est testé par campagne_st.rb.
+  lance(a,'Continent',14000,'--joy-at','3600','80','--joy-at','3608','00',
+    '--key-hold','10','--scancode-at','4900','20',
+    '--joy-at','12100','80','--joy-at','12112','00',
+    '--joy-at','12250','80','--joy-at','12260','00')
   parallaxe(a)
-  visite(a,4350,9150,[1,2,17,3,4,18,13])
-  frises=[8500,8750,9000].map{|t|ControleQuais.demo(rendu(a,t))}
-  # Contrôler aussi les images où le mât et le pavillon ont déjà disparu
-  # à droite. Il reste alors quelques pixels de coque et de sillage.
-  fuite=[10300,10350].map{|t|ControleQuais.navire(rendu(a,t),true)}
-  depart=(11900..12150).step(50).map{|t|ControleQuais.navire(rendu(a,t),false)}
-  rade=ControleQuais.rade(rendu(a,10450)).first
-  raise 'Frozen harbor' unless frises.uniq.size==3 && [fuite,depart].all?{|v|v.each_cons(2).all?{|x,y|x<y}}
-  puts "Harbor masks OK: water and railings #{frises}, roadstead #{rade}, ship ticks #{fuite} #{depart}"
-  check_preview(rendu(a,9500),'quais.dat','attente','Valbrume harbor')
-  legende(rendu(a,9500),49,'VALBRUME HARBOR',96,centre:true)
-  legende(rendu(a,12550),0,'VALBRUME I    THE END')
-  legende(rendu(a,12550),185,'FIRE OR ESC FOR MENU')
-  # La première ligne est sélectionnée. À x=48 commence le fond
-  # bleuté du curseur, différent du fond extérieur au menu.
-  legende(rendu(a,12850),68,'START GAME',48)
-  legende(rendu(a,12850),81,'5  HARBOR',48)
-  raise 'Missing ship sequence' if rendu(a,10300).byteslice(0,16*960)==rendu(a,12000).byteslice(0,16*960)
-  puts 'Valbrume I: harbor load, Eira, departure, ending and return to menu OK'
+  visite(a,4950,12050,[1,2,3,4,13,21,22,23,24,25,26,1,2,3])
+  frises=[7150,7300,7450].map{|t|ControleQuais.demo(rendu(a,t))}
+  %w[market yard forge grotto lock beacon].each_with_index do |nom,i|
+    t=(4900+(5+i)*545+300)/50*50
+    phases=[-100,0,100].map{|d|ControleQuais.quartier(rendu(a,t+d),nom,i)}
+    raise "Frozen panorama #{nom}" unless phases.uniq.size==3
+  end
+  legende(rendu(a,12150),68,'START GAME',48)
+  legende(rendu(a,12150),81,'5  HARBOR',48)
+  check_preview(rendu(a,12650),'quais.dat','attente','Valbrume harbor')
+  legende(rendu(a,12650),49,'VALBRUME HARBOR',96,centre:true)
+  # Inclure la fin du sillage lorsque le mât et le pavillon ont disparu.
+  fuite=(13550..13800).step(50).map{|t|ControleQuais.navire(rendu(a,t),true)}
+  rade=ControleQuais.rade(rendu(a,13950)).first
+  raise 'Frozen harbor' unless frises.uniq.size==3 && fuite.each_cons(2).all?{|x,y|x<y}
+  puts "Harbor masks OK: water and railings #{frises}, roadstead #{rade}, ship ticks #{fuite}"
+  puts 'Valbrume: 11 panoramas, return to bridges, menu, loading art and Eira OK'
   return if ENV['VALBRUME_I']=='1'
   # Vaincre le Kraken avec la seule disquette II. Le marin des quais
   # n'y existe pas. Exercer sa chute jusqu'au premier combat de l'île.
@@ -141,8 +121,8 @@ def parcours(w)
   raise "Demo timing" if rendu(b,5000).byteslice(0,16*960)==rendu(b,5150).byteslice(0,16*960)
   visite(b,5200,8250,[6,7,8,9])
   legende(rendu(b,8900),176,'GOBLINS TOOK EIRA TO THE ISLES')
-  titres=[[a,10300],[a,12000],[b,8900],[b,9400]].map{|prefix,n|rendu(prefix,n).byteslice(0,16*960)}
-  raise 'Missing ship sequence' unless titres.uniq.size==4
+  titres=[[a,13500],[b,8900],[b,9400]].map{|prefix,n|rendu(prefix,n).byteslice(0,16*960)}
+  raise 'Missing ship sequence' unless titres.uniq.size==3
   # Le cartouche du boss occupe 64 × 16 pixels à x=160.
   # Comparer les quatre plans sans dépendre de la palette vidéo.
   motifs=File.binread('out/port/raid-hud.dat',512,7936).unpack('n*')
@@ -157,22 +137,7 @@ def parcours(w)
     end
   end
   raise 'Blank Kraken HUD' unless couleurs.values.uniq.size>2
-  puts 'Eira, departure, ending, illustrated loads, Kraken victory and island port OK'
-end
-
-def legende(image,y,texte,x=0,centre:false)
-  police=File.binread('out/runes.fnt')
-  8.times do |rang|
-    ligne=image.byteslice((y+2+rang)*960+x*3,(320-2*x)*3)
-    fond=image.byteslice(y*960+x*3,3)
-    pixels=ligne.scan(/.../mn).map{|rgb|rgb==fond ? '0' : '1'}.join
-    attendu=texte.bytes.map{|c|police.byteslice((c-32)*8+rang,1).unpack1('B*')}.join
-    if centre
-      raise "Off-center caption: #{texte}" unless pixels==attendu.center(pixels.size,'0')
-    else
-      raise "Missing caption: #{texte}" unless pixels.include?(attendu)
-    end
-  end
+  puts 'Eira, illustrated loads, Kraken victory and island port OK'
 end
 
 ARGV.empty? ? Dir.mktmpdir('valbrume-voyage-'){|w|parcours(w)} : parcours(ARGV.first)

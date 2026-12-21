@@ -12,6 +12,28 @@ Armer
     subq.w #1,Fenetre
 .etat
     ifd RAID
+    ; Espace protège sans simuler un front de Feu en pleine attaque.
+    ; Attendre la fin du geste et ne jamais armer le revers bref.
+    tst.b $39(a0)
+    beq.s .ordinaireEcu
+    cmp.w #6,Action
+    bne.s .attendEcu
+    st d5
+    ifd CONTINENT
+    clr.w ReversPossible
+    endc
+    jmp MaintienEcu
+.attendEcu
+    tst.w Action
+    bne.s .ordinaireEcu
+    tst.w Echelle
+    bne.s .ordinaireEcu
+    clr.b Suivant
+    clr.b Finale
+    clr.w DureeReserve
+    st d5
+    jmp LeveEcu
+.ordinaireEcu
     ifd CONTINENT
     jsr EssaieMagie
     bne .fin
@@ -25,7 +47,43 @@ Armer
     subq.w #1,DureeReserve
 .garde
     cmp.w #6,Action
-    beq MaintienEcu
+    bne.s .sansEcu
+    jmp MaintienEcu
+.sansEcu
+    ifd CONTINENT
+    ; Avec arrière + Feu pendant une frappe, laisser finir l'animation,
+    ; puis protéger au premier top libre si Feu est toujours enfoncé.
+    ; Un appui bref conserve le geste déjà enregistré dans la série.
+    tst.b d5
+    bne.s .soutenu
+    clr.w ArriereReserve
+    bra.s .sansGarde
+.soutenu
+    tst.w Action
+    bne.s .anticipe
+    tst.w ArriereReserve
+    beq.s .sansGarde
+    jmp GardeReservee
+.anticipe
+    cmp.w #3,Action
+    beq.s .sansGarde
+    tst.w ArriereReserve
+    bne.s .confirme
+    tst.w ArriereRecent
+    beq.s .sansGarde
+    move.b Haut,d0
+    or.b Bas,d0
+    bne.s .sansGarde
+    move.w MancheAvant,ArriereReserve
+    bra.s .sansGarde
+.confirme
+    tst.w ArriereRecent
+    bne.s .sansGarde
+    clr.b Suivant
+    clr.b Finale
+    clr.w DureeReserve
+.sansGarde
+    endc
     endc
     tst.w Echelle
     bne .fin
@@ -48,8 +106,18 @@ Armer
     move.w d0,Traverse
 .temps
     endc
+    ifd CONTINENT
+    ; Même une impulsion au décollage du contre est un coup en vol,
+    ; jamais le raccourci haut + Feu depuis le sol.
+    tst.w Rebond
+    bpl.s .ordinaire
+    move.w #1,RiposteArc
+    bra.s .aerien
+.ordinaire
+    endc
     cmp.w #3,Temps
     blo .haut
+.aerien
     ; Raccorder le bras à sa position actuelle, y compris si le fer
     ; a déjà commencé à revenir devant Bram en fin de descente.
     moveq #1,d0
@@ -64,7 +132,18 @@ Armer
     moveq #8,d0
 .arc
     move.w d0,Plonge
+    ifd CONTINENT
+    move.w #23,Bruit
+    endc
+    ifd CONTINENT
+    tst.w Rebond
+    bpl.s .pique
+    cmp.w #12,Temps
+    blo.s .elan
+.pique
+    endc
     move.w #-48,VitesseY
+.elan
     move.w #32,Puissance
     clr.b Touche
     clr.w Fenetre
@@ -176,14 +255,18 @@ Armer
 .reserve
     endc
 .choix
+    ifnd RAID
     tst.w Canal
     bne Concentre
+    endc
     tst.w Duree
     bne Menu
     tst.w Charge
     bne .charge
+    ifnd RAID
     tst.b $39(a0)
     bne Sort
+    endc
     tst.b $1c(a0)
     bne Menu
     tst.b d5
@@ -191,7 +274,11 @@ Armer
     tst.b d3
     bne .fin
     cmp.w #2,Etape
+    ifd RAID
+    bhs LeveEcu
+    else
     bhs Sort
+    endc
     tst.b Bas
     beq.s .vertical
     move.b Gauche,d0
@@ -213,6 +300,11 @@ Armer
     beq.s .charge
     ext.w d0
     neg.w d0
+    ifd CONTINENT
+    ; La magie et les frappes verticales ont déjà eu la priorité.
+    tst.w ArriereRecent
+    bne GardeRapide
+    endc
     tst.b Solo
     beq.s .direction
     move.w d0,Sens
@@ -251,10 +343,8 @@ Armer
     ext.w d0
     beq.s .hauteur
     ifd RAID
-    ; Sens est figé depuis le début de l'armé, même hors combat.
-    cmp.w Sens,d0
-    bne LeveEcu
-    bra Sort
+    ; Pousser après avoir armé au neutre déploie aussi l'écu vers l'avant.
+    bra LeveEcu
     else
     tst.b Solo
     bne Sort
@@ -278,7 +368,11 @@ Armer
     jsr ForgeCharge
     cmp.w #48,Charge
     bne .fin
+    ifd CONTINENT
+    move.w #24,Bruit
+    else
     move.w #14,Bruit
+    endc
     endc
     bra .fin
 .lache
@@ -328,6 +422,9 @@ Armer
     rts
 
 Lance
+    ifd CONTINENT
+    clr.w RiposteArc
+    endc
     ifd RAID
     cmp.w #24,d1
     beq.s .sans

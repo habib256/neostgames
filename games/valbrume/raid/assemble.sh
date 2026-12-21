@@ -12,6 +12,7 @@ ruby raid/generators/hache.rb
 ruby raid/generators/prologue.rb
 ruby raid/generators/champs.rb
 ruby raid/generators/etapes.rb
+ruby raid/generators/pistes.rb
 if ! test -x "$asm"; then asm=${VASM:-vasmm68k_mot}; fi
 # Le roi échange son index avec les motifs des gobelins au même emplacement.
 ruby -e 'abort "King bank overflow" if File.size("out/roi.dat")>File.size("out/horde.idx")+File.size("out/pleins.dat")'
@@ -24,7 +25,9 @@ trap 'rm -f "$travail/attente.i" "$travail/BRAM.PRG" "$travail/RAID.PRG" "$trava
 assemble_episode() {
 "$asm" -DROUTE=1 -DRAID=1 -DDISQUETTE=1 "$@" -m68000 -Ftos -nosym -no-opt -o "$travail/RAID.PRG" salle/salle.s >/dev/null
 if [ "$#" -eq 0 ]; then cp "$travail/RAID.PRG" out/AVENTURE.PRG; fi
-ruby ../../sdk/tools/pack.rb "$asm" "$travail/RAID.PRG" "$travail/RAID.PRG" --lazy
+mode=--lazy
+if [ "${1:-}" = -DCONTINENT=1 ]; then mode="--dense --rasters"; fi
+ruby ../../sdk/tools/pack.rb "$asm" "$travail/RAID.PRG" "$travail/RAID.PRG" $mode
 disk="$travail/Raid.st"
 # Le lanceur contrôle l'entête avant de démarrer le programme autonome.
 ruby -e '
@@ -40,7 +43,7 @@ ruby -e '
 }
 ruby raid/generators/banques.rb
 assemble_episode -DCONTINENT=1 -DLANCEUR=1
-sh ../../sdk/tools/disque.sh out/Continent.st VALBRUME1 "$travail/BRAM.PRG" "$travail/RAID.PRG" out/VAL.PAK out/PORT.PAK
+sh ../../sdk/tools/disque.sh out/Continent.st VALBRUME "$travail/BRAM.PRG" "$travail/RAID.PRG" out/VAL.PAK out/PORT.PAK
 if [ "${VALBRUME_I:-0}" = 1 ]; then
   # Aussi jouable par GEMDOS, avec l'épilogue des quais.
   "$asm" -DROUTE=1 -DRAID=1 -DDISQUETTE=1 -DCONTINENT=1 -m68000 -Ftos -nosym -no-opt -o out/AVENTURE.PRG salle/salle.s

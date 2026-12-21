@@ -23,7 +23,7 @@ NgDebrancheIkbd macro
     move.b \2,$fffffa15.w
     endm
 
-; NgReceptionIkbd touches[128],paquet,manche[,frontFeu]
+; NgReceptionIkbd touches[128],paquet,manche[,frontFeu[,decodeTouche]]
 ; Les octets de travail persistent entre deux interruptions. Un paquet
 ; peut arriver en plusieurs passages. Les touches valent $FF ou zéro.
 NgReceptionIkbd macro
@@ -70,6 +70,11 @@ NgReceptionIkbd macro
     move.b d0,\2
     bra.s .lit\@
 .touche\@
+    ifnb \5
+    ; Décodage personnalisé du code brut D0.W. Préserver A0 et D1-D7/A1-A6.
+    lea \1,a0
+    bsr \5
+    else
     ifd NG_IKBD_COMPACT
     lea \1,a0
     bclr #7,d0
@@ -82,6 +87,7 @@ NgReceptionIkbd macro
 .relache\@
     and.w #127,d0
     clr.b (a0,d0.w)
+    endc
     endc
     bra.s .lit\@
 .fin\@

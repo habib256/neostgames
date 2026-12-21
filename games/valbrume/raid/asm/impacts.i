@@ -71,6 +71,18 @@ DessineChoc
     adda.w d0,a0
     lea Gerbe,a1
     moveq #0,d0
+    ifd CONTINENT
+    ; Au gros impact ouvrir les rayons dès la deuxième image.
+    cmp.w #13,TeinteChoc
+    bne.s .simple
+    cmp.w #4,Gel
+    blo.s .simple
+    cmp.w #9,DureeChoc
+    beq.s .dessin
+    moveq #2,d0
+    bra.s .dessin
+.simple
+    endc
     cmp.w #6,DureeChoc
     bhi.s .dessin
     moveq #2,d0

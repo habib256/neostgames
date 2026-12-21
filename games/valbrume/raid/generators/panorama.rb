@@ -24,12 +24,30 @@ def morceau(source,x,y,w,h,largeur,hauteur,palette=PALETTE_ST)
   t
 end
 
+# Les trois encres du lointain changent aux vagues 3 et 5.
+# Garder les blancs des lames et le rouge des impacts hors de la trame.
+CIELS=[
+  [0x335,0x546,0x665, 0x335,0x534,0x755, 0x236,0x325,0x557],
+  [0x135,0x367,0x576, 0x134,0x356,0x565, 0x124,0x346,0x467],
+  [0x335,0x546,0x756, 0x325,0x535,0x745, 0x224,0x435,0x656],
+  [0x235,0x456,0x567, 0x235,0x446,0x656, 0x224,0x345,0x557]
+].freeze
+
+def paysage(i)
+  pal=PALETTE_ST.dup
+  pal[3,3]=CIELS.fetch(i).take(3).map{|v|[8,4,0].map{|s|((v>>s)&7)*255/7}}
+  pal
+end
+
 def panoramas
+  File.binwrite('out/ciels.pal',CIELS.flatten.pack('n*'))
+
   ['citadelle','port','mines','large'].each_with_index do |nom,i|
     next if i>=2 && ENV['VALBRUME_I']=='1'
     pal=PALETTE_ST.dup
     pal[3,3]=[[73,146,219],[146,219,255],[219,255,255]] if i.odd?
     pal[7,2]=[[255,73,0],[255,182,36]] if i==2
+    next if i.zero? # Le ciel des ponts est exporté avec les pignons.
     ciel=morceau('royaumes',0,256*i+2,1536,252,320,68,pal)
     File.open("out/#{nom}.ciel",'wb'){|f|ciel.export(f)}
   end
@@ -66,7 +84,12 @@ def panoramas
         i=chapitre*3+n
         # Le cadre entier tient à l'écran. Les 18 lignes du bas se
         # prolongent sous la première frise pendant le défilement.
-        t=morceau('horizons',i%2*768+4,[3,344,685][i/2],760,334,320,146)
+        t=case i
+        when 1,2
+          morceau('clairiere',0,i==1 ? 1 : 419,1254,414,320,136,paysage(i==1 ? 1 : 3))
+        else
+          morceau('horizons',i%2*768+4,[3,344,685][i/2],760,334,320,146)
+        end
         fond=Toile.new(320,128)
         fond.l.replace(t.l.take(128))
         fond.export(f)

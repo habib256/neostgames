@@ -10,9 +10,7 @@ EclairSort
     dc.w $112,$223,$345,$467,$577,$677,$777,$235
     dc.w $246,$477,$313,$524,$645,$764,$777,$735
 
-DessineTempete
-    ; Effacer les effets sur la seule page qui les a portés. Le cache
-    ; du fond de combat reste intact, y compris au pied de la couronne.
+InvalideSort
     move.w Page,d0
     lea Ciels,a0
     clr.w (a0,d0.w)
@@ -21,94 +19,250 @@ DessineTempete
     add.w d0,d0
     lea Vues,a0
     move.l #-1,(a0,d0.w)
-    move.w Tempete,d0
-    cmp.w #24,d0
-    bhs.s .tonnerre
-    ; Convergence des étincelles, puis descente accélérée du marteau.
-    move.w #96,d5
-    sub.w d0,d5
-    sub.w d0,d5
-    moveq #94,d4
-    bsr CercleSort
-    move.w Tempete,d0
-    cmp.w #5,d0
-    blo .fin
-    subq.w #5,d0
-    muls d0,d0
-    lsr.w #3,d0
-    add.w #32,d0
-    bra MarteauCeleste
-.tonnerre
-    move.w FinSort,d1
-    sub.w d0,d1
-    cmp.w #12,d1
-    bls.s .onde
-    ; Une colonne centrale et jusqu'à deux paires qui s'écartent.
-    move.w d0,d5
-    sub.w #24,d5
-    lsr.w #2,d5
-    addq.w #2,d5
+    rts
+
+
+DessineTempete
+    bsr InvalideSort
+    move.w FinSort,d0
+    sub.w Tempete,d0
+    cmp.w #8,d0
+    bls.s .fin
+    cmp.w #2,ForceSort
+    blo FerTournant
+    bhi.s .odin
+    ; Deux points d'impact centrés de part et d'autre du héros.
+    move.w X,d6
+    cmp.w #80,d6
+    bhs.s .centre
+    moveq #80,d6
+.centre
+    lsr.w #4,d6
+    subq.w #4,d6
+    bsr.s ChuteFer
+    addq.w #8,d6
+    bra.s ChuteFer
+.odin
+    moveq #4,d6
+    bsr.s ChuteFer
     moveq #10,d6
-    bsr EclairCeleste
-    move.w ForceSort,d4
-    subq.w #1,d4
-    beq.s .onde
-.paire
-    cmp.w #9,d5
-    bhi.s .onde
-    moveq #10,d6
-    sub.w d5,d6
-    bsr EclairCeleste
-    moveq #10,d6
-    add.w d5,d6
-    bsr EclairCeleste
-    addq.w #3,d5
-    subq.w #1,d4
-    bne.s .paire
-.onde
-    move.w Tempete,d5
-    sub.w #24,d5
-    lsl.w #2,d5
-    add.w #22,d5
-    move.w #147,d4
-    bsr CercleSort
-    cmp.w #34,Tempete
-    bhs.s .fin
-    move.w Tempete,d0
-    add.w #59,d0
-    bra.s MarteauCeleste
+    bsr.s ChuteFer
+    moveq #16,d6
+    bsr.s ChuteFer
+    bra Apparition
 .fin
     rts
 
-MarteauCeleste
-    mulu #160,d0
-    move.l Dos,a0
-    adda.l d0,a0
-    lea 72(a0),a0
-    lea MasseCeleste,a1
-    moveq #27,d7
-    moveq #1,d6
-    bsr.s .peint
-    lea -16(a0),a0
-    moveq #47,d7
-    moveq #5,d6
+; D6 = axe par groupes. Accélération jusqu'au choc au temps 24.
+ChuteFer
+    move.w Tempete,d4
+    subq.w #4,d4
+    bmi.s .fin
+    cmp.w #20,d4
+    blo.s .chute
+    bsr EclairCeleste
+    sub.w #20,d4
+    move.w #145,d0
+    cmp.w #8,d4
+    bhs.s .sol
+    lea RebondFer(pc),a0
+    sub.b (a0,d4.w),d0
+.sol
+    cmp.w #19,d4
+    bhi.s .fin
+    bra.s .peint
+.chute
+    mulu d4,d4
+    mulu #75,d4
+    lsr.w #8,d4
+    moveq #28,d0
+    add.w d4,d0
 .peint
+    mulu #160,d0
+    move.w d6,d1
+    subq.w #1,d1
+    lsl.w #3,d1
+    add.w d1,d0
+    move.l Dos,a0
+    adda.w d0,a0
+    lea MasseCeleste,a1
+    moveq #37,d7
+.ligne
     move.l a0,a2
-    move.w d6,d5
+    moveq #2,d5
 .groupe
-    move.w (a1)+,d0
-    swap d0
-    move.w -2(a1),d0
-    and.l d0,(a2)
-    move.l (a1)+,d1
-    or.l d1,(a2)+
-    and.l d0,(a2)
-    move.l (a1)+,d1
-    or.l d1,(a2)+
+    bsr.s GroupeSort
     dbra d5,.groupe
     lea 160(a0),a0
-    dbra d7,.peint
+    dbra d7,.ligne
+.fin
     rts
+RebondFer dc.b 0,0,4,7,8,7,4,1
+
+GroupeSort
+    move.w (a1)+,d0
+    beq.s .opaque
+    swap d0
+    move.w -2(a1),d0
+    rept 2
+    move.l (a2),d1
+    and.l d0,d1
+    or.l (a1)+,d1
+    move.l d1,(a2)+
+    endr
+    bra.s .suite
+.opaque
+    move.l (a1)+,(a2)+
+    move.l (a1)+,(a2)+
+.suite
+    rts
+
+; Deux moitiés réfléchies sur la même ligne, puis le bandeau d'Odin.
+Apparition
+    move.l Dos,a0
+    lea 30*160+56(a0),a0
+    lea VisageOdin,a1
+    moveq #59,d7
+.ligne
+    move.l a0,a2
+    lea 40(a0),a4
+    moveq #2,d5
+.groupe
+    move.l a1,a3
+    bsr GroupeSort
+    movem.l a1-a2,-(sp)
+    jsr MiroirVol
+    move.l a3,a1
+    move.l a4,a2
+    bsr GroupeSort
+    movem.l (sp)+,a1-a2
+    subq.l #8,a4
+    dbra d5,.groupe
+    lea 160(a0),a0
+    dbra d7,.ligne
+    lea -39*160+24(a0),a0
+    lea BandeauOdin(pc),a1
+    moveq #8,d7
+.oeil
+    move.w (a1)+,d0
+    or.w d0,(a0)
+    not.w d0
+    and.w d0,2(a0)
+    and.w d0,4(a0)
+    and.w d0,6(a0)
+    lea 160(a0),a0
+    dbra d7,.oeil
+    rts
+BandeauOdin dc.w $0007,$001e,$0078,$0ff0,$1ff0,$1ff0,$3ff0,$79e0,$e0c0
+
+FerTournant
+    move.w Tempete,d4
+    cmp.w #24,d4
+    blo.s .arrive
+    bsr RayonsFer
+    moveq #16,d4
+.arrive
+    move.w d4,d0
+    lsr.w #1,d0
+    and.w #7,d0
+    lsl.w #7,d0
+    lea RotationFer,a1
+    adda.w d0,a1
+    cmp.w #15,d4
+    bls.s .place
+    moveq #15,d4
+.place
+    mulu #640,d4
+    move.l Dos,a0
+    lea 28*160+72(a0),a0
+    adda.w d4,a0
+    moveq #31,d7
+.ligne
+    move.l (a1)+,d0
+    move.l d0,d1
+    lsr.l #2,d1
+    and.l d0,d1
+    rept 2
+    swap d0
+    swap d1
+    or.w d0,6(a0)
+    or.w d0,4(a0)
+    or.w d1,2(a0)
+    not.w d0
+    and.w d0,(a0)
+    addq.l #8,a0
+    endr
+    lea 144(a0),a0
+    dbra d7,.ligne
+    rts
+
+; Trois branches réfléchies dans les quatre quadrants. L'onde s'étend
+; en cinq temps, puis la phase de la dentelure change à chaque image.
+RayonsFer
+    move.l Dos,a4
+    lea 104*160+80(a4),a4
+    lea OndeFer(pc),a5
+    move.w Tempete,d7
+    sub.w #23,d7
+    mulu #14,d7
+    cmp.w #70,d7
+    bls.s .debut
+    moveq #70,d7
+.debut
+    moveq #10,d6
+.branche
+    move.w Tempete,d0
+    lsl.w #2,d0
+    add.w d6,d0
+    and.w #31,d0
+    moveq #0,d5
+    move.b (a5,d0.w),d5
+    move.w d6,d0
+    add.w d5,d0
+    move.w d6,d1
+    bsr.s .points
+    move.w d5,d0
+    move.w d6,d1
+    bsr.s .points
+    move.w d6,d0
+    add.w d0,d0
+    move.w d5,d1
+    bsr.s .points
+    addq.w #1,d6
+    cmp.w d7,d6
+    bls.s .branche
+    rts
+.points
+    mulu #160,d1
+    move.w d0,d2
+    and.w #15,d2
+    lsr.w #1,d0
+    and.w #$fff8,d0
+    move.w #$e000,d3
+    lsr.w d2,d3
+    moveq #7,d4
+    lsl.w d2,d4
+    lea (a4,d0.w),a0
+    neg.w d0
+    lea -8(a4,d0.w),a1
+    move.w d3,d0
+    not.w d0
+    move.w d4,d2
+    not.w d2
+    rept 2
+    and.w d0,6(a0,d1.w)
+    and.w d0,(a0,d1.w)
+    and.w d2,6(a1,d1.w)
+    and.w d2,(a1,d1.w)
+    or.w d3,2(a0,d1.w)
+    or.w d3,4(a0,d1.w)
+    or.w d4,2(a1,d1.w)
+    or.w d4,4(a1,d1.w)
+    neg.w d1
+    endr
+    rts
+OndeFer dc.b 0,1,2,3,2,1,0,1,2,3,4,5,6,5,4,3
+        dc.b 2,1,0,1,2,3,4,3,2,3,4,5,4,3,2,1
 
 ; D6 = axe de la foudre en groupes de 16. D4-D6 sont préservés.
 ; Une âme blanche et une gaine azur sur chaque plan du Shifter.
@@ -117,16 +271,13 @@ Fourche macro
     beq.s .vide\@
     move.w d0,d1
     lsl.w #2,d1
-    or.w d0,d1
-    eor.w d0,d1
     or.w d1,(a0)
     or.w d1,6(a0)
+    or.w d0,2(a0)
+    or.w d0,4(a0)
     not.w d0
     and.w d0,(a0)
     and.w d0,6(a0)
-    not.w d0
-    or.w d0,2(a0)
-    or.w d0,4(a0)
 .vide\@
     addq.l #8,a0
     endm
@@ -153,62 +304,4 @@ EclairCeleste
     lea 144(a0),a0
     endr
     dbra d7,.ligne
-    rts
-
-; D5 = rayon, D4 = ordonnée du centre. Les rayons impairs alternent
-; autour du sceau. Chaque étoile tient dans un mot, lignes 29 à 198.
-CercleSort
-    lea DirectionsSort,a1
-    moveq #63,d7
-.point
-    move.w d5,d3
-    btst #0,d7
-    beq.s .rayon
-    move.w Tempete,d2
-    add.w d7,d2
-    and.w #15,d2
-    add.w d2,d3
-.rayon
-    move.b (a1)+,d0
-    ext.w d0
-    muls d3,d0
-    asr.l #7,d0
-    add.w #160,d0
-    move.b (a1)+,d1
-    ext.w d1
-    muls d3,d1
-    asr.l #7,d1
-    cmp.w #24,Tempete
-    blo.s .haut
-    asr.w #1,d1
-.haut
-    add.w d4,d1
-    cmp.w #319,d0
-    bhi.s .suite
-    cmp.w #29,d1
-    blo.s .suite
-    cmp.w #198,d1
-    bhi.s .suite
-    mulu #160,d1
-    move.w d0,d2
-    lsr.w #4,d0
-    lsl.w #3,d0
-    add.w d0,d1
-    move.l Dos,a0
-    adda.w d1,a0
-    and.w #15,d2
-    move.w #$8000,d0
-    lsr.w d2,d0
-    or.w d0,4-160(a0)
-    or.w d0,4+160(a0)
-    move.w d0,d1
-    lsr.w #1,d1
-    or.w d0,d1
-    or.w d1,4(a0)
-    or.w d1,2(a0)
-    not.w d1
-    and.w d1,(a0)
-    and.w d1,6(a0)
-.suite
-    dbra d7,.point
     rts

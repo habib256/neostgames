@@ -1,7 +1,8 @@
-; Chaque patrouille laisse une seule fiole. Un pas suffit pour la
+; Chaque patrouille laisse une seule fiole. Dix tops accroupi pour la
 ; recueillir. Tant que la jauge est pleine, le bonus attend sur la route.
 Flacon dc.w 0
 FlaconX dc.w 0
+PriseFlacon dc.w 0
 Distribue dc.w 0
 ReserveVue dcb.w 4,0
 PrepareMagie dc.w 0
@@ -21,6 +22,7 @@ DeposeFlacon
     and.w #1,d0
     addq.w #1,d0
     move.w d0,Flacon
+    clr.w PriseFlacon
     move.w (a5),FlaconX
     ; La potion d'une vague précédente peut être encore au sol.
     bsr.s EffaceFlacon
@@ -34,13 +36,32 @@ EffaceFlacon
     rts
 
 Ramasse
+    ; Bas seul, immobile. Relâcher, ramper ou subir un coup annule la prise.
+    cmp.w #5,Etat
+    bne.s .annule
+    tst.b Bas
+    beq.s .annule
+    move.b Gauche,d0
+    or.b Droite,d0
+    or.b Feu,d0
+    or.b Haut,d0
+    bne.s .annule
     tst.w Hauteur
-    bne .fin
+    bne.s .annule
     move.w X,d0
     sub.w FlaconX,d0
-    add.w #14,d0
-    cmp.w #28,d0
-    bhi.s .fin
+    add.w #12,d0
+    cmp.w #24,d0
+    bhi.s .annule
+    addq.w #1,PriseFlacon
+    cmp.w #10,PriseFlacon
+    bhs.s .prend
+    rts
+.annule
+    clr.w PriseFlacon
+    rts
+.prend
+    clr.w PriseFlacon
     cmp.w #1,Flacon
     beq.s .rouge
     cmp.w #3,Mana
@@ -52,7 +73,10 @@ Ramasse
 .rouge
     cmp.w #8,Coeurs
     bhs.s .fin
-    addq.w #3,Coeurs
+    addq.w #1,Coeurs
+    tst.w Difficulte
+    beq.s .soin
+    addq.w #2,Coeurs
     cmp.w #8,Coeurs
     bls.s .soin
     move.w #8,Coeurs
@@ -68,31 +92,37 @@ Ramasse
 .fin
     rts
 
-; Les 16 lignes du sol sont reprises à chaque pas de la caméra.
-; Quand elle s'arrête, le dessin reste au même endroit et la fiole
-; est repeinte après les restaurations des pieds et des chutes.
+; Poser la dernière ligne de la fiole juste au-dessus des dalles (y=183).
+; Repeindre après la restauration des pieds et des chutes sur chaque page.
+HautFlacon equ 183-16
 DessineFlacon
     move.w FlaconX,d0
     subq.w #8,d0
-    cmp.w #303,d0
-    bhi .fin
-    move.w d0,d6
-    and.w #15,d6
-    lsr.w #4,d0
-    lsl.w #3,d0
     move.l Dos,a0
-    lea 174*160(a0),a0
-    adda.w d0,a0
+    lea HautFlacon*160(a0),a0
     lea Objets,a1
     cmp.w #1,Flacon
     beq.s .premier
     lea 160(a1),a1
 .premier
     moveq #15,d7
+; D0 abscisse signée du bord gauche, D7 hauteur - 1, A0 début de la
+; ligne, A1 masque de transparence puis quatre plans de seize pixels.
+PeintObjet
+    move.w d0,d6
+    and.w #15,d6
+    tst.w d0
+    bmi .gauche
+    cmp.w #303,d0
+    bhi .droite
+    lsr.w #4,d0
+    lsl.w #3,d0
+    adda.w d0,a0
 .ligne
     moveq #0,d1
     move.w (a1)+,d1
     not.w d1
+    beq.s .vide
     swap d1
     lsr.l d6,d1
     not.l d1
@@ -113,6 +143,49 @@ DessineFlacon
     dbra d7,.ligne
 .fin
     rts
+.vide
+    addq.l #8,a1
+    lea 160(a0),a0
+    dbra d7,.ligne
+    rts
+; Ne jamais toucher au mot voisin, même avec un masque transparent.
+.gauche
+    cmp.w #-16,d0
+    ble.s .fin
+    neg.w d0
+    move.w d0,d6
+.debut
+    move.w (a1)+,d1
+    not.w d1
+    lsl.w d6,d1
+    not.w d1
+    rept 4
+    move.w (a1)+,d0
+    lsl.w d6,d0
+    and.w d1,(a0)
+    or.w d0,(a0)+
+    endr
+    lea 152(a0),a0
+    dbra d7,.debut
+    rts
+.droite
+    cmp.w #319,d0
+    bgt.s .fin
+    lea 152(a0),a0
+.bout
+    move.w (a1)+,d1
+    not.w d1
+    lsr.w d6,d1
+    not.w d1
+    rept 4
+    move.w (a1)+,d0
+    lsr.w d6,d0
+    and.w d1,(a0)
+    or.w d0,(a0)+
+    endr
+    lea 152(a0),a0
+    dbra d7,.bout
+    rts
 
 ; Trois heaumes à gauche du raccourci, trois cristaux à droite.
 ; Le compteur du défi éventuel occupe les 32 pixels du milieu.
@@ -130,7 +203,19 @@ AfficheReserve
     lea 16*160+48(a0),a0
     lea Objets+320,a1
     move.w Reprises,d5
-    bsr.s .trois
+    bsr .trois
+    cmp.w #3,Reprises
+    bls.s .sortilege
+    move.w Reprises,d0
+    add.b #'0',d0
+    move.b d0,.nombre+1
+    move.l a0,-(sp)
+    lea -16(a0),a0
+    lea .nombre(pc),a2
+    moveq #3,d7
+    jsr TexteVoyage
+    move.l (sp)+,a0
+.sortilege
     move.w Serment,d0
     or.w Epreuve,d0
     bne.s .defi
@@ -146,6 +231,7 @@ AfficheReserve
     bra.s .trois
 .fin
     rts
+.nombre dc.b 'X4  '
 .sort dc.b '  M '
 .trois
     moveq #2,d4
@@ -234,6 +320,7 @@ EssaieMagie
     rts
 
 LanceTempete
+    clr.w ArriereReserve
     move.w Mana,ForceSort
     move.w Mana,d0
     lsl.w #3,d0
@@ -311,8 +398,13 @@ TourTempete
     st Feu
     move.w #18,Protection
     cmp.w #6,Lecon
-    bne.s .attend
+    bne.s .reserve
     st TemoinLecon
+    rts
+.reserve
+    cmp.w #3,ForceSort
+    bne.s .attend
+    move.w #1,FoudrePrete
     rts
 
 FrappeTempete
@@ -330,6 +422,8 @@ FrappeTempete
     beq.s .suite
     cmp.w #5,ModeG(a5)
     beq.s .suite
+    cmp.w #FuiteG,ModeG(a5)
+    beq.s .suite
     movem.l d7/a5,-(sp)
     bsr DistanceG
     bsr ChocEnnemi
@@ -344,5 +438,3 @@ FrappeTempete
 .fin
     rts
 .puissance dc.b 0,2,4,6
-
-    include "raid/asm/tempete.i"

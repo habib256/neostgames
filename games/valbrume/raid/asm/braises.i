@@ -19,6 +19,7 @@ DecaleDecor
     ; La phase comprimée conserve son format de transport. Éliminer
     ; sur place les 32 octets redondants avant de faire les 15 suivantes.
     move.l a0,a1
+PrepareDalles
     move.l a0,a2
     moveq #16,d7
 .sol
@@ -27,6 +28,7 @@ DecaleDecor
     endr
     lea 32(a1),a1
     dbra d7,.sol
+PhasesDalles
     move.w #1088,d3
     moveq #16,d4
     moveq #27,d5

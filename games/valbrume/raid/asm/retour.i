@@ -4,9 +4,11 @@ RetourDirect dc.w 0
     ifd LANCEUR
 BaseEnfant dc.l 0
 
-; Les trois ciels fixes sont restés dans les phases inutilisées.
+; Au port, seul le premier ciel est conservé dans les phases inutilisées.
 ; Une vue du val accompagne le trajet de retour depuis la côte.
 VueRetour
+    tst.w Port
+    bne.s .champs
     tst.w TitreDemande
     bne.s .champs
     move.w NiveauDepart,d0
@@ -31,6 +33,7 @@ VueRetour
 ; La queue de commande du lanceur reste vide. La zone 132..163 est
 ; réservée au relais privé, avant l'entête de RAID.PRG à l'octet 228.
 RetourVal
+    clr.w FinChargee
     move.l BaseEnfant,a0
     lea 132(a0),a0
     move.l #'VB1R',(a0)+
@@ -45,6 +48,7 @@ RetourVal
     move.l ModeSauve,(a0)+
     move.w NiveauSauve,(a0)+
     move.w TitreDemande,(a0)+
+    move.w RecordComplet,(a0)+
     move.w #$5642,-(sp)
     move.w #$4c,-(sp)
     trap #1
@@ -65,6 +69,7 @@ RecoitRetour
     move.l (a0)+,ModeSauve
     move.w (a0)+,NiveauSauve
     move.w (a0)+,TitreDemande
+    move.w (a0)+,RecordComplet
     move.w #1,RetourDirect
     move.w Record,Meilleur
     bra.s RechargeVal
@@ -76,6 +81,7 @@ RecoitRetour
 ; Relire uniquement les données graphiques et musicales, sans toucher
 ; au code, aux relogements, au profil ni aux réglages en mémoire.
 RetourVal
+    clr.w FinChargee
     lea .nom(pc),a0
     jsr OuvrePort
     tst.l d0
@@ -124,7 +130,7 @@ RetourVal
 .autre dc.b 'VALBRUM1.PRG',0
     even
 .blocs
-    dc.l Horizon,FinRaid,Bandeau,PiecesRoi,Chutes,Arcade
+    dc.l Horizon,FinRoi,Bandeau,PiecesRoi,Couronnebas,FinPieces,Chutes,Arcade
     dc.l Paysages,NomsEtapes,Muret,Orbes,Intact,Portraits
     dc.l Blason,Blason+10240,0
 .pret
@@ -145,8 +151,7 @@ RetourVal
     blo.s .raz
     move.w Meilleur,Record
     clr.w Transition
-    moveq #0,d0
-    rts
+    jmp LitVisite
     endc
     endc
     ifd DISQUETTE

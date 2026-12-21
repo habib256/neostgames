@@ -2,7 +2,7 @@
     include "../../sdk/asm/common/ym.i"
     include "../../sdk/asm/common/pal.i"
     section text
-    ifd DISQUETTE
+    ifd RAID
     include "raid/asm/colonnes.i"
     endc
     ifd RAID
@@ -73,6 +73,13 @@ Campagne
     jsr EcritProfil
     clr.w -(sp)
     trap #1
+    ; Avant Demarre pour garder les branches relatives entre la boucle
+    ; des commandes et le corps du combat dans la portée du 68000.
+    include "raid/asm/marque.i"
+    ifd CONTINENT
+    include "raid/asm/tempete.i"
+    include "raid/asm/poudre.i"
+    endc
     endc
     include "../../sdk/asm/common/systeme.i"
 Demarre
@@ -107,6 +114,35 @@ Demarre
     bsr Panorama
     ifd RAID
     bsr FabriquePont
+    ifd CONTINENT
+    tst.w FinChargee
+    beq.s .normal
+    jsr DebutPhare
+    bra SuiteDepart
+.normal
+    ifd BENCH
+    ifeq BENCH-19
+    tst.w Port
+    beq.s .jeu
+    move.w #6,Quartier
+    move.w #6,Page
+    jsr LargueAmarres
+    bra Fin
+.jeu
+    endc
+    endc
+    tst.w Port
+    beq.s .initialise
+    tst.w Epreuve
+    bne.s .initialise
+    cmp.w #5,NiveauDepart
+    bls.s .initialise
+    jsr ReprendQuartier
+    bne .initialise
+    bsr NouvellePartie
+    bra SuiteDepart
+.initialise
+    endc
     bsr NouvellePartie
     tst.w Port
     beq.s .accueil
@@ -124,23 +160,23 @@ Demarre
     tst.w EnMer
     bne.s .calme
     cmp.w #Siege,Epreuve
-    bhi.s SuiteDepart
+    bhi SuiteDepart
     moveq #1,d0
     jsr FilmPort
-    bra.s SuiteDepart
+    bra SuiteDepart
 .calme
     moveq #3,d0
     jsr FilmPort
-    bra.s SuiteDepart
+    bra SuiteDepart
 .duel
     jsr EntreeRoi
-    bra.s SuiteDepart
+    bra SuiteDepart
 .accueil
     ifd CONTINENT
     tst.w TitreDemande
     beq.s .selection
     jsr TitreRecharge
-    bra.s SuiteDepart
+    bra SuiteDepart
 .selection
     tst.w RetourDirect
     beq.s .titre
@@ -149,7 +185,7 @@ Demarre
     jsr ProchaineVue
     endc
     jsr LanceChoix
-    bra.s SuiteDepart
+    bra SuiteDepart
 .titre
     endc
     include "raid/asm/essai.i"
@@ -232,11 +268,17 @@ Boucle
     bsr Plongeon
     bsr Fente
     bsr ReculG
+    ifnd CONTINENT
     bsr Trajet
+    endc
     ifd ROUTE
     bsr Suivi
     ifd RAID
     bsr Affrontement
+    ifd CONTINENT
+    tst.w Transition
+    bne Fin
+    endc
 FinPas
     move.w SignalVbl,d0
     cmp.w HorlogeJeu,d0
@@ -407,11 +449,12 @@ Mouvement
     ifd RAID
     cmp.w #6,Action
     beq PoseEcu
-    endc
+    else
     tst.w Canal
     bne Incante
     cmp.w #42,Action
     beq Projette
+    endc
     cmp.w #22,Action
     bhs Technique
     cmp.w #3,Action
@@ -613,6 +656,12 @@ Limites
     ble.s .limite
     move.w #284,d0
 .limite
+    ifd CONTINENT
+    tst.w ObjetPort
+    beq.s .garde
+    jsr LimitePiste
+.garde
+    endc
     ; Au sol, garder un espace entre les corps si le garde est acculé.
     tst.b Solo
     bne.s .valide
@@ -682,9 +731,6 @@ plan set plan+1
 .apres\@
     endm
 
-    ifd RAID
-    include "raid/asm/marque.i"
-    endc
     include "salle/orbe.i"
 Affiche
     ifd ROUTE
@@ -701,13 +747,33 @@ Affiche
     beq.s .action
     jmp ImageChapitre
 .action
+    ifd CONTINENT
+    jsr RetireAttache
+    endc
     bsr RetireArc
     bsr PrepareFond
     ifd CONTINENT
+    tst.w PasScene
+    beq.s .normal
+    jsr BramAuBord
+    bra .decor
+.normal
     tst.w Flacon
     beq.s .acteurs
     jsr DessineFlacon
 .acteurs
+    tst.w NbPieges
+    beq.s .actuel
+    jsr DessinePieges
+.actuel
+    tst.w ObjetPort
+    beq.s .horde
+    jsr DessineObstacle
+.horde
+    tst.w PieceLibre
+    beq.s .sansPiece
+    jsr DessinePiece
+.sansPiece
     endc
     bsr DessineHorde
     lea Ancien,a3
@@ -797,12 +863,25 @@ Affiche
     ifd ROUTE
 .decor
     bsr Brasero
+    ifd CONTINENT
+    jsr LueurCharge
+    else
     bsr DessineOrbe
+    endc
     ifd RAID
     bsr Sorties
     jsr PeintFleche
+    ifd CONTINENT
+    jsr PeintBombe
+    endc
     bsr DessineChoc
     bsr Statut
+    ifd CONTINENT
+    tst.w AvanceRaid
+    beq.s .sansDepart
+    jsr JaugeDepart
+.sansDepart
+    endc
     tst.w Suspendu
     beq.s .jauge
     jsr PanneauPause
@@ -914,7 +993,6 @@ Retour
     include "raid/asm/combat.i"
     ifd CONTINENT
     include "raid/asm/aventure.i"
-    include "raid/asm/ecole.i"
     include "raid/asm/potions.i"
     endc
     include "raid/asm/memoire.i"
@@ -932,7 +1010,15 @@ Retour
     include "raid/asm/chapitre.i"
     include "raid/asm/rideaux.i"
     ifd CONTINENT
+    include "raid/asm/ecole.i"
+    include "raid/asm/maitrise.i"
+    include "raid/asm/projection.i"
     include "raid/asm/retour.i"
+    include "raid/asm/marees.i"
+    include "raid/asm/piste.i"
+    include "raid/asm/balade.i"
+    include "raid/asm/lamento.i"
+    include "raid/asm/raccord.i"
     endc
     ifd DISQUETTE
     include "raid/asm/prologue.i"
@@ -971,14 +1057,20 @@ Muret incbin "out/muret.dat"
 Muret incbin "out/rempart.dat"
     endc
     endc
+    ifnd CONTINENT
 Vasque incbin "out/torche.dat"
+    endc
     ifd RAID
 Musique incbin "out/pont.mus"
     else
 Musique incbin "out/ballade.ym"
     endc
     ifd RAID
+    ifd CONTINENT
+Orbes
+    else
 Orbes incbin "out/sort.idx"
+    endc
     else
 Orbes incbin "out/sort.dat"
     endc
@@ -995,8 +1087,17 @@ Palette incbin "out/salle.pal"
 Fond incbin "out/salle.dat"
     endc
     ifd RAID
+    ifd CONTINENT
+    ifnd LANCEUR
+    ; GEMDOS occupe davantage de mémoire basse que le lanceur. Décoder
+    ; les miroirs rares à la demande dans le PRG de développement.
+TailleReflets equ 100
+    endc
+    endc
     ifd DISQUETTE
+    ifnd TailleReflets
     include "out/miroirs.i"
+    endc
 LignesActives incbin "out/colonnes.lig"
 Actifs incbin "out/colonnes.dat"
 Inverse incbin "out/inverse.dat"
@@ -1004,9 +1105,13 @@ BlocsActifs incbin "out/colonnes.blc"
 FinBlocs
     else
 LignesActives incbin "out/campagne.lig"
-Actifs incbin "out/campagne.dat"
+Actifs incbin "out/poses.dat"
 Inverse incbin "out/inverse.dat"
+    ifd CONTINENT
+Reflets incbin "out/miroirs.blc",0,TailleReflets
+    else
 Reflets incbin "out/miroirs.blc"
+    endc
 BlocsActifs incbin "out/raid.blc"
     endc
     else
@@ -1171,6 +1276,9 @@ VitesseY ds.w 1
 VitesseX ds.w 1
 FractionX ds.w 1
 Touches ds.b 128
+    ifd CONTINENT
+TouchesPhysiques ds.b 128
+    endc
     ifd ROUTE
 Ecran ds.b 128256
     ifd DISQUETTE

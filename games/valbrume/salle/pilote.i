@@ -1,6 +1,31 @@
 Reception
     ifd RAID
+    ifd CONTINENT
+    NgReceptionIkbd Touches,Paquet,Manche,FrontFeu,ClavierRaid
+
+    ; Conserver les appuis indépendants même si le joueur mélange les
+    ; deux dispositions. Le joystick et la boucle de jeu ne paient rien.
+FusionTouche macro
+    move.b TouchesPhysiques-Touches+\1(a0),d0
+    or.b \2(a0),d0
+    move.b d0,\1(a0)
+    endm
+ClavierRaid
+    bclr #7,d0
+    seq (a0,d0.w)
+    lea TouchesPhysiques-Touches(a0),a0
+    seq (a0,d0.w)
+    lea Touches-TouchesPhysiques(a0),a0
+    FusionTouche $48,$17   ; haut, I
+    FusionTouche $4b,$24   ; gauche, J
+    FusionTouche $50,$25   ; bas, K
+    FusionTouche $4d,$26   ; droite, L
+    FusionTouche $1d,$10   ; Ctrl, A en AZERTY ou Q en QWERTY/QWERTZ
+    FusionTouche $32,$11   ; orage, Z ou W
+    rts
+    else
     NgReceptionIkbd Touches,Paquet,Manche,FrontFeu
+    endc
     else
     NgReceptionIkbd Touches,Paquet,Manche
     endc
@@ -8,7 +33,30 @@ Reception
 Commandes
     lea Touches,a0
     ifd RAID
+    ifd CONTINENT
+    ; Après la parade, l'IKBD peut avoir reçu le relâchement et le
+    ; nouvel appui entre deux lectures. Livrer d'abord la direction
+    ; du bond, puis laisser NgLisManche consommer Feu au top suivant.
+    tst.w DureeBond
+    beq.s .manche
+    cmp.w #6,Action
+    bne.s .manche
+    tst.b $1d(a0)
+    bne.s .manche
+    move.b FrontFeu,d6
+    and.b #12,d6
+    beq.s .manche
+    moveq #8,d0
+    tst.w SensBond
+    bpl.s .cote
+    moveq #4,d0
+.cote
+    cmp.b d0,d6
+    beq.s .lu
+.manche
+    endc
     NgLisManche Manche,FrontFeu
+.lu
     else
     NgLisManche Manche
     endc

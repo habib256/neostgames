@@ -123,7 +123,20 @@ if __FILE__==$PROGRAM_NAME
   # Pour une suite de petites copies, chacune récupère au moins un octet.
   raise 'Unsafe BSS margin' unless image.even? && bss.even? && memoire-charge.size>4096+charge.size/255
   table=nil
-  flux=RaidPack.compresse(charge,lazy: !!zones.delete('--lazy'))
+  dense=zones.delete('--dense')
+  rasters=zones.delete('--rasters')
+  raise 'Raster loading requires dense mode' if rasters && !dense
+  if dense
+    require_relative 'dense'
+    raise 'Dense expects a plain PRG' unless zones.empty?
+    flux=NgDense.compress(charge)
+    # Même dans le pire cas, la fin de la tranche courante ne rattrape
+    # pas la source. Une tranche brute occupe 16 Kio et un mot d'entête.
+    marge=NgDense::WORKSPACE+NgDense::BLOCK+4096+2*(charge.size/NgDense::BLOCK)
+    raise 'Unsafe dense margin' unless memoire-charge.size>marge
+  else
+    flux=RaidPack.compresse(charge,lazy: !!zones.delete('--lazy'))
+  end
   unless zones.empty?
     require_relative 'prediction'
     filtre=Prediction.new(charge)
@@ -144,6 +157,10 @@ if __FILE__==$PROGRAM_NAME
   Dir.mktmpdir do |w|
     File.binwrite("#{w}/flux.bin",flux)
     File.write("#{w}/tailles.i","Memoire equ #{memoire}\nTailleImage equ #{image}\nTailleFlux equ #{flux.size}\n")
+    if dense
+      File.open("#{w}/tailles.i",'a'){|f|f.puts "DENSE equ 1", "ReserveDense equ #{NgDense::WORKSPACE}"}
+    end
+    File.open("#{w}/tailles.i",'a'){|f|f.puts 'RASTERS equ 1'} if rasters
     if table
       File.binwrite("#{w}/prediction.bin",table)
       File.open("#{w}/tailles.i",'a') { |f| f.puts 'PREDICTION equ 1' }

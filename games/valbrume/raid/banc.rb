@@ -117,7 +117,7 @@ def mesure(work,machine,mode,extra,n)
   printf "%s scene=%d extra=%d vbl=%d pages=%d fps=%.2f ticks=%d cycles/vbl=%d\n",machine,mode,extra,vbl,page,50.0*page/vbl,tick,budget
   puts "routine calls mean p95 max"
   stats.sort_by{|_,v|-v.sum}.each do |name,v|
-    next if ENV['SHORT'] && !%w[TOTAL Affiche NainRapide PeintG DessineHorde PeintRoi PrepareFond PublieRoute].include?(name)
+    next if ENV['SHORT'] && !%w[TOTAL Affiche NainRapide PeintG DessineHorde PeintRoi PrepareFond PublieRoute PeintArcher PeintBombe VolBombe].include?(name)
     puts [name,v.size,v.sum/v.size,v.sort[(v.size*0.95).ceil-1],v.max].join(' ')
   end
 end
@@ -131,7 +131,9 @@ Dir.mktmpdir do |w|
   scenes=ENV.fetch('SCENES',replay ? '1 3' : '1 2 3').split.map{|i|Integer(i)}
   extras=ENV.fetch('EXTRA','0 1 2 3 4').split.map{|i|Integer(i)}
   frames=Integer(ENV.fetch('FRAMES',replay ? '30' : '40'))
-  raise 'Invalid scene' unless (scenes-(replay ? [1,3] : [1,2,3])).empty?
+  bancs=replay ? [1,3] : [1,2,3]
+  bancs.concat((9..14).to_a) if !replay && ENV['VALBRUME_I']=='1'
+  raise 'Invalid scene' unless (scenes-bancs).empty?
   raise 'Invalid sample' unless frames>=4 && extras.all?{|i|i.between?(0,6)}
   ENV.fetch('MACHINES','st ste').split.each do |m|
     raise 'Invalid machine' unless %w[st ste].include?(m)

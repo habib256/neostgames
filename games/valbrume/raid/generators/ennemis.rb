@@ -14,7 +14,7 @@ opaques={}
 blocs={}
 index=[]
 pas=(0...16).step(2).to_a
-rangs=[[0,[0,8]],[1,pas],*[7,8,9,10].map{|i|[i,(0..3).to_a]},[4,[2,6,11]],[6,(0...16).to_a]]
+rangs=[[0,[0,8]],[1,pas],*[7,8,9,10].map{|i|[i,(0..3).to_a]},[4,[2,6,11]],[3,[7]],[6,(0...16).to_a]]
 armee=Gobelin.hybride(rangs.flat_map{|rang,poses|poses.map{|k|Gobelin.new.pose(rang,k)}})
 File.open('out/horde.dat','wb') do |f|
   rangs.each do |rang,poses|
@@ -22,7 +22,7 @@ File.open('out/horde.dat','wb') do |f|
       pose=armee.shift
       (rang==6 ? [-1] : [1,-1]).each do |sens|
         # Le pas est calé sur la position, sans stocker les décalages inutiles.
-        (rang>=7 ? [0,8] : rang==6 ? [0] : rang==1 ? [(sens*k)%16] : [0,4,8,12]).each do |dx|
+        (rang>=7 || rang==3 ? [0,8] : rang==6 ? [0] : rang==1 ? [(sens*k)%16] : [0,4,8,12]).each do |dx|
           mots=[]; pleins=[]
           pose.l.each_with_index do |ligne,y|
             groupes={}
@@ -48,6 +48,7 @@ File.open('out/horde.dat','wb') do |f|
   end
 end
 File.binwrite('out/fuite.idx',index.pop(16).pack('N*'))
+File.binwrite('out/rondache.idx',index.pop(4).pack('N*'))
 raise 'Invalid bank' unless index.size==120 && blocs.size*10<=65536 && opaques.size*8+480<=15360
 File.binwrite('out/horde.idx',index.pack('N*'))
 File.open('out/horde.blc','wb') do |f|

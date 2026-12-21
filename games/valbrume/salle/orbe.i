@@ -45,6 +45,7 @@ Quart
 .fin
     rts
 
+    ifnd RAID
 Sort
     tst.w Orbe
     bne.s .fin
@@ -146,6 +147,8 @@ Projette
 .fin
     rts
 
+    endc
+    ifnd CONTINENT
 Trajet
     tst.w Orbe
     beq .fin
@@ -272,3 +275,4 @@ DessineOrbe
     dbra d7,.ligne
 .fin
     rts
+    endc

@@ -32,8 +32,10 @@ end
 trajectoires=[Forgeron::BALAYAGE.map{|p|p[6,2]},*FERS,*PORTEES,[[47,22]]*8]
 # Le centre du fer vient du même squelette que le sprite en vol.
 if ENV['VALBRUME_FORGE']!='0' && ENV['ATLAS_ORIGINAL']!='1'
-  plongee=ValbrumeEdits.forge_project.fetch('clips').find{|c|c['action']=='Diving hammer'}
-  trajectoires[7]=plongee.fetch('rigs').map{|r|r.fetch('hammer').values_at('x','y').map(&:round)}
+  clips=ValbrumeEdits.forge_project.fetch('clips').to_h{|c|[c.fetch('action'),c]}
+  {2=>'Uppercut',7=>'Diving hammer'}.each do |i,nom|
+    trajectoires[i]=clips.fetch(nom).fetch('rigs').map{|r|r.fetch('hammer').values_at('x','y').map(&:round)}
+  end
 end
 File.binwrite('out/fers.dat',trajectoires.flatten.pack('C*'))
 

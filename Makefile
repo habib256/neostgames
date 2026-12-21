@@ -86,11 +86,20 @@ run-valbrume-i:
 	VALBRUME_I=1 sh $(V)/raid/dev.sh
 test-valbrume-i: valbrume-i
 	ruby $(V)/raid/manette.rb
+	ruby $(V)/raid/clavier.rb
+	ruby $(V)/raid/objets.rb
+	ruby $(V)/raid/rythme.rb
+	ruby $(V)/raid/raccord.rb
+	ruby $(V)/raid/phare.rb
+	ruby $(V)/raid/choix.rb
+	ruby $(V)/raid/breches.rb
 	ruby $(V)/raid/patrouilles.rb
+	ruby $(V)/raid/artificier.rb
 	ruby $(V)/raid/aventure.rb
 	ruby $(V)/raid/campagne_i.rb
 	VALBRUME_I=1 ruby $(V)/raid/disquette.rb
 	VALBRUME_I=1 ruby $(V)/raid/voyage.rb
+	ruby $(V)/raid/campagne_st.rb
 etincelle:
 	sh $(E)/build.sh
 prototypes:
