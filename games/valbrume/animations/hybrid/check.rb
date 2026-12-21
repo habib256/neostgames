@@ -39,7 +39,17 @@ def decolonnes(nom,largeur)
   flux=data(nom)
   flux.bytes.each_slice(flux.size/largeur).to_a.transpose.flatten.pack('C*')
 end
-raise 'Disk pose offsets' unless decolonnes('colonnes.dat',2)==data('campagne.dat')
+poses=decolonnes('colonnes.dat',2)
+raise 'Disk pose offsets' unless poses==data('poses.dat')
+originaux=data('campagne.dat').unpack('s>*').each_slice(48).to_a
+cadres=data('cadres.dat').scan(/.{6}/m)
+raise 'Missing sprite bounds' unless cadres.size==originaux.size
+cadres.each_with_index do |bloc,i|
+  gauche,droite,haut,n,debut=bloc.unpack('C4n')
+  raise "Frame bounds #{i}" unless gauche+droite<48 && haut+n<48 && debut.even?
+  lignes=poses.byteslice(debut,2*(n+1)).unpack('s>*')
+  raise "Wrong visible rows #{i}" unless lignes==originaux[i].slice(haut,n+1)
+end
 original=data('raid.blc')
 compact=decolonnes('colonnes.blc',10)
 seuil=data('miroirs.blc').size
@@ -95,6 +105,9 @@ arc=dive.fetch('rigs').map do |r|
 end
 raise 'Air hammer arc' unless arc.first[0]<10 && arc[2][1]<8 && arc[5][0]>50 && arc[5][1]>=32
 unless ENV['VALBRUME_FORGE']=='0' || ENV['ATLAS_ORIGINAL']=='1'
+  rise=clips.fetch('Uppercut').fetch('rigs').map{|r|r.fetch('hammer').values_at('x','y').map(&:round)}
+  raise 'Uppercut contact' unless data('fers.dat').byteslice(64,32)==rise.flatten.pack('C*')
+  raise 'Uppercut timing' unless (8..11).select{|k|rise[k][1].between?(12,18)}==[9,10]
   raise 'Air hammer contact' unless data('fers.dat').byteslice(176,16)==arc.flatten.pack('C*')
 end
 checked=0

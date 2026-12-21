@@ -105,9 +105,6 @@ def depart(scene=:bram)
         row.each_with_index{|c,x|t.p(dx+x-22,y+41,vert[c]) if c>=0}
       end
     end
-    compagne(2).l.each_with_index do |row,y|
-      row.reverse.each_with_index{|c,x|t.p(x+51,y+41,c) if c>=0}
-    end
   else
     Forgeron.new.pose(1,4).l.each_with_index do |row,y|
       row.each_with_index{|c,x|t.p(x+76,y+42,encres.fetch(c)) if c>=0}
@@ -152,6 +149,7 @@ def depart(scene=:bram)
   if scene==:eira
     loin=Toile.new(160,104)
     73.times{|y|112.times{|x|loin.p(x,y+31,t.l[y*104/73][x*160/112])}}
+    Eira.sur_le_pont(loin)
     t=loin
     quai=Toile.new(80,56)
     Forgeron.new.pose(1,0).l.each_with_index do |row,y|
@@ -160,6 +158,7 @@ def depart(scene=:bram)
     [13,12,11,10,1,11,10,0].each_with_index{|c,y|quai.r(0,47+y,79,1,c)}
     [5,71].each{|x|quai.r(x,36,5,20,10);quai.r(x,35,5,2,12)}
   end
+  return yield(t) if block_given?
   flux=StringIO.new(''.b)
   if scene==:mer
     t.export(flux,true)

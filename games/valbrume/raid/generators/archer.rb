@@ -1,4 +1,5 @@
 require_relative '../../mouvements/archer'
+require_relative 'poudre'
 
 # Le tireur partage la tête et les articulations des sabreurs, sans arme
 # de mêlée. Le carquois et l'arc restent visibles pendant les huit pas.
@@ -48,6 +49,10 @@ end
   end
   traits << t
 end
+# Même casque et mêmes lunettes que le lanceur en jeu.
+casque=Artificier.new
+casque.lunettes(32,14)
+traits << casque
 listes=traits.map do |pose|
   flux=[]
   pose.l.each_with_index do |l,y|
@@ -69,8 +74,24 @@ File.open('out/archer.blc','wb') do |f|
     end
   end
 end
-# Les dernières poses du titre sont disponibles pour le cache du tireur
-# une fois la partie lancée. Même 48 lignes de cinq groupes tiennent ici.
+tireurs=Poudre.acteurs(tir,blocs,encres)
+Poudre.effets(encres)
+
+# Pour le premier disque, borner le cache privé au pire décalage d'une
+# pose du tireur. Le miroir présente la même suite de tailles à l'envers.
+maximum=tireurs.map do |pose|
+  silhouettes=pose.l.map{|l|l.reduce(0){|m,v|m*2+(v<0 ? 0 : 1)}}
+  16.times.map do |dx|
+    silhouettes.sum do |m|
+      ligne=m<<(16-dx)
+      5.times.count{|i|ligne[16*i,16]!=0}
+    end
+  end.max
+end.max
+raise 'Invalid archer cache' unless maximum.between?(1,240)
+File.write('out/cachearc.i',"GroupesArc equ #{maximum}\n")
+# Le binaire de développement commun aux deux épisodes emprunte encore
+# les dernières poses du titre pendant la partie.
 place=File.size('out/horde.dat')-File.binread('out/fuite.idx').unpack1('N')%65536
 raise 'Insufficient archer scratch space' if place<48*5*14+2
 if ENV['APERCU_ARCHER']

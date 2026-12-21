@@ -96,25 +96,31 @@ end
 raise unless poses.size==104
 
 # Compiler les groupes directement en instructions 68000. Un masque
-# identique sert aux deux paires de plans. Aucun test de pixel à chaud.
+# identique sert aux deux paires de plans. Après la table, tout est
+# relatif pour pouvoir relire ce code tel quel au retour des quais.
 File.open('out/couronne.i','w') do |f|
   f.puts 'PiecesRoi'
   pieces.each_key{|nom|f.puts "    dc.l Couronne#{nom}"}
   pieces.merge(fissure:fissure,rage:rage,sommeil:sommeil,filet:filet).each do |nom,t|
     f.puts "Couronne#{nom}"
     if nom==:trainee
-      f.puts '    jsr Couronnemasse','    jmp Couronnefilet'
+      f.puts '    bsr Couronnemasse','    bra Couronnefilet'
       next
     end
     if nom==:choc
-      f.puts '    jsr Couronne3','    lea -3040(a0),a0','    jmp Couronnemasse'
+      f.puts '    bsr Couronne3','    lea -3040(a0),a0','    bra Couronnemasse'
       next
     end
+    masques=[]
+    pleins=[]
+    f.puts '    ifd RoiCompact',"    lea Pixels#{nom}(pc),a1",'    bsr PeintCalque','    else'
     t.l.each_with_index do |ligne,y|
       ligne.each_slice(16).with_index do |bloc,x|
         next if bloc.all?(&:negative?)
         m=bloc.reduce(0){|v,c|v*2+(c<0 ? 1 : 0)}
         plans=4.times.map{|b|bloc.reduce(0){|v,c|v*2+(c<0 ? 0 : c[b])}}
+        adr=y*160+x*8
+        m.zero? ? pleins << [adr,*plans] : masques << [adr,m,*plans]
         2.times do |j|
           dest="#{y*160+x*8+j*4}(a0)"
           v=(plans[j*2]<<16)+plans[j*2+1]
@@ -127,15 +133,22 @@ File.open('out/couronne.i','w') do |f|
         end
       end
     end
+    f.puts '    endc'
     case nom
     when :corps
-      f.puts '    cmp.w #12,RoiVie','    bls Couronnefissure'
+      f.puts '    cmp.w #12,d3','    bls Couronnefissure'
     when :tete
-      f.puts '    cmp.w #5,RoiPhase','    beq Couronnesommeil',
-             '    cmp.w #5,RoiVie','    bls Couronnerage',
-             '    cmp.w #2,RoiPhase','    beq Couronnerage'
+      f.puts '    cmp.w #5,d4','    beq Couronnesommeil',
+             '    cmp.w #5,d3','    bls Couronnerage',
+             '    cmp.w #2,d4','    beq Couronnerage'
     end
     f.puts '    rts'
+    f.puts '    ifd RoiCompact',"Pixels#{nom}"
+    [masques,pleins].each do |groupes|
+      f.puts "    dc.w #{groupes.size-1}"
+      groupes.each{|g|f.puts "    dc.w #{g.join(',')}"}
+    end
+    f.puts '    endc'
   end
 end
 offsets=pieces.keys.each_with_index.to_h.transform_values{|n|n*4}

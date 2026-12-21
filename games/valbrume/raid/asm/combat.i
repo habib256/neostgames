@@ -8,6 +8,13 @@ PoseG equ 10
 RaceG equ 12
 AltitudeG equ 14
 TailleG equ 16
+    ifd CONTINENT
+FuiteG equ 8
+VolG equ 9
+RebondG equ 10
+EnclumeG equ 11
+ChuteG equ 12
+    endc
 
 Relance
     move.w sr,-(sp)
@@ -35,8 +42,7 @@ Relance
     ifd CONTINENT
     tst.w Epreuve
     bne OuvreMenu
-    move.w #1,Transition
-    rts
+    jmp SortDuVal
     else
     cmp.w #2,Port
     beq .joue
@@ -137,6 +143,7 @@ NouvellePartie
     else
     jsr EffacePanneau
     clr.w Flacon
+    clr.w NbPieges
     clr.w Tempete
     clr.w PrepareMagie
     clr.w PauseRecit
@@ -144,6 +151,10 @@ NouvellePartie
     clr.w OndeRoi
     clr.w HauteurEcu
     clr.w DirectionEcu
+    clr.w ArriereRecent
+    clr.w ArriereReserve
+    clr.w ReversPossible
+    clr.w RiposteArc
     clr.w TemoinLecon
     clr.w AttenteLecon
     endc
@@ -151,7 +162,11 @@ NouvellePartie
     clr.l TracesTir+4
     clr.b FrontFeu
     clr.w DureeChoc
+    ifd CONTINENT
+    clr.l ScoreComplet
+    else
     clr.w Points
+    endc
     clr.w Serie
     clr.w DureeSerie
     clr.w Ruban
@@ -210,12 +225,49 @@ NouvellePartie
     clr.l Scores+4
     ifd CONTINENT
     bsr DepartVague
+    ifd BENCH
+    ifeq BENCH-29
+    tst.w Port
+    beq.s .sansPort
+    move.w #5,Vague
+    rts
+.sansPort
+    endc
+    ifge BENCH-22
+    ifle BENCH-27
+    tst.w Port
+    beq.s .sansPort
+    ; Marché 4, chantier 5, fonderie 2, grotte 3, écluse 5, phare 5.
+    moveq #0,d0
+    move.b .precedente+BENCH-22(pc),d0
+    move.w d0,Vague
+    bra.s .sansPort
+.precedente dc.b 3,4,1,2,4,4
+.sansPort
+    endc
+    endc
+    endc
     endc
 Renforts
     ifd CONTINENT
+    lea Artificier,a0
+    moveq #(FinPoudre-Artificier)/4-1,d0
+.poudre
+    clr.l (a0)+
+    dbra d0,.poudre
+    tst.w Vague
+    bne.s .memePiste
+    clr.w NbPieges
+.memePiste
+    clr.w SurCoffre
+    clr.w PieceLibre
+    clr.w PrevoitG
+    clr.w PrimesVague
+    clr.w GardeBrisee
+    move.w FoudrePrete,FoudreVague
     clr.w PrepareMagie
     move.l Camera,AncienneCamera
-    move.w Points,ScoreVague
+    move.l ScoreComplet,ButinVague
     move.w Mana,ManaVague
     clr.w Distribue
     ; La potion non ramassée reste sur le chemin, dans son chapitre.
@@ -246,7 +298,9 @@ Renforts
     clr.w TirsArcher
     ifd CONTINENT
     tst.w Lecon
-    bne PlaceEcole
+    beq.s .patrouille
+    jmp PlaceEcole
+.patrouille
     endc
     ifnd CONTINENT
     cmp.w #2,Port
@@ -260,7 +314,16 @@ Renforts
     jmp Tenaille
 .normale
     tst.w Port
+    ifd CONTINENT
+    bne.s .port
+    jmp PatrouillePiece
+.port
+    else
     beq Patrouille
+    endc
+    ifd CONTINENT
+    bra PatrouilleQuai
+    else
     move.w #278,(a5)
     move.w #-1,DirG(a5)
     move.w Vague,d0
@@ -279,6 +342,7 @@ Renforts
     move.w d0,VieG(a5)
     ; Le second adversaire laisse le temps de finir le premier combo.
     move.w #60,TempsG(a5)
+    endc
 ; La garde se verrouille sur l'adversaire vivant le plus proche.
 Cible
     tst.w Couronne
@@ -298,6 +362,10 @@ Examine
     ble.s .fin
     cmp.w #5,ModeG(a5)
     beq.s .fin
+    ifd CONTINENT
+    cmp.w #FuiteG,ModeG(a5)
+    bhs.s .fin
+    endc
     bsr DistanceG
     cmp.w d5,d1
     bhs.s .fin
@@ -327,6 +395,10 @@ Affrontement
     endc
     endc
     ifd CONTINENT
+    tst.w PieceLibre
+    beq.s .potion
+    jsr PrendPiece
+.potion
     tst.w Flacon
     beq.s .etat
     bsr Ramasse
@@ -336,6 +408,18 @@ Affrontement
     beq.s .libre
     subq.w #1,Protection
 .libre
+    ifd CONTINENT
+    tst.w NbPieges
+    beq.s .piste
+    jsr TestPieges
+    tst.w Envol
+    bne .fin
+.piste
+    tst.w ObjetPort
+    beq.s .combat
+    jmp TraversePort
+.combat
+    endc
     tst.w Couronne
     bne TourRoi
     tst.w RepitParade
@@ -354,7 +438,17 @@ Affrontement
     beq.s .sansFleche
     bsr VolFleche
 .sansFleche
-    ifnd CONTINENT
+    ifd CONTINENT
+    bsr VolBombe
+    tst.w DefiPort
+    beq.s .temoin
+    jsr SurveilleDefi
+.temoin
+    ; Attendre la fin de toutes les touches du top, y compris d'un sort.
+    tst.l DernierTemoin
+    beq.s .espace
+    bsr Panique
+    else
     tst.w TirMine
     beq.s .espace
     bsr VolMine
@@ -364,7 +458,9 @@ Affrontement
     bsr Cible
     ifd CONTINENT
     tst.w Lecon
-    bne TourEcole
+    beq.s .survie
+    jmp TourEcole
+.survie
     endc
     tst.w Coeurs
     bne.s .suite
@@ -375,6 +471,10 @@ Affrontement
     or.w Eclaireur+VieG,d0
     or.w Archer+VieG,d0
     or.w SensFleche,d0
+    ifd CONTINENT
+    or.w MecheBombe,d0
+    or.w SouffleBombe,d0
+    endc
     bne .fin
     clr.w TirMine
     tst.w AvanceRaid
@@ -384,32 +484,64 @@ Affrontement
     jsr PrimeSiege
 .attente
     addq.w #1,Repit
+    ifd CONTINENT
+    ; Une seconde entière à compter de la dernière menace, y compris
+    ; une mèche abandonnée. Le repos qui suit n'a pas de limite.
+    moveq #50,d0
+    cmp.w #30*60,SeuilDemo
+    bne.s .attend
+    moveq #60,d0
+    else
     moveq #18,d0
     cmp.w #5,Vague
     blo.s .attend
     moveq #45,d0
+    endc
 .attend
     cmp.w Repit,d0
     bhi .fin
     clr.w Repit
+    ifd CONTINENT
+    ; Compter aussi la dernière vague avant le roi ou l'embarquement.
+    tst.w Integrite
+    beq.s .etape
+    jsr SansBlessure
+.etape
+    endc
     cmp.w #5,Vague
     blo.s .avance
     cmp.w #Survie,Epreuve
     beq.s .avance
     cmp.w #1,Port
     bne.s .dansLesTerres
+    ifd CONTINENT
+    tst.w Epreuve
+    bne.s .bateau
+    cmp.w #NbQuartiers,Quartier
+    blo.s .avance
+.bateau
+    endc
+    ifd CONTINENT
+    jmp VersLaTour
+    else
     jmp LargueAmarres
+    endc
 .dansLesTerres
     tst.w Epreuve
     bne.s .chef
     cmp.w #4,Secteur
     blo.s .avance
 .chef
+    ifd CONTINENT
+    ; Le roi lui aussi attend le départ choisi par le joueur.
+    bra.s .signal
+    else
     bra EntreeRoi
+    endc
 .avance
     ifd CONTINENT
     bsr GagneNiveau
-    endc
+    else
     move.w Coeurs,d0
     cmp.w Integrite,d0
     bne.s .aide
@@ -418,6 +550,7 @@ Affrontement
     move.w #500,d0
     bsr Renom
 .aide
+    endc
     ; Aucune, une ou deux gemmes entre les vagues, sans dépasser huit.
     cmp.w #Difficile,Difficulte
     beq.s .aucun
@@ -435,6 +568,12 @@ Affrontement
     bls.s .aucun
     move.w #8,Coeurs
 .aucun
+    ifd CONTINENT
+.signal
+.marche
+    jsr DepartDroite
+    beq .fin
+    else
     move.w #1,AvanceRaid
     move.l Camera,Passage
 .marche
@@ -448,14 +587,29 @@ Affrontement
     bgt.s .fin
     cmp.l #92,d0
     blt.s .fin
+    endc
     clr.w AvanceRaid
     cmp.w #5,Vague
     bne Renforts
     cmp.w #Survie,Epreuve
-    beq FinTour
+    bne.s .campagne
+    jmp FinTour
+.campagne
+    ifd CONTINENT
+    tst.w Port
+    beq.s .route
+    jmp SortDuLieu
+.route
+    tst.w Epreuve
+    bne EntreeRoi
+    cmp.w #4,Secteur
+    bhs EntreeRoi
+    jmp SortDuLieu
+    else
     addq.w #1,Secteur
     clr.w Vague
     bra Renforts
+    endc
 .fin
     rts
 
@@ -487,6 +641,12 @@ EspaceG
 .fin
     rts
 PaireG
+    ifd CONTINENT
+    cmp.w #FuiteG,ModeG(a5)
+    bhs.s .fin
+    cmp.w #FuiteG,ModeG(a4)
+    bhs.s .fin
+    endc
     cmp.w #5,ModeG(a5)
     beq.s .fin
     cmp.w #5,ModeG(a4)
@@ -536,6 +696,12 @@ PaireG
     rts
 
 Rival
+    ifd CONTINENT
+    cmp.w #VolG,ModeG(a5)
+    blo.s .pied
+    jmp AvanceVolG
+.pied
+    endc
     tst.w VieG(a5)
     bne.s .vivant
     cmp.w #3,ModeG(a5)
@@ -550,6 +716,10 @@ Rival
 .vivant
     cmp.w #5,ModeG(a5)
     beq ArriveG
+    ifd CONTINENT
+    cmp.w #FuiteG,ModeG(a5)
+    beq Detale
+    endc
     bsr BorneG
     bsr DistanceG
     tst.w Orbe
@@ -585,7 +755,14 @@ Rival
     addq.w #1,d0
 .orbe
     addq.w #1,d0
+    ifd CONTINENT
+    ; Un projectile ne consomme jamais la prochaine frappe du marteau.
+    bsr ChocEnnemi
+    bsr ImpactRaid
+    bra CompteTouche
+    else
     bra Blessure
+    endc
 .marteau
     tst.w Charge
     bne .ia
@@ -658,6 +835,15 @@ Rival
     beq.s .ia
     clr.w Poussee
     move.w Puissance,d0
+    ifd CONTINENT
+    cmp.w #48,d0
+    blo.s .partiel
+    cmp.w #20,Etat
+    bne.s .partiel
+    moveq #8,d0
+    bra Blessure
+.partiel
+    endc
     lsr.w #4,d0
     addq.w #1,d0
     cmp.w #27,Etat
@@ -680,8 +866,16 @@ Rival
     beq .blesse
     cmp.w #6,ModeG(a5)
     beq .blesse
+    ifd CONTINENT
+    cmp.w #RondacheG,ModeG(a5)
+    bne.s .repli
+    jmp AttendVeteran
+.repli
+    endc
     cmp.w #4,ModeG(a5)
-    beq RetraitRaid
+    bne.s .sansRetrait
+    jmp RetraitRaid
+.sansRetrait
     tst.w ModeG(a5)
     bne .lame
     move.w d2,DirG(a5)
@@ -695,7 +889,7 @@ Rival
     rts
 .approche
     ; L'éclaireur de gauche arme à distance puis se jette en avant.
-    bsr EstLancier
+    jsr EstLancier
     beq.s .normal
     cmp.w #50,d1
     bls.s .arme
@@ -719,10 +913,15 @@ Rival
     move.w #4,PoseG(a5)
     tst.b Feintes
     beq.s .choix
-    bsr FeinteRaid
+    jsr FeinteRaid
     cmp.w #4,ModeG(a5)
     beq .fin
 .choix
+    ifd CONTINENT
+    bra ArmeG
+.lame
+    bra EscrimeG
+    else
     tst.w Port
     beq ArmeG
     rts
@@ -736,7 +935,7 @@ Rival
     lsr.w #2,d0
     addq.w #4,d0
     move.w d0,PoseG(a5)
-    bsr EstLancier
+    jsr EstLancier
     beq.s .frappe
     cmp.w #8,TempsG(a5)
     blo .fin
@@ -789,6 +988,7 @@ Rival
     move.w #20,TempsG(a5)
     move.w Vague,d0
     sub.w d0,TempsG(a5)
+    endc
 .fin
     rts
 .blesse
@@ -801,8 +1001,14 @@ BlesseNain
     move.w #6,Bruit
     bra ChocBram
 .joue
+    ; Un soin ultérieur, même complet, ne rend pas la vague parfaite.
+    clr.w Integrite
     endc
     bsr ChocBram
+    ifd CONTINENT
+    clr.w ReversPossible
+    clr.w ArriereReserve
+    endc
     clr.w Plonge
     clr.w Rebond
     clr.w DureeBond
@@ -834,7 +1040,18 @@ RepliG
     move.w TempsG(a5),d0
     cmp.w #4,d0
     bhi.s .soin
+    ifd CONTINENT
+    ; Même recul total, avec une impulsion au contact (4, 2, 1, 1).
     sub.w d2,(a5)
+    cmp.w #2,d0
+    bhi.s .soin
+    beq.s .second
+    sub.w d2,(a5)
+    sub.w d2,(a5)
+.second
+    else
+    sub.w d2,(a5)
+    endc
     sub.w d2,(a5)
 .soin
     cmp.w #6,ModeG(a5)
@@ -852,19 +1069,60 @@ RepliG
     add.w #12,d0
 .image
     move.w d0,PoseG(a5)
-    bra.s BorneG
+    bra BorneG
 Blessure
+    ifd CONTINENT
+    jsr PareVeteran
+    beq.s .confirme
+    rts
+.confirme
+    tst.w FoudrePrete
+    beq.s .impact
+    move.w #2,Serie
+.impact
+    endc
     bsr ChocEnnemi
     bsr ImpactRaid
     ifd CONTINENT
+    jsr PrimeTechnique
+    cmp.w #20,Etat
+    bne.s .haut
+    cmp.w #48,Puissance
+    blo.s CompteTouche
+    jmp Enclume
+.haut
+    cmp.w #19,Etat
+    bne.s CompteTouche
+    jmp ProjetteG
+CompteTouche
     tst.w Lecon
-    beq.s Degats
+    beq.s .points
     cmp.w #1,Lecon
     bne.s .exercice
     st TemoinLecon
 .exercice
     moveq #1,d0
+    bra.s Degats
+.points
+    ; Après la série et son éventuel éclair, payer les dégâts réels.
+    ; Le roi conserve le barème de série. Les sorts et les bombes
+    ; passent directement à Degats, sans prime de contact.
+    tst.w Couronne
+    bne.s Degats
+    move.w d0,-(sp)
+    cmp.w VieG(a5),d0
+    bls.s .paie
+    move.w VieG(a5),d0
+.paie
+    mulu #100,d0
+    bsr Renom
+    move.w (sp)+,d0
 Degats
+    cmp.w #2,Capitaine
+    bne.s .suite
+    clr.l Scores
+    clr.l Scores+4
+.suite
     endc
     tst.w Couronne
     bne BlesseRoi
@@ -873,7 +1131,18 @@ Degats
     move.w #2,ModeG(a5)
     move.w #12,PoseG(a5)
     sub.w d0,VieG(a5)
+    ifd CONTINENT
+    ble.s .mort
+    jsr ObserveBram
+    bra.s BorneG
+.mort
+    cmp.w #1,Capitaine
+    bne.s .vaincu
+    jmp SecondeGarde
+.vaincu
+    else
     bgt.s BorneG
+    endc
     move.w #7,Bruit
     move.w #250,d0
     bsr Renom
@@ -881,6 +1150,7 @@ Degats
     move.w #3,ModeG(a5)
     clr.w PoseG(a5)
     ifd CONTINENT
+    jsr TemoinMort
     jsr DeposeFlacon
     endc
 BorneG

@@ -69,12 +69,13 @@ Dir.mktmpdir('valbrume-oaths-') do |w|
       survie.values.any?{|h|h['Foudre']>0}
     puts "#{m}: siege, charge, pause, boss relay, six waves and lightning OK"
     # Écrire une vraie victoire, relancer le même binaire puis charger le port.
-    # La victoire suit désormais vingt vagues. Rejouer le même trajet en
-    # facile que le banc de cadence, puis laisser le bilan à l'écran.
-    score = 32700
-    partie = run.call(traverse_continent.take_while{|t,_|t<=9264},9580,{9450=>'01'},save:true)
+    # Sur STE le coup bas en ville remplace une série, d'où les 100
+    # points d'écart. Le profil doit contenir le score réellement gagné.
+    score = m=='ste' ? 34200 : 34300
+    partie = run.call(traverse_continent(m),9580,{9450=>'01'},save:true)
     fichier = File.binread(Dir["#{dir}/*"].find{|f|f.upcase.end_with?('.SAV')})
-    raise "Checkpoint #{partie[9400]} #{fichier.unpack('a4nnNn7N')}" unless partie[9400]['Bilan']==1 &&
+    raise "Checkpoint #{partie[9400]} #{fichier.unpack('a4nnNn7N')}" unless
+      partie[9400].values_at('Bilan','Points','TotalVagues','RoiVie')==[1,score,20,0] &&
       fichier.unpack('a4nnNn7N')==['VBRM',2,30,1,2,score,1,0,0,score,2,Zlib.crc32(fichier[0,26])]
     suite = run.call([[220,4],[236,0],[275,128],[280,0]],500)
     raise 'Resume failed' unless suite[500].values_at('Port','Points','Bilan','EtapeSauvee')==[1,score,4,1]

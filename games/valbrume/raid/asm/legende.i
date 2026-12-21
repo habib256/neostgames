@@ -273,7 +273,10 @@ Palmares
     lea Arcade,a1
     move.l Dos,a0
     lea 2560(a0),a0
-    bsr.s AffichePoints
+    ifd CONTINENT
+    move.l ScoreComplet,d0
+    endc
+    bsr AffichePoints
     lea AncienRuban,a1
     adda.w Page,a1
     move.w #-1,(a1)
@@ -281,6 +284,31 @@ Palmares
     lea AncienRuban,a1
     adda.w Page,a1
     move.w Ruban,d0
+    ifd CONTINENT
+    ; Revenir tout seul au score en rangeant le bouclier. Ces appels
+    ; de commande ne prennent pas la place du ruban de points en mémoire.
+    tst.w DureeBond
+    beq.s .enVol
+    moveq #7,d0
+    tst.w SensBond
+    bmi.s .compare
+    addq.w #1,d0
+    bra.s .compare
+.enVol
+    tst.w Rebond
+    bpl.s .charge
+    tst.w Plonge
+    bne.s .compare
+    moveq #9,d0
+    bra.s .compare
+.charge
+    tst.w d0
+    bne.s .compare
+    tst.w FoudrePrete
+    beq.s .compare
+    moveq #12,d0
+.compare
+    endc
     cmp.w (a1),d0
     beq.s .fin
     move.w d0,(a1)
@@ -294,19 +322,32 @@ Palmares
     bra Plaquette
 .record
     lea Arcade+576,a1
+    ifd CONTINENT
+    move.l RecordComplet,d0
+    else
     move.w Record,d0
+    endc
     bra.s AffichePoints
 .fin
     rts
 AffichePoints
+    ifd CONTINENT
+    move.l d0,-(sp)
+    else
     move.w d0,-(sp)
+    endc
     move.l a0,-(sp)
     bsr Plaquette
     move.l (sp)+,a0
     lea 201(a0),a0
+    ifd CONTINENT
+    move.l (sp)+,d0
+    moveq #5,d6
+    else
     moveq #0,d0
     move.w (sp)+,d0
     moveq #4,d6
+    endc
 .chiffre
     divu #10,d0
     swap d0
@@ -327,7 +368,11 @@ AffichePoints
     dbra d7,.ligne
     subq.l #1,a0
     btst #0,d6
+    ifd CONTINENT
+    bne.s .suite
+    else
     beq.s .suite
+    endc
     subq.l #6,a0
 .suite
     dbra d6,.chiffre
@@ -396,7 +441,19 @@ Renom
     ifd CONTINENT
     tst.w Lecon
     bne.s .fin
-    endc
+    ; Six chiffres. Le premier DIVU par dix accepte un dividende
+    ; jusqu'à 655359. La campagne et ses primes tiennent sur 20 bits.
+    and.l #$ffff,d0
+    add.l ScoreComplet,d0
+    cmp.l #655350,d0
+    bls.s .borne
+    move.l #655350,d0
+.borne
+    move.l d0,ScoreComplet
+    cmp.l RecordComplet,d0
+    bls.s .fin
+    move.l d0,RecordComplet
+    else
     add.w d0,Points
     bcc.s .borne
     move.w #-1,Points
@@ -405,24 +462,47 @@ Renom
     cmp.w Record,d0
     bls.s .fin
     move.w d0,Record
+    endc
 .fin
     rts
 
-; Une seconde entre deux impacts. La troisième frappe appelle la foudre.
+; Une seconde entre deux impacts. Le troisième impact garde son bonus de dégâts.
 ImpactRaid
     movem.l d0-d2,-(sp)
     move.w #3,Bruit
     cmp.w #10,Puissance
     blo.s .serie
     move.w #4,Bruit
+    ifd CONTINENT
+    ; Le tintement à 48 tops annonce la secousse du marteau.
+    ; Elle interrompt les adversaires voisins sans offrir de dégâts
+    ; supplémentaires ni dépenser le compteur de série.
+    cmp.w #48,Puissance
+    blo.s .serie
+    cmp.w #20,Etat
+    bne.s .serie
+    bsr .onde
+    endc
 .serie
     addq.w #1,Serie
+    ifd CONTINENT
+    ; La première attaque claque. La deuxième frappe plus bas.
+    cmp.w #2,Serie
+    bne.s .tempo
+    move.w #4,Bruit
+.tempo
+    endc
     move.w #50,DureeSerie
     move.w Serie,Ruban
     move.w #50,DelaiRuban
+    ifd CONTINENT
+    tst.w Couronne
+    beq.s .compteApres
+    endc
     move.w Serie,d0
     mulu #100,d0
     bsr Renom
+.compteApres
     movem.l (sp)+,d0-d2
     cmp.w #RuneOrage,Serment
     bne.s .trois
@@ -435,8 +515,18 @@ ImpactRaid
     clr.w Serie
     bsr EchoSerie
     move.w #12,Bruit
+    ifd CONTINENT
+    ; L'éclair est réservé à la rune et au coup chargé par le sort.
+    tst.w FoudrePrete
+    bne.s .charge
+    cmp.w #RuneOrage,Serment
+    bne.s .sansArc
+.charge
+    clr.w FoudrePrete
+    endc
     move.w (a5),Abscisse
     move.w #9,Foudre
+.sansArc
     move.w #5,Gel
     addq.w #1,d0
     cmp.w #RuneOrage,Serment
@@ -454,6 +544,10 @@ ImpactRaid
     beq.s .suivant
     cmp.w #5,ModeG(a0)
     beq.s .suivant
+    ifd CONTINENT
+    cmp.w #FuiteG,ModeG(a0)
+    bhs.s .suivant
+    endc
     move.w X,d1
     sub.w (a0),d1
     add.w #72,d1
@@ -463,6 +557,11 @@ ImpactRaid
     bne.s .lame
     clr.w TempsG(a0)
     clr.w PoseG(a0)
+    ifd CONTINENT
+    tst.w Artificier
+    beq.s .fin
+    move.w #20,PoseG(a0)
+    endc
     rts
 .lame
     clr.w ModeG(a0)
@@ -476,6 +575,12 @@ ImpactRaid
     rts
 
 Rythme
+    ifd CONTINENT
+    tst.w PrevoitG
+    beq.s .serie
+    subq.w #1,PrevoitG
+.serie
+    endc
     tst.w DureeSerie
     beq.s .info
     subq.w #1,DureeSerie

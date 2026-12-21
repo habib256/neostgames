@@ -1,8 +1,22 @@
 # Valbrume — Le raid des gobelins
 
-La RC16 se concentre sur le premier disque, **The Goblin Raid**, pour ST et STE couleur avec 1 Mio. Depuis la racine, `make valbrume-i` génère `out/Continent.st` et sa copie `out/Raid.st` dans le dossier du jeu. `make run-valbrume-i` démarre le même épisode par GEMDOS. Le TOS détermine la fréquence vidéo. Les entrées et les actions suivent les tops à 50 ou 60 Hz.
+La RC25 se concentre sur le premier disque, **The Goblin Raid**, pour ST et STE couleur avec 1 Mio. Depuis la racine, `make valbrume-i` génère `out/Continent.st` et sa copie `out/Raid.st` dans le dossier du jeu. `make run-valbrume-i` démarre le même épisode par GEMDOS. Le TOS détermine la fréquence vidéo. Les entrées et les actions suivent les tops à 50 ou 60 Hz.
 
-Voir [le guide de la RC16](SERMENTS.md) pour les commandes, les modes, les runes et la sauvegarde. Les sections historiques sur les autres actes et leurs mesures restent disponibles pour les anciennes versions.
+Voir [le guide de la RC25](SERMENTS.md) pour les commandes, les modes, les runes et la sauvegarde. Les sections historiques sur les autres actes et leurs mesures restent disponibles pour les anciennes versions.
+
+## Raccourcis et ruptures de garde
+
+Les [six raccourcis](raid/asm/breche.i) s’ouvrent sur le chemin de 26 des 30 patrouilles. La marche et la course à droite restent les seules façons de lancer la vague. Un ouvrage forcé termine le passage courant et appelle la même patrouille avec un avantage local. Le [guide](SERMENTS.md#forcer-le-passage) détaille les effets. Le numéro de quartier reste en mémoire pendant les reprises de ce combat. Le choix de la vague suivante le remet à zéro.
+
+La troisième touche ordinaire conserve ses dégâts et son interruption. Seuls la rune Storm et un coup chargé de foudre dessinent un éclair de série. Hors roi, la valeur d’un impact dépend des dégâts après le bonus et avant la soustraction des points de vie. Le premier désarmement d’une rondache peut rapporter sa prime même après une interruption sur la même cible. Le sort de zone et la bombe renvoyée conservent leur barème.
+
+## Lumière et combats de la vallée
+
+Les [quinze formations](raid/asm/vallee.i) du récit règlent chaque entrée par côté, délai, vie et premier geste. Le joueur appelle toujours la vague suivante en avançant à droite. Les deux assauts des ponts sont espacés de 94 tops. Le premier garde de la ville permet de tester une rupture de garde en duel.
+
+La [planche des trois lointains](raid/art/clairiere.png) a été créée avec imagegen pour cet épisode. Le [convertisseur](raid/generators/panorama.rb) utilise la première lumière du lieu pour choisir les pixels. Les indices 3 à 5 changent aux vagues 3 et 5. Les quatre séries de trois lumières occupent 72 octets. L’encre 15 reste disponible pour les effets.
+
+Le marin passe de huit à quatorze poses. Les quatre pas suivent la distance parcourue. Les appuis et les attaques utilisent respectivement quatre et deux décalages par sens. Les 108 entrées du port occupent 432 des 480 octets de l’index. Les masques prennent 36 700 octets et laissent sa place au navire de 14 960 octets.
 
 ## Le matin du raid
 
@@ -16,6 +30,12 @@ dans la brume. La mer se devine derrière la ville. Eira lève le poignet
 et frappe trois fois ses bracelets. Le gros plan reprend son visage
 de l’écran de titre. Une étoile marque le contact à chaque tintement.
 Trois cœurs se posent entre les amoureux avant l’arrivée de la patrouille.
+
+Les [dessins d’Eira](animations/hybrid/eira-cels.js) donnent le visage, les
+mains et les plis de la robe. Le [squelette](animations/hybrid/eira.js)
+articule les bras et la tresse. Le générateur vérifie les longueurs des
+membres, la position des pieds et le contact des bracelets à chaque cycle.
+Une silhouette distincte répond au loin sur le bateau.
 
 Deux gobelins renversent Bram. Ils passent la corde autour d’Eira,
 serrent le nœud, lui attachent les chevilles et la soulèvent ensemble
@@ -33,8 +53,8 @@ ou 28,27 secondes à 60 Hz. Le décor, le médaillon et les listes de
 dessin occupent provisoirement les décalages du village, des berges et
 des arches. Pendant le film, les deux dernières pages vidéo accueillent
 les listes. Le dictionnaire des masques est commun à toutes les poses.
-À la fin du film ou en cas de passage anticipé, le 68000 charge VAL.PAK
-et génère les décalages avant d’afficher le titre. Le binaire de
+À la fin du film ou en cas de passage anticipé, le 68000 charge VAL.PAK,
+lit les quartiers à la fin de PORT.PAK et génère les décalages avant d’afficher le titre. Le binaire de
 développement `out/AVENTURE.PRG` suit ce parcours, tandis que
 `out/RAID.PRG` garde l’entrée directe au titre pour les bancs de mesure.
 
@@ -43,8 +63,9 @@ développement `out/AVENTURE.PRG` suit ce parcours, tandis que
 Dans le menu, **Title Screen** ou **Échap** réaffiche le titre sans rejouer
 le prologue. Depuis les quais, le jeu relit les décors de la vallée et
 conserve le niveau choisi, les niveaux ouverts et les réglages. Après une
-partie, la visite peut demander une lecture supplémentaire de VAL.PAK
-pour réinstaller ses images dans les pages vidéo libérées.
+partie, le jeu peut relire les deux banques pour réinstaller les images de
+la visite dans les pages vidéo libérées. Pendant la boucle, les onze plans
+sont accessibles en mémoire.
 
 ## Choisir la difficulté
 
@@ -57,25 +78,58 @@ Au titre, **Feu**, **Ctrl** ou **Entrée** ouvre le menu. Haut et bas déplacent
 | HARD | Aucun | 4 tops | 0,60 s | 6 gemmes |
 
 Un top PAL dure 20 ms. Les soins sont plafonnés à huit gemmes.
-Une partie comprend trois reprises en plus de la jauge courante. Une reprise restaure le score et les cristaux de l'entrée dans la vague ou dans le duel. L'épuisement des reprises suivi d'un nouveau KO déclenche le panneau **Game Over** puis le menu. Un bouton resté enfoncé ne valide pas le choix suivant.
+Une partie commence avec trois reprises en plus de la jauge courante. Une reprise restaure le score et les cristaux de l'entrée dans la vague ou dans le duel. L'épuisement des reprises suivi d'un nouveau KO déclenche le panneau **Game Over** puis le menu. Un bouton resté enfoncé ne valide pas le choix suivant.
 
 ## Jouer
 
-Au titre, D ou 30 secondes sans commande lancent la démo des paysages. Son compteur attend 1 500 tops en PAL et 1 800 en NTSC. Une direction revient au titre et Feu ouvre le menu. Pour affronter le roi en entraînement, choisir le mode **King Duel**. Les trois dialogues dans la vallée suspendent les combats pendant 200 tops chacun. Feu permet de les passer.
+Au titre, D ou 30 secondes sans commande lancent la démo des paysages. Après 1 500 tops en PAL ou 1 800 en NTSC, la visite montre les onze niveaux dans l’ordre du jeu. Les dix premiers durent chacun 545 tops en PAL et 654 en NTSC. Le phare ferme le tour en 550 ou 660 tops. Les transitions du SDK sont incluses dans les deux minutes. Une direction revient au titre et Feu ouvre le menu. Pour affronter le roi en entraînement, choisir le mode **King Duel**. Les trois dialogues dans la vallée suspendent les combats pendant 200 tops chacun. Feu permet de les passer.
 
 Hors de portée, le nain range son marteau. Après quatre secondes sans commande,
 il se tourne vers le joueur et le salue. Toute commande interrompt le geste.
+Maintenir Espace suffit pour lever le bouclier. Au manche, maintenir Feu au neutre puis pousser dans une direction horizontale, ou faire un quart de tour de Bas vers l’avant suivi de Feu. Avant et Feu simultanés donnent toujours un estoc. Arrière + Feu lève immédiatement le bouclier. Le geste peut être amorcé
+pendant la fin d’une frappe. Bram finit son mouvement et se protège dès
+le premier top libre. Relâcher les deux commandes avant le sixième top
+sans avoir paré donne un revers. Un contact, un changement de hauteur
+ou le retour au neutre en gardant Feu confirme la garde.
 Une fois le bouclier sorti, relâcher la direction arrière et garder Feu.
 Haut protège la tête, Bas les jambes et le neutre le torse. Gauche ou droite
 retourne Bram sans ranger le bouclier. Les diagonales changent le côté et
 la hauteur en même temps.
-Relâcher Feu le range sans frapper. Une attaque dans le dos reste dangereuse.
+Relâcher Espace ou Feu le range sans frapper. Une attaque dans le dos reste dangereuse.
 
-Après sa chute, suivre la flèche vers la droite. Il faut faire avancer
-la caméra de 92 pixels pour déclencher chaque nouvelle embuscade.
-Chaque étape comprend cinq vagues. Dans les champs, la forêt, sur les ponts et en ville, jusqu’à quatre gobelins entrent progressivement par les bords. Deux attaques peuvent être armées en même temps. Le jeu espace les contacts d’au moins douze tops. Les archers portent uniquement un arc et cèdent au premier coup. Une flèche se bloque à hauteur de poitrine, face au tireur. Elle tombe ensuite hors de l’écran. Sur une parade précise, relâcher Feu en poussant vers l’archer pour bondir, puis frapper en vol.
+Après le dernier danger, le jeu laisse une seconde de répit puis attend
+sans limite. Si la droite était déjà tenue, **RELEASE** invite à la
+relâcher. À **GO RIGHT**, faire 32 pixels vers la droite à pied ou en
+courant. Le trait doré se remplit de gauche à droite, même si la caméra
+reste immobile. S’arrêter annule le geste. Il est donc possible de
+reprendre une fiole, de préparer sa garde et de choisir quand repartir.
+Ce geste vaut aussi pour changer de décor et pour affronter le roi.
+Au phare, le capitaine affronte Bram seul avec cinq gemmes. Quand ses cinq gemmes sont épuisées, il récupère quatre gemmes et donne le signal à son artificier. Après un coup de pied il couvre ses jambes, sinon il protège son visage. Toucher la ligne ouverte avec un remontant ou un coup de pied pendant la garde annule le renfort. La série repart de zéro entre les deux phases. Au port, la garde avance pendant 80 tops au maximum. Le capitaine arme ensuite une attaque lourde. Les coups ordinaires de face rebondissent encore pendant sa préparation. Un coup bas peut l’interrompre. Dans le phare, trois appuis distincts sur Feu font sonner la cloche. Eira répond quatre fois par trois coups de plus en plus faibles à mesure que le bateau s’éloigne.
 
-Le premier adversaire vaincu de la vague laisse une fiole. Rouge, elle rend trois points jusqu’au plafond de huit. Bleue, elle ajoute un cristal sur les trois possibles. **M** ou Bas seul suivi d’arrière + Feu lance le marteau céleste. Une, trois ou cinq colonnes de foudre accompagnent son impact. Les ennemis ayant achevé leur entrée perdent deux, quatre ou six points selon la réserve. Le roi en perd deux, trois ou quatre.
+Chaque étape comprend cinq vagues. Dans les champs, la forêt, sur les ponts et en ville, jusqu’à quatre gobelins entrent progressivement par les bords. Deux attaques peuvent être armées en même temps. Le jeu espace les contacts d’au moins douze tops. Les archers portent uniquement un arc et cèdent au premier coup. À partir de 26 pixels de hauteur, Bram laisse passer la flèche sous ses bottes. Elle poursuit sa course sans déclencher de riposte. Au sol, une flèche se bloque à hauteur de poitrine, face au tireur. Elle tombe ensuite hors de l’écran. Sur une parade précise, **Leap** laisse 30 tops pour relâcher Feu en poussant vers l’archer. Appuyer à nouveau sur Feu pour frapper en vol. L’élan est conservé si la commande arrive dès le décollage. La cinquième leçon de **Combat School** laisse 180 tops après la parade pour essayer ce geste.
+
+L’artificier remplace l’archer dans la troisième vague du bois, les
+deuxième et quatrième des ponts, puis les deuxième et troisième en ville.
+Il vise la position de Bram au lâcher. Le bras passe au-dessus du crâne
+pour un lancer en cloche ou descend près du sol pour un roulement. Il
+alterne ensuite les deux gestes. Une frappe peut interrompre son armé.
+
+La mèche dure 96 tops en Easy, 80 en Normal et 64 en Hard. Ses quatre
+témoins lumineux s’éteignent progressivement. Le dernier clignote avec
+la coque. Un coup de pied bas peut renvoyer une bombe au sol. Le renvoi
+ne rallonge pas le délai et Bram reste vulnérable. Le souffle porte à
+30 pixels. Une garde basse tournée vers le feu protège à partir de
+12 pixels. Un saut haut ou une esquive permettent aussi d’y échapper.
+
+Le dernier gobelin peut perdre courage après avoir vu mourir deux des
+siens. À la troisième perte observée, il s’enfuit à coup sûr. Le vétéran
+tient sa position. Le fuyard lève les mains puis court vers le bord opposé
+à Bram. Sa fuite ne donne ni butin ni points de victoire individuelle.
+La patrouille se termine une fois le fuyard sorti et les projectiles éteints.
+
+En Normal et Hard, le vétéran de la cinquième vague des ponts et des vagues 1, 4 et 5 de la ville réagit à deux estocs rapprochés. Sa rondache bloque une frappe frontale ordinaire. Pendant 42 tops, **Braced** invite à changer de hauteur, charger le marteau ou prendre le vétéran à revers. La septième leçon de l’école permet de s’y exercer.
+
+Le premier adversaire vaincu de la vague laisse une fiole. À douze pixels ou moins, Bram doit rester accroupi dix tops consécutifs (Bas ou K seul). Tout déplacement ou coup interrompt le ramassage. Rouge, elle rend un point en Normal et trois dans les autres modes, jusqu’au plafond de huit. Bleue, elle ajoute un cristal sur les trois possibles. **M** ou Bas seul suivi d’arrière + Feu lance le marteau céleste. Avec un cristal, le marteau tourne puis rayonne au centre de l’écran. Avec deux, deux masses tombent de chaque côté de Bram. Avec trois, Odin abat trois marteaux. Les ennemis ayant achevé leur entrée perdent deux, quatre ou six points selon la réserve. Le roi en perd deux, trois ou quatre. À trois cristaux, **Thunder Ready** conserve la foudre pour le prochain coup au contact. Cette réserve passe à la vague suivante et fait partie du point de reprise. Les fioles sont relevées de sept pixels pour que leur base affleure le chemin.
 
 | Geste du gobelin | Délai avant le choc à 50 Hz | Réponse possible |
 | --- | --- | --- |
@@ -104,12 +158,13 @@ après une blessure.
 | Coup de pied vers le bas | Bas + Feu | ↓ + Ctrl |
 | Coup d'épaule | Feu pendant la course | Ctrl pendant la course |
 | Frappe chargée | Maintenir Feu au neutre, relâcher | Maintenir puis relâcher Ctrl |
-| Bouclier frontal | Charger au neutre, tirer en arrière puis maintenir Feu | Ctrl puis flèche arrière, garder Ctrl enfoncé |
+| Bouclier frontal | Arrière + Feu maintenu, ou tirer vers l’arrière pendant la charge | Flèche arrière + Ctrl maintenu |
+| Revers | Arrière + Feu très bref | Flèche arrière + Ctrl très bref |
 | Parade de dernière seconde | Bas juste avant la lame | Flèche bas |
 | Esquive basse ou retrait | Avant puis bas-avant, ou deux fois arrière | Même geste avec les flèches |
 | Saut, rebond | Haut, retomber sur le casque | Flèche haut |
 | Frappe plongeante | Feu en vol | Ctrl en vol |
-| Boule de forge | Charger puis pousser vers l'avant et relâcher | Espace |
+| Bouclier pendant la charge | Maintenir Feu puis pousser vers l’avant | Espace maintenu |
 | Niveau suivant après victoire ou revanche après défaite | Relâcher puis presser Feu | Ctrl |
 | Marteau céleste | Bas, puis arrière + Feu | M |
 | Revenir au menu | | Échap |
@@ -141,9 +196,32 @@ pour rejoindre les quais. Le port devient alors sélectionnable dans **Level**.
 
 Bram reconnaît Eira sur le bateau gobelin. Trois coups lui parviennent
 depuis le large. Il doit se frayer un chemin jusqu’à son propre bateau.
-Les boucaniers viennent de droite et les crabes de gauche. Bas + Feu
+Les cinq vagues des quais font alterner les entrées des boucaniers et des crabes.
+Un archer arrive par la gauche à la quatrième, puis par la droite à la
+cinquième. Surveiller la lame lourde en haut et la pince au sol. Bas + Feu
 inflige quatre dégâts au crabe à portée de marteau. Le coup haut
-passe au-dessus de sa carapace. Le départ de Bram conclut le I.
+passe au-dessus de sa carapace.
+
+Après les quais viennent le marché nocturne, le chantier naval, la fonderie,
+la grotte, l’écluse du roi et le phare. Chaque quartier s’ouvre sur un
+dialogue de 200 tops que Feu permet de passer. Il possède cinq patrouilles. Le bandeau indique le nom du lieu pendant le récit. Avant les vagues 2 à 4, marcher à droite ouvre le passage et courir à droite permet d’intercepter une sentinelle. Sur les 30 rencontres, 18 offrent ce choix et 3 commencent sans obstacle au dernier départ du chantier, de l’écluse et du phare. Les détours sans blessure rapportent 200 points chacun. En Normal, les indications s’effacent après une réussite et reviennent après 210 tops sur le même objet. En Easy, elles restent visibles. En Hard, elles apparaissent seulement après ce délai.
+
+Chaque quartier présente une des six permutations de trois défis. Le marin avance en garde, l’artificier lance une bombe et l’archer vise le torse. Briser la garde, renvoyer la bombe ou parer la flèche au dernier instant annule les deux entrées en attente. L’adversaire en jeu et ses projectiles restent actifs. En cas d’échec, la mêlée continue avec le premier renfort puis le second. Une reprise rétablit la même formation. Le [guide](SERMENTS.md#du-port-au-phare) décrit les commandes.
+
+La [liste des passages](raid/generators/pistes.rb) indique les distances,
+les objets et les postes de combat. Les 97 obstacles et bonus se déplacent
+avec le chemin. Chaque quartier contient un coffre de 32 × 32 pixels.
+Le couvercle porte Bram à 32 pixels du sol. Le saut suivant culmine à
+56 pixels. Une frappe ouvre le coffre et ajoute une reprise, une seule
+fois par quartier. Le compteur passe de trois heaumes à un nombre au-delà
+de trois reprises. Les crochets et les
+stalactites demandent de ramper. Sauter évite les tonneaux de 32 pixels,
+les pointes de glace et les flammes. Ces deux derniers pièges restent actifs après le saut. Un coup de pied bas les détruit. Les bonus au sol rendent une gemme de soin et
+rapportent 50 points. Les pièces en hauteur tournent sur quatre images et
+rapportent 50 points. Une fois le passage franchi, le jeu mémorise le
+butin et accorde 24 tops avant la première entrée. Une reprise pendant le
+combat conserve ce butin. Après la cinquième victoire au phare, Bram
+marche automatiquement jusqu’à la porte et attend devant la cloche.
 
 ## Archives des anciens parcours
 
@@ -193,7 +271,47 @@ Dans la démo, les cordages défilent deux fois plus vite que le clapot.
 Le masque de chaque frise découvre les reflets du plan précédent.
 Pendant le combat et les deux départs, les mâts et les haubans laissent
 voir les remparts. Au loin, [Eira répond par trois éclats de bracelet](../../docs/valbrume-port-rc16.png).
-Bram remporte les cinq vagues du port et part à sa poursuite.
+Bram passe sept décors avant d’appareiller au soleil couchant.
+
+### Banques de la RC22
+
+Les [deux planches du port](raid/art/MAREES.md) fournissent les lointains.
+Chaque vue occupe 27 600 octets, dont 10 880 pour le ciel, 8 448 pour les
+silhouettes et leur fond, 3 328 pour la rambarde, 3 312 pour l’eau et
+1 632 pour le sol. Les couples de pixels se compriment ensemble avant
+la conversion en quatre plans par le 68000. Les six vues tiennent dans
+77 312 octets, alignement compris. La même archive sert au titre et au jeu.
+
+Le [chargeur](raid/asm/marees.i) vérifie la somme du lot avant de répartir
+les données. Pendant le titre, la quatrième page et les emplacements des
+phases du pont hébergent les six vues comprimées. Pendant les combats,
+les réserves du roi et du port les accueillent. Le passage au quartier
+suivant reconstruit les décalages en mémoire, sans appel au lecteur A.
+
+Pendant la décompression du programme, le chargeur anime la couleur de fond du Shifter à chaque copie, puis rétablit sa valeur initiale. Cette option `--rasters` est réservée au mode dense.
+
+Le [mode dense](../../sdk/tools/dense.rb) ramène le programme autonome de
+818 884 à 408 172 octets. Avec les mêmes données, le mode `--lazy` en
+demandait 490 986. La disquette de 720 Kio garde 50 176 octets libres.
+
+### Banques de la RC18
+
+L’archer et l’artificier se partagent la quatrième place. Les 50 poses
+de tir, de marche et de fuite occupent 20 510 octets de motifs et 12 244
+octets d’index. Les blocs de 16 pixels et les lignes identiques sont
+mutualisés. Les lignes vides en tête et en pied sont omises. Le décompte,
+les braises et les sept étapes du souffle occupent 3 088 octets au total.
+La vasque du pont assemble ses décalages au dessin à partir de 300 octets
+au lieu de 9 600.
+
+### Banques de la RC17
+
+Le port utilise la signature `VBPA`. Les listes et les motifs de la horde
+sont classés par colonnes avant compression. Le 68000 rétablit les mots
+dans une page vidéo disponible pendant la lecture. La banque des quais
+passe de 132 608 à 108 032 octets. Les poses de Bram partagent leurs
+séquences de lignes identiques. Les index et les poses occupent ensemble
+24 456 octets, soit 13 944 octets de moins en mémoire.
 
 ### Historique de la compression
 
@@ -270,7 +388,7 @@ trames. Les voix A (basse) et C (chant) partagent un dictionnaire.
 La voix B porte les arpèges, les percussions et le mélangeur.
 `raid/asm/partition.i` reconstitue les onze registres YM2149 à chaque VBL
 avant les bruitages. La partition tient dans les 25 344 octets prévus par
-acte. Sur le premier disque, PORT.PAK (format VBP9) la remplace au
+acte. Sur le premier disque, PORT.PAK (format VBPA) la remplace au
 chargement des quais.
 Garder le PRG et les deux fichiers PAK de la même compilation.
 
@@ -281,24 +399,23 @@ Pendant un bruitage, il vérifie les voix A et B qui restent musicales.
 ## Jouer pour le record
 
 Trois touches réussies avec moins d'une seconde entre deux impacts
-rapportent 100, 200 puis 300 points. La troisième invoque la foudre,
-ajoute deux dégâts et interrompt l'autre gobelin à proximité.
+rapportent 100, 200 puis 300 points. La troisième ajoute deux dégâts et interrompt l'autre gobelin à proximité.
+Le bonus **Skill +200** récompense une rupture de garde, la riposte en vol contre un archer, l’interruption d’une lourde ou une frappe sur une cible déstabilisée. Ce bonus ne se cumule qu’une fois par adversaire dans la vague. **Perfect** ajoute 500 points pour une vague sans blessure, y compris juste avant le roi ou l’embarquement. Se soigner ne rétablit pas ce bonus.
+
 Un coup reçu brise la série. Pendant la fenêtre de parade,
 le nain au repos peut parer une lame. Garder Bas jusqu'au contact,
 puis relâcher et riposter dans les 45 tops. La parade rapporte 250 points
 et prépare directement la foudre. Contre le roi, la parade déclenche une riposte immédiate.
 
 Un gobelin vaincu vaut 250 points, un passage sans blessure vers la vague
-suivante 500 et le roi 2 000. Une sonnerie indique la pleine charge à
-48 tops. La boule de forge inflige alors cinq dégâts. À partir de la
-troisième vague, certains gobelins se jettent sur le nain pour allonger
+suivante 500 et le roi 2 000. La jauge du marteau se remplit en 48 tops de charge. Un son montant marque le seuil et la barre clignote tant que Feu reste enfoncé. Hors garde, les dégâts passent de 2 à 3, 4 puis 8 aux seuils de 10, 16, 32 et 48 tops. À partir de la troisième vague, certains gobelins se jettent sur le nain pour allonger
 leur portée. Les deux dernières vagues ajoutent des feintes.
 
 ### Record et difficulté
 
 **Échap** rend la main au menu. **Quit** écrit le meilleur score, la difficulté et le plus haut niveau de Story ouvert sur une copie inscriptible. En lancement rapide avec `make run-valbrume-i`, les sauvegardes restent dans `.local/raid/continent/`. Quitter directement NeoST risque de perdre la progression de la session.
 
-[Le code 68000](raid/asm/record.i) lit VALBRM1.SAV et VALBRM2.SAV au lancement. Les écritures ont lieu en mode utilisateur hors du combat. La version 3 ajoute le niveau atteint sur un mot à l’octet 26, puis le CRC32 IEEE à l’octet 28. Les profils V1 de 20 octets, V2 de 30 octets et V3 de 32 octets sont lus en ordre Motorola. Une sauvegarde antérieure valide reste disponible pendant l’écriture suivante. Une signature inconnue bloque toute réécriture.
+[Le code 68000](raid/asm/record.i) lit VALBRM1.SAV et VALBRM2.SAV au lancement. Les écritures ont lieu en mode utilisateur hors du combat. La version 3 ajoute le niveau atteint sur un mot à l’octet 26, puis le CRC32 IEEE à l’octet 28. Les profils V1 de 20 octets, V2 de 30 octets et V3 de 32 octets sont lus en ordre Motorola. À partir du sixième niveau ou d’un record supérieur à 65 535, le jeu écrit une V4 de 34 octets. Le mot faible du record reste à l’octet 14, le mot fort occupe l’octet 28 et le CRC32 passe à l’octet 30. Une sauvegarde antérieure valide reste disponible pendant l’écriture suivante. Une signature inconnue bloque toute réécriture.
 
 ### Commandes
 
@@ -310,7 +427,15 @@ la voix C de la musique.
 
 ## Vérifier
 
-Depuis la racine, `make test-valbrume-i` lance les contrôles du disque I. Les scripts `raid/manette.rb` et `raid/patrouilles.rb` vérifient les gestes et les rencontres. `raid/aventure.rb` couvre les reprises, l’école, les fioles, le retour au menu et les profils. `raid/campagne_i.rb` rejoue toute la campagne en Normal par la manette sur ST PAL. `raid/disquette.rb` démarre le disque sur ST et STE en PAL et en NTSC. `raid/voyage.rb` vérifie la démo, les changements de plan et le générique du port sur une copie du disque.
+`raid/artificier.rb` contrôle les deux gestes, la visée pendant le
+défilement, le renvoi, les dégâts et les deux directions de fuite.
+`raid/aventure.rb` teste aussi le répit sur ST et STE, en PAL et en NTSC.
+`ruby raid/campagne_st.rb` rejoue la partie au lecteur A et relit le profil
+après avoir quitté le jeu.
+
+Depuis la racine, `make test-valbrume-i` lance les contrôles du disque I. Les scripts `raid/manette.rb` et `raid/patrouilles.rb` vérifient les gestes et les rencontres. `raid/aventure.rb` couvre les reprises, l’école, les fioles, le retour au menu et les profils. `raid/campagne_i.rb` rejoue toute la campagne en Normal par la manette sur ST PAL. `raid/disquette.rb` démarre le disque sur ST et STE en PAL et en NTSC. `raid/voyage.rb` vérifie la démo, les changements de plan et le générique du port sur une copie du disque. Après compilation, `ruby raid/controle_moulin.rb` compare chacune des 424 images du prologue à une composition indépendante des masques du ST.
+
+Les anciens scénarios de campagne complète reposent encore sur les horaires et les scores antérieurs à la RC25. Pour les nouveaux raccords, les combats et la fin, utiliser `raid/raccord.rb`, `raid/rythme.rb` et `raid/phare.rb`.
 
 Les raccords des maisons et des berges sont lus circulairement. Le village
 est conservé sur chaque page tant que la caméra reste fixe et que le héros

@@ -61,7 +61,29 @@ cadres=poses.map do |pose|
   raise 'Sprite too narrow for two groups' if 64-gauche-droite<=16
   [gauche,droite,premier,dernier-premier]
 end
-File.binwrite('out/cadres.dat',cadres.flatten.pack('C*'))
+# Un cadre retient aussi l'adresse de sa première ligne.
+# L'intérieur reste séquentiel pour les deux chemins de dessin du 68000.
+# Les marges transparentes et les poses identiques ne coûtent plus 96 octets.
+extraits={}
+liste=String.new(encoding: Encoding::BINARY)
+reperes=cadres.map.with_index do |cadre,i|
+  _,_,haut,hauteur=cadre
+  segment=actifs.byteslice(i*96+haut*2,(hauteur+1)*2)
+  debut=extraits[segment] ||= liste.size.tap{liste << segment}
+  raise 'Hero frame offset overflow' if debut>32767
+  cadre.pack('C4')+[debut].pack('n')
+end
+reperes.each_with_index do |entree,i|
+  _,_,haut,hauteur,debut=entree.unpack('C4n')
+  mots=liste.byteslice(debut,(hauteur+1)*2).unpack('s>*')
+  visuel=Array.new(48,0)
+  mots.each_with_index{|m,j|visuel[haut+j]=silhouettes.fetch((m+32768)/2)}
+  raise 'Hero frame mask mismatch' unless visuel==poses[i].map{|k|silhouettes.fetch(k)}
+  raise 'Hero frame colors mismatch' unless mots==poses[i][haut,hauteur+1].map{|k|2*k-32768}
+end
+File.binwrite('out/cadres.dat',reperes.join)
+File.binwrite('out/poses.dat',liste)
+colonnes('colonnes.dat',liste.bytes.each_slice(2).to_a)
 raise 'Invalid pose cache' unless maximum.between?(1,240)
 File.write('out/cachepose.i',"GroupesPose equ #{maximum}\n")
 codes=lignes.map do |v|
@@ -71,7 +93,6 @@ end
 raise 'Block remapping mismatch' unless codes.map{|v|ordre.fetch(v/5)*5}==lignes
 File.binwrite('out/colonnes.lig',codes.pack('n*'))
 colonnes('colonnes.blc',ordre.map{|i|blocs[i]})
-colonnes('colonnes.dat',actifs.bytes.each_slice(2).to_a)
 
 # Les poses des gobelins alternent des décalages et des numéros de
 # motifs. Les regrouper par octet rend leurs répétitions visibles au
@@ -123,9 +144,9 @@ def cadres_chutes(repertoire,nombre)
   end
 end
 terre=cadres_chutes('out',20)
-quai=cadres_chutes('out/port',30)
+quai=cadres_chutes('out/port',40)
 raise 'Inconsistent hero falls' unless terre.take(10)==quai.take(10)
-File.binwrite('out/chute.cadres',(terre+quai.drop(10)).join)
+File.binwrite('out/chute.cadres',(terre+quai[10,20]).join)
 
 # Le second motif est le reflet horizontal exact du premier. Conserver
 # seulement l'orientation d'origine, y compris dans la banque du port.
@@ -139,3 +160,4 @@ inverse=File.binread('out/inverse.dat').bytes
   File.binwrite("out/#{nom}.simple",blocs.flatten.pack('C*'))
   colonnes("#{nom}.col",blocs) unless nom.start_with?('port/')
 end
+colonnes('tireurs.col',File.binread('out/tireurs.simple').bytes.each_slice(10).to_a)

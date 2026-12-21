@@ -191,7 +191,10 @@ ValideActe
     ifd CONTINENT
     tst.w Epreuve
     bne.s .fin
+    cmp.w #5,NiveauMax
+    bhs.s .deja
     move.w #5,NiveauMax
+.deja
     move.w #5,NiveauDepart
     endc
     move.w Port,EtapeSauvee

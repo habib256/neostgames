@@ -7,7 +7,9 @@
 Suivi
     ifd RAID
     tst.w Couronne
-    bne AreneRoi
+    beq.s .suivi
+    jmp AreneRoi
+.suivi
     endc
     move.w X,d0
     sub.w #189,d0
@@ -24,6 +26,19 @@ Suivi
     sub.w d0,Archer
     ifd CONTINENT
     sub.w d0,FlaconX
+    sub.w d0,ObstacleX
+    move.w NbPieges,d1
+    beq.s .sansPiege
+    lea Pieges,a0
+.translate
+    sub.w d0,(a0)
+    addq.l #4,a0
+    subq.w #1,d1
+    bne.s .translate
+.sansPiege
+    sub.w d0,BombeX
+    sub.w d0,DepartBombe
+    sub.w d0,CibleBombe
     endc
     tst.w SensFleche
     beq.s .sansTrait
@@ -68,8 +83,14 @@ Brasero
     bne.s .fin
     cmp.w #2,Port
     beq Cendres
+    ifd CONTINENT
+    ; Seuls les obstacles jouables occupent le premier plan.
+    jmp Grain
+    else
     jsr Grain
     endc
+    endc
+    ifnd CONTINENT
     move.l Dos,a0
     lea 170*160(a0),a0
     lea Vasque,a1
@@ -79,7 +100,11 @@ Brasero
     moveq #2,d1
     moveq #30,d2
     bra Silhouette
+    endc
 
+    ifd CONTINENT
+CielsVal incbin "out/ciels.pal"
+    endc
 Ballade
     movem.l d0-d7/a0-a2,-(sp)
     addq.l #1,HorlogeRoute
@@ -88,6 +113,8 @@ Ballade
     clr.l HorlogeRoute
 .joue
     ifd CONTINENT
+    cmp.w #2,FilmMer
+    bhs .musique
     tst.w Tempete
     bne .musique
     ; Le décor du menu ne reprend ni la furie du roi ni le ciel du défi.
@@ -127,16 +154,48 @@ Ballade
     bne.s .bleu
     move.w #$712,$ffff825e.w
 .bleu
+    ifd CONTINENT
+    tst.w Quartier
+    beq.s .lune
+    jsr CielQuartier
+    bra.s .jour
+.lune
+    endc
     move.w #$246,$ffff8246.w
     move.w #$467,$ffff8248.w
     move.w #$677,$ffff824a.w
     bra.s .jour
 .val
+    ifd CONTINENT
+    move.w PlanDemo,d0
+    sub.w #20,d0
+    ble.s .sansPort
+    jsr EncresPort
+    bra.s .jour
+.sansPort
+    endc
     cmp.w #13,PlanDemo
     bne.s .vallee
     move.w #$712,$ffff825e.w
     bra.s .bleu
 .vallee
+    ifd CONTINENT
+    move.w Secteur,d0
+    subq.w #1,d0
+    cmp.w #3,d0
+    bhi.s .jour
+    mulu #18,d0
+    cmp.w #3,Vague
+    blo.s .teinte
+    addq.w #6,d0
+    cmp.w #5,Vague
+    blo.s .teinte
+    addq.w #6,d0
+.teinte
+    lea CielsVal(pc),a1
+    move.w (a1,d0.w),$ffff8246.w
+    move.l 2(a1,d0.w),$ffff8248.w
+    else
     cmp.w #3,Vague
     blo.s .jour
     move.w #$534,$ffff8248.w
@@ -146,6 +205,7 @@ Ballade
     move.w #$325,$ffff8248.w
     move.w #$557,$ffff824a.w
     move.w #$236,$ffff8246.w
+    endc
 .jour
     move.w #$362,$ffff8252.w
     cmp.w #3,Bilan
@@ -193,7 +253,12 @@ Ballade
     endc
     movem.l (sp)+,d0-d7/a0-a2
     rts
+    ifd CONTINENT
+    ; L'encre 13 du titre vaut $753. Garder l'éclat distinct à chaque VBL.
+Flamme dc.w $742,$752,$763,$752,$742,$763,$752,$732
+    else
 Flamme dc.w $742,$752,$763,$753,$742,$763,$752,$732
+    endc
 Eau dc.w $123,$234,$235,$346,$235,$224,$124,$123
 
     ifd RAID

@@ -13,7 +13,11 @@ RefaitPignons
     rts
 DecalePignons
     lea Village,a1
+DecaleMaisons
     moveq #31,d7
+    bsr.s RangeesPignons
+    bra.s MasquesPignons
+RangeesPignons
 .ligne
     move.l a1,a2
     moveq #14,d6
@@ -36,6 +40,8 @@ DecalePignons
     move.w d0,(a0)+
     endr
     dbra d7,.ligne
+    rts
+MasquesPignons
     moveq #15,d7
 .masque
     move.l a1,a2
@@ -103,6 +109,7 @@ PeintPignons
     mulu #2304,d0
     lea Village,a2
     adda.l d0,a2
+PosePignons
     lea 4096(a2),a3
     and.w #240,d4
     lsr.w #1,d4

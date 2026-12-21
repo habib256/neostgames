@@ -234,6 +234,13 @@ HeurteArmure
 .charge
     moveq #4,d1
     moveq #2,d0
+    ifd CONTINENT
+    cmp.w #48,Puissance
+    blo.s .garde
+    moveq #6,d1
+    moveq #4,d0
+.garde
+    endc
     bra.s UseGarde
 .ouvert
     cmp.w #20,Etat

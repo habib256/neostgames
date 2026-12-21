@@ -25,17 +25,20 @@ module Bestiary
     end.take_while { |frame| frame.any? { |row| row.max >= 0 } }
   end
 
-  pirate, crab = Marin.hybrid.each_slice(8).to_a
+  bank = Marin.hybrid
+  pirate, crab = bank[0...-7], bank.last(7)
+  ValbrumeAtlas.add('Pirate', 'Thrust', pirate.values_at(4,4,16,16,6,7,9,13), palette: PORT, ticks: 4)
+  ValbrumeAtlas.add('Pirate', 'Captain guard', pirate.values_at(10,14,10,15), palette: PORT, ticks: 8)
   sailor, shell = Marin.falls.each_slice(5).to_a
   mines = Monstre::SPECIES.zip(Monstre.hybrid.each_slice(8)).to_h
   # TableMarins de dessin.i, puis index des deux cabrioles de marins.rb.
   [
-    ['Pirate', pirate, 'Cutlass', [2,2,3,3,4,5,6,0], sailor, [0,4,1,1,2,2,3,3,4,4]],
+    ['Pirate', pirate, 'Cutlass', [4,4,5,5,6,7,9,13], sailor, [0,4,1,1,2,2,3,3,4,4]],
     ['Crab', crab, 'Pincer', [2,2,3,3,4,4,5,0], shell, [0,0,0,0,1,1,2,2,3,3]]
   ].each do |actor, poses, attack, strike, fall, tumble|
-    ValbrumeAtlas.add(actor, 'Walk', poses.take(2), palette: PORT, ticks: 4)
+    ValbrumeAtlas.add(actor, 'Walk', poses.take(actor == 'Pirate' ? 4 : 2), palette: PORT, ticks: 4)
     ValbrumeAtlas.add(actor, attack, poses.values_at(*strike), palette: PORT, ticks: 4)
-    ValbrumeAtlas.add(actor, 'Hurt', [poses.last, poses.last, poses.first], palette: PORT, ticks: 4)
+    ValbrumeAtlas.add(actor, 'Hurt', actor == 'Pirate' ? poses.values_at(11,12,13) : poses.values_at(6,6,0), palette: PORT, ticks: 4)
     frames = fall.values_at(*tumble)
     ValbrumeAtlas.add(actor, 'Death', frames, palette: PORT, ticks: 2)
   end

@@ -1,0 +1,52 @@
+# Le banc 19 lit le vrai port et la séquence finale. Le banc 20 place
+# une cible de huit points de vie à portée du premier coup de marteau.
+require_relative 'sonde'
+Dir.chdir(File.expand_path('..',__dir__))
+
+ENV.fetch('MACHINES','st ste').split.each do |machine|
+  SondeValbrume.essai(machine,'uk',20) do |s|
+    # La VBL qui livre le paquet IKBD peut décaler le premier appui
+    # d’un top selon le TOS et le coût du dessin du premier bandeau.
+    ecart=s.parcours(70,{8=>128,30=>0},%i[Puissance]).map{|f|f[:Puissance]}.max-22
+    raise 'Unexpected input latency' unless ecart.abs<=1
+    {14=>2,22=>3,38=>4,47=>4,48=>8,66=>8}.each do |temps,degats|
+      fin=8+temps-ecart
+      a=s.parcours(125,{8=>128,fin=>0},%i[PV Charge Puissance SonActif])
+      raise "Charge mismatch at #{temps}" unless a.map{|f|f[:Puissance]}.max==[temps,50].min
+      raise "Damage mismatch at #{temps}" unless a.last[:PV]==8-degats
+      raise "Charge sound mismatch at #{temps}" unless a.any?{|f|f[:SonActif]==24}==(temps>=48)
+    end
+    puts "#{machine}: charging, ready tone and damage thresholds OK"
+  end
+  {'uk'=>50,'us'=>60}.each do |zone,hz|
+    SondeValbrume.essai(machine,zone,19) do |s|
+      # Le premier maintien ne doit pas compter pour deux coups. Un autre
+      # appui pendant le départ ne doit pas écourter la réponse.
+      g={120=>128,260=>0,285=>128,333=>0,355=>128,362=>0,412=>128,420=>0,
+         610=>128,640=>0,1500=>128,1510=>0}
+      # À 60 Hz, deux appuis arrivent pendant le premier mouvement.
+      if hz==60
+        g={120=>128,260=>0,285=>128,290=>0,295=>128,300=>0,305=>128,310=>0,
+           610=>128,640=>0,1500=>128,1510=>0}
+      end
+      a=s.parcours(1550,g,%i[FilmMer CleRade Traversee CoupsPhare PasCloche ReculEira
+                            EchoPhare AppelEira SonActif SonPas Panneau Pose])
+      raise 'Missing entrance' unless a.take(200).map{|f|f[:Pose]}.uniq.size>=16
+      raise 'Wrong order' unless a.map{|f|f[:CleRade]}.uniq==[0,4,8,12]
+      raise 'Bell repeated' unless a[275][:CoupsPhare]==0 && (hz==60 || a[332][:CoupsPhare]==1) &&
+        a[449][:CoupsPhare]==3
+      # À cadence rapide, la note redémarre avant la fin de sa résonance.
+      sons=a.each_cons(2).filter_map do |avant,f|
+        f[:SonActif] if avant[:SonActif]!=f[:SonActif] || f[:SonPas]<avant[:SonPas]
+      end
+      raise 'Missing chime' unless sons.count(25)==3 && sons.count(26)==12
+      mer=a.select{|f|f[:CleRade]==8 && f[:ReculEira]<660}
+      raise 'Ship left early' unless mer.size.between?(13*hz,14*hz)
+      appels=mer.select{|f|f[:EchoPhare]>0}.map{|f|f[:AppelEira]}.uniq
+      raise 'Missing echoes' unless appels==(1..12).to_a
+      raise 'Missing pause' unless a.count{|f|f[:CleRade]==8 && f[:ReculEira]>=660}>=hz
+      raise 'Missing sequel or menu' unless a[1430][:FilmMer]==4 && a.last[:Panneau]==1
+      puts "#{machine} #{hz} Hz: bell, four replies, ship for #{mer.size} VBL, end card and menu OK"
+    end
+  end
+end

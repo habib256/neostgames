@@ -43,7 +43,7 @@ def essai(w,disque,machine)
   root=ENV.fetch('NEOST_ROOT')
   rom,dt=machine=='st' ? ['104',0] : ['162',500]
   fin=9270
-  entrees=traverse_continent.take_while{|t,_|t<=fin}.flat_map{|t,v|['--joy-at',(t+dt).to_s,'%02x'%v]}
+  entrees=traverse_continent(machine).take_while{|t,_|t<=fin}.flat_map{|t,v|['--joy-at',(t+dt).to_s,'%02x'%v]}
   sondes,statut=Open3.capture2('ruby','raid/mesure.rb',w,rom,machine,(250+dt).to_s,'Secteur','Vague','Paysage','PauseRecit','RoiVie')
   raise 'VBL calibration failed' unless statut.success?
   trace,log,statut=Open3.capture3("#{root}/build/neost-headless","#{root}/roms/tos#{rom}uk.img",

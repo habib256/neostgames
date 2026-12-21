@@ -34,6 +34,8 @@ TickRaid
     jsr OuvreMenu
     bra FinPas
 .bilan
+    cmp.w #3,PasScene
+    beq .raccord
     endc
     tst.w Bilan
     beq.s .actif
@@ -85,6 +87,16 @@ TickRaid
     bra FinPas
 
 .actes
+    ifd CONTINENT
+    tst.w PasScene
+    beq.s .ordinaire
+.raccord
+    jsr PasDeScene
+    tst.w Transition
+    bne Fin
+    bra FinPas
+.ordinaire
+    endc
     jsr PauseRaid
     beq.s .rythme
     ifnd CONTINENT

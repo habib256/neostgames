@@ -24,3 +24,24 @@ def check_preview(image,vue,titre,nom)
   fond=RaidPack.verifie(File.binread("out/#{titre}.dat"))
   check_picture(pixels.last(25*320),fond.byteslice(175*160,25*160),"#{nom} footer")
 end
+
+# Captures du ST PAL, hors bordures du Shifter.
+def rendu(prefix,t)
+  data=File.binread(format('%s%05d.ppm',prefix,t)).split("\n",4).last
+  200.times.map{|y|data.byteslice(((38+y)*416+48)*3,320*3)}.join
+end
+
+def legende(image,y,texte,x=0,centre:false)
+  police=File.binread('out/runes.fnt')
+  8.times do |rang|
+    ligne=image.byteslice((y+2+rang)*960+x*3,(320-2*x)*3)
+    fond=image.byteslice(y*960+x*3,3)
+    pixels=ligne.scan(/.../mn).map{|rgb|rgb==fond ? '0' : '1'}.join
+    attendu=texte.bytes.map{|c|police.byteslice((c-32)*8+rang,1).unpack1('B*')}.join
+    if centre
+      raise "Off-center caption: #{texte}" unless pixels==attendu.center(pixels.size,'0')
+    else
+      raise "Missing caption: #{texte}" unless pixels.include?(attendu)
+    end
+  end
+end

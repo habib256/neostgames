@@ -1,5 +1,6 @@
 require_relative '../../../../sdk/tools/pack'
 require_relative 'depart'
+require_relative 'phare'
 # Le socle est peint une seule fois. Tous les autres calques sont
 # indexés en groupes de seize pixels avec une liste opaque séparée.
 def assemble_corps(pieces)
@@ -93,7 +94,22 @@ blocs=decor('port')
     data
   end.join
 end
-archive('port','VBP9',blocs+[depart(:eira)],'',nil)
+# Même organisation en colonnes que dans le programme du continent.
+# Les listes d'adresses ont un pas de quatre octets, les mots de
+# masque un pas de deux. Le voilier est à la fin de la seconde zone.
+{5=>4,6=>2}.each do |i,pas|
+  brut=blocs.fetch(i)
+  raise 'Invalid harbor column size' unless brut.size%pas==0 && brut.size<=128000
+  blocs[i]=brut.bytes.each_slice(pas).to_a.transpose.flatten.pack('C*')
+end
+# Les accessoires du port remplacent les motifs du roi après le duel.
+objets=File.binread('out/obstacles.dat')
+place=File.size('out/roi.dat')
+raise 'Harbor props overflow' if objets.size>place
+archive('port','VBPA',blocs+[depart(:eira),objets.ljust(place,"\0")],'',nil)
+# Les quatorze blocs historiques restent autonomes. Le dénouement
+# est lu à la victoire. Les quartiers restent accessibles depuis la fin.
+File.open('out/PORT.PAK','ab'){|f|f.write(Phare.banque,File.binread('out/marees.dat'))}
 def horizons(nom)
   data=File.binread("out/#{nom}.vue")
   [data[0,40960],data[40960,26624]]

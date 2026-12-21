@@ -29,6 +29,9 @@ Impulsion
     endc
     move.w Sens,Traverse
     clr.w Rebond
+    ifd CONTINENT
+    clr.w RiposteArc
+    endc
     clr.b MemoSaut
     clr.b Amorti
     clr.w Temps
@@ -39,6 +42,15 @@ Impulsion
     move.w d0,Altitude
     clr.w Echelle
     move.w #80,VitesseY
+    ifd CONTINENT
+    tst.w SurCoffre
+    beq.s .sol
+    ; Depuis le couvercle, 24 pixels de poussée avant la limite du décor.
+    clr.w SurCoffre
+    move.w #32*16,Altitude
+    move.w #60,VitesseY
+.sol
+    endc
     ifd RAID
     ; La poussée de l'écu couvre 108 pixels en 27 tops. Le saut
     ; garde son arc sans maintenir Haut. L'inversion permet de freiner.

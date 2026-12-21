@@ -50,8 +50,21 @@ File.open('out/orage.dat','wb') do |f|
   end
 end
 # Trois niveaux, commandes et conseils contextuels. Un seul plan suffit aux lettres.
-FONT.merge!('+' => [0,4,4,31,4,4,0], '↓' => [4,4,4,4,31,14,4],
+FONT.merge!('>' => [8,4,2,31,2,4,8], '+' => [0,4,4,31,4,4,0], '↓' => [4,4,4,4,31,14,4],
             '↑' => [4,14,31,4,4,4,4], '→' => [0,4,6,31,6,4,0], '←' => [0,4,12,31,12,4,0])
+# Plaques du premier disque. Même format que les six rubans de score.
+# Les flèches montrent un geste au manche, la frappe ne part qu'au bouton.
+File.open('out/riposte.dat','wb') do |f|
+  ['← LEAP', 'LEAP →', 'TAP FIRE', 'SKILL +200', 'BRACED', 'THUNDER READY'].each do |nom|
+    t=Toile.new(96,12,0)
+    t.r(0,11,96,1,3)
+    t.r(1,10,94,1,2)
+    texte(t.l,48-3*nom.size,1,nom,1,orfin)
+    [6,89].each{|x| [2,3,4,3,2].each_with_index{|l,y|t.r(x-l/2,2+y,l,1,acier[y])}}
+    t.export(f)
+  end
+  raise 'Invalid counter labels' unless f.pos==6*576
+end
 File.open('out/conseils.dat','wb') do |f|
   ['↓ NORMAL','↓ HARD','↓ EASY','FIRE TO PLAY','→+FIRE PORT','↑+FIRE KING','←+FIRE ISLES',
    'F1 MODE','F2 RUNE','P PAUSE','TAP ↓ PARRY',

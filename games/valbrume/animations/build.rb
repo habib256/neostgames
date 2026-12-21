@@ -60,10 +60,11 @@ Dir.mktmpdir do |tmp|
     missing = CYCLES.flatten - (basics+extra).flatten
     raise 'Missing movement' unless names.length==extra.length && missing.empty?
     names.zip(extra).each do |name,frames|
-      if name=='Diving hammer'
+      if ['Uppercut','Diving hammer'].include?(name)
         boxes=forge.fetch(name).fetch('rigs').map.with_index do |rig,k|
           x,y=rig.fetch('hammer').values_at('x','y').map(&:round)
-          k.between?(4,5) ? {attack:[x-5,y-5,11,11]} : {}
+          actif = name=='Uppercut' ? k.between?(8,11) && y.between?(12,18) : k.between?(4,5)
+          actif ? {attack:[x-5,y-5,11,11]} : {}
         end
         add_dwarf.call(name,frames,ticks:2,boxes:boxes)
       elsif name=='Dagger thrust' || name=='Low thrust'

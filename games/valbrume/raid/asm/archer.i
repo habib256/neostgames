@@ -5,6 +5,9 @@ PlacePatrouille
     bsr PlaceEntree
     lea Bande+TailleG,a5
     bsr PlaceEntree
+    ifd CONTINENT
+    bra Cible
+    else
     tst.w Epreuve
     bne Cible
     cmp.w #2,Secteur
@@ -31,7 +34,7 @@ PlacePatrouille
     move.w #88,Bande+TailleG+TempsG
 .escorte
     bsr.s DecaleEntree
-    bsr.s PlaceEntree
+    bsr PlaceEntree
     move.w Secteur,d0
     cmp.w #3,d0
     blo Cible
@@ -67,6 +70,7 @@ DecaleEntree
     move.w d0,TempsG(a5)
     rts
 
+    endc
 PlaceEntree
     tst.w VieG(a5)
     beq.s .fin
@@ -76,6 +80,12 @@ PlaceEntree
     cmpa.l #Archer,a5
     bne.s .bord
     move.w #12,PoseG(a5)
+    ifd CONTINENT
+    tst.w Artificier
+    beq.s .tireur
+    move.w #36,PoseG(a5)
+.tireur
+    endc
     moveq #-22,d0
 .bord
     move.w d0,(a5)
@@ -127,6 +137,13 @@ ArriveG
 .pret
     clr.w ModeG(a5)
     clr.w PoseG(a5)
+    ifd CONTINENT
+    tst.w Artificier
+    beq.s .fin
+    cmpa.l #Archer,a5
+    bne.s .fin
+    move.w #20,PoseG(a5)
+    endc
 .fin
     rts
 
@@ -144,6 +161,12 @@ PasArcher
     lsr.w #2,d0
     and.w #7,d0
     add.w #12,d0
+    ifd CONTINENT
+    tst.w Artificier
+    beq.s .pasArc
+    add.w #24,d0
+.pasArc
+    endc
     move.w d0,PoseG(a5)
     rts
 
@@ -151,6 +174,16 @@ PasArcher
 ; Au corps à corps il ne tire plus, même si son arc était déjà tendu.
 PenseArcher
     move.w d2,DirG(a5)
+    ifd CONTINENT
+    tst.w Artificier
+    bne PenseArtificier
+    ; À l'école, laisser le temps de lire la consigne de riposte.
+    cmp.w #5,Lecon
+    bne.s .distance
+    tst.w TemoinLecon
+    bne .immobile
+.distance
+    endc
     cmp.w #54,d1
     bls .proche
     tst.w TempsG(a5)
@@ -218,8 +251,14 @@ PenseArcher
 .proche
     ; Quelques pas de recul après avoir été rejoint. Bram est plus
     ; rapide et le tireur n'a ni parade, ni riposte à courte portée.
+    ifd CONTINENT
+    ; Après son premier trait il cherche à conserver la portée de tir.
+    tst.w TirsArcher
+    bne.s .fuit
+    endc
     cmp.w #38,d1
     bhs.s .reset
+.fuit
     move.w HorlogeJeu,d0
     btst #0,d0
     bne.s .fin
@@ -239,7 +278,7 @@ RechargeArc dc.w 108,88,148
 VolFleche
     move.w SensFleche,d2
     tst.w ChuteFleche
-    bne.s .tombe
+    bne .tombe
     move.w d2,d0
     lsl.w #2,d0
     add.w d0,FlecheX
@@ -247,7 +286,13 @@ VolFleche
     sub.w FlecheX,d1
     muls d2,d1
     cmp.w #30,d1
-    bgt.s .bord
+    bgt .bord
+    ; La flèche continue sous les bottes. Une fois la pointe passée,
+    ; la réception de Bram ne peut plus provoquer un impact dans son dos.
+    cmp.w #-6,d1
+    blt .bord
+    cmp.w #26,Hauteur
+    bhs .bord
     move.w #IntervalleG,RepitParade
     bsr PareDeFace
     bne.s .atteint
@@ -257,7 +302,11 @@ VolFleche
     tst.w Archer+VieG
     beq ParadeJuste
     move.w Sens,SensBond
+    ifd CONTINENT
+    move.w #30,DureeBond
+    else
     move.w #20,DureeBond
+    endc
     bra ParadeJuste
 .atteint
     clr.w SensFleche
@@ -285,10 +334,10 @@ VolFleche
 .fin
     rts
 
-; Les seize dessins de fuite servent uniquement au menu. Le cache
-; occupe la fin de ces listes dès la première apparition d'un archer.
-; Sa clef dépend de la pose, du sens et du décalage, jamais de la page.
+; La clef dépend de la pose, du sens et du décalage, jamais de la page.
+    ifnd CONTINENT
 CacheArc equ Motifs-(48*5*14+2)
+    endc
 PaireArc macro
     move.w col(a4),d1
     lea (a3,d1.w),a1
@@ -305,7 +354,11 @@ PaireArc macro
     endm
 LignesArc macro
 .ligne\@
+    ifd CONTINENT
+    lea IndexArcher+50*4,a4
+    else
     lea IndexArcher+20*96,a4
+    endc
     adda.w (a5)+,a4
     move.l a3,a0
 col set \1
@@ -320,33 +373,50 @@ col set col+\2
     endm
 
 PeintArcher
-    cmp.w #5,Archer+ModeG
+    lea Archer,a5
+; Le dernier survivant peut emprunter le cache du tireur. Il garde
+; son ancre et son rectangle, y compris si l'archer est encore en chute.
+PeintTireur
+    move.l a5,a6
+    cmp.w #5,ModeG(a6)
     bne.s .pose
-    tst.w Archer+TempsG
+    tst.w TempsG(a6)
     beq.s .pose
     rts
 .pose
-    move.w Archer,d6
+    move.w (a6),d6
     and.w #15,d6
-    move.w Archer+PoseG,d0
+    move.w PoseG(a6),d0
     lsl.w #5,d0
     or.w d6,d0
-    tst.w Archer+DirG
+    tst.w DirG(a6)
     bmi.s .cle
     ori.w #16,d0
 .cle
     cmp.w CleArcher,d0
     beq .pret
     move.w d0,CleArcher
-    move.w Archer+PoseG,d0
+    move.w PoseG(a6),d0
+    ifd CONTINENT
+    lsl.w #2,d0
+    lea IndexArcher,a5
+    lea (a5,d0.w),a4
+    adda.w (a4)+,a5
+    moveq #0,d5
+    move.b (a4)+,d5
+    mulu #160,d5
+    moveq #0,d7
+    move.b (a4),d7
+    else
     mulu #96,d0
     lea IndexArcher,a5
     adda.w d0,a5
-    lea BoisArcher,a3
-    lea CacheArc,a2
     moveq #0,d5
     moveq #47,d7
-    tst.w Archer+DirG
+    endc
+    lea BoisArcher,a3
+    lea CacheArc,a2
+    tst.w DirG(a6)
     bpl .droite
     LignesArc 0,2
     bra .termine
@@ -355,7 +425,7 @@ PeintArcher
 .termine
     move.w #-1,(a2)
 .pret
-    move.w Archer,d5
+    move.w (a6),d5
     asr.w #4,d5
     lsl.w #3,d5
     sub.w #16,d5
@@ -366,7 +436,7 @@ PeintArcher
     lea CacheArc,a1
     cmp.w #120,d5
     bhi.s .bord
-    Marque 4,2
+    bsr MarqueArcher
     bra PeintCache
 .bord
     move.w #140*160,d0
@@ -374,7 +444,8 @@ PeintArcher
     bmi.s .gauche
     add.w #120,d0
 .gauche
-    Marque 4,2
+    bsr MarqueArcher
+RogneCache
 .groupe
     moveq #0,d0
     move.w (a1)+,d0
@@ -397,6 +468,17 @@ PeintArcher
     lea 12(a1),a1
     bra.s .groupe
 .fin
+    rts
+MarqueArcher
+    move.l a6,d2
+    sub.l #Bande,d2
+    lsr.w #2,d2
+    move.w Page,d3
+    lsl.w #4,d3
+    add.w d3,d2
+    lea Zones+4,a2
+    move.w d0,(a2,d2.w)
+    move.w #2,2(a2,d2.w)
     rts
 PeintFleche
     move.w SensFleche,d2

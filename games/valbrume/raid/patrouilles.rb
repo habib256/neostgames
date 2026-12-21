@@ -7,7 +7,7 @@ Dir.chdir(File.expand_path('..',__dir__))
 CHAMPS=%i[Bilan HorlogeJeu X Sens Action Hauteur HauteurEcu Coeurs Protection RepitParade
   FenetreEcu DureeBond Rebond TeinteChoc TirsArcher SensFleche FlecheX FlecheY
   ChuteFleche PV Mode T Style A PV2 Mode2 T2 Style2 A2 PV3 Mode3 T3 Style3 A3
-  PV4 Mode4 T4 A4 P4 Dir4].freeze
+  PV4 Mode4 T4 A4 P4 Dir4 Points].freeze
 PARADES={18=>128,31=>132,39=>128,78=>129,84=>128,98=>129,111=>134,
          119=>0,124=>132,129=>0}.freeze
 
@@ -59,13 +59,26 @@ def arc(s,gauche)
   b=s.parcours(160,garde,CHAMPS)
   impact=b.index{|r|r[:ChuteFleche]>0}
   raise 'Arrow not caught by shield' unless impact && b.last[:Coeurs]==8
-  chute=b.select{|r|r[:ChuteFleche]>0}.map{|r|r[:FlecheY]}
-  raise 'Arrow did not fall off screen' unless chute.min<160 && chute.max>=200 && b.last[:SensFleche]==0
+  # Le second tir de la clairière peut déjà traverser l’écran au top 160.
+  premiere=b.take(impact+36)
+  chute=premiere.select{|r|r[:ChuteFleche]>0}.map{|r|r[:FlecheY]}
+  raise 'Arrow did not fall off screen' unless chute.min<160 && chute.max>=200 && premiere.last[:SensFleche]==0
   raise 'Static shield triggered a leap' unless b.all?{|r|r[:DureeBond]==0 && r[:Rebond]==0}
-  mauvais=s.parcours(125,garde.merge(68=>129),CHAMPS)
+  mauvais=s.parcours(125,garde.merge(impact-20=>129),CHAMPS)
   raise 'High shield stopped a chest shot' unless mauvais.last[:Coeurs]==7
   a=s.parcours(125,{10=>2},CHAMPS)
   raise 'Crouch dodged arrow' unless a.last[:Coeurs]==7
+  # Caler le saut sur le premier impact sans garde, quel que soit le côté.
+  choc=a.index{|r|r[:Coeurs]<8}
+  saut=s.parcours(125,{choc-14=>1,choc+10=>0},CHAMPS)
+  raise 'Jump failed to clear arrow' unless saut.all?{|r|r[:Coeurs]==8 && r[:ChuteFleche]==0}
+  sens_tir=gauche ? 1 : -1
+  raise 'Arrow disappeared under boots' unless saut.any?{|r|
+    r[:SensFleche]!=0 && r[:Hauteur]>=26 && (r[:FlecheX]-r[:X]).abs<=2}
+  raise 'Arrow did not pass behind Bram' unless saut.any?{|r|
+    r[:SensFleche]!=0 && (r[:FlecheX]-r[:X])*sens_tir>32}
+  tard=s.parcours(125,{choc-4=>1},CHAMPS)
+  raise 'Late takeoff dodged arrow' unless tard.last[:Coeurs]==7
   # La parade juste ne saute que sur décision du joueur.
   sens=gauche ? 4 : 8
   bond=garde.merge(impact-10=>129,impact-4=>128,impact+3=>sens,
@@ -74,9 +87,61 @@ def arc(s,gauche)
   raise 'Missing leap' unless c.any?{|r|r[:Rebond]!=0 && r[:Hauteur]>=12}
   raise 'Archer survived the hammer' unless c.last[:PV4]==0 && c.last[:Coeurs]==8
   raise 'Wrong archery equipment' if c.any?{|r|r[:PV4]>0 && r[:P4]>19}
+  # Une impulsion dès le début du saut doit être retenue jusqu'à portée.
+  tot=garde.merge(impact-10=>129,impact-4=>128,impact+3=>sens,
+                  impact+8=>128+sens,impact+14=>0)
+  d=s.parcours(impact+62,tot,CHAMPS+%i[PrimesVague])
+  raise 'Lost early hammer' unless d.last.values_at(:PV4,:Coeurs,:PrimesVague)==[0,8,8]
+  raise 'Different leap scores' unless d.last[:Points]==c.last[:Points]
+  # Une seule VBL bouton levé. Si la manette livre les deux événements
+  # ensemble, la riposte doit quand même décoller avant la frappe.
+  bref=garde.merge(impact-10=>129,impact-4=>128,impact+3=>sens,
+                   impact+4=>128+sens,impact+8=>0)
+  e=s.parcours(impact+62,bref,CHAMPS+%i[PrimesVague])
+  raise 'Lost one-tick release' unless e.last.values_at(:PV4,:Coeurs,:PrimesVague,:Points)==[0,8,8,c.last[:Points]]
+end
+
+def veteran(s)
+  champs=%i[PV Mode P Ruban Points Coeurs TeinteChoc PrimesVague]
+  deux={72=>128,76=>0,87=>128,91=>0}
+  face=s.parcours(137,deux.merge(102=>128,106=>0),champs)
+  raise 'Missing veteran shield' unless face.any?{|r|r.values_at(:Mode,:P,:Ruban)==[7,32,11]}
+  raise 'No shield spark' unless face.any?{|r|r[:Mode]==4 && r[:TeinteChoc]==6}
+  raise 'Shield failed' unless face.last.values_at(:PV,:Points,:Coeurs,:PrimesVague)==[3,200,8,0]
+  bas=s.parcours(137,deux.merge(102=>130,106=>0),champs)
+  raise 'Shield break failed' unless bas.last.values_at(:PV,:Points,:Ruban,:PrimesVague)==[0,950,10,1]
+  attente=s.parcours(165,deux,champs)
+  raise 'Endless guard' unless attente[120][:Mode]==7 && attente.last[:Mode]!=7
+  puts "#{s.machine}: veteran blocks repeated blows, yields to a low kick and lowers shield OK"
+end
+
+def tonnerre(s)
+  champs=%i[Vague Mana FoudrePrete FoudreVague Foudre Coeurs PV Reprises Panneau]
+  sort={28=>2,37=>132,44=>0,165=>8,170=>0,177=>8,249=>0,258=>8,295=>0}
+  coups={}
+  7.times{|i|coups[350+15*i]=128;coups[354+15*i]=0}
+  a=s.parcours(445,sort.merge(coups),champs)
+  raise 'Lightning not armed' unless a[110].values_at(:Vague,:FoudrePrete)==[1,1]
+  raise 'Missing stored lightning' unless a[320].values_at(:Vague,:FoudrePrete,:FoudreVague)==[2,1,1]
+  frappe=a.index{|r|r[:Vague]==2 && r[:Foudre]>0}
+  raise 'Lightning attack missing' unless frappe && a[frappe][:PV]==0
+  raise 'Lightning used twice' unless a.drop(frappe).all?{|r|r[:FoudrePrete]==0}
+  b=s.parcours(1300,sort,champs)
+  raise 'Lightning lost on retry' unless b.any?{|r|r.values_at(:Vague,:Reprises,:Coeurs,:FoudrePrete,:Mana)==[2,2,8,1,0]}
+  puts "#{s.machine}: three crystals, stored lightning, next melee attack and retry OK"
 end
 
 ENV.fetch('MACHINES','st ste').split.each do |machine|
+  SondeValbrume.essai(machine,'uk',15) do |s|
+    a=s.parcours(140,{1=>129,7=>0,39=>128,98=>0},%i[Mode PV PV2 Charge])
+    vol=a.select{|r|[9,10].include?(r[:Mode])}
+    raise 'Uppercut failed to launch' unless vol.first&.values_at(:Mode,:PV2)==[9,3]
+    raise 'Expected one airborne collision' unless vol.map{|r|r.values_at(:Mode,:PV2)}.uniq==[[9,3],[10,2]]
+    raise 'Cannot charge during flight' unless vol.last[:Charge]>0
+    raise 'Missing landing' unless a.any?{|r|r[:Mode]==6 && r[:PV]>0}
+    raise 'Charged follow-up missed' unless a.any?{|r|r.values_at(:PV,:PV2)==[0,2]}
+    puts "#{machine}: uppercut, collision, landing and charged follow-up OK"
+  end
   SondeValbrume.essai(machine,'uk',4) do |s|
     n,minimum=embuscade(s)
     puts "#{machine}: four entries, #{n} impacts, #{minimum} ticks minimum, three precise blocks and counter OK"
@@ -84,5 +149,14 @@ ENV.fetch('MACHINES','st ste').split.each do |machine|
   [5,6].each do |banc|
     SondeValbrume.essai(machine,'uk',banc){|s|arc(s,banc==6)}
   end
-  puts "#{machine}: left and right bow, vulnerable crouch, shield height, falling arrows and leap OK"
+  puts "#{machine}: left and right bow, jump timing, vulnerable crouch, shield height, falling arrows and leap OK"
+  SondeValbrume.essai(machine,'uk',7){|s|veteran(s)}
+  [1,2].each do |rang|
+    SondeValbrume.essai(machine,'uk',15+rang) do |s|
+      a=s.parcours(145,{28=>2,37=>132,44=>0},%i[ForceSort Mana Tempete FoudrePrete FinSort])
+      raise "Wrong spell #{rang}" unless a.any?{|f|f[:Tempete]>=24 && f[:FinSort]==44+8*rang} &&
+        a.last.values_at(:ForceSort,:Mana,:Tempete,:FoudrePrete)==[rang,0,0,0]
+    end
+  end
+  SondeValbrume.essai(machine,'uk',8){|s|tonnerre(s)}
 end

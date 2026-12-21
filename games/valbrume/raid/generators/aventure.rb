@@ -157,13 +157,5 @@ end
   t.membre(x,y,u,v,1,13)
   t.fil(x,y,u,v,6)
 end
-File.open('out/marteau.dat','wb') do |f|
-  [32,96].each_with_index do |largeur,i|
-    partie=Toile.new(largeur,i.zero? ? 28 : 48)
-    partie.h.times{|y|partie.l[y]=t.l[y+i*28][(96-largeur)/2,largeur]}
-    partie.export(f,true)
-  end
-  raise 'Invalid storm hammer' unless f.pos==3440
-  # 64 directions en virgule fixe signée. Le rayon tient dans un mot.
-  64.times{|i|a=i*Math::PI/32;f.write([Math.cos(a),Math.sin(a)].map{|v|(127*v).round}.pack('c*'))}
-end
+require_relative 'odin'
+forge_sort(t)

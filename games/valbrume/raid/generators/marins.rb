@@ -20,28 +20,28 @@ class Marin < Toile
 
   def capitaine(x,y)
     motif(x-14,y,
-      '                        00000',
-      '           000000      0ede00',
-      '         0065433210  00edf00',
-      '        0554333321100edf00',
-      '   00  05432666222100df0',
-      '  0ed00332260606110df00',
-      '  0ced0022216661100ce00',
-      '  0bced0000151500dec00',
-      '   0bcdeeedccdeedcb00',
-      '    0bcdcffddffcb100',
-      '    00ddcc00000c1100',
-      '   0ed06e00000c0db10',
-      '  0edcb0dcbb000bdc210',
-      '  0dccb0011100bcde610',
-      '   0002222332100c02110',
-      '    0ee0ee002211021210',
-      '    0bccccb00211011000',
-      '    002223322111000',
-      '     002222111100',
+      '           000000',
+      '         00543321000   0000',
+      '       0033222221110000edc0',
+      ' 000  03222666621110edddc0',
+      '0eed00322160606110eddcb00',
+      '0cdee002216666610edcb00',
+      ' 0bcdeedc015150decb00',
+      '  00bcdeeeeeeddcb100',
+      '    00bbbccbbbaaa00',
+      '    0edcb00000bbba0',
+      '   0cd6601100d0ddc00',
+      '  0edc00000cd00ccb10',
+      ' 0edddcb0bc000bcb110',
+      '  000233322210cc210',
+      '   0eeeee001110b110',
+      '   0baabb021100210',
+      '   00333221102110',
+      '    002211112110',
       '      001101100',
       '        00 00')
   end
+
 
   def torse(x,y)
     motif(x-10,y,
@@ -79,27 +79,47 @@ class Marin < Toile
   end
 
   def pirate(k)
-    # Centre du buste et hauteur, pas, main, pointe de la lame.
-    x,y,pas,a,b,u,v=[
-      [32,4,0,20,30,4,14],[32,5,4,20,31,5,17],
-      [34,5,0,26,21,17,3],[34,4,0,31,15,37,2],
-      [30,5,-2,18,24,2,18],[30,6,-2,17,30,2,32],
-      [31,6,-2,21,35,6,43],[36,4,0,26,36,16,45]
-    ][k]
-    [26+pas,39-pas].each_with_index do |pied,i|
-      j=pied-2
-      h=i==1 && pas>0 ? 37 : 40
-      part(i.zero? ? :leftFoot : :rightFoot,pied,h,-4+i)
-      membre(32,34,j,h,4,0)
-      membre(32,34,j,h,3,2)
-      fil(31,35,j-1,h,3)
-      botte(pied,h)
+    # Tête, poignet, pointe, puis appuis (x et hauteur de chaque botte).
+    x,y,a,b,u,v,g,h,d,e=[
+      [32,5,20,30, 5,13, 23,40,42,40],
+      [32,3,22,29, 8,11, 29,40,39,36],
+      [32,5,23,31, 6,17, 41,40,23,40],
+      [32,3,19,28, 4,12, 38,36,28,40],
+      [36,5,23,24, 6,17, 26,40,41,40],
+      [36,3,19,17,10, 3, 26,40,41,40],
+      [28,5,15,23, 3,12, 21,40,43,40],
+      [28,6,16,30, 2,29, 21,40,43,40],
+      [36,7,24,34, 8,40, 26,40,41,40],
+      [28,8,17,35, 3,43, 21,40,42,40],
+      [32,6,21,30,18, 8, 24,40,41,40],
+      [36,3,27,34,13,44, 26,37,42,40],
+      [36,6,25,35,10,42, 24,40,41,40],
+      [32,4,20,29, 6,11, 24,40,40,40],
+      # Garde basse, garde haute, puis estoc ramené au flanc.
+      [32,8,19,36, 3,39, 20,40,44,40],
+      [36,3,20,16, 5, 6, 25,40,42,40],
+      [36,5,26,27, 6,26, 26,40,41,40]
+    ].fetch(k)
+    [[g,h],[d,e]].each_with_index do |(pied,haut),i|
+      part(i.zero? ? :leftFoot : :rightFoot,pied,haut,-4+i)
+      genou=pied-3
+      membre(32,33,genou,haut,4,0)
+      membre(32,33,genou,haut,3,i.zero? ? 2 : 3)
+      fil(31,34,genou-1,haut,3)
+      botte(pied,haut)
     end
+    part(:scarf,x+6,y+11,-2)
+    vent=[0,-2,-1,1][k%4]
+    [2,1].each do |r|
+      membre(x+5,y+10,x+14,y+13+vent,r,r==2 ? 0 : 11)
+      membre(x+14,y+13+vent,x+21,y+10+vent,r,r==2 ? 0 : 11)
+    end
+    fil(x+13,y+12+vent,x+21,y+9+vent,12)
     # Crochet arrière à l'autre bout du baudrier.
     part(:hook,x+13,y+25,-1)
     membre(x+7,y+20,x+13,y+25,3,0)
     membre(x+7,y+20,x+13,y+25,2,3)
-    motif(x+10,y+23,'000000','0edcc0','00cc00',' 0660','  05000','  03660','   000')
+    motif(x+10,y+23,'000000','0edcc0','00cc00 000',' 0650 06e0',' 0540  050',' 035500540','  0355540','   00000')
     part(:chest,x,y+15,0)
     torse(x,y+15)
     part(:head,x,y+8,1)
@@ -124,6 +144,11 @@ class Marin < Toile
       '   0000000')
     # Sabre recourbé, reflet froid au tranchant.
     part(:blade,u,v,3)
+    if k==6 || k==7
+      fil(11,4,5,10,4)
+      fil(5,10,3,15,5)
+      fil(3,15,2,24,6) if k==7
+    end
     ax=(a+u)/2-1; ay=(b+v)/2+1
     [2,1].each do |r|
       membre(a,b,ax,ay,r,r==2 ? 0 : 3)
@@ -249,7 +274,7 @@ class Marin
   end
 
   def self.hybrid
-    poses=8.times.map{|i|new.pirate(i)}+7.times.map{|i|new.crabe(i)}
+    poses=17.times.map{|i|new.pirate(i)}+7.times.map{|i|new.crabe(i)}
     HybridParts.render('port',poses)
   end
 
@@ -265,19 +290,22 @@ poses=Marin.hybrid
 if ENV['APERCU_MARINS']
   couleurs=File.binread('out/route.pal').unpack('n*').map{|v|[8,4,0].map{|s|(v>>s&7)*36}.pack('C*')}
   File.open(ENV['APERCU_MARINS'],'wb') do |f|
-    f.write("P6\n320 144\n255\n")
-    poses.each_slice(5){|serie|48.times{|y|serie.each{|t|t.l[y].each{|c|f.write(couleurs[c<0 ? 8 : c])}}}}
+    f.write("P6\n512 144\n255\n")
+    poses.each_slice(8){|serie|48.times{|y|serie.each{|t|t.l[y].each{|c|f.write(couleurs[c<0 ? 8 : c])}}}}
   end
 end
 
 # Même format de groupes par lignes que les gobelins. L'index de chaque
-# pose contient quatre phases par orientation, au pas de quatre pixels.
+# pas contient quatre phases par sens. Les poses fixes en ont deux.
 dir='out/port'
 Dir.mkdir(dir) unless Dir.exist?(dir)
 opaques={}; blocs={}; index=[]; flux=''.b
-poses.each do |pose|
+codes=[]
+poses.each_with_index do |pose,i|
+  marche=i<4 || (poses.size-7..poses.size-6).cover?(i)
+  codes << (index.size | (marche ? 0 : 128))
   [1,-1].each do |sens|
-    [0,4,8,12].each do |dx|
+    (marche ? [0,4,8,12] : [0,8]).each do |dx|
       mots=[]; pleins=[]
       pose.l.each_with_index do |ligne,y|
         groupes={}
@@ -315,17 +343,18 @@ peinture=opaques.keys.map{|pix|plans(pix)}.join
 end
 
 # Reprendre directement les dix poses originales du nain avec leur
-# dictionnaire. Les deux autres index partagent les poses répétées.
+# dictionnaire. Les trois autres index partagent les poses répétées.
 original=File.binread('out/chute.dat')
 table=original.unpack('n20')
 corps=original[40...table[10]]
-indices=table.take(10).map{|i|i+20}
+indices=table.take(10).map{|i|i+40}
 fin=corps.unpack('n*').reject{|n|n==65535}.each_slice(2).map(&:last).max+20
 dico=File.binread('out/chute.blc',fin)
 groupe={}
 anim=Marin.falls
-adresses=anim.map do |pose|
-  adr=corps.size+60
+adresses=anim.each_with_index.map do |pose,k|
+  next if k==4
+  adr=corps.size+80
   pose.l.each_with_index do |l,y|
     l.each_slice(16).with_index do |bloc,x|
       next if bloc.all?(&:negative?)
@@ -342,7 +371,31 @@ adresses=anim.map do |pose|
   corps << [-1].pack('n')
   adr
 end
-indices.concat([0,4,1,1,2,2,3,3,4,4,5,5,5,5,6,6,7,7,8,8].map{|i|adresses[i]})
+indices.concat([0,2,1,1,2,2,3,3,2,2,5,5,5,5,6,6,7,7,8,8].map{|i|adresses[i]})
+# Les tireurs de la rade restent des gobelins. Copier les poses à partir
+# de la banque finale pour conserver aussi les retouches du squelette.
+source=File.binread('out/chute.blc')
+motifs={}
+dico.bytes.each_slice(20).with_index{|b,i|motifs[b.pack('C*')]=20*i}
+tireur=[0,2].map do |k|
+  adresse=80+corps.size
+  pos=table[10+k]
+  loop do
+    dst,id=original.unpack("@#{pos}n2")
+    break if dst==65535
+    bloc=source.slice(id,20)
+    motifs[bloc] ||= begin
+      offset=dico.size
+      dico << bloc
+      offset
+    end
+    corps << [dst,motifs[bloc]].pack('n2')
+    pos+=4
+  end
+  corps << [-1].pack('n')
+  adresse
+end
+indices.concat([0,0,1,1,0,0,1,1,0,0].map{|k|tireur[k]})
 {'chute.dat'=>indices.pack('n*')+corps,'chute.blc'=>dico}.each do |nom,data|
   taille=File.size("out/#{nom}")
   puts "#{nom} #{data.size}/#{taille}"
@@ -356,3 +409,5 @@ bateau=depart
 taille=File.size('out/horde.blc')
 raise 'No room for ship' if masques.size+bateau.size>taille
 File.binwrite("#{dir}/horde.blc",masques.ljust(taille-bateau.size,"\0")+bateau)
+
+File.binwrite('out/marins.idx',codes.pack('C*'))

@@ -61,6 +61,24 @@ Esquive
     ext.w d0
     move.w MancheAvant,d1
     move.w d0,MancheAvant
+    ifd CONTINENT
+    ; Mémoriser l'arrière avant que la marche libre ne retourne Bram.
+    ; Le même geste peut arriver en deux paquets du joystick ou du clavier.
+    cmp.w d1,d0
+    beq.s .memeAxe
+    clr.w ArriereRecent
+    tst.w d0
+    beq.s .verrou
+    cmp.w Sens,d0
+    beq.s .verrou
+    move.w #4,ArriereRecent
+    bra.s .verrou
+.memeAxe
+    tst.w ArriereRecent
+    beq.s .verrou
+    subq.w #1,ArriereRecent
+.verrou
+    endc
     ; Un maintien seul ne déclenche jamais la course. Le verrou
     ; tombe au neutre, à l'inversion ou si la cible passe derrière.
     cmp.w d1,d0
@@ -201,6 +219,15 @@ Plongeon
     ; Deux tops par pose, fer abaissé jusqu'au contact des semelles.
     tst.w Action
     beq.s .reception
+    ifd CONTINENT
+    ; Au début du bond garder le marteau armé, puis lancer l'arc
+    ; assez près du tireur pour que le fer termine sa course sur lui.
+    tst.w Rebond
+    bpl.s .tourne
+    cmp.w #12,Temps
+    blo.s .arme
+.tourne
+    endc
     cmp.w #10,d0
     bhs.s .arme
     addq.w #1,Plonge

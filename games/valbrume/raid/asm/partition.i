@@ -65,6 +65,14 @@ PartitionRaid
     blo.s .joue
     clr.w SousPas
 .joue
+    ifd CONTINENT
+    cmp.w #4,Bilan
+    bne.s .mix
+    cmp.w #2,FilmMer
+    blo.s .mix
+    bsr Lamento
+.mix
+    endc
     NgYm11 Ports
     bra JoueBruit
 

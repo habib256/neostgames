@@ -5,8 +5,10 @@ Panorama
     move.l Dos,a0
     moveq #3,d6
     ifd RAID
+    ifnd CONTINENT
     tst.w ValCharge
     beq.s .toutes
+    endc
     tst.w Port
     bne.s .toutes
     moveq #2,d6

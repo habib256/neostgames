@@ -27,10 +27,11 @@ FileUtils.mkdir_p('releases') if mode=='release'
  'Valbrume'=>'games/valbrume/out/Raid.st',
  'Etincelle'=>'games/etincelle/out/Etincelle.st'
 }.each do |nom,image|
+  next if mode=='check' && ENV['VALBRUME_I']=='1' && nom!='Valbrume'
   next if mode=='demos' && image.start_with?('games/')
-  # La RC16 garde sa propre référence pendant que Valbrume.st distribue
+  # La RC25 garde sa propre référence pendant que Valbrume.st distribue
   # encore la campagne précédente. Une publication conserve son nom usuel.
-  reference=mode=='check' && nom=='Valbrume' ? 'Valbrume-I-RC16' : nom
+  reference=mode=='check' && nom=='Valbrume' ? 'Valbrume-RC25' : nom
   cible="releases/#{reference}.st"
   actuel=contenu(image)
   identique=File.file?(cible) && contenu(cible)==actuel

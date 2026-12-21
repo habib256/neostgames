@@ -34,6 +34,9 @@ class SondeValbrume
     @symboles=File.binread(listing).scan(/^(\w+) +0([012]):([0-9A-F]{8})$/).to_h do |nom,section,adresse|
       [nom.to_sym,adresse.hex+longueurs.take(section.to_i).sum]
     end
+    # Les sondes lisent des mots. Suivre l'abscisse dans le monde
+    # nécessite le mot bas du compteur long de la caméra.
+    @symboles[:CameraX]=@symboles.fetch(:Camera)+2
     %w[A PV Mode T Dir P Choix Style].each_with_index do |nom,i|
       4.times do |n|
         cle=n.zero? ? nom : "#{nom}#{n+1}"
@@ -48,6 +51,7 @@ class SondeValbrume
     # Le réveil du disque GEMDOS et l'installation de la VBL changent
     # avec le TOS. Exprimer les gestes en tops depuis cette installation.
     t=machine=='st' ? 350 : 1020
+    t+=500 if banc==19 || banc==29 || (22..27).cover?(banc) # Les deux lectures du dénouement précèdent la VBL.
     trace=execute('--gemdos-ro','--frames',t.to_s,'--probe-every','1','--probe','v=70:4')
     vecteurs=trace.scan(/^probe frame=(\d+) screen=\h+ v=0x(\h+)/)
     vecteur=vecteurs.last.fetch(1)
@@ -63,12 +67,13 @@ class SondeValbrume
     trace
   end
 
-  def parcours(fin,gestes,sondes,clavier:{},ecriture:false)
+  def parcours(fin,gestes,sondes,clavier:{},ecriture:false,maintien:nil)
     args=sondes.uniq.flat_map do |nom|
       adresse=@base+@symboles.fetch(nom)
       ['--probe',"#{nom}=#{adresse.to_s(16)}:2"]
     end
     args << '--gemdos-ro' unless ecriture
+    args.push('--key-hold',maintien.to_s) if maintien
     gestes.each{|t,v|args.push('--joy-at',(origine+t).to_s,'%02x'%v)}
     clavier.each{|t,v|args.push('--scancode-at',(origine+t).to_s,'%02x'%v)}
     trace=execute(*args,'--frames',(origine+fin).to_s,'--probe-every','1')
@@ -78,13 +83,17 @@ class SondeValbrume
       t=ligne[/frame=(\d+)/,1].to_i-origine
       next if t<0
       trames[t]=ligne.scan(/(\w+)=0x(\h+)/).to_h.transform_keys(&:to_sym).transform_values(&:hex)
+      trames[t][:screen]=ligne[/\bscreen=(\h+)/,1].hex if sondes.include?(:Page)
     end
     raise 'Missing frames' unless trames.size==fin+1 && trames.none?(&:nil?)
     trames
   end
 
-  def self.profil(niveau,generation=1,score=2345)
-    corps=['VBRM',3,32,generation,0,score,niveau==5 ? 1 : 0,0,0,0,0,niveau].pack('a4nnNn8')
+  def self.profil(niveau,generation=1,score=2345,butin:0)
+    etendu=niveau>5 || score>65_535
+    corps=['VBRM',etendu ? 4 : 3,etendu ? 34 : 32,generation,0,score&65535,
+           niveau>=5 ? 1 : 0,0,0,butin,0,niveau].pack('a4nnNn8')
+    corps<<[score>>16].pack('n') if etendu
     corps+[Zlib.crc32(corps)].pack('N')
   end
 end

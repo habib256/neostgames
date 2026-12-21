@@ -13,6 +13,7 @@ ArmeRideau
     move.w IndexRideau,d0
     lea TablesRideau,a0
     adda.w d0,a0
+    move.w #-1,CleArcher
     lea OrdreRideau,a1
     bsr NgWipeExpand
     move.w IndexRideau,d0

@@ -125,18 +125,20 @@ CadreNain
     blo.s .actif
     sub.w #96,d3
 .actif
-    lsl.w #2,d3
+    ; Six octets par cadre. Le décalage évite de multiplier par la
+    ; hauteur de la planche et de sauter le haut vide à chaque image.
+    add.w d3,d3
+    move.w d3,d1
+    add.w d3,d3
+    add.w d1,d3
     lea CadresNain,a1
     adda.w d3,a1
     lea Actifs,a5
-    mulu #24,d3
-    adda.l d3,a5
+    adda.w 4(a1),a5
     moveq #0,d5
     move.b 2(a1),d5
     moveq #0,d7
     move.b 3(a1),d7
-    adda.w d5,a5
-    adda.w d5,a5
     mulu #160,d5
     add.w d5,d0
     move.w (a1),d1

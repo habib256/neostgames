@@ -24,7 +24,7 @@ Download a disk image and boot a **copy** in drive A. Keep the disk mounted duri
 | 720 KiB disk | Start here |
 | --- | --- |
 | [Vibe](releases/VibeDemo.st) | [320 particles, wireframe animation and original YM2149 score](demos/vibedemo/README.md) |
-| [Valbrume I · The Goblin Raid](releases/Valbrume-I-RC16.st) | Press Fire at the title, then choose Start Game or Combat School. [Quick guide](games/valbrume/SERMENTS.md) · [RC16 with screenshots](releases/Valbrume-I-RC16.zip) |
+| [Valbrume · The Goblin Raid](releases/Valbrume-RC25.st) | Press Fire at the title, then choose Start Game or Combat School. [Quick guide](games/valbrume/SERMENTS.md) · [RC25 with screenshots](releases/Valbrume-RC25.zip) |
 | [Valbrume (earlier build)](releases/Valbrume.st) | Fire starts the campaign. Right + Fire goes to the harbour, Left + Fire to the Ash Mines. [Controls and combat](games/valbrume/RAID.md) |
 | [Étincelle](releases/Etincelle.st) | Fly through the ruins, collect ice crystals and dodge fireballs. [Controls](games/etincelle/README.md) |
 | [NeoST Megademo](releases/Megademo.st) | [The original 10 minute 20 second production](demos/neostmegademo/README.md) |
@@ -43,7 +43,7 @@ make valbrume
 make check
 ```
 
-Each production writes to its own ignored out directory. The default make target builds all seven disks and the SDK example. The check target compares the FAT file names and bytes with releases, ignoring volume IDs and timestamps. Valbrume uses the RC16 disk as its reference. Run make release to update the unversioned images deliberately.
+Each production writes to its own ignored out directory. The default make target builds all seven disks and the SDK example. The check target compares the FAT file names and bytes with releases, ignoring volume IDs and timestamps. Valbrume uses the RC25 disk as its reference. Run make release to update the unversioned images deliberately.
 
 Use `make valbrume-i` to build only The Goblin Raid and `make test-valbrume-i` to test it. The game disk is `games/valbrume/out/Continent.st`. The uncompressed first-episode build uses `AVENTURE.PRG`, `VAL.PAK` and `PORT.PAK` from the same directory.
 

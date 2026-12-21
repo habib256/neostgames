@@ -27,11 +27,11 @@ function between(list,k){
 function paint(g,pose,action,k){
   const p=structuredClone(pose),cycle=tracks[action],fast=action==='Run'
   const fall=action==='Death tumble',jump=action==='Battle jump',hit=action==='Charged smash'
-  const dive=action==='Diving hammer'
+  const dive=action==='Diving hammer',rise=action==='Uppercut'
   const airborne=jump||dive||action==='Jump'
   const phase=dive?k+7:k
   const body=cycle?between(cycle.body,k):0
-  const chin=action==='Jump'?p.beard:jump||dive?[0,1,2,1,0,-1,-2,-2,-1,0,1,2,3,2,1,0][phase]:cycle?between(cycle.chin,k):hit?[0,1,1,2,2,2,1,-3,-4,-1,2,2,1,1,0,0][k]:0
+  const chin=rise||action==='Jump'?p.beard:jump||dive?[0,1,2,1,0,-1,-2,-2,-1,0,1,2,3,2,1,0][phase]:cycle?between(cycle.chin,k):hit?[0,1,1,2,2,2,1,-3,-4,-1,2,2,1,1,0,0][k]:0
   if(cycle){
     p.hips.y+=body
     p.head.y=Math.max(12,p.head.y+between(cycle.head,k)+1)
@@ -161,6 +161,11 @@ function paint(g,pose,action,k){
       g.rect(x,y,length,1,ink)
     }
   }
+  if(rise&&k>=8&&k<=11){
+    const trail=[[43,38],[48,36],[52,33],[55,28],[56,22],[55,16],[52,12],[48,7]]
+    const end=[3,5,6,7][k-8]
+    for(let i=end-3;i<end;i++)g.line(...trail[i],...trail[i+1],[3,5,10][i-end+3])
+  }
   if(dive&&k>=2&&k<=5){
     // Reflets brefs sur la trajectoire qui précède le fer.
     const trail=[[10,13],[13,10],[17,8],[23,6],[31,6],[39,7],[46,10],[51,15],[54,21],[55,27]]
@@ -172,7 +177,7 @@ function paint(g,pose,action,k){
     const flutter=airborne?[0,-1,-2,2,3,2,1,0,-2,-3,-4,-4,-3,0,2,0][phase]:cycle?round(between([0,1,2,1,0,-1,-2,-1],k)):0
     cel(fast?'foulard':'pan',b.x-(fast?23:15),b.y-7+flutter)
   }
-  const armed=hit||jump||dive||action==='Guard'
+  const armed=rise||hit||jump||dive||action==='Guard'
   if(!armed){
     const m=p.hammer
     link(b,m,2,7,9)

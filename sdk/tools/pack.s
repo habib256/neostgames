@@ -1,12 +1,15 @@
 ; Chargeur autonome en mode utilisateur. Le TOS réserve exactement la RAM
 ; de l'exécutable d'origine. Copier vers le haut avant de déplier sur place.
     include "tailles.i"
+    ifnd ReserveDense
+ReserveDense equ 0
+    endc
 Debut
     lea Debut(pc),a6
     move.l a6,a1
     adda.l #Fin-Debut,a1
     move.l a6,a2
-    adda.l #Memoire-1024,a2
+    adda.l #Memoire-1024-ReserveDense,a2
     move.l a2,a5
     suba.l #Fin-Lance,a5
     move.l #(Fin-Flux)/2,d0
@@ -24,7 +27,32 @@ Flux
 Lance
     ; a6 base du programme, a1 cible, a0 source. Le flux inclut la
     ; table de relogement du PRG après le texte et les données.
+    ifd RASTERS
+    ; Seule la décompression de ce flux interne accède au Shifter.
+    ; XBIOS Supexec rétablit le mode utilisateur avant les relogements.
+    lea .param(pc),a2
+    movem.l a0-a1,(a2)
+    move.l a6,-(sp)
+    pea .deplie(pc)
+    move.w #38,-(sp)
+    trap #14
+    addq.l #6,sp
+    move.l (sp)+,a6
+    bra.s .reprend
+.param dc.l 0,0
+.deplie
+    movem.l d0-d7/a0-a6,-(sp)
+    move.w $ffff8240.w,-(sp)
+    movem.l .param(pc),a0-a1
+    move.l a1,a6
     bsr Decompacte
+    move.w (sp)+,$ffff8240.w
+    movem.l (sp)+,d0-d7/a0-a6
+    rts
+.reprend
+    else
+    bsr Decompacte
+    endc
     ifd PREDICTION
     lea TablePrediction(pc),a0
     move.l a6,a1
@@ -63,7 +91,11 @@ Lance
     move.l -(a2),-(sp)
     jmp (sp)
 STUB equ 1
+    ifd DENSE
+    include "dense.i"
+    else
     include "pack.i"
+    endc
     ifd PREDICTION
     include "prediction.i"
 TablePrediction incbin "prediction.bin"
