@@ -86,7 +86,6 @@ run-valbrume-i:
 	VALBRUME_I=1 sh $(V)/raid/dev.sh
 .PHONY: test-valbrume-story
 test-valbrume-story: valbrume-i
-	SCHOOL_ONLY=1 ruby $(V)/raid/aventure.rb
 	PROFILE_ONLY=1 ruby $(V)/raid/aventure.rb
 	ruby $(V)/raid/raccord.rb
 	ruby $(V)/raid/choix.rb
@@ -96,6 +95,7 @@ test-valbrume-story: valbrume-i
 test-valbrume-i: valbrume-i
 	ruby $(V)/raid/manette.rb
 	ruby $(V)/raid/clavier.rb
+	ruby $(V)/raid/arene.rb
 	ruby $(V)/raid/objets.rb
 	ruby $(V)/raid/rythme.rb
 	ruby $(V)/raid/raccord.rb

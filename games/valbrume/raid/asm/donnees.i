@@ -62,9 +62,6 @@ RoiCompact equ 1
     include "raid/asm/calque.i"
     ; Effets du roi et, en GEMDOS, consignes dans le bourrage des calques.
     ; RetourVal recharge ce bloc avant toute leçon au retour des quais.
-    ifnd LANCEUR
-    include "raid/asm/lecons.i"
-    endc
 BraiseRoi incbin "out/onde.dat"
 FerVolant incbin "out/hache.dat"
     ; Les rideaux de la visite ne servent plus après le roi.

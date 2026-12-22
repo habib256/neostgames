@@ -317,7 +317,7 @@ Detone
     ; La garde basse protège du front de flamme, pas du centre du feu.
     cmp.w #12,d1
     blo.s .touche
-    jsr PareBas
+    jsr PareSouffle
     beq.s .son
 .touche
     bsr BlesseNain

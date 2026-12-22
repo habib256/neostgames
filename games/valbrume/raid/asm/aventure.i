@@ -17,6 +17,11 @@ ButinVague dc.w 0
 ScoreVague dc.w 0
 Lecon dc.w 0
 ModeMenu dc.w 0
+; Arène : page du menu affichée, lieu (0 vallée, sinon quais), puis les
+; deux adversaires. Ces deux mots suivent le relais du lanceur.
+PageArene dc.b 0
+LieuArene dc.b 0
+FoesArene dc.b 0,1
 Panneau dc.w 0                ; 1 menu, 2 reprise, 3 fin de partie
 ARepeindre dc.w 0
 LigneMenu dc.w 0
@@ -172,8 +177,20 @@ PiloteMenu
     beq LanceChoix
     cmp.w #1,d1
     beq LanceChoix
+    cmp.w #2,d1
+    bne.s .ecole
+    tst.b PageArene
+    bne LanceChoix
+.ecole
     cmp.w #5,d1
-    beq Entrainement
+    bne.s .titre
+    ; La sixième ligne ouvre la page de l'arène ou revient au menu.
+    lea PageArene(pc),a0
+    not.b (a0)
+    lea LigneMenu(pc),a0
+    clr.w (a0)
+    bra .son
+.titre
     cmp.w #LigneTitre,d1
     beq RetourTitre
     cmp.w #LigneQuitter,d1
@@ -185,14 +202,28 @@ PiloteMenu
 .descend
     lea LigneMenu(pc),a0
     moveq #LigneQuitter,d3
-    bra.s .boucle
+    bra .boucle
 .option
     btst #2,d0
     beq.s .droite
     moveq #-1,d2
 .droite
     and.w #$8c,d0
-    beq.s .fin
+    beq .fin
+    ; Sur la page de l'arène, trois lignes composent la rencontre,
+    ; puis viennent la difficulté et la rune.
+    tst.b PageArene
+    beq.s .campagne
+    cmp.w #2,d1
+    bhi.s .reglages
+    bsr ChoixArene
+    bra.s .son
+.reglages
+    cmp.w #3,d1
+    bne.s .suite
+    moveq #2,d1
+    bra.s .suite
+.campagne
     cmp.w #1,d1
     bhi.s .suite
     ; Changer de chapitre sélectionne toujours la campagne.
@@ -239,8 +270,6 @@ PiloteMenu
     clr.w (a0)
     rts
 
-Entrainement
-    move.w #1,Lecon
 LanceChoix
     jsr DebutBilan
     clr.w GestesVus
@@ -254,11 +283,30 @@ LanceChoix
     clr.l ScoreComplet
     clr.w Panneau
     clr.w Rejoue
-    tst.w Lecon
-    beq.s .jeu
-    clr.w Epreuve
+    tst.b PageArene
+    beq.s .mode
+    ; Arène : une rencontre sans reprise, le KO ramène au menu.
+    ; Le roi garde son duel dans la vallée.
+    clr.w Reprises
+    moveq #Arene,d0
+    tst.b LieuArene
+    bne.s .cote
+    cmp.b #5,FoesArene
+    bne.s .pose
+    moveq #DefiRois,d0
+.pose
+    move.w d0,Epreuve
     bra.s .terre
-.jeu
+.cote
+    move.w d0,Epreuve
+    tst.w Port
+    beq.s .relit
+    tst.w FinChargee
+    bne.s .relit
+    tst.w Quartier
+    bne.s .relit
+    bra NouvellePartie
+.mode
     tst.w Epreuve
     bne.s .terre
     cmp.w #5,NiveauDepart
@@ -341,6 +389,7 @@ RetourTitre
     rts
 .pret
     clr.w Epreuve
+    clr.b PageArene
     bsr FabriquePont
     bsr NouvellePartie
     ; Recouvrir toute la zone du menu dès le premier balayage.
@@ -520,3 +569,4 @@ JaugeDepart
     rts
 
     include "raid/asm/menu.i"
+    include "raid/asm/arene.i"

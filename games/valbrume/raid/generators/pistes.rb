@@ -152,12 +152,40 @@ module Pistes
 
     def ouvert(i)
       coffre(i)
-      r(1,0,30,15,-1)
-      r(2,0,28,13,0)
-      r(3,1,26,10,12)
-      r(5,3,22,8,1)
-      7.times{|j|disque(4+4*j,13-j%3,2,13);p(4+4*j,12-j%3,6)}
-      motif(11,3,'.ee..e..e.','..e..e..e.','..e..e..e.','.eee..ee..')
+      # Couvercle relevé vu par l'intérieur, ferrures dans l'axe du corps.
+      r(0,0,32,12,-1)
+      12.times do |y|
+        x=[4-y,1].max
+        r(x,y,32-2*x,1,0)
+        next if y==0
+        r(x+1,y,30-2*x,1,y==1 ? 13 : 12)
+        next if y<3
+        r(3,y,26,1,11)
+        r(4,y,24,1,y<5 ? 10 : 1)
+      end
+      [6,24].each do |x|
+        r(x,1,2,11,3)
+        r(x,2,1,9,5)
+        [3,8].each{|y|p(x,y,6)}
+      end
+      # Le bandeau du corps garde la position de la plaque du quartier.
+      r(0,12,32,4,0)
+      r(1,13,30,2,3)
+      r(2,13,28,1,5)
+      # Tas d'or éclairé par la gauche, plus haut au centre.
+      (5..26).each do |x|
+        h=(5.2*Math.sin(Math::PI*(x-4)/23.0)).round+1
+        r(x,13-h,1,h,12)
+        r(x,13-h,1,[h-1,2].min,13)
+        p(x,12-h,0)
+        p(x,14-h,11) if x.odd?
+      end
+      [[5,9],[9,7],[14,5],[19,6],[23,8],[11,10],[18,10]].each do |x,y|
+        motif(x,y,'.ddd.','de6dc','.cbc.')
+      end
+      motif(9,2,'.e.','e6e','.e.')
+      p(21,3,6)
+      p(26,6,14)
     end
 
     def piece(phase)

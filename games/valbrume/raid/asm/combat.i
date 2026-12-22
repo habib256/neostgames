@@ -342,10 +342,10 @@ Renforts
     clr.w TirMine
     clr.w TirsArcher
     ifd CONTINENT
-    tst.w Lecon
-    beq.s .patrouille
-    jmp PlaceEcole
-.patrouille
+    cmp.w #Arene,Epreuve
+    bne.s .horsArene
+    jmp PlaceArene
+.horsArene
     endc
     ifnd CONTINENT
     cmp.w #2,Port
@@ -554,12 +554,6 @@ Affrontement
     bsr PasArcher
 .cible
     bsr Cible
-    ifd CONTINENT
-    tst.w Lecon
-    beq.s .survie
-    jmp TourEcole
-.survie
-    endc
     tst.w Coeurs
     bne.s .suite
     bra PerdVie
@@ -600,6 +594,11 @@ Affrontement
     bhi .fin
     clr.w Repit
     ifd CONTINENT
+    ; L'arène ne compte qu'une rencontre, puis rend le choix au joueur.
+    cmp.w #Arene,Epreuve
+    bne.s .lieu
+    jmp OuvreMenu
+.lieu
     ; Compter aussi la dernière vague avant le roi ou l'embarquement.
     tst.w Integrite
     beq.s .etape
