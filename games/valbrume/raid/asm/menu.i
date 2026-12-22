@@ -45,16 +45,43 @@ DessineMenu
     cmp.w #1,Panneau
     bne FicheBilan
     lea NomsMenu(pc),a2
+    tst.b PageArene
+    beq.s .noms
+    lea LignesArene(pc),a2
+.noms
     move.l Dos,a4
     lea 68*160+24(a4),a4
     moveq #0,d4
 .ligne
+    ; L'arène a six libellés propres, puis la fin de la liste ordinaire.
+    cmp.w #6,d4
+    bne.s .nom
+    lea NomsMenu+6*14(pc),a2
+.nom
     move.l a4,a0
     moveq #13,d7
     jsr TexteVoyage
     move.l a2,-(sp)
     moveq #0,d0
     lea ValeursMenu(pc),a2
+    tst.b PageArene
+    beq.s .recit
+    cmp.w #2,d4
+    bhi.s .reglages
+    bsr ValeurArene
+    bra.s .valeur
+.reglages
+    cmp.w #5,d4
+    bne.s .regle
+    lea RetourArene(pc),a2
+    bra.s .valeur
+.regle
+    cmp.w #3,d4
+    bne.s .difficulte
+    moveq #7,d0
+    add.w Difficulte,d0
+    bra.s .valeur
+.recit
     tst.w d4
     bne.s .options
     tst.w Trainer
@@ -126,6 +153,19 @@ DessineMenu
     blo .ligne
     lea AidesMenu(pc),a2
     move.w LigneMenu,d0
+    tst.b PageArene
+    beq.s .ordinaire
+    cmp.w #5,d0
+    beq.s .texte
+    cmp.w #3,d0
+    bhi.s .suite
+    beq.s .reglage
+    lea AideArene(pc),a2
+    bra.s .texte
+.reglage
+    moveq #2,d0
+    bra.s .aide
+.ordinaire
     tst.w d0
     bne.s .actions
     bra.s .texte
@@ -283,7 +323,7 @@ NomsMenu
     dc.b 'DIFFICULTY    '
     dc.b 'MODE          '
     dc.b 'RUNE          '
-    dc.b 'COMBAT SCHOOL '
+    dc.b 'ARENA         '
     dc.b 'TITLE SCREEN  '
     dc.b 'QUIT          '
 ; Garder contigus les libellés existants des difficultés et des défis.
@@ -313,7 +353,7 @@ ValeursMenu
     dc.b 'EMBER         '
     dc.b 'STORM         '
     dc.b 'STONE         '
-    dc.b 'PRACTICE      '
+    dc.b 'CHOOSE FOES   '
     dc.b 'ESC           '
     dc.b 'DESKTOP       '
 EscalesMenu
@@ -330,7 +370,7 @@ AidesMenu
     dc.b '    LEFT RIGHT / SET DIFFICULTY     '
     dc.b '   LEFT RIGHT / CHOOSE GAME MODE    '
     dc.b '   LEFT RIGHT / CHOOSE YOUR RUNE    '
-    dc.b '  FIRE / LEARN THE MOVES WITH BRAM  '
+    dc.b '   FIRE / PICK TWO FOES AND FIGHT   '
     dc.b '    FIRE OR ESC / BACK TO TITLE     '
     dc.b '   FIRE / SAVE AND QUIT TO TOS      '
     dc.b '  WIN FIVE WAVES TO OPEN THE FOREST '

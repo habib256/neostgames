@@ -940,9 +940,6 @@ Affiche
     jsr AfficheReserve
     tst.w Tempete
     bne DessineTempete
-    tst.w Lecon
-    beq.s .finAffiche
-    jsr Consignes
 .finAffiche
     endc
     endc

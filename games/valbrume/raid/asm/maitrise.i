@@ -129,7 +129,13 @@ ObserveBram
     bra.s .commun
 .terre
     tst.w Epreuve
-    bne.s .fin
+    beq.s .recit
+    cmp.w #Arene,Epreuve
+    bne .fin
+    tst.w VeteranArene
+    bne.s .commun
+    bra .fin
+.recit
     cmp.w #4,Secteur
     bne.s .pont
     cmp.w #1,Vague

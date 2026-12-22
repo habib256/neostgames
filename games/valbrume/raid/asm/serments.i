@@ -4,6 +4,7 @@ Siege equ 1
 DefiRois equ 2
 Survie equ 3
 Reprise equ 4
+Arene equ 5
 RuneFeu equ 1
 RuneOrage equ 2
 RunePierre equ 3
@@ -262,6 +263,7 @@ Couples
     dc.b 212,3,8,248,4, 0, 3,2
     dc.b  48,5,0,232,3, 0, 1,2
     dc.b 244,5,0, 62,5,14, 3,3
+    ifnd CONTINENT
 Quais
     dc.b  62,2,26,232,4,0, 2,0
     dc.b 198,4,0,242,3,24, 1,2
@@ -272,6 +274,8 @@ Quais
 ; Cinq nouvelles associations dans les mines, mêmes clés d'espèce.
 Galeries
     dc.b 3,3,0,3, 5,3,2,2, 1,5,0,4, 4,5,3,3, 5,4,1,5
+
+    endc
 
 ; D0 = indice de formation. En survie, décaler les rencontres d'un
 ; cran par tour, dans les limites des cinq cases du bandeau.
@@ -289,10 +293,12 @@ Tenaille
     bsr.s Formation
     lsl.w #3,d0
     lea Couples(pc),a0
+    ifnd CONTINENT
     tst.w Port
     beq.s .lieu
     lea Quais(pc),a0
 .lieu
+    endc
     adda.w d0,a0
     moveq #1,d3
 .place
@@ -321,7 +327,9 @@ Tenaille
     move.b (a0)+,Assauts
     move.b (a0),Feintes
     tst.w Port
-    beq PlacePatrouille
+    bne.s .quai
+    jmp PlacePatrouille
+.quai
     jmp Cible
 
 ; Drapeau Z nul si ce combattant charge à la lance.
@@ -435,6 +443,8 @@ CartelDefi
     move.w TotalVagues,d0
     bra.s .valeur
 .boss
+    cmp.w #Arene,d1
+    beq.s .valeur
     cmp.w #DefiRois,d1
     bne.s .chrono
     move.w Port,d0
@@ -527,7 +537,7 @@ TexteVoyage
     dbra d7,.lettre
 .fin
     rts
-NomsDefi dc.b ' RAID   ',' TIME   ',' BOSS   ',' WAVE   ',' FAST   '
+NomsDefi dc.b ' RAID   ',' TIME   ',' BOSS   ',' WAVE   ',' FAST   ',' ARENA  '
 NomsRune dc.b '  IRON',' EMBER',' STORM',' STONE'
 
 ; Une traînée dans chaque groupe de 16 pixels du ciel fixe. Les quatre

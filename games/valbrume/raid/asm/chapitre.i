@@ -56,6 +56,14 @@ ImageChapitre
     lea 196*160(a0),a0
     bsr BordRecit
     lea Dialogue(pc),a2
+    ifd CONTINENT
+    ; Les trois raccords du second acte ne sont pas embarqués : les
+    ; escales, comptées à partir de la page six, suivent ceux de la vallée.
+    tst.w Quartier
+    beq.s .page
+    lea -3*94(a2),a2
+.page
+    endc
     adda.w PageRecit,a2
     lea Portraits,a1
     move.l Dos,a0
@@ -128,7 +136,9 @@ BordRecit
     dbra d7,.ligne
     rts
 Dialogue
-    incbin "out/recits.dat"
     ifd CONTINENT
+    incbin "out/recits.dat",0,3*94
     incbin "out/escales-port.dat"
+    else
+    incbin "out/recits.dat"
     endc

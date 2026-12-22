@@ -11,7 +11,7 @@ Le port compte huit rencontres de moins que dans la RC27. Les onze lieux et leur
 ## Première partie
 
 1. Appuie sur **Feu** pour passer le prologue. Au titre, relâche puis appuie de nouveau sur **Feu** pour ouvrir le menu.
-2. Choisis **Start Game** pour partir dans les champs, ou **Combat School** pour apprendre en neuf leçons l’attaque, les trois hauteurs de garde, la parade d’une flèche, le sort maximal, la rupture de garde, la projection et le renvoi de bombe. L’entraînement ne touche ni au score ni à la progression.
+2. Choisis **Start Game** pour partir dans les champs, ou **Arena** pour affronter deux adversaires de ton choix. L’entraînement ne touche ni au score ni à la progression.
 3. En mode **Story**, franchis les trois à cinq étapes de chaque décor. Certaines poursuites permettent d’éviter un combat. Terminer la dernière étape ouvre le décor suivant dans **Level**. En ville, bats aussi le roi pour atteindre les quais. Après les quais, six quartiers te séparent encore du bateau de Bram.
 
 **Entre deux vagues**, souffle autant que tu veux. Une seconde après le dernier danger, des chevrons ou un choix de parcours apparaissent. Tu peux revenir à gauche chercher une fiole. Quand tu es prêt, marche ou cours vers la **droite** jusqu’à remplir le trait doré. Si tu t’arrêtes avant, le trait se vide. Si les chevrons restent sombres, relâche d’abord la droite. Le roi attend lui aussi ton signal. Si le décor change, Bram poursuit sa marche hors de l’écran. Après le dialogue, il entre par la gauche. Tu reprends la main au milieu.
@@ -44,6 +44,8 @@ Feu et Orage occupent les deux premières touches à droite de Tab sur le clavie
 Pour revoir la page de titre depuis le menu, choisis **Title Screen** et appuie sur **Feu**, ou appuie sur **Échap**. Après les quais, laisse la disquette dans le lecteur pendant le retour dans la vallée. Le niveau et les réglages restent sélectionnés. **Quit** sauvegarde le record, la difficulté et le dernier niveau débloqué, puis quitte le jeu.
 
 Sur l’écran titre, tape **TRAINER** en majuscules ou minuscules. Le menu s’ouvre automatiquement. Choisis **Level** et utilise gauche ou droite pour parcourir les onze niveaux. Le mode reste actif jusqu’à la fermeture du jeu. Quitter dans ce mode laisse la sauvegarde et le record sur disque intacts.
+
+Dans la version de développement après la RC29, **Arena** remplace Combat School dans le menu. Feu ouvre une page où tu choisis **Vale** ou **Harbor** sur la première ligne, puis tes deux adversaires avec gauche et droite. Feu lance le combat. La vallée propose le sabreur, le lancier, le vétéran à rondache, l’archer, l’artificier et le Roi gobelin. Les quais proposent le marin, le crabe, le mousse, l’archer, l’artificier et le capitaine. Un seul tireur entre à la fois. Le roi et le capitaine se battent seuls. Choisis **Nobody** en second pour un duel. Une victoire ou un KO ramène à cette page, où Feu relance la même paire. Changer de lieu relit la disquette. **Main Menu** revient au menu ordinaire.
 
 Au titre, appuie sur **D** ou attends **30 secondes** sans toucher aux commandes. La démo dure **trois minutes** avant le générique. Bram traverse onze décors en courant et s’arrête quatre fois pour combattre. Appuie sur **V** au titre pour parcourir les **onze décors en deux minutes**, transitions comprises, puis laisse défiler les remerciements avant le retour au titre. Le même générique suit la fin de l’aventure. Feu permet de le passer. Pousse le manche pour retrouver le titre ou appuie sur **Feu** pour ouvrir le menu.
 
@@ -217,7 +219,7 @@ Attends que les ennemis soient entrés dans l’arène pour frapper toute la ban
 | Garde haute pendant la charge | Maintiens Feu au neutre puis pousse vers **Haut** sans relâcher Feu. Bram annule la charge, même pleine, et lève le bouclier. Recentre le manche pour protéger le torse. |
 | Bouclier immédiat | Maintenir arrière + Feu, puis recentrer le manche en gardant Feu |
 | Revers rapide | Donner une impulsion très brève sur arrière + Feu et relâcher les deux ensemble |
-| Orienter la garde | Garder Maj ou Feu enfoncé. Haut protège la tête, Bas les jambes, le neutre le torse. Gauche et droite retournent Bram, même en diagonale |
+| Orienter la garde | Garder Maj ou Feu enfoncé. Face à l’adversaire, le bouclier arrête sa lame ou sa flèche à n’importe quelle hauteur. Haut, Bas ou le neutre placés sur la ligne du coup au dernier instant donnent la parade parfaite. Gauche et droite retournent Bram, même en diagonale |
 | Pause | P |
 | Retour au menu | Échap |
 
@@ -225,7 +227,7 @@ Attends que les ennemis soient entrés dans l’arène pour frapper toute la ban
 
 **Contre un archer**, protège le torse face au tireur. Une flèche parée tombe. Si tu pares au dernier instant, **Leap** indique le côté du tireur pendant une demi-seconde environ. Pousse dans ce sens en relâchant Maj ou Feu. À **Tap Fire**, appuie de nouveau. Même si tu appuies dès le décollage, Bram attend d’être à portée pour abattre le marteau. Un seul coup suffit.
 
-**Contre un sabre**, surveille la lame. L’estoc vise le torse. Un gobelin qui plie les jambes prépare un balayage. Le revers rapide et la frappe lourde exigent la garde haute. La lourde coûte deux cœurs et laisse une longue ouverture. Le blanc sur l’écu confirme la parade, le rouge une blessure de Bram et l’or un impact sur l’adversaire.
+**Contre un sabre**, surveille la lame. L’estoc vise le torse. Un gobelin qui plie les jambes prépare un balayage. Le revers rapide et la frappe lourde visent la tête. Le bouclier levé face à la lame arrête les quatre coups. Choisis la bonne hauteur au dernier instant pour déséquilibrer l’adversaire. Un coup dans le dos blesse toujours. La lourde coûte deux cœurs si elle passe et laisse une longue ouverture. Le blanc sur l’écu confirme la parade, le rouge une blessure de Bram et l’or un impact sur l’adversaire.
 
 **Contre un artificier**, regarde sa main. Bras levé, il vise ta position au lâcher et lance en cloche. Accroupi, il fait rouler la bombe. La mèche raccourcit et les quatre points lumineux sur la coque s’éteignent un à un. Quand il en reste un et que la bombe clignote, éloigne-toi ou saute. Une garde basse tournée vers la bombe protège au bord du souffle. Pour la renvoyer, frappe-la au sol avec **Bas + Feu**. La mèche continue de brûler, même si le lanceur tombe.
 

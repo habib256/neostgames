@@ -299,14 +299,14 @@ PoseEcu
 PareHaut
     tst.w HauteurEcu
     bgt.s Intercepte
-    bra.s RateEcu
+    bra EcuLarge
 PareBas
     tst.w HauteurEcu
     blt.s Intercepte
-    bra.s RateEcu
+    bra EcuLarge
 PareDeFace
     tst.w HauteurEcu
-    bne.s RateEcu
+    bne EcuLarge
 Intercepte
     cmp.w #6,Action
     bne.s RateEcu
@@ -331,3 +331,25 @@ Intercepte
 RateEcu
     tst.w d2
     rts
+; L'écu levé face à l'attaquant arrête aussi un coup porté à une autre
+; hauteur. La fenêtre de précision est perdue, donc ni contre, ni bond,
+; ni foudre, et l'école ne valide pas la leçon. D2 = sens de l'attaque.
+EcuLarge
+    cmp.w #6,Action
+    bne.s RateEcu
+    cmp.w Sens,d2
+    beq.s RateEcu
+    clr.w FenetreEcu
+    ifd CONTINENT
+    clr.w ReversPossible
+    endc
+    move.w #5,Temps
+    move.w #4,Bruit
+    bsr ChocEcu
+    cmp.w d2,d2
+    rts
+; Le souffle d'une bombe exige toujours la garde basse.
+PareSouffle
+    tst.w HauteurEcu
+    blt Intercepte
+    bra.s RateEcu

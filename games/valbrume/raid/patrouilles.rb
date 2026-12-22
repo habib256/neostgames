@@ -37,7 +37,9 @@ def embuscade(s)
     end
     raise "Enemy #{k} spawned mid-screen" if a.fetch(entrees.size)[x].between?(93,227)
   end
-  raise 'More than two windups' unless a.map{|r|menaces(r)}.max==2
+  # Un candidat s'arme puis se voit refuser la place dans le même top.
+  # La sonde peut saisir cet instant : exiger deux lectures consécutives.
+  raise 'More than two windups' unless a.each_cons(2).map{|u,v|[menaces(u),menaces(v)].min}.max==2
   chocs=a.each_index.select{|i|i>0 && a[i][:RepitParade]==12 && a[i-1][:RepitParade]!=12}
   raise "Impact spacing #{chocs}" unless chocs.size>=4 && chocs.each_cons(2).all?{|u,v|v-u>=12}
   raise 'Incomplete bow cycle' unless (0..11).all?{|p|a.any?{|r|r[:P4]==p}}
@@ -90,7 +92,8 @@ def arc(s,gauche)
   raise 'Arrow did not fall off screen' unless chute.min<160 && chute.max>=200 && premiere.last[:SensFleche]==0
   raise 'Static shield triggered a leap' unless b.all?{|r|r[:DureeBond]==0 && r[:Rebond]==0}
   mauvais=s.parcours(125,garde.merge(impact-20=>129),CHAMPS)
-  raise 'High shield stopped a chest shot' unless mauvais.last[:Coeurs]==5
+  # L'écu haut arrête aussi le trait, sans ouvrir le bond réservé à la hauteur exacte.
+  raise 'High shield let a chest shot through' unless mauvais.last[:Coeurs]==6 && mauvais.all?{|r|r[:DureeBond]==0}
   a=s.parcours(125,{10=>2},CHAMPS)
   raise 'Crouch dodged arrow' unless a.last[:Coeurs]==5
   # Caler le saut sur le premier impact sans garde, quel que soit le côté.

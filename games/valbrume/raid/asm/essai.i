@@ -231,7 +231,7 @@
     ; doit pas couvrir le titre avant que le joueur ne l'ait choisi.
     clr.w PauseRecit
     move.w #1,Secteur
-    bsr ChoisitEtape
+    jsr ChoisitEtape
     clr.w PieceLibre
     endc
     move.w #3,Bilan

@@ -86,7 +86,7 @@ sont accessibles en mémoire.
 
 ## Choisir la difficulté
 
-Au titre, **Feu**, **Ctrl** ou **Entrée** ouvre le menu. Haut et bas déplacent le curseur. Sur **Difficulty**, gauche et droite changent de difficulté. Sur **Level**, les mêmes directions sélectionnent un niveau débloqué. Valider sur **Start Game** ou **Level**. Pour un entraînement sans enjeu, choisir **Combat School**.
+Au titre, **Feu**, **Ctrl** ou **Entrée** ouvre le menu. Haut et bas déplacent le curseur. Sur **Difficulty**, gauche et droite changent de difficulté. Sur **Level**, les mêmes directions sélectionnent un niveau débloqué. Valider sur **Start Game** ou **Level**. Pour un combat sans enjeu, choisir **Arena**.
 
 | Mode | Soins entre les vagues | Parade | Protection après blessure | Vie au début de chaque boss |
 | --- | --- | --- | --- | --- |
@@ -96,6 +96,21 @@ Au titre, **Feu**, **Ctrl** ou **Entrée** ouvre le menu. Haut et bas déplacent
 
 Un top PAL dure 20 ms. Les soins respectent le maximum de chaque difficulté. En Easy, chaque cœur du bandeau regroupe deux points de vie.
 Une partie commence avec trois reprises en plus de la jauge courante. Une reprise restaure le score et les cristaux de l'entrée dans la vague ou dans le duel. L'épuisement des reprises suivi d'un nouveau KO déclenche le panneau **Game Over** puis le menu. Un bouton resté enfoncé ne valide pas le choix suivant.
+
+## Arène
+
+Dans le menu, **Arena** occupe la ligne de l’ancienne école de combat, dont les neuf leçons ne sont plus embarquées. Feu ouvre une page de six lignes : le lieu, les deux adversaires, la difficulté, la rune et le retour au menu. Feu sur l’une des trois premières lance une seule rencontre sans reprise. La victoire ou le KO rouvre cette page. Le code **TRAINER** garde son rôle : les onze niveaux sous **Level**.
+
+| Lieu | Adversaires |
+| --- | --- |
+| Vale | sabreur, lancier, vétéran, archer, artificier, Roi gobelin |
+| Harbor | marin, crabe, mousse, archer, artificier, capitaine |
+
+Le moteur garde ses quatre postes. Le poste de tir n’accueille qu’un arc ou un tonnelet. Sur les quais, chaque espèce a son poste. Le menu saute donc les paires impossibles. Le roi garde son duel et le capitaine sa seconde garde : ils entrent seuls. **Nobody** laisse le second poste vide. Le premier adversaire entre à droite, le second à gauche 44 tops plus tard.
+
+`PageArene`, `LieuArene` et `FoesArene` gardent la page affichée, le lieu et les deux choix. Le relais du lanceur les transporte : le premier mot à la place de `Lecon`, le second aux octets 206 et 207, avant l’entête du programme. L’épreuve `Arene` vaut 5. Le code est dans raid/asm/arene.i, l’essai dans raid/arene.rb.
+
+Lancé depuis le bureau GEM avec 1 Mo, le programme de développement ne disposait plus que d’environ 400 octets. Les trois raccords du second acte, jamais affichés sur ce disque, ne sont plus embarqués, et l’école est retirée. Le bourrage de la banque du roi n’est pas libre : la visite s’en sert, et y loger des tables a déréglé le ciel du phare pendant la démo. raid/memoire.rb mesure les marges.
 
 ## Jouer
 
@@ -115,6 +130,7 @@ Haut protège la tête, Bas les jambes et le neutre le torse. Gauche ou droite
 retourne Bram sans ranger le bouclier. Les diagonales changent le côté et
 la hauteur en même temps.
 Relâcher Maj ou Feu le range sans frapper. Une attaque dans le dos reste dangereuse.
+Face à l’attaquant, l’écu levé arrête une lame ou une flèche à toute hauteur. Seule la hauteur exacte conserve la fenêtre de précision, donc le contre, le bond et la foudre. Le souffle d’une bombe demande toujours la garde basse.
 
 Après le dernier danger, le jeu laisse une seconde de répit puis attend
 sans limite. Si la droite était déjà tenue, les chevrons sombres invitent à la
@@ -125,7 +141,7 @@ reprendre une fiole, de préparer sa garde et de choisir quand repartir.
 Ce geste vaut aussi pour changer de décor et pour affronter le roi.
 Au phare, le capitaine affronte Bram seul avec cinq gemmes. Quand ses cinq gemmes sont épuisées, il récupère quatre gemmes et donne le signal à son artificier. Après un coup de pied il couvre ses jambes, sinon il protège son visage. Toucher la ligne ouverte avec un remontant ou un coup de pied pendant la garde annule le renfort. La série repart de zéro entre les deux phases. Au port, la garde avance pendant 80 tops au maximum. Le capitaine arme ensuite une attaque lourde. Les coups ordinaires de face rebondissent encore pendant sa préparation. Un coup bas peut l’interrompre. Dans le phare, trois appuis distincts sur Feu font sonner la cloche. Eira répond quatre fois par trois coups de plus en plus faibles à mesure que le bateau s’éloigne.
 
-Chaque lieu comprend trois à cinq vagues. Dans les champs, la forêt, sur les ponts et en ville, jusqu’à quatre gobelins entrent progressivement par les bords. Deux attaques peuvent être armées en même temps. Le jeu espace les contacts d’au moins douze tops. Les archers portent uniquement un arc et cèdent au premier coup. À partir de 26 pixels de hauteur, Bram laisse passer la flèche sous ses bottes. Elle poursuit sa course sans déclencher de riposte. Au sol, une flèche se bloque à hauteur de poitrine, face au tireur. Elle tombe ensuite hors de l’écran. Sur une parade précise, **Leap** laisse 30 tops pour relâcher Feu en poussant vers l’archer. Appuyer à nouveau sur Feu pour frapper en vol. L’élan est conservé si la commande arrive dès le décollage. La cinquième leçon de **Combat School** laisse 180 tops après la parade pour essayer ce geste.
+Chaque lieu comprend trois à cinq vagues. Dans les champs, la forêt, sur les ponts et en ville, jusqu’à quatre gobelins entrent progressivement par les bords. Deux attaques peuvent être armées en même temps. Le jeu espace les contacts d’au moins douze tops. Les archers portent uniquement un arc et cèdent au premier coup. À partir de 26 pixels de hauteur, Bram laisse passer la flèche sous ses bottes. Elle poursuit sa course sans déclencher de riposte. Au sol, une flèche se bloque à hauteur de poitrine, face au tireur. Elle tombe ensuite hors de l’écran. Sur une parade précise, **Leap** laisse 30 tops pour relâcher Feu en poussant vers l’archer. Appuyer à nouveau sur Feu pour frapper en vol. L’élan est conservé si la commande arrive dès le décollage.
 
 L’artificier remplace l’archer dans la troisième vague du bois, les
 deuxième et quatrième des ponts, puis les deuxième et troisième en ville.

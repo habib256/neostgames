@@ -147,8 +147,9 @@ def parcours(cmd,sym,prog,t)
   end
   immobile=essai.call('static shield',{10=>128,30=>132,40=>128},152)
   immobile.call(108..119,'Coeurs',5)
-  immobile.call(136..150,'Coeurs',4)
-  immobile.call(126..142,'TeinteChoc',15)
+  # La garde médiane tenue arrête aussi la taille basse, éclat blanc compris.
+  immobile.call(136..150,'Coeurs',5)
+  immobile.call(126..134,'TeinteChoc',6)
   ecu.call(24..29,'Charge',10..20)
   ecu.call(33..36,'Action',6)
   ecu.call(50..55,'Pose',100)
@@ -169,9 +170,10 @@ def parcours(cmd,sym,prog,t)
     mobile.call(n+2..n+5,'Sens',sens)
   end
   mobile.call(90..95,'Coeurs',5)
-  [129,132].each do |v|
+  # L'écu levé trop haut arrête encore le coup de face, le dos tourné non.
+  [[129,5],[132,0..4]].each do |v,coeurs|
     rate=essai.call('wrong guard',{10=>128,18=>132,24=>128,31=>v},130)
-    rate.call(110..129,'Coeurs',0..4)
+    rate.call(128..129,'Coeurs',coeurs)
   end
   clavier=essai.call('down + Ctrl',{},55,{10=>'50',13=>'1d'})
   clavier.call(14..20,'Action',18)

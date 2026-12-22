@@ -77,59 +77,6 @@ def vies(s)
   puts "#{s.machine}: 6 hearts, 3 wave retries, game over and main menu with fire held OK"
 end
 
-def ecole(s,clavier)
-  gestes=MENU.dup
-  5.times{|i|gestes.merge!(113+i*16=>2,118+i*16=>0)}
-  gestes.merge!(203=>128,209=>0,267=>128,273=>0,
-                366=>128,378=>132,384=>128,459=>129,596=>130,694=>128,776=>0)
-  # Le cours accepte aussi bien la parade seule que le bond offensif.
-  touches={}
-  if clavier
-    gestes.delete(776)
-    gestes.merge!(802=>8,819=>136,825=>0)
-    touches={921=>0x32,943=>0xb2}
-  else
-    gestes.merge!(827=>2,837=>132,844=>0)
-  end
-  # Vérifier la rondache du partenaire avant de la contourner.
-  gestes.merge!(1104=>128,1109=>0,1150=>(clavier ? 129 : 130),1156=>0)
-  sondes=ETAT+%i[Rebond Etat Mode TeinteChoc DureeChoc Carambolages BombesJustes RenvoiBombe AttenteLecon Charge SouffleBombe Rangs0]
-  # Une frappe brève abat le partenaire sans le projeter. Le même
-  # exercice doit revenir avant de pouvoir charger le marteau.
-  echec=s.parcours(1350,gestes.merge(1240=>128,1246=>0),sondes,clavier:touches)
-  raise 'Short hit skipped practice' unless echec.any?{|f|f[:Lecon]==8 && f[:AttenteLecon]>0} &&
-    echec.last.values_at(:Lecon,:PV,:PV2,:Carambolages)==[8,1,1,0]
-  gestes.merge!(1240=>128,1298=>0)
-  rate=s.parcours(1700,gestes,sondes,clavier:touches)
-  raise 'Missed bomb skipped practice' unless rate.any?{|f|f[:SouffleBombe]>0 && f[:Lecon]==9} &&
-    rate.last.values_at(:Lecon,:PV4,:BombesJustes,:Coeurs)==[9,1,0,6]
-  gestes.merge!(1510=>130,1516=>0)
-  a=s.parcours(1890,gestes,sondes,clavier:touches)
-  raise 'Skipped combat exercise' unless a.map{|r|r[:Lecon]}.uniq==(0..10).to_a
-  cours=a.select{|r|r[:Lecon]!=0}
-  raise 'Training changed the score' unless cours.all?{|r|r[:Points]==0 && r[:Coeurs]==6 && r[:Reprises]==3}
-  raise 'No intercepted arrow' unless cours.any?{|r|r[:Lecon]==5 && r[:ChuteFleche]>0}
-  saut=cours.select{|r|r[:Lecon]==5}
-  if clavier
-    raise 'Training leap missing' unless saut.any?{|r|r[:Rebond]!=0} && saut.any?{|r|r[:Etat]==30 && r[:PV4]==0}
-  else
-    raise 'Forced leap in training' unless saut.all?{|r|r[:Rebond]==0}
-  end
-  raise 'No magic supply' unless cours.any?{|r|r[:Lecon]==6 && r[:Mana]==3}
-  sort=cours.select{|r|r[:Tempete]>0}
-  raise 'Storm missing or repeated' unless sort.size.between?(65,72) && sort.all?{|r|r[:ForceSort]==3 && r[:Mana]==0}
-  raise 'Storm did no damage' unless sort.last[:PV]==0
-  garde=cours.select{|r|r[:Lecon]==7}
-  raise 'Training guard missing' unless garde.any?{|r|r[:Mode]==7 && r[:TeinteChoc]==6 && r[:DureeChoc]>0}
-  raise 'Training guard never broken' unless garde.any?{|r|r[:PV]==0 && r[:Etat]==(clavier ? 19 : 18)}
-  raise 'No charged collision' unless cours.any?{|r|r[:Lecon]==8 && r[:Charge]>=48} &&
-    cours.any?{|r|r.values_at(:Lecon,:Carambolages,:PV2)==[8,1,0]}
-  raise 'No bomb hit' unless cours.any?{|r|r.values_at(:Lecon,:RenvoiBombe,:BombesJustes,:PV4)==[9,2,1,0]}
-  raise 'Training changed rank' unless a.last[:Rangs0]==0
-  raise 'No return from tutorial' unless a.last[:Bilan]==5 && a.last[:NiveauMax]==1
-  puts "#{s.machine}: 9 exercises, collision, bomb return, bow, #{clavier ? 'keyboard' : 'joystick'} storm, shield break and safe exit OK"
-end
-
 def repit(s)
   # Droite avant le signal, retour à gauche, attente,
   # faux départ et enfin marche continue vers la droite.
@@ -341,13 +288,8 @@ ENV.fetch('MACHINES','st ste').split.each do |machine|
       profil(s)
       next
     end
-    if ENV['SCHOOL_ONLY']=='1'
-      ecole(s,machine=='ste')
-      next
-    end
     garde(s)
     titre(s)
-    ecole(s,machine=='ste')
     repit(s)
     voyage(s)
     vies(s)
@@ -357,7 +299,7 @@ ENV.fetch('MACHINES','st ste').split.each do |machine|
     marche(s) if machine=='st'
     tour(s) if machine=='ste'
   end
-  next if ENV['SCHOOL_ONLY']=='1' || ENV['PROFILE_ONLY']=='1'
+  next if ENV['PROFILE_ONLY']=='1'
   SondeValbrume.essai(machine,'us') do |s|
     garde(s)
     repit(s)
