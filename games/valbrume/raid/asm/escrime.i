@@ -6,15 +6,15 @@ BotteG equ AltitudeG
 ; puis deux masques de charge et de feinte. Une ligne par vague.
     ifd CONTINENT
 ; Champs, récit. Le premier échange laisse le temps de voir la fiole.
-; Puis se retourner, aligner deux corps, lire une tenaille et casser
+; Puis parer, soulever le premier, charger sur deux cibles et casser
 ; une garde. L'abscisse de départ désigne le bord d'entrée.
 ; Le bit 2 seul choisit un masque explicite sans lancier parmi les
 ; deux postes actifs, au lieu du lancier automatique au troisième combat.
 Champs
     dc.w 278,2, 0,0, 40,0, 0,0, 0,0
-    dc.w  52,3, 0,2,266,2,86,0, 0,0
+    dc.w  52,3, 0,2,266,2,122,0, 0,0
     dc.w 240,3, 0,2,280,3,24,1, 4,0
-    dc.w  48,3, 0,2,262,3,34,2, 2,0
+    dc.w 252,3, 0,2,282,3,18,0, 4,0
     dc.w 258,5,12,2, 44,0, 0,0, 0,0
     endc
 Patrouilles
@@ -451,7 +451,7 @@ EscrimeG
     clr.w TempsG(a5)
     move.w #12,PoseG(a5)
     ifd CONTINENT
-    ; La tenaille des champs enseigne la parade haute. Le choc
+    ; La deuxième rencontre des champs enseigne la parade haute. Le choc
     ; charge la riposte même si les fioles ont déjà servi.
     move.w Port,d0
     or.w Epreuve,d0
@@ -459,7 +459,7 @@ EscrimeG
     bne.s .pareFin
     cmp.w #1,Secteur
     bne.s .pareFin
-    cmp.w #4,Vague
+    cmp.w #2,Vague
     bne.s .pareFin
     cmp.w #2,BotteG(a5)
     bne.s .pareFin

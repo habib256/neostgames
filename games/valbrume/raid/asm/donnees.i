@@ -42,7 +42,18 @@ FinRaid
 BanqueRoi incbin "out/roi.dat"
     even
 FinRoi
+    ifd CONTINENT
+; Le premier épisode utilise le menu interactif à la place du panneau
+; FIRE TO START. La banque des quais reprend exactement ces décalages.
+Bandeau incbin "out/raid-hud.dat",0,6016
+InviteDroite incbin "out/droite.dat"
+InviteRepos incbin "out/repos.dat"
+CoeursDoubles incbin "out/coeurs.dat"
+    dcb.b 7296-(*-Bandeau),0
+    incbin "out/raid-hud.dat",7296
+    else
 Bandeau incbin "out/raid-hud.dat"
+    endc
     ifd CONTINENT
 RoiCompact equ 1
     endc
@@ -132,7 +143,6 @@ AlphabetRaid incbin "out/runes.fnt"
     ifd CONTINENT
 PauseJeu incbin "out/serments.dat",1600,320
 TitresMenu incbin "out/menu.dat"
-InviteDroite incbin "out/droite.dat"
 Objets incbin "out/potions.dat"
 MasseCeleste incbin "out/marteau.dat"
 VisageOdin equ MasseCeleste+1140
@@ -174,7 +184,7 @@ TablesRideau
     endc
 FinRideaux
     endc
-SentierChamps incbin "out/champs.dat",16640,1152
+SentierChamps incbin "out/champs.dat",16640,640
 Paysages incbin "out/val.plans"
     ifnd ILES
     incbin "out/quai.plans"

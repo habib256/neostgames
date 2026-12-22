@@ -1,6 +1,31 @@
     include "traversee/talus.i"
 ; Chaque attaquant garde son orientation pendant toute la fente.
-VieMaxBram equ 5
+VieMaxBram dc.w 5
+    ifd CONTINENT
+; Même ordre que le menu et le profil. Ne jamais indexer avec un profil invalide.
+VieInitiale
+    move.w Difficulte,d0
+    add.w d0,d0
+    lea .vie(pc),a0
+    move.w (a0,d0.w),VieMaxBram
+    rts
+.vie dc.w 6,5,8
+
+; D0 = nombre de rencontres. Le roi et les défis restent hors du port.
+; Z si la vague courante termine le lieu. Préserver les registres d'adresse.
+LongueurLieu
+    moveq #5,d0
+    tst.w Port
+    beq.s .fin
+    tst.w Epreuve
+    bne.s .fin
+    move.w Quartier,d0
+    move.b .port(pc,d0.w),d0
+.fin
+    cmp.w Vague,d0
+    rts
+.port incbin "out/vagues.dat"
+    endc
 VieG equ 2
 ModeG equ 4
 TempsG equ 6
@@ -48,7 +73,7 @@ Relance
     else
     cmp.w #2,Port
     beq .joue
-    bsr RelaisDuel
+    jsr RelaisDuel
     cmp.w #DefiRois,Epreuve
     bne.s .suiteActe
     tst.w Port
@@ -206,7 +231,10 @@ NouvellePartie
     clr.w Echelle
     move.w #160,X
     move.w #1,Sens
-    move.w #VieMaxBram,Coeurs
+    ifd CONTINENT
+    bsr VieInitiale
+    endc
+    move.w VieMaxBram,Coeurs
     clr.w Vague
     move.w #1,Secteur
     clr.w CycleRaid
@@ -232,7 +260,7 @@ NouvellePartie
     ifeq BENCH-29
     tst.w Port
     beq.s .sansPort
-    move.w #5,Vague
+    move.w #4,Vague
     rts
 .sansPort
     endc
@@ -252,12 +280,12 @@ NouvellePartie
     ifle BENCH-27
     tst.w Port
     beq.s .sansPort
-    ; Marché 4, chantier 5, fonderie 2, grotte 3, écluse 5, phare 5.
+    ; Marché 4, chantier 4, fonderie 2, grotte 3, écluse 4, phare 5.
     moveq #0,d0
     move.b .precedente+BENCH-22(pc),d0
     move.w d0,Vague
     bra.s .sansPort
-.precedente dc.b 3,4,1,2,4,4
+.precedente dc.b 3,3,1,2,3,4
 .sansPort
     endc
     endc
@@ -507,7 +535,12 @@ Affrontement
     bne.s .cible
     tst.w VieG(a5)
     beq.s .cible
-    ; Le recul interrompt l’armé en remettant le compteur à zéro.
+    ; Au bord de l’écran, le suivi peut déplacer le tireur même pendant
+    ; son armé. Animer les appuis sans changer l’horloge du tir.
+    ifd CONTINENT
+    tst.w Artificier
+    beq.s .pasTireur
+    endc
     tst.w TempsG(a5)
     beq.s .pasTireur
     move.w PoseG(a5),d0
@@ -572,9 +605,12 @@ Affrontement
     beq.s .etape
     jsr SansBlessure
 .etape
-    endc
+    bsr LongueurLieu
+    bhi.s .avance
+    else
     cmp.w #5,Vague
     blo.s .avance
+    endc
     cmp.w #Survie,Epreuve
     beq.s .avance
     cmp.w #1,Port
@@ -629,9 +665,10 @@ Affrontement
     bne.s .plafond
     addq.w #1,Coeurs
 .plafond
-    cmp.w #VieMaxBram,Coeurs
+    move.w Coeurs,d0
+    cmp.w VieMaxBram,d0
     bls.s .aucun
-    move.w #VieMaxBram,Coeurs
+    move.w VieMaxBram,Coeurs
 .aucun
     ifd CONTINENT
 .signal
@@ -654,7 +691,11 @@ Affrontement
     blt.s .fin
     endc
     clr.w AvanceRaid
+    ifd CONTINENT
+    bsr LongueurLieu
+    else
     cmp.w #5,Vague
+    endc
     bne Renforts
     cmp.w #Survie,Epreuve
     bne.s .campagne
@@ -993,7 +1034,7 @@ Rival
     bra BorneG
 .pret
     ifd CONTINENT
-    ; Première occasion de projection. Le premier gobelin hésite
+    ; Les deux exercices de projection. Le premier gobelin hésite
     ; devant la charge, puis arme son attaque même si Feu reste tenu.
     tst.w Charge
     beq.s .frappe
@@ -1006,7 +1047,10 @@ Rival
     cmp.w #1,Secteur
     bne.s .frappe
     cmp.w #3,Vague
+    beq.s .alignes
+    cmp.w #4,Vague
     bne.s .frappe
+.alignes
     cmpa.l #Bande,a5
     bne.s .frappe
     rts

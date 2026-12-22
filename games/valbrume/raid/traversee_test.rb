@@ -1,11 +1,13 @@
 # Parcours réactif sur ST ou STE 1 Mio. Les sondes ne modifient jamais la RAM.
 require_relative 'sonde'
 STDOUT.sync=true
+VAGUES=[5,5,5,5,4,4,4,3,3,4,5].freeze
+require_relative 'controle_ville'
 disque=ARGV.first && File.expand_path(ARGV.first)
 Dir.chdir(File.expand_path('..',__dir__))
 machine=ENV.fetch('MACHINE','st')
 SondeValbrume.essai(machine,disquette:disque) do |s|
-  noms=%i[NiveauMax ReculEira Bilan Panneau Secteur Port Quartier Vague AvanceRaid
+  noms=%i[MilieuxManquants PhasesManquantes NiveauMax ReculEira Bilan Panneau Secteur Port Quartier Vague AvanceRaid
            Coeurs Reprises Mana Flacon FlaconX X Etat PV PV2 PV3 PV4 Mode A A2 A3 A4
            Couronne RoiTemps RoiVie ObjetPort ObstacleX RestePiste Capitaine FilmMer
            CoupsPhare AppelEira CleRade Generique PasScene PauseRecit Tempete Hauteur
@@ -42,6 +44,7 @@ SondeValbrume.essai(machine,disquette:disque) do |s|
     run.call(0,50)
     h=run.call(128,5)
     last=nil
+    ville=false
     rencontres={}
     morts=defaites=niveau=0
 
@@ -61,10 +64,14 @@ SondeValbrume.essai(machine,disquette:disque) do |s|
     capitaine=false
     reponses=recul=cloche=0
     while t<65000
-      raise "Invalid health at #{t}" unless h[:Coeurs].between?(0,5)
+      raise "Invalid health at #{t}" unless h[:Coeurs].between?(0,6)
       stage=h.values_at(:Port,:Secteur,:Quartier,:Vague,:Bilan,:FilmMer,:CleRade)
       if h[:Bilan]==0 && h[:Vague].between?(1,5) && h[:PasScene]==0 && h[:PauseRecit]==0
         niveau=h[:Port]==0 ? h[:Secteur] : h[:Quartier]+5
+        if niveau==4 && !ville && h[:MilieuxManquants]==0 && h[:PhasesManquantes]==0
+          verifie_ville(s,cmd)
+          ville=true
+        end
         rencontres[[niveau,h[:Vague]]]=true
         capitaine ||= h[:Capitaine]==2
       end
@@ -72,7 +79,7 @@ SondeValbrume.essai(machine,disquette:disque) do |s|
       # les compteurs alors que la dernière image du raccord est visible.
       if [1,3,4].include?(h[:PasScene]) && h[:NoteLieu]>0 && partie[niveau-1]=='-'
         note=(h[:NoteLieu]>>8).chr
-        attendu='CCCBBAASS'[h[:SansFaute]+[3,h[:Exploits]].min]
+        attendu='CCCBBAASS'[5*h[:SansFaute]/VAGUES.fetch(niveau-1)+[3,h[:Exploits]].min]
         raise "Wrong rank in stage #{niveau} at #{t}: #{note} vs #{attendu}, #{h.inspect}" unless note==attendu
         if h[:FaitLieu]!=0
           faits+=1
@@ -129,7 +136,7 @@ SondeValbrume.essai(machine,disquette:disque) do |s|
         h=run.call(0,5)
       elsif h[:AvanceRaid]>0
         delta=h[:FlaconX]-x
-        if delta.abs<=12 && (h[:Flacon]==1 && h[:Coeurs]<5 || h[:Flacon]==2 && h[:Mana]<3)
+        if delta.abs<=12 && (h[:Flacon]==1 && h[:Coeurs]<6 || h[:Flacon]==2 && h[:Mana]<3)
           h=run.call(2,16)
         else
           h=run.call(8,6)
@@ -168,8 +175,11 @@ SondeValbrume.essai(machine,disquette:disque) do |s|
       end
     end
     h=run.call(0,12)
-    puts "Waves #{rencontres.size}/55, king #{roi}, captain #{capitaine}, KOs #{morts}, game overs #{defaites}, bell #{cloche}, replies #{reponses}, departure #{recul} ticks"
-    missing=(1..11).to_a.product((1..5).to_a)-rencontres.keys
+    puts "Waves #{rencontres.size}/#{VAGUES.sum}, king #{roi}, captain #{capitaine}, KOs #{morts}, game overs #{defaites}, bell #{cloche}, replies #{reponses}, departure #{recul} ticks"
+    attendues=VAGUES.each_with_index.flat_map{|n,i|(1..n).map{|v|[i+1,v]}}
+    missing=attendues-rencontres.keys
+    raise "Unexpected waves #{rencontres.keys-attendues}" unless (rencontres.keys-attendues).empty?
+    raise "City layers never ready" unless ville
     raise "Missing waves #{missing.inspect}" unless missing.empty?
     puts "Stage ranks #{rangs.values.join}"
     raise "Missing rank #{rangs}" unless rangs.keys==(1..11).to_a

@@ -235,18 +235,15 @@ TestPieges
     cmp.w #30,d1
     bhi .avance
     cmp.w #10,d0
-    bne.s .soin
+    bne.s .pieceBasse
     cmp.w #19,Hauteur
     blo .avance
     move.w #121,ChocY
     bra.s .recolte
-.soin
+.pieceBasse
     cmp.w #12,Hauteur
     bhi .avance
     move.w #160,ChocY
-    cmp.w #VieMaxBram,Coeurs
-    bhs.s .recolte
-    addq.w #1,Coeurs
 .recolte
     clr.w 2(a3)
     move.l a3,-(sp)
@@ -407,7 +404,7 @@ ActiveSol
 .gel
     cmp.w #4,Quartier
     bne.s .phare
-    cmp.w #4,Vague
+    cmp.w #2,Vague
     bne.s .bris
     move.w #1,FoudrePrete
     bra.s .bris

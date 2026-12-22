@@ -64,8 +64,17 @@ CielEtape
     addq.w #1,d0
     cmp.w (a2),d0
     bne.s .change
+    ifd CONTINENT
+    jmp EffaceVol
+    else
     rts
+    endc
 .change
+    ifd CONTINENT
+    lea TraceVol,a1
+    move.w Page,d1
+    clr.w (a1,d1.w)
+    endc
     ; Changer de décor invalide les rectangles de la page.
     tst.w Couronne
     bne.s .enregistre
@@ -506,13 +515,13 @@ ReprendDemo
     ifd CONTINENT
     tst.b DemoComplete
     beq.s .visite
-    ; 817 tops de combat à chaque fréquence. Deux courses de 18 s,
+    ; 817 tops de combat et quatre attentes de 1,5 s. Deux courses de 15 s,
     ; puis neuf étapes dont la dernière absorbe les deux tops restants.
-    move.w #900,d0
+    move.w #750,d0
     move.w #709,d1
     cmp.w #1800,SeuilDemo
     bne.s .premieres
-    move.w #1080,d0
+    move.w #900,d0
     move.w #869,d1
 .premieres
     cmp.w #2,PlanDemo

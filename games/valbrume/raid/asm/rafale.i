@@ -1,5 +1,27 @@
-; Une volée de trois oiseaux dans la fenêtre libre de la jauge.
-; Le même rectangle de 48 x 16 est restauré par PrepareFond.
+; Le ciel fixe précède le fond mobile qui commence à la ligne 84.
+; Garder une empreinte par page, indépendante de la jauge de charge.
+TraceVol dc.w 0,0,0,0
+EffaceVol
+    lea TraceVol,a2
+    adda.w Page,a2
+    move.w (a2),d1
+    beq.s .fin
+    clr.w (a2)
+    move.w Paysage,d0
+    jsr SourceCiel
+    move.l Dos,a0
+    adda.w d1,a0
+    adda.w d1,a1
+    lea -16*160(a1),a1
+    moveq #12,d7
+.ligne
+    movem.l (a1),d0-d5
+    movem.l d0-d5,(a0)
+    lea 160(a1),a1
+    lea 160(a0),a0
+    dbra d7,.ligne
+.fin
+    rts
 Rafale
     tst.w Bilan
     bne .fin
@@ -32,8 +54,10 @@ VentRaid
     and.w #7,d2
     mulu #160,d2
     add.w d2,d0
-    add.w #96*160,d0
-    Marque 5,1
+    add.w #42*160,d0
+    lea TraceVol,a2
+    move.w Page,d2
+    move.w d0,(a2,d2.w)
     move.l Dos,a0
     adda.w d0,a0
     moveq #15,d1

@@ -9,7 +9,7 @@ Enclume
     cmp.w #17,Bruit
     beq.s .fin
     move.w #27,Bruit
-    move.w #6,Gel
+    move.w #8,Gel
     cmp.w #VolG,ModeG(a5)
     bne.s .fin
     move.w #EnclumeG,ModeG(a5)
@@ -134,7 +134,7 @@ AvanceVolG
     jsr CompteTouche
     move.w #ChuteG,ModeG(a5)
     move.w #16,TempsG(a5)
-    move.w #5,Gel
+    move.w #7,Gel
     move.w #4,Bruit
     rts
 .avance
@@ -282,7 +282,7 @@ AvanceVolG
     move.w #1,FaitLieu
     move.w #1,FoudrePrete
 .gel
-    move.w #5,Gel
+    move.w #7,Gel
     move.w #4,Bruit
     moveq #1,d0
     jsr CompteTouche

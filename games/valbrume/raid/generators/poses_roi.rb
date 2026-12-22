@@ -294,7 +294,7 @@ def poses_roi
         if k>=5
           dx=[0,16,32,48,48,48,48,48,48,48,48][k-5]
           dy=[1,3,10,21,36,55,69,60,62,69,69][k-5]
-          poses << [[:bas,0,0],[:corps,0,b],[:choc,0,m],[k>=7 ? :vide : :vaincu,0,h],[:or,dx,dy]]
+          poses << [[:bas,0,0],[:corps,0,b],[:choc,0,m],[:vaincu,0,h],[:or,dx,dy]]
           next
         end
       end

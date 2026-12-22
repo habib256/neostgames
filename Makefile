@@ -105,12 +105,14 @@ test-valbrume-i: valbrume-i
 	ruby $(V)/raid/breches.rb
 	ruby $(V)/raid/patrouilles.rb
 	ruby $(V)/raid/maitrise.rb
+	ruby $(V)/raid/gestes_test.rb
 	ruby $(V)/raid/artificier.rb
 	ruby $(V)/raid/aventure.rb
-	ruby $(V)/raid/campagne_i.rb
+	ruby $(V)/raid/traversee_test.rb
 	VALBRUME_I=1 ruby $(V)/raid/disquette.rb
 	VALBRUME_I=1 ruby $(V)/raid/voyage.rb
-	ruby $(V)/raid/campagne_st.rb
+	MACHINE=st ruby $(V)/raid/traversee_test.rb $(V)/out/Continent.st
+	MACHINE=ste ruby $(V)/raid/traversee_test.rb $(V)/out/Continent.st
 etincelle:
 	sh $(E)/build.sh
 prototypes:

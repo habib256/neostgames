@@ -71,7 +71,7 @@ SurveilleDefi
 .bombe
     tst.w RenvoiBombe
     bne.s .coupe
-    bra.s .fin
+    rts
 .arc
     tst.w DureeBond
     beq.s .fin
@@ -90,6 +90,7 @@ SurveilleDefi
     cmp.w #3,Alarmes
     bne.s .paie
     move.w #1,FaitLieu
+    jsr VieCoffre              ; prime immédiate à la troisième interception
 .paie
     ; L'interception est payée avant le dernier adversaire.
     jsr PrimeAdresse
@@ -114,7 +115,9 @@ ConsignePort
     bra.s .texte
 .bilan
     move.w AlertePort,d0
-    addq.w #2,d0
+    cmp.w #1,d0
+    beq NomDuLieu
+    addq.w #1,d0
 .texte
     mulu #10,d0
     lea .titres(pc),a2
@@ -123,7 +126,7 @@ ConsignePort
     lea 1*160+72(a0),a0
     moveq #9,d7
     jmp TexteVoyage
-.titres dc.b ' KICK LOW ','KICK BOMB ','PARRY BOW ',' NO BACKUP',' BACKUP!  '
+.titres dc.b ' KICK LOW ','KICK BOMB ','PARRY BOW ',' BACKUP!  '
     dc.b ' THUNDER  ',' CREW LATE',' NO BOMBS ',' ROCKFALL ',' GATE SHUT',' THUNDER  '
     dc.b ' NO FUSES ',' HOT STEEL',' ICE STORM',' GATE SHUT',' FIRE OUT ','CLEAR RUN '
 

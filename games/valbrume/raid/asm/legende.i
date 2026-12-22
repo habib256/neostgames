@@ -289,6 +289,15 @@ Palmares
     adda.w Page,a1
     move.w Ruban,d0
     ifd CONTINENT
+    ; La lame en travers donne déjà le signal hors de l'école.
+    cmp.w #11,d0
+    bne.s .conseil
+    tst.w Lecon
+    bne.s .conseil
+    cmp.w #Facile,Difficulte
+    beq.s .conseil
+    moveq #0,d0
+.conseil
     ; Revenir tout seul au score en rangeant le bouclier. Ces appels
     ; de commande ne prennent pas la place du ruban de points en mémoire.
     tst.w DureeBond

@@ -160,7 +160,8 @@ PierreParade
     bne.s .fin
     tst.w PierreUse
     bne.s .fin
-    cmp.w #VieMaxBram,Coeurs
+    move.w Coeurs,d0
+    cmp.w VieMaxBram,d0
     bhs.s .fin
     addq.w #1,Coeurs
     st PierreUse

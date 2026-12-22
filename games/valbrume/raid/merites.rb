@@ -57,13 +57,13 @@ ENV.fetch('MACHINES','st ste').split.each do |machine|
     SondeValbrume.essai(machine,'uk',33+i) do |s|
       f=passage(s)
       raise "Patrol #{33+i}: #{f}" unless f.values_at(:Interactions,:FaitLieu,:AlertePort,
-        :PV,:PV2,:PV3,:PV4,:Coeurs,:ObjetPort)==attendu+[5,0]
+        :PV,:PV2,:PV3,:PV4,:Coeurs,:ObjetPort)==attendu+[6,0]
     end
   end
   SondeValbrume.essai(machine,'uk',37) do |s|
     a=s.parcours(80,{},%i[Mode PV Coeurs DureeChoc])
     raise 'Trap did not stun' unless a.any?{|f|f[:Mode]==6 && f[:DureeChoc]>0}
-    raise 'Trap hit twice' unless a.map{|f|f[:PV]}.uniq==[3,2] && a.last[:Coeurs]==5
+    raise 'Trap hit twice' unless a.map{|f|f[:PV]}.uniq==[3,2] && a.last[:Coeurs]==6
   end
   puts "#{machine}: race, timeout, fire, ice, barrels, beacon and enemy stun OK"
 end

@@ -80,10 +80,13 @@ class SondeValbrume
     trace
   end
 
+  def adresse(nom)
+    @base+@symboles.fetch(nom)
+  end
+
   def lectures(sondes)
     sondes.uniq.flat_map do |nom|
-      adresse=@base+@symboles.fetch(nom)
-      ['--probe',"#{nom}=#{adresse.to_s(16)}:2"]
+      ['--probe',"#{nom}=#{adresse(nom).to_s(16)}:2"]
     end
   end
 
@@ -125,9 +128,9 @@ class SondeValbrume
     trames
   end
 
-  def self.profil(niveau,generation=1,score=2345,butin:0,rangs:nil,medailles:[0,0,0])
+  def self.profil(niveau,generation=1,score=2345,butin:0,difficulte:0,rangs:nil,medailles:[0,0,0])
     etendu=niveau>5 || score>65_535
-    corps=['VBRM',etendu ? 4 : 3,etendu ? 34 : 32,generation,0,score&65535,
+    corps=['VBRM',etendu ? 4 : 3,etendu ? 34 : 32,generation,difficulte,score&65535,
            niveau>=5 ? 1 : 0,0,0,butin,0,niveau].pack('a4nnNn8')
     corps<<[score>>16].pack('n') if etendu
     if rangs

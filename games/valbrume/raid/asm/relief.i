@@ -105,7 +105,7 @@ CheminChamps
     swap d0
     move.w d0,(a2)+
     dbra d6,.mot
-    lea 40(a1),a1
+    addq.l #8,a1
     dbra d7,.ligne
     addq.w #1,d2
     cmp.w #16,d2

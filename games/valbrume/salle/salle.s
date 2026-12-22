@@ -322,6 +322,16 @@ FinPas
     tst.w EffetDemo
     bgt Boucle
     endc
+    ifd CONTINENT
+    ; Les trois premières passes partagent la quatrième page avec la visite.
+    ; Attendre la bascule avant toute restauration des personnages.
+    tst.w Exhibition
+    beq.s .pageLibre
+    tst.w VisiteUsee
+    bne.s .pageLibre
+    jsr AttendPage
+.pageLibre
+    endc
     bsr Affiche
     ifd RAID
     tst.w EffetDemo
@@ -768,6 +778,12 @@ Affiche
     ifd CONTINENT
     tst.w PasScene
     beq.s .normal
+    ; Les jambes sont dans Intact. Garder la cuirasse affaissée et la
+    ; couronne aussi pendant la marche vers la sortie, derrière Bram.
+    tst.w Couronne
+    beq.s .marche
+    jsr PeintRoi
+.marche
     jsr BramAuBord
     bra .decor
 .normal
@@ -794,7 +810,15 @@ Affiche
     tst.w Envol
     bne .decor
     btst #2,Protection+1
+    ifd CONTINENT
+    beq.s .visible
+    ; En démonstration la protection après l’orage ne signale pas de coup.
+    tst.w Exhibition
+    beq .decor
+.visible
+    else
     bne .decor
+    endc
     else
     move.w Hauteur,HauteurPrecedente
     bsr PublieRoute

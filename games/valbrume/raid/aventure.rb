@@ -27,20 +27,20 @@ def garde(s)
   a=s.parcours(208,axes,champs)
   poses=a.select{|r|r[:Action]==6}.map{|r|r.values_at(:Sens,:HauteurEcu)}.uniq
   raise 'Lost shield control' unless poses==[[1,0],[1,1],[1,65535],[65535,0]]
-  raise 'Shield dropped while turning' unless a.drop(150).all?{|r|r[:Action]==6 && r[:Coeurs]==5}
+  raise 'Shield dropped while turning' unless a.drop(150).all?{|r|r[:Action]==6 && r[:Coeurs]==6}
   # Une impulsion sans contact doit conserver le revers vers l'arrière.
   a=s.parcours(160,depart.merge(141=>132,145=>0),champs)
   raise 'Lost quick backhand' unless a.any?{|r|r[:Action]==31 && r[:Sens]==65535}
   a=s.parcours(206,depart.merge(128=>128,133=>0,139=>132,153=>128,170=>129,
                               176=>130,184=>128,199=>0),champs)
   suite=a.drop(122).map{|r|r[:Action]}.reject(&:zero?).uniq
-  raise 'Buffered guard triggered a combo' unless suite==[27,6] && a.last.values_at(:Coeurs,:PV)==[5,1]
+  raise 'Buffered guard triggered a combo' unless suite==[27,6] && a.last.values_at(:Coeurs,:PV)==[6,1]
   # La flèche gauche peut précéder Ctrl de deux tops au clavier.
   a=s.parcours(200,depart,champs,clavier:{142=>0x4b,144=>0x1d},maintien:38)
-  raise 'Keyboard shield late' unless a[168][:Action]==6 && a.last.values_at(:Coeurs,:PV)==[5,2]
+  raise 'Keyboard shield late' unless a[168][:Action]==6 && a.last.values_at(:Coeurs,:PV)==[6,2]
   a=s.parcours(196,depart.merge(164=>132,169=>0,173=>128,177=>0),champs)
   raise 'Backhand after parry' if a.any?{|r|r[:Action]==31}
-  raise 'Lost counter bonus' unless a.last.values_at(:Coeurs,:PV,:PrimesVague,:Points)==[5,1,1,500]
+  raise 'Lost counter bonus' unless a.last.values_at(:Coeurs,:PV,:PrimesVague,:Points)==[6,1,1,500]
   puts "#{s.machine} #{s.zone}: directional guard, backhand, attack recovery, keyboard and counter OK"
 end
 
@@ -53,7 +53,7 @@ def titre(s)
   a=s.parcours(896,gestes,ETAT+%i[TitreDemande VisiteUsee],clavier:touches)
   raise 'Missing title row' unless a[160].values_at(:Panneau,:LigneMenu)==[1,6]
   raise 'Held fire left the title' unless a[215].values_at(:Bilan,:Panneau,:VisiteUsee)==[3,0,0]
-  raise 'Cannot restart after title' unless a[365].values_at(:Bilan,:Secteur,:Coeurs)==[0,1,5]
+  raise 'Cannot restart after title' unless a[365].values_at(:Bilan,:Secteur,:Coeurs)==[0,1,6]
   raise 'Menu unavailable in combat' unless a[442][:Panneau]==1
   raise 'ESC did not restore title' unless a[665].values_at(:Bilan,:Panneau,:TitreDemande)==[3,0,0]
   raise 'Demo unavailable after menu' unless a[768][:PlanDemo]==1
@@ -62,19 +62,19 @@ def titre(s)
 end
 
 def vies(s)
-  a=s.parcours(2450,DEPART.merge(2160=>128,2400=>0),ETAT)
-  raise 'Invalid normal game' unless a[150].values_at(:Coeurs,:Reprises,:Difficulte)==[5,3,0]
+  a=s.parcours(2740,DEPART.merge(2490=>128,2690=>0),ETAT)
+  raise 'Invalid normal game' unless a[150].values_at(:Coeurs,:Reprises,:Difficulte)==[6,3,0]
   phases=a.drop(150).chunk{|r|r[:Panneau]}.map{|x,g|[x,g]}
   raise 'End of game sequence' unless phases.map(&:first)==[0,2,0,2,0,2,0,3,1]
   combats=phases.select{|x,_|x==0}.map(&:last)
   raise 'Extra continue' unless combats.map{|g|g.last[:Reprises]}==[3,2,1,0]
   combats.each do |g|
-    raise 'Partial life refill' unless g.any?{|r|r[:Coeurs]==5}
+    raise 'Partial life refill' unless g.any?{|r|r[:Coeurs]==6}
     raise 'Wrong wave after KO' unless g.last[:Vague]==1 && g.last[:Secteur]==1
   end
   raise 'Game over too short' unless phases[-2].last.size>=140
   raise 'Held fire restarted the game' unless a.last[:Bilan]==5
-  puts "#{s.machine}: 5 hearts, 3 wave retries, game over and main menu with fire held OK"
+  puts "#{s.machine}: 6 hearts, 3 wave retries, game over and main menu with fire held OK"
 end
 
 def ecole(s,clavier)
@@ -102,12 +102,12 @@ def ecole(s,clavier)
   gestes.merge!(1240=>128,1298=>0)
   rate=s.parcours(1700,gestes,sondes,clavier:touches)
   raise 'Missed bomb skipped practice' unless rate.any?{|f|f[:SouffleBombe]>0 && f[:Lecon]==9} &&
-    rate.last.values_at(:Lecon,:PV4,:BombesJustes,:Coeurs)==[9,1,0,5]
+    rate.last.values_at(:Lecon,:PV4,:BombesJustes,:Coeurs)==[9,1,0,6]
   gestes.merge!(1510=>130,1516=>0)
   a=s.parcours(1890,gestes,sondes,clavier:touches)
   raise 'Skipped combat exercise' unless a.map{|r|r[:Lecon]}.uniq==(0..10).to_a
   cours=a.select{|r|r[:Lecon]!=0}
-  raise 'Training changed the score' unless cours.all?{|r|r[:Points]==0 && r[:Coeurs]==5 && r[:Reprises]==3}
+  raise 'Training changed the score' unless cours.all?{|r|r[:Points]==0 && r[:Coeurs]==6 && r[:Reprises]==3}
   raise 'No intercepted arrow' unless cours.any?{|r|r[:Lecon]==5 && r[:ChuteFleche]>0}
   saut=cours.select{|r|r[:Lecon]==5}
   if clavier
@@ -203,14 +203,14 @@ def marche(s)
     Coeurs Mana Points Reprises PauseRecit AvanceRaid CameraX PV PV2 NiveauDepart RecordComplet Record])
   raise 'Lost market selection' unless a[545].values_at(:NiveauDepart,:Quartier,:Vague,:Bilan)==[6,1,1,0]
   raise 'Wrong record' unless (a[545][:RecordComplet]<<16)+a[545][:Record]==96250
-  raise 'No barrel damage' unless a[545][:Coeurs]==5 && a[920][:Coeurs]==4
+  raise 'No barrel damage' unless a[545][:Coeurs]==6 && a[920][:Coeurs]==5
   attente=a[950..1265]
   raise 'Walked through a chest' unless attente.all?{|f|f[:ObstacleX]-f[:X]==28 &&
     f.values_at(:ObjetPort,:RestePiste,:Points,:PV,:PV2,:AvanceRaid)==[1,2,50,0,0,0]} &&
     attente.map{|f|f[:CameraX]}.uniq.size==1
   raise 'Chest did not open' unless a[1276..1315].any?{|f|f[:ObjetPort]==2 && f[:Reprises]==4} && a[1315][:ObjetPort]==10
   raise 'Missed high coin' unless a[1480].values_at(:ObjetPort,:Mana,:Points,:PV,:PV2)==[0,0,100,3,2]
-  reprise=a.drop(1480).find{|f|f[:Reprises]==3 && f[:Coeurs]==5 && f[:Bilan]==0}
+  reprise=a.drop(1480).find{|f|f[:Reprises]==3 && f[:Coeurs]==6 && f[:Bilan]==0}
   raise 'Lost loot or repeated passage' unless reprise &&
     reprise.values_at(:Quartier,:Vague,:ObjetPort,:Mana,:Points,:PV,:PV2)==[1,1,0,0,100,3,2]
   puts "#{s.machine}: market, barrel hit, chest, high coin and fight retry with loot OK"
@@ -262,13 +262,15 @@ def progression(s)
   approche=RouteValbrume::CHAMPS.take_while{|t,*_|t<652}
   vol=s.parcours(710,RouteValbrume.gestes(approche,[[670,129,1,6]]),%i[Vague Mode PV2 Coeurs FaitLieu])
   raise 'Missing field feat' unless vol.last[:FaitLieu]==1
-  raise 'No field collision' unless vol.any?{|f|f.values_at(:Vague,:Mode,:PV2,:Coeurs)==[3,10,2,5]}
-  # La première menace vient de gauche. Arrière + Feu se joue vers
-  # la droite. Deux estocs puis un pied sous la rondache du vétéran.
+  raise 'No field collision' unless vol.any?{|f|f.values_at(:Vague,:Mode,:PV2,:Coeurs)==[3,10,2,6]}
+  # Deux estocs puis un pied sous la rondache. La seconde fiole
+  # bleue tombe désormais sur le premier archer de la forêt.
   debut=RouteValbrume::CHAMPS.take_while{|t,*_|t<1055}
-  gestes=RouteValbrume.gestes(debut,[[1090,2,1,6],[1099,136,1,6],[1370,8,1,38],
-    [1443,128,2],[1485,130,1,6],[1866,8,1,38],[2190,1],[2240,128]])
-  a=s.parcours(2380,gestes,ETAT+%i[Mode GardeBrisee SonActif],clavier:{2140=>1,2150=>129},ecriture:true)
+  gestes=RouteValbrume.gestes(debut,[[1055,128,1,55],[1170,128,7],[1370,8,1,38],
+    [1443,128,2],[1485,130,1,6],[1866,8,1,38],[2288,8,1,24],[2313,9,1,35],
+    [2349,8,1,60],[2410,128,2],[2449,8,1,38],[2490,2,1,16],[2520,8,1,40],
+    [2760,1],[2810,128]])
+  a=s.parcours(2950,gestes,ETAT+%i[Mode GardeBrisee SonActif],clavier:{2570=>0x39,2580=>0xb9,2710=>1,2720=>129},ecriture:true)
   raise 'Missing hammer notes' unless [28,29].all?{|n|a.any?{|r|r[:SonActif]==n}}
   duel=a.select{|f|f.values_at(:Secteur,:Vague)==[1,5]}
   raise 'Missing field duel' unless duel.all?{|f|f[:PV2]==0} &&
@@ -278,11 +280,11 @@ def progression(s)
   raise 'Two-crystal attack missing' unless a.any?{|r|r[:Tempete]>0 && r[:ForceSort]==2}
   raise 'Profile overwritten' unless File.binread(fichier)==ancien
   sauve=File.binread("#{s.dossier}/VALBRM2.SAV")
-  raise 'Invalid save or CRC' unless sauve==SondeValbrume.profil(2,8,8350,rangs:[4])
+  raise 'Invalid save or CRC' unless sauve==SondeValbrume.profil(2,8,10400,rangs:[4])
   b=s.parcours(250,DEPART,ETAT+%i[Rangs0])
   raise 'S rank lost on reboot' unless b.last[:Rangs0]==0x0400
-  raise 'Forest not playable' unless b.last.values_at(:NiveauDepart,:Secteur,:Record)==[2,2,8350]
-  puts "#{s.machine}: normal fields cleared, two crystals, quit, legacy record and forest restart OK"
+  raise 'Forest not playable' unless b.last.values_at(:NiveauDepart,:Secteur,:Record)==[2,2,10400]
+  puts "#{s.machine}: normal fields cleared, two crystals, quit, legacy profile, new record and forest restart OK"
 end
 
 # Après le générique de la visite, revenir au titre, rappeler la

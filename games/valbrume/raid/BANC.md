@@ -1,5 +1,37 @@
 # Banc de Valbrume
 
+## RC29 · campagne et défilement
+
+Image de 720 Kio, 4 096 octets libres avant sauvegarde. SHA-256 de la disquette `fe59bf650c1c6bdeee2d8fa553c8f6ad5bb3fdfd95628dfc134bac770cd86b59`.
+
+| NeoST 1 Mio, Normal, PAL | Rencontres | K.-O. | Marché | Grotte | Fins de partie | Rangs |
+| --- | --- | --- | --- | --- | --- | --- |
+| ST | 47/47 | 6 | 1 | 0 | 0 | SBBSBBABBBB |
+| STE | 47/47 | 5 | 1 | 0 | 0 | SBBABBAABBB |
+
+Sur les deux machines, le pilote bat le roi et le capitaine. Les trois coups de cloche et les douze réponses précèdent le générique. Les deux redémarrages retrouvent les rangs et les exploits enregistrés. Ces essais automatisés ne mesurent pas la difficulté au joystick.
+
+Pendant la visite ST PAL, le Shifter change de page 50 fois par seconde dans les champs, la forêt, la cité et les quais. Les ponts passent de 48,3 à 49,4 pages par seconde. Les six quartiers du port passent de 48,0–48,4 à 49,1–49,4. Mesure sur 450 VBL par décor, hors combat. Le test `raid/voyage.rb` compare aussi cinq bandes sur six intervalles de 50 VBL par lieu. Les déplacements observés correspondent aux phases de la caméra dans les onze décors.
+
+## RC28 · campagne sur disquette
+
+Image de 720 Kio, 4 096 octets libres avant sauvegarde. SHA-256 de la disquette `b1f8f3a5a8e18b1ffa1b33a2a87c702b0d40b642e07edb0f04e2b48bfb875322`.
+
+| NeoST 1 Mio, Normal, PAL | Rencontres | K.-O. | Marché | Grotte | Fins de partie | Rangs |
+| --- | --- | --- | --- | --- | --- | --- |
+| ST | 47/47 | 4 | 1 | 0 | 0 | SBBABBABBBB |
+| STE | 47/47 | 4 | 1 | 0 | 0 | SBBABBABBBB |
+
+Les deux parcours battent le roi et le capitaine, sonnent trois fois et obtiennent les douze réponses. Les rangs et le masque des exploits $0448 sont relus après redémarrage. Le démarrage, le prologue, le menu et la sortie ont aussi été testés à 60 Hz.
+
+Le relevé ST communiqué pour la RC27 indiquait 16 K.-O. et deux fins de partie sur 55 rencontres. La santé, les formations et la longueur du port changent ensemble. Cette comparaison ne permet donc pas d’attribuer l’écart à un seul changement.
+
+### Essai au joystick à réaliser
+
+Faire jouer cinq personnes en Normal sans guide. Relever les gestes découverts dans les champs, les hésitations devant les chevrons, les blessures et reprises par vague au marché et dans la grotte. Demander ensuite à chacune comment lancer une vague, projeter un gobelin et reconnaître une attaque haute. Vérifier si le son distingue assez clairement le choc chargé du coup simple.
+
+## Lancer le banc de performances
+
 Pour le premier épisode, générer les banques avec `make valbrume-i` à la racine.
 Depuis `games/valbrume`, lancer ensuite `VALBRUME_I=1 ruby raid/banc.rb`.
 Le script utilise le même VASM, NeoST headless, mtools et
@@ -61,7 +93,7 @@ ruby raid/traversee_test.rb out/Continent.st
 MACHINE=ste ruby raid/traversee_test.rb out/Continent.st
 ```
 
-Le parcours en mode normal à 50 Hz vérifie les 55 rencontres, la défaite du roi, la seconde garde du capitaine, les trois coups au phare, les douze réponses et le générique. Il compte les K.-O. et les fins de partie. Utiliser `TRACE=1` pour retrouver les décisions du pilote. Ce parcours ne visite pas toutes les variantes d’une rencontre.
+Le parcours en mode normal à 50 Hz vérifie les 47 rencontres, la défaite du roi, la seconde garde du capitaine, les trois coups au phare, les douze réponses et le générique. Il compte les K.-O. et les fins de partie. Utiliser `TRACE=1` pour retrouver les décisions du pilote. Ce parcours ne visite pas toutes les variantes d’une rencontre.
 
 Pour isoler la projection, le rebond, le renvoi de bombe de la démo et les six quartiers, lancer `ruby raid/rythme.rb`.
 
@@ -902,7 +934,8 @@ Le test `ruby raid/rythme.rb` suit la démo déclenchée par D. Il vérifie
 l’ordre des onze décors et des quatre passes de combat, les gestes de
 Bram, le record et l’arrivée du générique après exactement trois minutes
 à une VBL près. Les 817 tops des combats gardent la cadence du jeu.
-Les deux premières courses durent 18 secondes chacune. Les neuf suivantes
+Chaque passe laisse 1,5 seconde pour observer les positions avant le premier geste (75 tops en PAL et 90 en NTSC).
+Les deux premières courses durent 15 secondes chacune. Les neuf suivantes
 se partagent le temps restant.
 
 Les trois premières passes conservent la quatrième page pour les quartiers.

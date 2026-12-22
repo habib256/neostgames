@@ -47,23 +47,49 @@ def visite(prefix,debut,fin,sequence)
 end
 
 # Chercher le meilleur raccord sur chaque plan en laissant passer les acteurs.
-def parallaxe(prefix)
-  avant,apres=[5100,5200].map{|t|rendu(prefix,t)}
-  positions=[60,110,148,170,190].map do |y|
-    # Le chemin a une période de 64 pixels. Retenir la période parcourue.
-    (y==190 ? (48..106) : (0..100)).max_by do |d|
-      190.times.count do |x|
-        i=(y*320+x)*3
-        avant.byteslice(i+3*d,3)==apres.byteslice(i,3)
+def controle_bandes(prefix)
+  11.times do |i|
+    # Rester dans la partie animée de la visite, hors rideau et chargement.
+    debut=(4980+545*i+149)/50*50
+    pont=i==2 || i>=5
+    lignes=pont ? [60,113,145,179,192] : [60,110,150,170,192]
+    mesures=(debut..debut+300).step(50).map{|t|rendu(prefix,t)}.each_cons(2).map do |a,b|
+      lignes.map do |y|
+        # Garder le bord gauche libre de Bram et des deux marins.
+        # Les dalles et le parapet sont périodiques. Ne chercher que
+        # dans la période parcourue pendant une seconde de marche.
+        plage=case y
+              when 192 then 40..51
+              when 179 then 26..36
+              else 0..30
+              end
+        scores=plage.map do |d|
+          (y==179 ? (170..182) : (y-3..y+3)).sum do |j|
+            pos=960*j
+            a.byteslice(pos+3*d,144)==b.byteslice(pos,144) ? 1 : 0
+          end
+        end
+        plage.first+scores.index(scores.max) if scores.count(scores.max)==1
       end
     end
+    mesures.each_with_index do |plans,n|
+      d=plans.last
+      raise "Missing ground in view #{i+1}" unless d
+      # Les toits et le parapet avancent de deux pixels à la fois.
+      # Énumérer les phases possibles au départ de la capture. Un
+      # même décalage initial doit expliquer tous les plans à la fois.
+      position=if pont
+        ->(x){[0,2*(x/8),x/2,2*(x/3),x]}
+      else
+        ->(x){[0,0,x/4,x/2,x]}
+      end
+      ok=d.between?(46,50) && (0...24).any? do |x|
+        position.call(x+d).zip(position.call(x)).map{|fin,debut_plan|fin-debut_plan}==plans
+      end
+      raise "Parallax view #{i+1} at #{debut+n*50}: #{plans}" unless ok
+    end
   end
-  # Le rideau immobilise la caméra jusqu'à la dernière copie. Mesurer
-  # la distance sur le chemin, puis vérifier les rapports des autres plans.
-  d=positions.last
-  raise "Unexpected travel #{d}" unless d.between?(55,100)
-  raise "Unexpected parallax #{positions}" unless positions.first(2)==[0,0] && positions.drop(2).zip([4,2,1]).all?{|a,b|(a-d/b).abs<=1}
-  puts "Parallax OK: #{positions.join(' ')}"
+  puts 'Parallax OK: 11 views, 5 layers, 6 intervals per view'
 end
 
 def parcours(w)
@@ -78,7 +104,7 @@ def parcours(w)
     '--key-hold','10','--scancode-at','4900','2f',
     '--joy-at','12100','80','--joy-at','12112','00',
     '--joy-at','12250','80','--joy-at','12260','00')
-  parallaxe(a)
+  controle_bandes(a)
   visite(a,4950,12050,[1,2,3,4,13,21,22,23,24,25,26])
   # Les deux lignes montent ensemble de 25 pixels par seconde.
   lignes=[11150,11250].map do |t|

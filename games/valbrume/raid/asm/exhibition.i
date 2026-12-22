@@ -1,12 +1,19 @@
 ; Quatre passes avec le vrai pilote. Le chronomètre suit les tops du jeu,
 ; arrêts sur impact compris. Aucun déblocage, aucune écriture du record.
 Exhibition dc.w 0
+AttentePasse dc.w 0
 GesteDemo dc.w 0
 DemoComplete dc.w 0
 ; Le fond des combats remplace la vue des quais. La garder entre les
 ; frises à phase unique et le chemin, sans écraser le blason du titre.
 SauveQuais equ Arches+19584
 MontreCombat
+    ; Laisser lire les positions avant le premier geste de chaque passe.
+    move.w #75,AttentePasse
+    cmp.w #1800,SeuilDemo
+    bne.s .pretTempo
+    move.w #90,AttentePasse
+.pretTempo
     clr.w GesteDemo
     cmp.w #26,d0
     beq.s .dernier
@@ -99,6 +106,8 @@ JoueCombat
     or.b Touches+$50,d0
     or.b Touches+$4b,d0
     bne .menu
+    tst.w AttentePasse
+    bne.s .fin
     addq.w #1,Exhibition
     move.w Exhibition,d0
     clr.w GesteDemo
@@ -178,6 +187,7 @@ RepriseCourse
     move.w (sp)+,PlanDemo
     jmp ReprendDemo
 FinCombatDemo
+    clr.w AttentePasse
     clr.w Exhibition
     clr.w Mana
     clr.l ScoreComplet

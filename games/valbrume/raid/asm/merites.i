@@ -101,23 +101,13 @@ ButLieu
     dc.b 'STOP CAPTAIN SIGNAL '
 
 PiegesVague dc.l 0
-; Les trois alarmes coupées libèrent la livraison du marchand.
+; Garder le début du trajet pour distinguer les pièges des vagues précédentes.
 DepartPiste
     move.w NbPieges,d0
     lsl.w #2,d0
     lea Pieges,a1
     adda.w d0,a1
     move.l a1,PiegesVague
-    cmp.w #1,Quartier
-    bne.s .grue
-    cmp.w #5,Vague
-    bne.s .fin
-    tst.w FaitLieu
-    beq.s .fin
-    lea .cadeau(pc),a0
-    rts
-.cadeau dc.b $91,0
-.grue
     cmp.w #2,Quartier
     bne.s .fin
     cmp.w #4,Vague

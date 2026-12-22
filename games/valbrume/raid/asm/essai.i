@@ -36,6 +36,10 @@
     bsr Renforts
     endc
     ifeq BENCH-39
+    move.w #1,Vague
+    bsr Renforts
+    endc
+    ifeq BENCH-41
     move.w #3,Vague
     bsr Renforts
     endc
@@ -107,7 +111,7 @@
     endc
     ifeq BENCH-18
     ; Fiole à portée, à un cœur du plafond.
-    move.w #4,Coeurs
+    move.w #5,Coeurs
     move.w X,FlaconX
     move.w #1,Flacon
     endc

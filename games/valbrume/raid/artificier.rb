@@ -71,7 +71,7 @@ def verifie_tirs(s,roule)
   end
   raise 'Fixed throw range' if tirs.values.map{|tir|(tir.first[:DepartBombe]-tir.first[:CibleBombe]).abs}.uniq.size<2
   coups=a.each_cons(2).count{|x,y|y[:SouffleBombe]>0 && x[:SouffleBombe]==0}
-  raise 'One heart per burst' unless coups==2 && a.map{|f|f[:Coeurs]}.uniq==[5,4,3]
+  raise 'One heart per burst' unless coups==2 && a.map{|f|f[:Coeurs]}.uniq==[6,5,4]
   raise 'Landing cue missing' unless a.any?{|f|f[:SonActif]==35}
   verifie_meche(s,a) if !roule && s.machine=='st' && s.zone=='uk'
   # Renvoi à gauche dès le roulement, à droite après le premier rebond.
@@ -84,27 +84,27 @@ def verifie_tirs(s,roule)
   raise 'Missing grenadier panic' unless sursaut.map{|f|f[:P4]}.uniq.sort==[44,45]
   explosion=->(v){v.index{|f|f[:SouffleBombe]>0}}
   raise 'Kick reset fuse' unless explosion[b] && (explosion[b]-explosion[a]).abs<=2
-  raise 'Wrong returned blast' unless b.last.values_at(:Coeurs,:PV4,:TirsBombe)==[5,0,1] &&
+  raise 'Wrong returned blast' unless b.last.values_at(:Coeurs,:PV4,:TirsBombe)==[6,0,1] &&
     b.any?{|f|f[:SouffleBombe]>0 && f[:Points]==650}
   puts "#{s.machine} #{s.zone}: #{roule ? 'west' : 'east'}, windup, aim, arc, roll, fuse, impact and kick OK"
 end
 
 def parades(s)
   a=s.parcours(218,{169=>1,176=>0},POUDRE)
-  raise 'Jump did not clear fire' unless a.find{|f|f[:SouffleBombe]>0}[:Hauteur]>=22 && a.last[:Coeurs]==5
+  raise 'Jump did not clear fire' unless a.find{|f|f[:SouffleBombe]>0}[:Hauteur]>=22 && a.last[:Coeurs]==6
   # Reculer de vingt pixels puis abaisser l'écu vers la droite.
   g={116=>4,136=>0,146=>136,153=>128,159=>138,166=>130}
   b=s.parcours(212,g,POUDRE)
-  raise 'Low guard failed' unless b.last[:Coeurs]==5 && b.any?{|f|f[:SouffleBombe]>0 && f[:HauteurEcu]==65535}
+  raise 'Low guard failed' unless b.last[:Coeurs]==6 && b.any?{|f|f[:SouffleBombe]>0 && f[:HauteurEcu]==65535}
   c=s.parcours(212,g.merge(159=>137,166=>129),POUDRE)
-  raise 'High guard stopped blast' unless c.last[:Coeurs]==4
+  raise 'High guard stopped blast' unless c.last[:Coeurs]==5
   # Partir après le lâcher. Le sol, la cible et la bombe défilent ensemble.
   d=s.parcours(216,{113=>8,117=>0,121=>8,148=>0,149=>128,153=>0,164=>128,169=>0},POUDRE)
   en_vol=d.select{|f|f[:MecheBombe]>0}
   raise 'Shot changed with camera' unless en_vol.last[:CameraX]-en_vol.first[:CameraX]>=28 &&
     en_vol.map{|f|(f[:CibleBombe]+f[:CameraX])&65535}.uniq.size==1
   raise 'Dead thrower cancelled bomb' unless en_vol.last[:PV4]==0 && d.any?{|f|f[:SouffleBombe]>0}
-  raise 'Homing bomb' unless d.last[:Coeurs]==5
+  raise 'Homing bomb' unless d.last[:Coeurs]==6
   raise 'Wave ended too soon' if d.any?{|f|f[:AvanceRaid]>0 && f[:MecheBombe]+f[:SouffleBombe]>0}
   puts "#{s.machine}: jump, low guard, camera, attack after release and delayed wave end OK"
 end
@@ -116,7 +116,7 @@ def duree(s,n)
   raise "Wrong #{n}-tick fuse" unless lancement && impact &&
     lancement[:MecheBombe].between?(n-2,n-1) &&
     (impact[:HorlogeJeu]-lancement[:HorlogeJeu]-lancement[:MecheBombe]).abs<=1 &&
-    impact.values_at(:Coeurs,:BombeX)==[4,lancement[:CibleBombe]]
+    impact.values_at(:Coeurs,:BombeX)==[5,lancement[:CibleBombe]]
   puts "#{s.machine}: #{n}-tick fuse and impact OK"
 end
 

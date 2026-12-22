@@ -348,14 +348,18 @@ Armer
     moveq #23,d1
     bra .lance
 .charge
-    ; Depuis le neutre, convertir la charge en cours à tout instant
-    ; sans perdre sa puissance. Avant + Feu simultanés gardent leur attaque.
+    ; Feu déjà tenu au neutre puis Haut convertit la charge en garde haute.
+    ; Haut et Feu simultanés sont traités plus haut par le remontant.
     tst.w Charge
     beq.s .hauteur
     tst.b d5
     beq.s .hauteur
     tst.b Haut
+    ifd CONTINENT
+    bne.s .ecu
+    else
     bne.s .hauteur
+    endc
     tst.b Bas
     bne.s .hauteur
     move.b Gauche,d0
@@ -363,6 +367,7 @@ Armer
     ext.w d0
     beq.s .hauteur
     ifd RAID
+.ecu
     ; Pousser après avoir armé au neutre déploie aussi l'écu vers l'avant.
     jmp LeveEcu
     else

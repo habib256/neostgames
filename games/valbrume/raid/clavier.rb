@@ -31,7 +31,7 @@ Dir.chdir(File.expand_path('..',__dir__))
     garde={29=>0x10,39=>0x90,89=>0x10,96=>0x90,142=>0x24,144=>0x10,
            150=>0x1d,156=>0x90,162=>0xa4,186=>0x9d}
     c=s.parcours(200,{},%i[Action Coeurs],clavier:garde,maintien:500)
-    raise 'Mixed controls lost shield' unless c[158..182].all?{|f|f[:Action]==6 && f[:Coeurs]==5}
+    raise 'Mixed controls lost shield' unless c[158..182].all?{|f|f[:Action]==6 && f[:Coeurs]==6}
     raise 'Shield stuck' if c.last[:Action]==6
     puts "#{machine}: IJKL and AZ/QW match arrows, Ctrl and M through menu, pickup and storm, Space, mouse fire and landing OK"
   end

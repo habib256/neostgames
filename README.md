@@ -22,7 +22,7 @@ You can build and run these productions, but they may change or break at any tim
 
 | Production | Type | Status | Build | Disk |
 | --- | --- | --- | --- | --- |
-| [Valbrume · The Goblin Raid](games/valbrume/README.md) | Game | Release candidate, latest RC26.4 | `make valbrume-i` | `games/valbrume/out/Continent.st` |
+| [Valbrume · The Goblin Raid](games/valbrume/README.md) | Game | Release candidate, latest local RC29 | `make valbrume-i` | `games/valbrume/out/Continent.st` |
 | [Étincelle](games/etincelle/README.md) | Game | In development | `make etincelle` | `games/etincelle/out/Etincelle.st` |
 | [NeoST Megademo II](demos/neostmegademo2/README.md) | Demo | In development | `make megademo2` | `demos/neostmegademo2/out/NeoST Megademo II.st` |
 | [Scrolling](demos/neostmegademo2/SCROLLING.md) | Demo | In development | `make scrolling` | `demos/neostmegademo2/out/Scrolling.st` |
@@ -44,7 +44,7 @@ The [SDK](sdk/README.md) has its own [version and compatibility notes](sdk/docs/
 
 - `make release` rebuilds NeoST Megademo and updates `releases/`.
 - `make snapshot` rebuilds everything and copies the development disks to `out/tests/`.
-- `make check` rebuilds everything and compares the files on each disk with its reference, ignoring volume IDs and timestamps. A difference in a released disk is an error. For development disks, a difference or a missing local reference is only reported. Valbrume is compared with `out/rc/Valbrume-RC26.4.st`.
+- `make check` rebuilds everything and compares the files on each disk with its reference, ignoring volume IDs and timestamps. A difference in a released disk is an error. For development disks, a difference or a missing local reference is only reported. Valbrume is compared with `out/rc/Valbrume-RC29.st`.
 
 To release another production, add its name to `RELEASES` in [tools/disks.rb](tools/disks.rb), extend the `release` target in the [Makefile](Makefile) and move its entry to [Released](#released).
 
