@@ -180,7 +180,7 @@ DessinePoseG
     mulu #160,d0
     suba.w d0,a3
     bra.s .sol
-.elan dc.b 2,4,5,5,4,3,2,1,0,1
+.elan dc.b 3,5,6,6,5,3,1,0,1,0
 .sol
     endc
     move.l a3,d0
@@ -435,10 +435,16 @@ Statut
     move.w d0,(a0)
     ; En combat, ne remplacer que les gemmes gagnées ou perdues.
     cmp.w #$1000,d0
-    bhs.s .complet
+    bhs .complet
     eor.w d3,d0
     cmp.w #$100,d0
-    blo ActualiseVie
+    bhs.s .transition
+    ifd CONTINENT
+    cmp.w #Facile,Difficulte
+    beq .complet
+    endc
+    bra ActualiseVie
+.transition
     ; Pendant la course, la flèche recouvre les cinq gemmes de droite.
     ; À l'arrivée des renforts, le côté de Bram est encore à jour.
     move.w d3,d1
@@ -447,9 +453,9 @@ Statut
     lsl.w #4,d2
     or.w #$4000,d2
     cmp.w d1,d2
-    bne.s .complet
+    bne .complet
     tst.w Couronne
-    bne.s .complet
+    bne .complet
     move.l Dos,a0
     lea 112(a0),a0
     lea Bandeau+112,a1
@@ -460,7 +466,7 @@ Statut
     lea 160(a1),a1
     lea 160(a0),a0
     dbra d7,.efface
-    bra.s .ennemi
+    bra .ennemi
 .complet
     move.l Dos,a0
     lea Bandeau,a1
@@ -469,6 +475,40 @@ Statut
     bsr CopieRoute
     move.l Dos,a0
     addq.l #8,a0
+    ifd CONTINENT
+    cmp.w #Facile,Difficulte
+    bne.s .simple
+    ; Deux petits cœurs par groupe, pour garder le compteur à sa place.
+    move.w Coeurs,d6
+    moveq #3,d5
+.paire
+    moveq #2,d0
+    cmp.w d0,d6
+    bge.s .plein
+    move.w d6,d0
+.plein
+    sub.w d0,d6
+    lsl.w #7,d0
+    lea CoeursDoubles,a1
+    adda.w d0,a1
+    bsr Gemme
+    addq.l #8,a0
+    dbra d5,.paire
+    rept 2
+    lea InviteDroite+360,a1
+    bsr Gemme
+    addq.l #8,a0
+    endr
+    bra .ennemi
+.simple
+    cmp.w #Difficile,Difficulte
+    bne.s .normale
+    lea 40(a0),a0
+    lea InviteDroite+360,a1
+    bsr Gemme
+    lea -40(a0),a0
+.normale
+    endc
     move.w Coeurs,d6
     beq.s .ennemi
 .heros
@@ -499,15 +539,18 @@ Statut
     subq.w #1,d0
     cmp.w #4,d0
     bhi.s .centre
-    lsl.w #2,d0
     lea .etapes(pc),a2
-    adda.w d0,a2
+    add.b #'1',d0
+    move.b d0,(a2)
+    jsr LongueurLieu
+    add.b #'0',d0
+    move.b d0,2(a2)
     move.l Dos,a0
     lea 1*160+56(a0),a0
     moveq #3,d7
     jsr TexteVoyage
     bra.s .centre
-.etapes dc.b '1/5 ','2/5 ','3/5 ','4/5 ','5/5 '
+.etapes dc.b '1/5 '
 .centre
     endc
     move.l Dos,a0
@@ -575,13 +618,15 @@ Statut
     move.l Dos,a0
     cmp.w #2,AvanceRaid
     bne.s .invite
-    lea 1*160+112(a0),a0
-    lea .relache(pc),a2
-    moveq #9,d7
-    bra TexteVoyage
-.relache dc.b ' RELEASE  '
+    ; Relâcher la direction pour allumer les chevrons.
+    lea InviteRepos,a1
+    lea 3*160+112(a0),a0
+    moveq #8,d7
+    bra .fleche
 .invite
     tst.w Quartier
+    beq.s .marche
+    jsr LongueurLieu
     beq.s .marche
     cmp.w #4,Vague
     bhs.s .marche

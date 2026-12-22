@@ -60,11 +60,14 @@ EntreeRoi
     move.l #-1,(a1)+
     dbra d0,.pages
     move.w #6,Vague
-    move.w #VieMaxBram,Coeurs
+    move.w VieMaxBram,Coeurs
+    ifnd CONTINENT
     cmp.w #Difficile,Difficulte
     bne.s .pret
     subq.w #2,Coeurs
 .pret
+    endc
+
     clr.w Protection
     clr.w RoiStyle
     clr.w RoiSuite

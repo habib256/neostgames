@@ -68,21 +68,21 @@ NomDuLieu
     move.w Quartier,d0
     addq.w #5,d0
 .val
-    ; Après les deux premières rencontres, une seule invite par combat.
+    ; Une seule invite par rencontre. La dernière rencontre est libre.
     ; Rendre son nom au lieu dès la fin de la vague.
     cmp.w #1,d0
     bne.s .lieu
     tst.w AvanceRaid
     bne.s .lieu
     move.w Vague,d1
-    subq.w #3,d1
+    subq.w #2,d1
     cmp.w #2,d1
     bhi.s .lieu
     mulu #10,d1
     lea .ecole(pc),a2
     adda.w d1,a2
     bra.s .texte
-.ecole dc.b ' UP FIRE  ','PARRY HIGH',' LOW KICK '
+.ecole dc.b 'PARRY HIGH',' UP FIRE  ','HOLD FIRE '
 .lieu
     subq.w #1,d0
     cmp.w #10,d0

@@ -137,7 +137,7 @@ octetPort set octetPort+1
     dbra d7,.ligne
     rts
 
-; Le changement intervient après le GO RIGHT de la cinquième vague.
+; Le changement intervient après les chevrons de la dernière vague.
 ; Aucune des quatre pages affichables n'est utilisée comme tampon.
 PasseQuartier
     move.w Quartier,d0

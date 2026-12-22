@@ -81,15 +81,17 @@ Ramasse
     move.w d0,Bruit
     bra.s .cueille
 .rouge
-    cmp.w #VieMaxBram,Coeurs
+    move.w Coeurs,d0
+    cmp.w VieMaxBram,d0
     bhs.s .fin
     addq.w #1,Coeurs
     tst.w Difficulte
     beq.s .soin
     addq.w #2,Coeurs
-    cmp.w #VieMaxBram,Coeurs
+    move.w Coeurs,d0
+    cmp.w VieMaxBram,d0
     bls.s .soin
-    move.w #VieMaxBram,Coeurs
+    move.w VieMaxBram,Coeurs
 .soin
     move.w #13,TeinteChoc
     move.w #13,Bruit

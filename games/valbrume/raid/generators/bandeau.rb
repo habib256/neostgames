@@ -115,12 +115,23 @@ base=plaque(320)
 end
 vide=gemme([1,1,1,1,1,1,2,1])
 repos=coeur(false)
-((1..5).to_a+(14..18).to_a).each do |i|
-  (i<=5 ? repos : vide).l.each_with_index{|ligne,y|base.l[y][16*i,16]=ligne}
+File.open('out/coeurs.dat','wb') do |f|
+  3.times do |n|
+    paire=plaque(16)
+    2.times do |i|
+      %w[0cc0cc0 c6ccccc ccccccb 0cccbb0 00cbb00 000b000].each_with_index do |row,y|
+        row.chars.each_with_index{|c,x|paire.p(8*i+x,5+y,i<n ? c.hex : 1) unless c=='0'}
+      end
+    end
+    paire.export(f)
+  end
+end
+((1..6).to_a+(14..18).to_a).each do |i|
+  (i<=6 ? repos : vide).l.each_with_index{|ligne,y|base.l[y][16*i,16]=ligne}
 end
 # Les trois groupes libérés accueillent le repère du récit. En duel,
 # à l'école ou en défi, garder la signature du héros.
-rivet(base,100)
+
 titre(base,115,'BRAM',OR)
 rivet(base,147)
 rivet(base,218)
@@ -163,7 +174,10 @@ droite=plaque(80)
 end
 invite=Toile.new(80,9)
 invite.l.replace(droite.l[3,9])
-File.open('out/droite.dat','wb'){|f|invite.export(f)}
+File.open('out/droite.dat','wb'){|f|invite.export(f);plaque(16).export(f)}
+
+invite.l.each{|ligne|ligne.map!{|c| c>=10 ? 3 : c}}
+File.open('out/repos.dat','wb'){|f|invite.export(f)}
 
 # Le port prend la place du bandeau de la première étape.
 Dir.mkdir('out/port') unless Dir.exist?('out/port')
@@ -171,6 +185,10 @@ File.open('out/port/raid-hud.dat','wb') do |f|
   f.write(File.binread('out/raid-hud.dat'))
   f.seek(3456)
   bilan('VICTORY','FIRE TO LAND').export(f)
+  # Les quais ne montrent jamais le panneau de départ de la vallée.
+  f.seek(6016)
+  f.write(File.binread('out/droite.dat'),File.binread('out/repos.dat'),File.binread('out/coeurs.dat'))
+  raise 'Harbor HUD overflow' if f.pos>7296
   f.seek(7936)
   roi=plaque(64)
   titre(roi,14,'KRAKEN',OR)

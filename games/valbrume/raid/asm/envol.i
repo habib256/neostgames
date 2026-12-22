@@ -53,8 +53,11 @@ Sorties
     lea Archer,a5
     moveq #16,d4
     bsr.s VictimeG
+    ifnd CONTINENT
     bra.s .heros
+    endc
 .roi
+    ifnd CONTINENT
     ; Le Kraken s'affaisse sur le pont. Seul le roi éjecte un pilote.
     ; MER.PAK ne contient pas les dix poses de marins de PORT.PAK.
     tst.w EnMer
@@ -67,6 +70,7 @@ Sorties
     moveq #-1,d2
     moveq #8,d4
     bsr Cabrioles
+    endc
 .heros
     move.w Envol,d3
     beq.s .fin

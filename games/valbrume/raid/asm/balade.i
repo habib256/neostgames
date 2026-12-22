@@ -166,9 +166,10 @@ VisitePort
     adda.w Page,a2
     cmp.w (a2),d4
     beq.s .eau
+    move.w (a2),d0
     move.w d4,(a2)
-    cmp.w #3,PagesVisite
-    blo.s .premieres
+    tst.w d0
+    bmi.s .premieres
     cmp.w PhaseToits,d4
     beq.s .copie
     bsr PrepareToits
@@ -176,10 +177,13 @@ VisitePort
     lea CarteVisite,a0
     bsr ComposeToits
 .copie
-    lea CarteVisite,a1
+    ; Les huit lignes de fond au-dessus des mâts sont fixes. Les
+    ; charger sur chaque page à l’ouverture, puis ne copier que la
+    ; partie mobile, même quand les trois pages changent de phase.
+    lea CarteVisite+1280,a1
     move.l Dos,a0
-    lea 84*160(a0),a0
-    moveq #39,d7
+    lea 92*160(a0),a0
+    moveq #31,d7
     suba.l a6,a6
     jsr CopieRoute
     bra.s .eau

@@ -76,7 +76,7 @@ function paint(g,pose,action,k){
     set('elbow',(sx+wx)/2+dy*bend/d,(sy+wy)/2-dx*bend/d)
   }else if(hit){
     const dx=k===1?-1:k===8||k===9?2:k===10?1:0
-    const dy=k>=8&&k<=10?11-k:0
+    const dy=k>=8&&k<=10?10-k:0
     for(const id of ['hand','backHand','hammer']){
       p[id].x+=dx
       p[id].y+=dy
@@ -207,7 +207,16 @@ function paint(g,pose,action,k){
     const tail=(hit||jump)&&k>=2&&k<=6?4:6
     const end={x:w.x-tail*Math.cos(angle),y:w.y-tail*Math.sin(angle)}
     link(end,m,1,7,9)
-    cel('fer',m.x,m.y,false,angle*180/Math.PI,5,5)
+    // Élargir le fer au milieu du geste, sans déplacer le point de contact.
+    const puissant=(hit&&k>=7&&k<=10)||(rise&&k>=2&&k<=4)||(dive&&k>=2&&k<=4)
+    if(hit&&(k===7||k===8)){
+      const x=round(m.x),y=round(m.y)
+      g.line(x-12,y+4,x-8,y,9)
+      g.line(x-8,y,x-4,y-2,10)
+      g.line(x-9,y+6,x-5,y+2,5)
+    }
+    const axe=puissant?6:5
+    cel(puissant?'masse':'fer',m.x,m.y,false,angle*180/Math.PI,axe,axe)
     cel('poing',w.x-4,w.y-3)
     if(hit&&k===8)for(const [x,y] of [[-6,-6],[4,-9],[9,-3],[8,3]])g.line(m.x+x,m.y+y,m.x+1.3*x,m.y+1.3*y,10)
   }

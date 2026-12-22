@@ -25,7 +25,7 @@ ENV.fetch('MACHINES','st ste').split.each do |machine|
       fin=a.fetch(debut+entree.size)
       raise 'Wrong center' unless fin[:X]==160 && fin[:PasScene]==0
       raise 'Lost walk' unless entree.map{|f|f[:Pose]}.uniq.size>=28
-      raise 'Early action' unless entree.all?{|f|f[:Coeurs]==5 && f[:AgeObjet]==0}
+      raise 'Early action' unless entree.all?{|f|f[:Coeurs]==6 && f[:AgeObjet]==0}
       puts "#{machine}: scene #{banc} right exit, transition, walk to center OK"
     end
   end

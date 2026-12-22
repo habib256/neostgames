@@ -100,9 +100,9 @@ def chemin
       t.p(u-1,v,8)
     end
   end
-  # Deux périodes et un groupe de garde pour la lecture décalée.
-  boucle=Toile.new(144,16)
-  t.l.each_with_index{|l,y|boucle.l[y]=l+l+l.take(16)}
+  # Une période et un groupe de garde pour la lecture décalée.
+  boucle=Toile.new(80,16)
+  t.l.each_with_index{|l,y|boucle.l[y]=l+l.take(16)}
   boucle
 end
 

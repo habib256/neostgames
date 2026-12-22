@@ -293,8 +293,12 @@ LanceChoix
     rts
 .pret
     bsr NouvellePartie
-    ; Les phases provisoires de la visite ne sont plus valides.
-    ; Le cache de combat produira les phases utiles à la demande.
+    ; Les phases du pont occupent les mêmes blocs que les frises de combat.
+    ; Invalider aussi leur source si le menu relance le même lieu. Sinon
+    ; la préparation du pont écrase des phases encore marquées valides.
+    clr.l SourceCourse
+    clr.l MilieuxManquants
+    clr.w LigneCourse
     move.l #$fefeffff,PontManquant
     st Verrou
     cmp.w #DefiRois,Epreuve
@@ -366,7 +370,7 @@ RetourTitre
 GagneNiveau
     tst.w Epreuve
     bne.s .fin
-    cmp.w #5,Vague
+    jsr LongueurLieu
     bne.s .fin
     tst.w Port
     beq.s .terre
@@ -487,13 +491,25 @@ DepartDroite
     moveq #1,d0
     rts
 
-; Une ligne d'or sous GO RIGHT, remplie depuis la gauche. Le fond est
+; Une ligne d'or sous les chevrons, remplie depuis la gauche. Le fond est
 ; l'encre 2 du bandeau, les deux plans hauts la font passer à 14.
 JaugeDepart
     moveq #32,d1
     sub.w PasDroite,d1
     moveq #-1,d0
     lsl.l d1,d0
+    ; Au repos, une étincelle court vers la droite. Dès le premier pas
+    ; elle cède la place au trait de progression. Rien si la droite est tenue.
+    cmp.w #32,d1
+    bne.s .ligne
+    cmp.w #1,AvanceRaid
+    bne.s .ligne
+    move.w HorlogeJeu,d1
+    lsr.w #1,d1
+    and.w #31,d1
+    move.l #$e0000000,d0
+    lsr.l d1,d0
+.ligne
     move.l Dos,a0
     lea 13*160+128(a0),a0
     move.w d0,12(a0)

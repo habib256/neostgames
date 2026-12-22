@@ -12,19 +12,22 @@ module Pistes
     reserve: nil, # Index des variantes graphiques, jamais un objet de piste.
     c: ['DOWN RIGHT',:croc,102,49,1],
     s: [' DODGE    ',:stalactite,28,26,1],
-    t: ['KICK/JUMP ',:tonneau,151,32,2],
+    t: ['KICK/JUMP ',:tonneau,151,32,3],
     f: ['KICK/JUMP ',:flamme,157,26,2],
     g: ['KICK/JUMP ',:recif,163,20,1],
-    o: [' GO RIGHT ',:bijou,153,16,2],
+    o: [' GO RIGHT ',:piece,153,16,4],
     l: ['JUMP GOLD ',:piece,109,16,4]
   }.freeze
 
+  # Les indices des anciens enregistrements restent stables. Seules les
+  # rencontres jouables sont exportées. Le premier nombre désigne les quais.
+  VAGUES_PORT=[4,4,4,3,3,4,5].freeze
   PASSAGES=[
     # Marché des lanternes. Les premiers ouvrages sont isolés.
     ['o8 t10 m9 l9',        3,  0, -2, 64,  0,  0,  0, 0],
-    ['l8 o8 t12 t9 l9',    -3, 42,  3,  0,  0,  0,  1,94],
+    ['l8 o8 t12 t9 l9',    -3, 72,  3,  0,  0,  0,  1,136],
     ['l9',        3,  0,  0,  0,  2,104, -1,56],
-    ['t10 t8 t8 l9 o7',  -4, 76,  2, 28,  0,  0,  1, 0,:B],
+    ['t10 t8 t8 l9 o7',  -4,112,  2, 48,  0,  0,  1, 0,:B],
     ['t9',    3, 60, -3,  0, -2,115,  1,65],
     # Chantier. Poulies, crochets et câbles de mise à l'eau.
     ['c9 o8 c8 m10',       -3,  0,  0,  0,  3,  0,  0, 0],
@@ -40,9 +43,9 @@ module Pistes
     ['f8 c9',   4,  0, -4, 50,  3, 80, -1,30,:B],
     # Grotte. Alterner les stalactites et les saillies au sol.
     ['g9 s10 g9 o8',        0,  0,  4,  0, -3, 66,  0, 0],
-    ['s9 l9',     3, 24,  0,  0,  4,100, -1, 0],
-    ['o8 g9 g8 l8 s9 g10 s8 o8',     -4,  0,  3, 55,  0,  0,  1,10,:B],
     ['g8 m8',      4, 70, -4,  0,  3, 25,  0, 0],
+    ['o8 s9 g10 s8 o8',     -4,  0,  3, 55,  0,  0,  1,10,:B],
+    ['s9 l9',     3, 24,  0,  0,  4,100, -1, 0],
     ['g9',  -4, 69,  3, 12, -3,100,  1, 0],
     # Écluse. Coffre à quai et passages sous les crochets.
     ['m9 c8 o9',        4,  0, -3,  0,  0,  0, -1,76],
@@ -64,7 +67,9 @@ module Pistes
 
   def self.parcours
     raise 'Expected six districts' unless PASSAGES.size==6*5
+    File.binwrite('out/vagues.dat',(VAGUES_PORT+[0]).pack('C*'))
     PASSAGES.each_slice(5).with_index(1) do |quartier,numero|
+      quartier=quartier.take(VAGUES_PORT.fetch(numero))
       if !QUARTIERS_AVEC_PALANS.include?(numero) && quartier.any?{|trajet,*_|trajet.include?('c')}
         raise "Unexpected crane hook in district #{numero}"
       end
@@ -80,6 +85,11 @@ module Pistes
     table=[]
     donnees=''.b
     PASSAGES.each do |texte,*postes|
+      district,vague=table.size.divmod(5)
+      if vague>=VAGUES_PORT.fetch(district+1)
+        table<<0
+        next
+      end
       bombe=postes.size==9 && postes.pop==:B
       raise 'Bad crew' unless postes.size==8 && postes[6].abs<=1 &&
         postes.each_slice(2).all?{|pv,delai|pv.abs<=5 && delai.between?(0,255)} &&
@@ -100,7 +110,7 @@ module Pistes
 
   # Une ou deux colonnes ST et un masque par ligne. Le ciel de chaque quartier
   # change trois encres. Garder les reflets métalliques sur les teintes
-  # communes et réserver l'encre animée aux rubis et à la braise.
+  # communes et réserver l'encre animée à la braise.
   class Objet < Toile
     def initialize(h,dessin,phase)
       super(h==32 ? 32 : 16,h)
@@ -256,6 +266,10 @@ module Pistes
     end
 
     def tonneau(phase)
+      # Trois orientations par demi-tour, deux bondes opposées, éclairage fixe sur le métal.
+      angle=phase*Math::PI/3
+      cos=Math.cos(angle)
+      sin=Math.sin(angle)
       32.times do |y|
         32.times do |x|
           u=x-15.5
@@ -267,20 +281,23 @@ module Pistes
           when 169...225 then u+v < -6 ? 6 : u+v<8 ? 4 : 2
           when 144...169 then 0
           else
-            a=(phase==0 ? u : (u+v)*0.707).floor
+            a=(u*cos+v*sin).abs.floor
             [10,12,11,11,11,12][a%6]
           end
           p(x,y,c)
         end
       end
       8.times do |i|
-        a=(i+phase*0.5)*Math::PI/4
+        a=i*Math::PI/4+angle
         p((15.5+14*Math.cos(a)).round,(15.5+14*Math.sin(a)).round,1)
       end
-      x,y=phase==0 ? [21,11] : [16,9]
-      disque(x,y,3,0)
-      disque(x,y,2,13)
-      p(x-1,y-1,6)
+      [-7,7].each do |r|
+        x=(15.5+r*cos).round
+        y=(15.5+r*sin).round
+        disque(x,y,3,0)
+        disque(x,y,2,13)
+        p(x-1,y-1,6)
+      end
     end
 
     def flamme(phase)
@@ -302,17 +319,6 @@ module Pistes
       5.times{|i|r(i*3+1,23,2,2,11);p(i*3+1,23,14)}
     end
 
-    def bijou(phase)
-      x=phase==0 ? 12 : 3
-      y=phase==0 ? 3 : 10
-      motif(1,1,'.....0000.....','....0d6eb0....','...0dfeeeb0...','..0e6cbabc0...',
-        '.0edb0000cc0..','0eea0ee0e0cb0.','0eda0e6ee0cb0.','0cdb00ee00cb0.',
-        '.0dcba00bcb0..','..0cdbabcb0...','...0cccdb0....','....0deb0.....',
-        '.....0b0......','......0.......')
-      r(x-2,y,5,1,14)
-      r(x,y-2,1,5,14)
-      p(x,y,6)
-    end
   end
 
   def self.dessins
@@ -339,7 +345,7 @@ module Pistes
     # La pièce est déjà disponible dans le programme des champs.
     raise 'Coin must end the bank' unless debut.fetch(:piece)+640==images.size
     File.binwrite('out/piece.dat',images.slice!(debut.fetch(:piece),640))
-    table[9][0,2]=[0].pack('n')
+    [8,9].each{|i|table[i][0,2]=[0].pack('n')}
     index=[[:brasero,26,2],[:eboulis,20,1],[:plaque,12,6]].map do |dessin,h,n|
       adresse=images.size
       n.times{|i|Objet.new(h,dessin,i).export(StringIO.new(images,'ab'),true)}

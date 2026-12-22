@@ -37,7 +37,7 @@ RELEASES=%w[Megademo]
   next if mode=='snapshot' && publiee
   # Valbrume se compare à sa dernière candidate, pas à l'instantané de test.
   cible=if publiee then "releases/#{nom}.st"
-        elsif mode=='check' && nom=='Valbrume' then 'out/rc/Valbrume-RC26.4.st'
+        elsif mode=='check' && nom=='Valbrume' then 'out/rc/Valbrume-RC29.st'
         else "out/tests/#{nom}.st"
         end
   copie=%w[release snapshot].include?(mode)

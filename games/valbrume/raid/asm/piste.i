@@ -61,9 +61,9 @@ LitObstacle
     move.w d0,DistanceGlace
     cmp.w #10,ObjetPort
     beq PlacePiece
-    ; Le voleur court sur les 32 derniers pixels puis lâche le rubis.
-    ; La marche seule trouve donc encore le bijou au repère initial.
-    bsr RubisFinal
+    ; Le voleur court sur les 32 derniers pixels puis lâche la pièce.
+    ; La marche seule trouve donc encore la pièce au repère initial.
+    bsr PieceFinale
     bne.s .fin
     cmp.w #1,Quartier
     bne.s .fin
@@ -97,7 +97,7 @@ ObjetManque
     bhi.s .sauve
     jsr PrimeAdresse
 .sauve
-    ; Une reprise en combat ne remet pas les bijoux sur le chemin.
+    ; Une reprise en combat ne remet pas les pièces sur le chemin.
     jsr BilanPiste
     move.l FaitLieu,SauveFait
     move.w Exploits,PrimesSauvees
@@ -224,7 +224,7 @@ TraversePort
     bne.s .age
     bsr GlissePiece
 .age
-    bsr RubisFinal
+    bsr PieceFinale
     bne.s .avance
     cmp.w #1,Quartier
     bne.s .avance
@@ -255,7 +255,7 @@ SuiteObstacle
     cmp.w #2,d0
     bls Coffre
     cmp.w #9,d0
-    bhs .bijou
+    bhs .ramassage
     cmp.w #6,d0
     bhi PiegeNeuf
     bne .fixe
@@ -264,12 +264,23 @@ SuiteObstacle
     addq.w #6,ObstacleX
     cmp.w #336,ObstacleX
     blt .fin
+    ; Le fût sorti ne passe jamais dans la liste des pièges persistants.
+    ; Si la piste en prévoit un autre, séparer sa venue du bord de sortie.
     clr.w RetourFut
-    bra ObjetSuivant
+    bsr ObjetSuivant
+    cmp.w #6,ObjetPort
+    bne .fin
+    cmp.w #368,ObstacleX
+    bge .fin
+    move.w #368,ObstacleX
+    rts
 .aller
-    ; Un tonneau ne roule qu'une fois à l'écran.
+    ; Seul le suivant d'un renvoi roule déjà hors champ.
     cmp.w #319,ObstacleX
-    bgt .fin
+    ble.s .tourne
+    tst.w Tonneau
+    beq .fin
+.tourne
     btst #0,AgeObjet+1
     bne.s .roule
     subq.w #1,ObstacleX
@@ -321,7 +332,7 @@ SuiteObstacle
     tst.w Coeurs
     bne GardeManque
     jmp PerdVie
-.bijou
+.ramassage
     cmp.w #-15,d1
     blt GardeManque
     cmp.w #9,d0
@@ -365,25 +376,21 @@ SuiteObstacle
     cmp.w #12,Hauteur
     bhi.s .fin
     move.w #160,ChocY
-    bsr RubisFinal
-    bne.s .soin
+    bsr PieceFinale
+    bne.s .or
     cmp.w #1,Quartier
     bne.s .sprint
     cmp.w #FinPoursuite,AgeObjet
-    bhs.s .soin
+    bhs.s .or
     bra.s .gagne
 .sprint
     cmp.w #2,Etat
-    bne.s .soin
+    bne.s .or
     tst.b Droite
-    beq.s .soin
+    beq.s .or
 .gagne
     move.w #1,Echappee
     jsr PrimeAdresse
-.soin
-    cmp.w #VieMaxBram,Coeurs
-    bhs.s .or
-    addq.w #1,Coeurs
 .or
     move.w #14,Bruit
     moveq #50,d0
@@ -515,11 +522,11 @@ FicheType
     lea ObstaclesPort-18,a2
     adda.w d0,a2
     rts
-; Un rubis au bout d'un trajet à obstacles peut clore le passage.
-; Exclure les bijoux isolés et les objets intermédiaires. Z si éligible.
+; Une pièce au bout d'un trajet à obstacles peut clore le passage.
+; Exclure les pièces isolées et les objets intermédiaires. Z si éligible.
 FinPoursuite equ 64
 Echappee dc.w 0
-RubisFinal
+PieceFinale
     cmp.w #9,ObjetPort
     bne.s .fin
     cmp.w #1,RestePiste
@@ -535,7 +542,9 @@ RubisFinal
     rts
 
 GuidePiste
-    bsr RubisFinal
+    ; Après la première réussite, laisser lire le décor. Le mode facile
+    ; conserve les aides et la poursuite garde son signal de départ.
+    bsr PieceFinale
     bne.s .normal
     lea .course(pc),a2
     cmp.w #1,Quartier
@@ -543,12 +552,21 @@ GuidePiste
     lea .voleur(pc),a2
     cmp.w #FinPoursuite,AgeObjet
     blo.s .texte
-    bra.s .autre
+    bra.s .indique
 .course dc.b 'RUN PAST  '
 .voleur dc.b 'GET THIEF '
 .normal
+    cmp.w #Facile,Difficulte
+    beq.s .objet
+    move.w GestesVus,d0
+    move.w ObjetPort,d1
+    btst d1,d0
+    bne.s .discret
+    cmp.w #Difficile,Difficulte
+    beq.s .discret
+.objet
     cmp.w #5,ObjetPort
-    bne.s .autre
+    bne.s .indique
     lea .haut(pc),a2
 .texte
     move.l Dos,a0
@@ -557,17 +575,6 @@ GuidePiste
     jsr TexteVoyage
     bra.s .indique
 .haut dc.b ' UP FIRE  '
-.autre
-    cmp.w #Facile,Difficulte
-    beq.s .indique
-    cmp.w #210,AgeObjet
-    bhs.s .indique
-    cmp.w #Difficile,Difficulte
-    beq.s .discret
-    move.w GestesVus,d0
-    move.w ObjetPort,d1
-    btst d1,d0
-    bne.s .discret
 .indique
     bsr OffreBreche
     bsr FicheObjet
@@ -578,19 +585,23 @@ GuidePiste
     jmp TexteVoyage
 .discret
     rts
-; Une pièce au début du chapitre ou à la quatrième vague sans tireur.
+; Deux pièces successives par patrouille éligible, une seule à l’écran.
 ; La zone 7 est alors libre, même si une fiole attend au sol.
 PieceLibre dc.w 0
 PatrouillePiece
     jsr Patrouille
     tst.w Epreuve
     bne.s .fin
+    tst.w Exhibition
+    bne.s .fin
     tst.w Archer+VieG
     bne.s .fin
+    cmp.w #2,Vague
+    beq.s .place
     cmp.w #1,Vague
     beq.s .place
     cmp.w #1,Secteur
-    beq.s .fin               ; lire la tenaille sans pièce entre les deux lames
+    beq.s .fin               ; laisser le couloir libre pour la charge
     cmp.w #4,Vague
     bne.s .fin
 .place
@@ -634,7 +645,16 @@ PrendPiece
     add.w #15,d0
     cmp.w #30,d0
     bhi.s .fin
+    cmp.w #1,PieceLibre
+    bne.s .derniere
+    addq.w #1,PieceLibre
+    move.w X,ObstacleX
+    add.w #86,ObstacleX
+    bsr PlacePiece
+    bra.s .prime
+.derniere
     clr.w PieceLibre
+.prime
     move.w #14,Bruit
     moveq #50,d0
     jmp Renom
@@ -650,7 +670,7 @@ DessinePiece
 DessineObstacle
     ; Le mousse n'est pas encore entré en combat. Son empreinte
     ; est disponible pour le voleur, sans PV ni collision de mêlée.
-    bsr RubisFinal
+    bsr PieceFinale
     bne.s .objet
     cmp.w #1,Quartier
     bne.s .objet
@@ -704,8 +724,8 @@ ObjetDuPort
     bsr FicheType
     move.w d6,d0
     lea ObstaclesPort+10*18,a1
-    cmp.w #10,d0
-    bne.s .coffre
+    cmp.w #9,d0
+    blo.s .coffre
     lea PiecesOr(pc),a1
     bra TraceObjet
 .coffre
@@ -756,8 +776,8 @@ TraceObjet
     mulu #160,d1
     bra.s .pose
 .piece
-    cmp.w #10,d0
-    bne.s .autre
+    cmp.w #9,d0
+    blo.s .autre
     move.w HorlogeJeu,d3
     lsr.w #2,d3
     and.w #3,d3
@@ -765,6 +785,22 @@ TraceObjet
     adda.w d3,a1
     bra.s .pose
 .autre
+    cmp.w #6,d0
+    bne.s .alterne
+    ; Un tour pour 96 pixels au sol. La caméra ne fait pas tourner
+    ; le tonneau. Le signe du déplacement inverse le sens au renvoi.
+    move.w d5,d3
+    ext.l d3
+    add.l Camera,d3
+    add.l #96,d3
+    divu #48,d3
+    swap d3
+    and.l #$ffff,d3
+    lsr.w #4,d3
+    mulu #640,d3
+    adda.w d3,a1
+    bra.s .pose
+.alterne
     btst #3,AgeObjet+1
     beq.s .pose
     adda.w (a2),a1

@@ -6,8 +6,8 @@ Dir.chdir(File.expand_path('..',__dir__))
 ENV.fetch('MACHINES','st ste').split.each do |machine|
   SondeValbrume.essai(machine,'uk',18) do |s|
     a=s.parcours(45,{12=>2,36=>0},%i[Coeurs Flacon PriseFlacon])
-    raise 'Wrong red potion' unless a.any?{|f|f[:PriseFlacon]==9 && f[:Coeurs]==4} &&
-      a.last.values_at(:Coeurs,:Flacon)==[5,0]
+    raise 'Wrong red potion' unless a.any?{|f|f[:PriseFlacon]==9 && f[:Coeurs]==5} &&
+      a.last.values_at(:Coeurs,:Flacon)==[6,0]
   end
   SondeValbrume.essai(machine) do |s|
     depart={29=>128,39=>0,89=>128,97=>0}
@@ -21,7 +21,10 @@ ENV.fetch('MACHINES','st ste').split.each do |machine|
     raise 'Coin changed its destination' unless or_libre.all? do |f|
       (f[:CameraX]+f[:ObstacleX]-f[:ApprocheOr]-36864-222).abs<=3
     end
-    raise 'Wrong coin reward' unless piece.last.values_at(:PieceLibre,:Points,:Mana,:Coeurs)==[0,50,0,5]
+    raise 'Wrong coin reward' unless piece.last.values_at(:PieceLibre,:Points,:Mana,:Coeurs)==[2,50,0,6]
+    suite=s.parcours(234,depart.merge(132=>9,158=>0,201=>9,229=>0),champs)
+    raise 'Second coin missing' unless suite.any?{|f|f[:PieceLibre]==2} &&
+      suite.last.values_at(:PieceLibre,:Points,:Mana,:Coeurs)==[0,100,0,6]
     coup=s.parcours(175,depart.merge(130=>1,143=>129,151=>0),champs)
     raise 'Silent dive' unless coup.any?{|f|f[:Hauteur]>0 && f[:Etat]==30 && f[:SonActif]==23}
     File.binwrite("#{s.dossier}/VALBRM1.SAV",SondeValbrume.profil(6,23,96250,butin:33200))
@@ -29,7 +32,7 @@ ENV.fetch('MACHINES','st ste').split.each do |machine|
     a=s.parcours(1045,marche,champs)
     raise 'Missed barrel' unless a.any?{|f|f[:ObjetPort]==6 && f[:Hauteur]>=31}
     raise 'No open chest' unless a.any?{|f|f[:ObjetPort]==2 && f[:Reprises]==4}
-    raise 'Wrong loot' unless a.last.values_at(:ObjetPort,:Reprises,:Mana,:Points,:Coeurs)==[0,4,0,100,5]
+    raise 'Wrong loot' unless a.last.values_at(:ObjetPort,:Reprises,:Mana,:Points,:Coeurs)==[0,4,0,100,6]
     # Le fût doit rouler derrière Bram lorsque le coffre arrive, puis
     # le coffre ouvert doit rester sur la piste pendant la pièce haute.
     suivi=s.parcours(985,marche,%i[ObjetPort NbPieges Pieges CameraX])
@@ -38,23 +41,25 @@ ENV.fetch('MACHINES','st ste').split.each do |machine|
       suivi[805][:Pieges]+suivi[805][:CameraX]<suivi[790][:Pieges]+suivi[790][:CameraX]
     raise 'Open chest vanished' unless suivi.last.values_at(:ObjetPort,:NbPieges)==[10,2]
     retour=marche.select{|k,_|k<610}.merge(625=>9,655=>8,702=>4,765=>0)
-    soin=s.parcours(805,retour,%i[ObjetPort Points NbPieges])
-    raise 'Missed jewel lost or counted twice' unless soin[700].values==[6,0,1] &&
-      soin.last[:Points]==50
+    piece_sol=s.parcours(805,retour,%i[ObjetPort Points NbPieges])
+    raise 'Missed coin lost or counted twice' unless piece_sol[700].values==[6,0,1] &&
+      piece_sol.last[:Points]==50
     sol=s.parcours(810,marche.select{|k,_|k<750},champs)
-    raise 'Harmless barrel' unless sol.last[:Coeurs]==4
+    raise 'Harmless barrel' unless sol.last[:Coeurs]==5
     # Le fût renvoyé traverse le bord droit, puis le coffre chargé
     # lance la patrouille avec un point de moins sur la première cible.
     retour_fut=marche.select{|k,_|k<750}.merge(749=>130,762=>8,910=>128,970=>0)
     fut=s.parcours(1040,retour_fut,champs+%i[RetourFut Tonneau PV PV2 Breche Exploits])
     vol=fut.select{|f|f[:RetourFut]==1}
     raise 'No barrel return' unless vol.size>=10 && vol.last[:ObstacleX]>315
+    raise 'Barrel came back' unless vol.each_cons(2).all?{|a,b|a[:ObstacleX]<=b[:ObstacleX]} &&
+      fut.drop_while{|f|f[:RetourFut]!=1}.drop_while{|f|f[:RetourFut]==1}.none?{|f|f[:ObjetPort]==6}
     choc=fut.find{|f|f[:PV]>0 && f[:PV2]>0}
     raise 'Wrong barrel damage or bonus' unless choc &&
-      choc.values_at(:Tonneau,:Coeurs,:PV,:PV2,:Breche,:Exploits,:Points)==[1,5,2,2,1,1,450]
+      choc.values_at(:Tonneau,:Coeurs,:PV,:PV2,:Breche,:Exploits,:Points)==[1,6,2,2,1,1,450]
     moyen=s.parcours(810,retour_fut.merge(749=>136),%i[Etat RetourFut Coeurs Points ObjetPort])
     raise 'Forward kick failed' unless moyen.any?{|f|f[:Etat]==18 && f[:RetourFut]==1} &&
-      moyen.last.values_at(:Coeurs,:Points,:ObjetPort)==[5,450,1]
+      moyen.last.values_at(:Coeurs,:Points,:ObjetPort)==[6,450,1]
     g=marche.select{|k,_|k<877}.merge(878=>9,898=>1,913=>0,933=>1,958=>0)
     b=s.parcours(980,g,champs)
     raise 'Unstable lid' unless b[914..930].all?{|f|f.values_at(:SurCoffre,:Hauteur)==[1,32]}
@@ -70,12 +75,12 @@ ENV.fetch('MACHINES','st ste').split.each do |machine|
       avance=depart.merge(255=>8,297=>0,551=>8)
       sondes=%i[Coeurs NbPieges ObjetPort]
       pied=s.parcours(740,avance.merge(660=>130,670=>8),sondes)
-      raise "Low kick failed in level #{niveau}" unless pied.last.values_at(*sondes)==[8,0,suite]
+      raise "Low kick failed in level #{niveau}" unless pied.last.values_at(*sondes)==[6,0,suite]
       retour=avance.merge(658=>9,676=>8,698=>4)
       saut=s.parcours(765,retour,sondes)
-      raise "Lost trap in level #{niveau}" unless saut[698].values_at(*sondes)==[5,1,suite] && saut.last[:Coeurs]==4
+      raise "Lost trap in level #{niveau}" unless saut[698].values_at(*sondes)==[6,1,suite] && saut.last[:Coeurs]==5
       brise=s.parcours(765,retour.merge(708=>130,720=>4),sondes)
-      raise "Cannot break trap on return in level #{niveau}" unless brise.last[:Coeurs]==5
+      raise "Cannot break trap on return in level #{niveau}" unless brise.last[:Coeurs]==6
     end
     puts "#{machine}: red potion, low kick, jumping and returning over fire and ice OK"
     puts "#{machine}: coins, diving sound, rolling barrel, chest, extra life and raised jump OK"

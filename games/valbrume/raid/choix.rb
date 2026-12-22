@@ -16,7 +16,7 @@ ENV.fetch('MACHINES','st ste').split.each do |machine|
     raise 'Rush opened too early' unless a[1360][:Vague]==1
     raise 'No immediate ambush' unless a[1380].values_at(:Vague,:ObjetPort,:PV,:PV2,:PV3,:PV4,:Charge,:DefiPort)==[2,0,3,3,2,0,0,2]
     raise 'Supplies on short route' unless a.drop(1340).all?{|f|f[:ObjetPort]==0} && a[1380][:Points]==a[1340][:Points]
-    reprise=a.find{|f|f[:Reprises]==3 && f[:Vague]==2 && f[:Coeurs]==5}
+    reprise=a.find{|f|f[:Reprises]==3 && f[:Vague]==2 && f[:Coeurs]==6}
     raise 'Retry changed the chosen route' unless reprise && reprise.values_at(:Vague,:PV,:PV2,:PV3,:PV4,:DefiPort,:Mana)==[2,3,3,2,0,2,a[1380][:ManaVague]]
     raise 'No backup on failure' unless a.any?{|f|f[:AlertePort]==2 && f[:PV3]>0 && f[:Mode3]!=5}
 
@@ -37,12 +37,12 @@ ENV.fetch('MACHINES','st ste').split.each do |machine|
      [[115,132,1,7],[122,128,1,18],[140,8,1,6],[146,136,1,7]]].each_with_index do |coups,i|
       serie.merge!(r.gestes(course,coups).transform_keys{|t|1340+i*300+t})
     end
-    c=s.parcours(2310,serie.merge(2250=>8,2290=>0),etat)
-    raise 'Merchant chest missing' unless c.last.values_at(:Vague,:Alarmes,:FaitLieu,:ObjetPort)==[5,3,1,1]
+    c=s.parcours(2240,serie,etat)
+    raise 'Merchant reward missing' unless c.last.values_at(:Vague,:Alarmes,:FaitLieu,:Reprises)==[4,3,1,5]
     (2..4).each do |v|
       vague=c.select{|f|f[:Vague]==v}
       raise "Missing challenge #{v}" unless vague.any?{|f|f[:DefiPort]==v}
-      raise "Backup called #{v}" unless vague.last.values_at(:AlertePort,:AvanceRaid,:Coeurs,:Reprises)==[1,1,5,4]
+      raise "Backup called #{v}" unless vague.last.values_at(:AlertePort,:AvanceRaid,:Coeurs,:Reprises)==[1,1,6,v==4 ? 5 : 4]
       raise "Visible reserve #{v}" if vague.any?{|f|f[:PV3]>0 && f[:Mode3].between?(1,4)}
     end
     raise 'No guard break' unless c.any?{|f|f[:Vague]==2 && f[:PrimesVague]==1}

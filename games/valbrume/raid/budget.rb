@@ -98,7 +98,7 @@ banques.each do |nom,fichiers|
   originaux=fichiers.map do |f|
     bloc=case f
          when 'horizon.dat' then File.binread("out/#{f}",2560)
-         when 'champs.dat' then File.binread("out/#{f}",1152,16640)
+         when 'champs.dat' then File.binread("out/#{f}",640,16640)
          else File.binread("out/#{f}")
          end
     pos=reste.index(bloc) or raise "Rebuild RAID.PRG before measuring #{f}"

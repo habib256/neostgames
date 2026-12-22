@@ -39,6 +39,11 @@ TickRaid
     jsr JoueCombat
     tst.w Exhibition
     beq FinPas
+    ; Le clavier et la manette restent actifs pendant la présentation.
+    tst.w AttentePasse
+    beq.s .manuel
+    subq.w #1,AttentePasse
+    bra FinPas
 .manuel
     tst.b Touches+1
     beq.s .bilan

@@ -1,18 +1,20 @@
-# Valbrume · The Goblin Raid · RC26.4
+# Valbrume · The Goblin Raid · RC29
 
-Démarre sur une copie inscriptible de la disquette Valbrume-RC26.4.st avec un Atari ST ou STE couleur de 1 Mio. Le jeu garde la fréquence choisie par le TOS, 50 Hz en PAL ou 60 Hz en NTSC. Les mouvements et le combat vont plus vite à 60 Hz.
+Démarre sur une copie inscriptible de la disquette Valbrume-RC29.st avec un Atari ST ou STE couleur de 1 Mio. Le jeu garde la fréquence choisie par le TOS, 50 Hz en PAL ou 60 Hz en NTSC. Les mouvements et le combat vont plus vite à 60 Hz.
 
-## Version de développement après la RC26.4
+## Nouveautés de la RC29
 
-Les commandes ci-dessous s’appliquent à l’image reconstruite par `make valbrume-i`. La disquette publiée de la RC26.4 conserve les anciennes patrouilles.
+Les pièces au sol et en hauteur valent chacune 50 points. Dans les champs, une première pièce attrapée en sautant en appelle une deuxième un peu plus loin. Les fioles rouges restent les objets de soin. Pour lever le bouclier pendant une charge, maintiens Feu et pousse vers le haut.
+
+Le port compte huit rencontres de moins que dans la RC27. Les onze lieux et leurs exploits restent accessibles en 47 étapes. Les champs te laissent essayer la parade, le remontant et la charge. Le marteau est plus visible et les chevrons t’indiquent quand avancer. Bram commence avec huit points de vie en Easy, six en Normal et cinq en Hard.
 
 ## Première partie
 
 1. Appuie sur **Feu** pour passer le prologue. Au titre, relâche puis appuie de nouveau sur **Feu** pour ouvrir le menu.
 2. Choisis **Start Game** pour partir dans les champs, ou **Combat School** pour apprendre en neuf leçons l’attaque, les trois hauteurs de garde, la parade d’une flèche, le sort maximal, la rupture de garde, la projection et le renvoi de bombe. L’entraînement ne touche ni au score ni à la progression.
-3. En mode **Story**, franchis les cinq étapes de chaque décor. Certaines poursuites permettent d’éviter un combat. Terminer la cinquième étape ouvre le décor suivant dans **Level**. En ville, bats aussi le roi pour atteindre les quais. Après les quais, six quartiers te séparent encore du bateau de Bram.
+3. En mode **Story**, franchis les trois à cinq étapes de chaque décor. Certaines poursuites permettent d’éviter un combat. Terminer la dernière étape ouvre le décor suivant dans **Level**. En ville, bats aussi le roi pour atteindre les quais. Après les quais, six quartiers te séparent encore du bateau de Bram.
 
-**Entre deux vagues**, souffle autant que tu veux. Une seconde après le dernier danger, **GO RIGHT** apparaît. Tu peux revenir à gauche chercher une fiole. Quand tu es prêt, marche ou cours vers la **droite** jusqu’à remplir le trait doré. Si tu t’arrêtes avant, le trait se vide. Si tu lis **RELEASE**, relâche d’abord la droite. Le roi attend lui aussi ton signal. Si le décor change, Bram poursuit sa marche hors de l’écran. Après le dialogue, il entre par la gauche. Tu reprends la main au milieu.
+**Entre deux vagues**, souffle autant que tu veux. Une seconde après le dernier danger, des chevrons ou un choix de parcours apparaissent. Tu peux revenir à gauche chercher une fiole. Quand tu es prêt, marche ou cours vers la **droite** jusqu’à remplir le trait doré. Si tu t’arrêtes avant, le trait se vide. Si les chevrons restent sombres, relâche d’abord la droite. Le roi attend lui aussi ton signal. Si le décor change, Bram poursuit sa marche hors de l’écran. Après le dialogue, il entre par la gauche. Tu reprends la main au milieu.
 
 ### Réussir les deux derniers exercices
 
@@ -59,30 +61,30 @@ Devant la herse, le garde apprend à reconnaître tes estocs. S’il lève son b
 
 ## Du port au phare
 
-Après les cinq vagues des quais, traverse le **marché de nuit**, le **chantier naval**, la **fonderie**, la **grotte**, l’**écluse du roi** et le **phare**. Chaque quartier commence par un dialogue. Feu permet de le passer. Le port compte 35 des 55 étapes du jeu. Prévois environ un quart d’heure pour une partie en PAL si tu connais les gestes et enchaînes les combats.
+Après les quatre vagues des quais, traverse le **marché de nuit**, le **chantier naval**, la **fonderie**, la **grotte**, l’**écluse du roi** et le **phare**. Chaque quartier commence par un dialogue. Feu permet de le passer. Le port compte 27 des 47 étapes du jeu. Les quais, le marché, le chantier et l’écluse en ont quatre chacun, la fonderie et la grotte trois, le phare cinq.
 
-**GET THIEF** apparaît après les trois tonneaux du marché. Dès la réception du saut, relâche la droite puis donne deux impulsions vers la droite en maintenant la seconde. Rattrape le voleur avant qu’il lâche le rubis pour gagner 400 points et éviter la patrouille. Si le voleur s’échappe, le rubis reste accessible.
+**GET THIEF** apparaît après les trois tonneaux du marché. Dès la réception du saut, relâche la droite puis donne deux impulsions vers la droite en maintenant la seconde. Rattrape le voleur avant qu’il lâche la pièce pour gagner 400 points et éviter la patrouille. Si le voleur s’échappe, la pièce reste accessible.
 
-**RUN PAST** signale un autre passage ouvert. Prends le dernier rubis au sol en pleine course vers la droite. **CLEAR RUN** confirme que tu as distancé les gardes. Tu peux aussi marcher pour les affronter. Les rubis isolés et ceux du milieu du trajet gardent leur rôle habituel.
+**RUN PAST** signale un autre passage ouvert. Prends la dernière pièce au sol en pleine course vers la droite. **CLEAR RUN** confirme que tu as distancé les gardes. Tu peux aussi marcher pour les affronter. Les pièces isolées et celles du milieu du trajet gardent leur rôle habituel.
 
 Au chantier, les crochets remontent périodiquement. Tu peux attendre ou passer en garde basse. À la fonderie, les grilles refroidissent. Les premières braises annoncent le retour des flammes. Dans la grotte, lâche la direction un peu avant le point d’arrêt si tu cours. Bram glisse encore de quatre pixels au maximum. Une nouvelle commande interrompt le freinage.
 
-Avant les vagues 2, 3 et 4, regarde ce qui suit **RUN**. Le jeu annonce ton premier adversaire avant que tu décides de partir.
+Avant les vagues 2 et 3, puis 4 si elle existe, regarde ce qui suit **RUN**. Le jeu annonce ton premier adversaire avant que tu décides de partir.
 
 - **Marche à droite** pour chercher les bonus. Franchir ce détour sans blessure rapporte 400 points, même à pleine vie.
 - **Cours à droite** pour intercepter la sentinelle avant que ses deux compagnons arrivent. Appuie deux fois et tiens la seconde impulsion jusqu’au bout du trait doré.
 
 | Course | Pour couper l’alerte |
 | --- | --- |
-| **RUN DUEL** | Laisse le marin s’approcher en garde. Quand **BRACED** apparaît, frappe sous sa lame avec Bas + Feu. |
+| **RUN DUEL** | Laisse le marin s’approcher en garde. Quand il lève sa garde, frappe sous sa lame avec Bas + Feu. |
 | **RUN BOMB** | Attends que la bombe retombe devant tes bottes. Donne un coup de pied vers elle pour la renvoyer. |
 | **RUN BOW** | Fais face à l’archer. Lève le bouclier juste avant l’impact. Sur **LEAP**, lâche Feu en poussant vers lui, puis frappe en vol. |
 
 Sous la consigne de la sentinelle, le trait doré raccourcit à mesure que le mousse approche. Il change de couleur dans les 32 derniers tops, soit un peu plus d’une demi-seconde en PAL. Une attaque du marin peut donner l’alerte plus tôt. Appuie sur **P** pour suspendre aussi le décompte.
 
-**NO BACKUP** confirme que les deux renforts ont renoncé. Finis ton adversaire et surveille la mèche si elle brûle encore. Si **BACKUP** apparaît, tu peux toujours gagner la vague. Un orage gardé en réserve peut te sauver quand les deux renforts sont entrés.
+Le retour du nom du lieu confirme que les deux renforts ont renoncé. Finis ton adversaire et surveille la mèche si elle brûle encore. Si **BACKUP** apparaît, tu peux toujours gagner la vague. Un orage gardé en réserve peut te sauver quand les deux renforts sont entrés.
 
-Les trois défis changent d’ordre et les sentinelles arrivent du bord opposé à chaque nouveau quartier. Une reprise te laisse retenter le défi. Au chantier et à l’écluse, le dernier groupe arrive dès que tu avances à droite. Au phare, le même geste lance directement le duel. En Normal, le conseil disparaît dès que tu réussis le geste et revient si tu bloques. En Easy, il reste visible. En Hard, il faut patienter pour le voir.
+Les défis changent d’ordre selon le quartier. Une reprise te laisse retenter le défi. Au phare, avance à droite pour lancer le duel final. En Normal, le conseil disparaît après la première réussite du geste. En Easy, il reste visible. En Hard, surveille directement les obstacles et le voleur.
 
 | Indication | Geste |
 | --- | --- |
@@ -91,11 +93,11 @@ Les trois défis changent d’ordre et les sentinelles arrivent du bord opposé 
 | **DODGE** | Avance jusqu’à ce que la stalactite tremble sous le bandeau. Arrête-toi pour la laisser tomber devant toi ou brise-la avec **Haut + Feu** pendant sa chute. |
 | **KICK/JUMP** | Saute par-dessus le tonneau pour avancer vite ou renvoie-le avec **Avant + Feu** (→ + Ctrl au clavier) ou **Bas + Feu**. |
 | **KICK/JUMP** | Brise la glace ou les pierres, ou éteins les flammes et les braseros avec **Bas + Feu** à portée de pied. Si tu sautes, le piège reste dangereux au retour. |
-| **GO RIGHT** ou **JUMP GOLD** | Prends le soin à pied ou la pièce en sautant. |
+| **GO RIGHT** ou **JUMP GOLD** | Ramasse la pièce en marchant ou saute pour atteindre la pièce haute. |
 
 [Voir les obstacles dans NeoST](../../docs/valbrume-objets.png)
 
-Tu peux revenir chercher une pièce ou un soin raté dans le même quartier. Les coffres ouverts restent en place et les tonneaux franchis roulent jusqu’au bord de l’écran.
+Tu peux revenir chercher une pièce manquée dans le même quartier. Les coffres ouverts restent en place et les tonneaux franchis roulent jusqu’au bord de l’écran.
 
 Le premier tonneau renvoyé dans une vague rapporte **400 points**. Le premier adversaire de mêlée qui possède au moins deux points de vie en perd un à son arrivée. Les renvois suivants ne cumulent pas cet avantage.
 
@@ -121,7 +123,7 @@ Sur le trajet à pied, surveille le centre du bandeau. **HOLD FIRE** ou **AIR FI
 
 Le combat commence aussitôt. Les bonus restés sur le chemin et la prime de détour de 400 points sont perdus. Les ennemis bloqués ne donnent ni points ni fiole. Si Bram tombe pendant le combat, il conserve le raccourci. Si tu vises le record, tu peux préférer finir le trajet.
 
-Le bonus du bas vaut 50 points et rend un cœur si tu es blessé. Les pièces en hauteur augmentent uniquement le score. Si tu tombes pendant la patrouille, ta reprise te ramène au combat avec le butin du passage.
+Chaque pièce rapporte 50 points, au sol comme en hauteur. Pour récupérer de la santé, cherche une fiole rouge. Si tu tombes pendant la patrouille, ta reprise te ramène au combat avec le butin du passage.
 
 ## Le capitaine du phare
 
@@ -140,11 +142,11 @@ Quand le compteur **0/3** apparaît dans le [beffroi](../../docs/valbrume-phare.
 
 Dans les champs, à la troisième vague, maintiens Feu à l’approche du premier gobelin. Il hésite un instant. Laisse son compagnon se placer derrière lui, puis relâche à pleine charge. Si les deux se percutent, le prochain coup de Bram déclenche la foudre.
 
-Dans la grotte, après les huit objets de la troisième vague, la quatrième ne présente que de la glace et un coffre. Plonge sur la glace pour affaiblir le groupe ou franchis-la normalement pour récupérer la reprise. Au phare, observe le salut du capitaine. Quand son écharpe se soulève pendant l’appel, regarde la hauteur de sa lame et frappe à l’opposé.
+Dans la grotte, la deuxième vague propose de la glace et un coffre. Plonge sur la glace pour affaiblir le groupe ou franchis-la normalement pour récupérer la reprise. La troisième vague compte cinq objets, dont deux stalactites. Au phare, observe le salut du capitaine. Quand son écharpe se soulève pendant l’appel, regarde la hauteur de sa lame et frappe à l’opposé.
 
 À la sortie de chaque lieu, **CLEAN** compte les vagues terminées sans blessure et **TECH** les primes d’adresse de 400 points. **SLAM** et **BOMB** détaillent les collisions et les renvois de bombe réussis déjà comptés dans TECH.
 
-Additionne CLEAN et les trois premières primes TECH. Le rang passe de **C** à **B** à 3 points, à **A** à 5 et à **S** à 7. Quatre vagues parfaites et trois exploits suffisent donc pour S. En mode Story, appuie sur **P** pour consulter le rang provisoire. En pause, **C** indique les vagues parfaites sur cinq et **T** les primes retenues sur trois. Le signe **+** indique que tu as réussi l’exploit du lieu. À la sortie, **FEAT WON** remplace les détails SLAM et BOMB si tu l’as obtenu. Écoute la fin du niveau. Une note signale C, deux B, trois A et quatre S.
+Multiplie CLEAN par cinq et divise par le nombre de vagues du lieu. Garde la partie entière puis ajoute jusqu’à trois primes TECH. Le rang passe de **C** à **B** à 3 points, à **A** à 5 et à **S** à 7. Quatre vagues parfaites sur cinq et trois exploits suffisent donc pour S. En mode Story, appuie sur **P** pour consulter le rang provisoire. En pause, **C** indique les vagues parfaites sur le total du lieu et **T** les primes retenues sur trois. Le signe **+** indique que tu as réussi l’exploit du lieu. À la sortie, **FEAT WON** remplace les détails SLAM et BOMB si tu l’as obtenu. Écoute la fin du niveau. Une note signale C, deux B, trois A et quatre S.
 
 Pour retenter un lieu, ouvre le menu avec **Échap** et place-toi sur **Level**. **BEST** affiche ton meilleur rang pour ce lieu et cette difficulté. **WON** indique un exploit déjà acquis. Termine le lieu pour le valider, puis choisis **Quit** sur un disque inscriptible pour conserver tes résultats. Les trois difficultés ont leurs propres records.
 
@@ -159,7 +161,7 @@ Chaque exploit est indépendant du rang S. **W3** signifie troisième vague. Le 
 | Ponts | Renvoie une bombe sur un ennemi avec **Bas + Feu**. | Une étincelle et deux notes annoncent le rebond. Une montée de trois notes confirme l’impact. |
 | Ville | Brise la garde du vétéran dès la première vague. | Le prochain coup reçoit la foudre. |
 | Quais | Pare une flèche au dernier instant, face à l’archer encore vivant. | Tu peux bondir vers lui. |
-| Marché | Coupe les trois alertes des vagues 2 à 4. | Un coffre remplace le dernier tonneau. |
+| Marché | Coupe les trois alertes des vagues 2 à 4. | Tu gagnes immédiatement une reprise. |
 | Chantier | À la vague 4, passe sous les trois crochets puis saute sur la pièce avant la fin de la barre. | Le bombardier manque la rencontre. |
 | Fonderie | À la vague 2, éteins les trois feux avec **Bas + Feu**. | La coulée retire deux points de vie à chacun des deux combattants de mêlée. |
 | Grotte | À la vague 3, brise les deux stalactites avec **Haut + Feu**. | La chute de glace bloque le bombardier. |
@@ -172,15 +174,17 @@ Après les trois coups de cloche et la réponse d’Eira, le [bilan du génériq
 
 ## Vie et reprises
 
-Sur la première ligne, les **cinq cœurs** indiquent la santé de Bram. En mode Story, le compteur à côté des cœurs indique l’étape en cours dans le lieu, de **1/5** à **5/5**. Il reste visible pendant les consignes. Les barres vertes près des épées croisées indiquent la santé de sa cible. Sur la deuxième ligne, le **cœur doré ×3** indique les trois reprises de départ. Après un KO, **Once More** permet de repartir au début de la vague ou du duel avec la vie restaurée, les points, les charges magiques et la foudre en réserve au début du combat. Le jeu reprend automatiquement si tu attends. Un nouvel appui sur Feu écourte l’attente.
+Sur la première ligne, les **cœurs** indiquent la santé de Bram. En mode Story, le compteur à côté des cœurs indique l’étape en cours dans le lieu, sur trois, quatre ou cinq. Il reste visible pendant les consignes. Les barres vertes près des épées croisées indiquent la santé de sa cible. Sur la deuxième ligne, le **cœur doré ×3** indique les trois reprises de départ. Après un KO, **Once More** permet de repartir au début de la vague ou du duel avec la vie restaurée, les points, les charges magiques et la foudre en réserve au début du combat. Le jeu reprend automatiquement si tu attends. Un nouvel appui sur Feu écourte l’attente.
 
 Après le dernier KO, **Game Over** ramène au menu. Tu peux reprendre n’importe quel niveau déjà ouvert. Maintenir Feu pendant le bilan ne déclenche pas une nouvelle partie.
 
-| Difficulté | Soin après une vague en Story | Vie au début du duel |
+| Difficulté | Soin après une vague en Story | Vie au départ, à la reprise et devant le roi |
 | --- | --- | --- |
 | Easy | 2 | 8 |
-| Normal | 1 | 8 |
-| Hard | 0 | 6 |
+| Normal | 1 | 6 |
+| Hard | 0 | 5 |
+
+En Easy, chaque cœur représente deux points de vie.
 
 ## Potions et marteau céleste
 
@@ -188,7 +192,7 @@ Dans chaque lieu, seul le premier combat peut donner une fiole bleue. Les étape
 
 Arrête-toi sur la fiole du premier adversaire vaincu et maintiens **Bas ou K seul pendant 0,2 seconde** en PAL. Si tu bouges, frappes ou relâches trop tôt, il faut recommencer. Si la réserve correspondante est pleine, tu peux la laisser au sol et revenir la chercher avant la prochaine découverte ou la sortie du niveau.
 
-- La **fiole rouge** rend un cœur en Normal et jusqu’à trois en Easy ou Hard, sans dépasser cinq.
+- La **fiole rouge** rend un cœur en Normal et jusqu’à trois en Easy ou Hard, sans dépasser le maximum du mode.
 - La **fiole bleue** allume un marteau près de **MAG**. Chaque prise fait entendre une note plus haute. Quand les trois marteaux scintillent, **ODIN** annonce la puissance maximale en mode Story avec la rune Iron.
 - À terre, entre deux coups, presse la touche **Orage** ou fais **Bas seul**, puis **arrière + Feu** dans les 16 tops qui suivent. Arrière désigne le côté opposé au regard de Bram. Le sort dépense toute la réserve. **Bas et Feu ensemble** donnent le coup de pied.
 
@@ -210,6 +214,7 @@ Attends que les ennemis soient entrés dans l’arène pour frapper toute la ban
 | Coup chargé | Maintenir Feu au neutre puis relâcher. Quand la jauge pleine clignote et que le son monte, tu peux conserver ta charge ou lâcher pour infliger huit dégâts sur une cible sans garde. L’impact interrompt les ennemis proches, même dans ton dos. Un adversaire léger projeté peut en blesser un autre |
 | Marteau en vol | Haut pour sauter, ensuite Feu au sommet du saut |
 | Bouclier | Maintenir **Maj**, ou maintenir Feu au neutre puis pousser vers l’avant ou l’arrière |
+| Garde haute pendant la charge | Maintiens Feu au neutre puis pousse vers **Haut** sans relâcher Feu. Bram annule la charge, même pleine, et lève le bouclier. Recentre le manche pour protéger le torse. |
 | Bouclier immédiat | Maintenir arrière + Feu, puis recentrer le manche en gardant Feu |
 | Revers rapide | Donner une impulsion très brève sur arrière + Feu et relâcher les deux ensemble |
 | Orienter la garde | Garder Maj ou Feu enfoncé. Haut protège la tête, Bas les jambes, le neutre le torse. Gauche et droite retournent Bram, même en diagonale |
@@ -226,13 +231,13 @@ Attends que les ennemis soient entrés dans l’arène pour frapper toute la ban
 
 **Si le dernier gobelin lève les mains**, il a vu tomber trop de camarades. Il prend la fuite et ne rapporte aucun point. Surveille les projectiles qu’il a laissés derrière lui.
 
-**Dans les champs**, les deux premiers combats te laissent découvrir les commandes. Au troisième, attends que le premier gobelin lève son sabre puis donne un remontant avec **Haut + Feu**. Il tombe en un coup et son camarade tente de reculer. À la quatrième rencontre, une parade haute au dernier instant contre une frappe lourde charge ton prochain coup de foudre. À la cinquième, change de hauteur quand la rondache apparaît.
+**Dans les champs**, frappe le premier gobelin avec Feu. À la deuxième rencontre, pare la frappe lourde au dernier instant en garde haute pour charger la foudre. À la troisième, donne un remontant avec **Haut + Feu** quand le sabre se lève. À la quatrième, charge le marteau et projette le premier gobelin sur son voisin. Au dernier duel, choisis tes coups en surveillant la rondache.
 
 **Sur les ponts**, projette un gobelin léger vers le bord du combat. Une chute dans le vide rapporte 400 points, même si le coup initial était déjà fatal.
 
 **Pour projeter un ennemi**, aligne un mousse ou un gobelin affaibli devant un autre adversaire et frappe avec **Haut + Feu**. Le premier peut blesser le second en vol. Maintiens Feu pendant la chute pour préparer le coup chargé.
 
-**Contre un vétéran**, surveille la cinquième vague des ponts et les vagues 1, 4 et 5 de la ville en Normal ou Hard. Après deux estocs rapprochés, il lève son petit bouclier. À **Braced**, passe sous la garde avec Bas + Feu, donne un remontant avec Haut + Feu ou frappe dans son dos.
+**Contre un vétéran**, surveille la cinquième vague des ponts et les vagues 1, 4 et 5 de la ville en Normal ou Hard. Après deux estocs rapprochés, il lève son petit bouclier. Quand il se protège, passe sous la garde avec Bas + Feu, donne un remontant avec Haut + Feu ou frappe dans son dos.
 
 **Aux quais**, garde les jambes du crabe à portée de ton coup de pied. Sur les deux dernières vagues, repère l’archer avant de t’engager face au boucanier. Le tireur change de rive.
 
