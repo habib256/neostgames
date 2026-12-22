@@ -19,5 +19,6 @@ __pycache__/
 *.tgz
 *.wav
 *.mp4
+!/docs/valbrume-rang-s.mp4
 *.ppm
 !/releases/*.st

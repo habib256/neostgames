@@ -60,15 +60,15 @@ def essai(w,disque,machine)
   vie=parcours.map{|ligne|ligne.last.hex}
   raise 'King not defeated' unless vie.max==20 && vie.last==0
   puts "#{machine}: 20 waves, three interludes and king OK"
-  cadence_action(trace,dt)
   cadence_visible(images,dt)
+  cadence_action(trace,dt)
 end
 
 def cadence_visible(images,dt)
   # Compter les changements effectivement visibles à la sortie du Shifter.
   [['Fields fight',600,100],['Fields sprint',540,45],['Forest fight',2650,90],
-   ['Forest sprint',2580,40],['Bridge fight',5070,200],['Bridge sprint',4630,40],
-   ['Town fight',7096,110],['Town sprint',7450,45]].each do |nom,t,n|
+   ['Forest sprint',2580,40],['Bridge fight',5070,200],['Bridge sprint',4586,40],
+   ['Town fight',7096,110],['Town sprint',7225,45]].each do |nom,t,n|
     t+=dt
     vues=(t-1...t+n).map{|i|images.fetch(i.to_s)}
     cadence=vues.each_cons(2).count{|a,b|a!=b}*50.0/n

@@ -68,16 +68,16 @@ FONT['6']=[14,16,16,30,17,17,14]
 FONT['7']=[31,1,2,4,8,8,8]
 FONT['8']=[14,17,17,14,17,17,14]
 FONT['9']=[14,17,17,15,1,1,14]
-tableaux += ['VIBE CUBE','VIBE SPIRAL','VIBE KNOT','VIBE FLOWER',
+tableaux += ['VIBE',
              'NEON','VALBRUME','FORGES','GIVRE','ETINCELLE']
 # Le premier choix lance la visite complète. Les autres ouvrent directement
 # leur programme avec un numéro local, sans écran de sélection intermédiaire.
-choix=(1..18).map { |i| [5,i] } + (1..4).map { |i| [6,i] } +
+choix=(1..18).map { |i| [5,i] } + [[6,0]] +
       (1..4).map { |i| [i,0] } + [[7,0]]
 raise 'Catalog mismatch' unless choix.size+1==tableaux.size
 File.write('out/choix.i',choix.map { |programme,n| "    dc.b #{programme},#{n}\n" }.join)
 ecrans=tableaux.each_slice(5).with_index.map do |noms,page|
-  titre="LEFT / RIGHT      PAGE #{page+1} OF 6      UP / DOWN"
+  titre="LEFT / RIGHT      PAGE #{page+1} OF 5      UP / DOWN"
   e=p.map { |ligne| ligne.map { |c| c==11 ? 9 : c } }
   (50..62).each { |y| e[y].fill(0,32,256) }
   centre(e,53,titre,1,5)
@@ -95,10 +95,9 @@ ecrans=tableaux.each_slice(5).with_index.map do |noms,page|
     texte(e,45-6*numero.size,y+3,numero,2,0)
     texte(e,70,y+3,nom,2,c)
   end
-  if page==5
-    (137..167).each { |y| e[y].fill(0,32,256) }
-    texte(e,54,149,'S  GAME SPEED',1,5)
-    4.times { |i| texte(e,160+32*i,146,(i+1).to_s,2,6) }
+  if page==4
+    texte(e,192,164,'S',1,5)
+    4.times { |i| texte(e,208+16*i,160,(i+1).to_s,2,6) }
   end
   (182..197).each { |y| e[y].fill(0) }
   centre(e,187,'RETURN PLAY   A PLAY ALL   M SOUND   ESC EXIT',1,7)
@@ -139,5 +138,5 @@ accords.each_with_index do |a,m|
     end
   end
 end
-raise 'Invalid panel size' unless ecrans.size==6*24000 && logo.size==8000 && musique.size==768*11
+raise 'Invalid panel size' unless ecrans.size==5*24000 && logo.size==8000 && musique.size==768*11
 File.binwrite('out/portail.bin',RaidPack.compresse(logo+musique+ecrans))

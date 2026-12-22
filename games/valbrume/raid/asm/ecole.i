@@ -3,7 +3,9 @@
 TemoinLecon dc.w 0
 AttenteLecon dc.w 0
 LeconGarde equ 7
-FinLecons equ LeconGarde+1
+LeconChoc equ 8
+LeconBombe equ 9
+FinLecons equ 10
 
 PlaceEcole
     lea Bande,a5
@@ -15,6 +17,23 @@ PlaceEcole
     beq.s .cristaux
     cmp.w #LeconGarde,Lecon
     beq.s .sabre
+    cmp.w #LeconChoc,Lecon
+    beq.s .marteau
+    cmp.w #LeconBombe,Lecon
+    beq.s .lanceur
+    jmp Cible
+.lanceur
+    move.w #1,Artificier
+    move.w #48,Archer+TempsG
+    bra.s .arc
+.marteau
+    ; Deux fantassins alignés laissent le temps de lire puis de charger.
+    move.w #203,(a5)
+    move.w #270,TailleG(a5)
+    move.w #1,VieG(a5)
+    move.w #1,TailleG+VieG(a5)
+    move.w #300,TempsG(a5)
+    move.w #300,TailleG+TempsG(a5)
     jmp Cible
 .cristaux
     move.w #3,Mana
@@ -34,11 +53,35 @@ BotteEcole
     lea .gestes(pc),a0
     move.b (a0,d0.w),d0
     rts
-.gestes dc.b 0,0,0,2,1,0,0,0
+.gestes dc.b 0,0,0,2,1,0,0,0,0,0
 
 TourEcole
     tst.w AttenteLecon
-    bne.s .avance
+    bne .avance
+    ; Seul le choc réel valide le geste. Ni une parade ni une
+    ; attaque directe contre le lanceur ne peuvent passer la leçon.
+    cmp.w #LeconChoc,Lecon
+    bne.s .bombe
+    tst.w Carambolages
+    bne.s .bravo
+    tst.w Bande+VieG
+    bne .rate
+    cmp.w #EnclumeG,Bande+ModeG
+    beq .fin
+    bra .encore
+.bombe
+    cmp.w #LeconBombe,Lecon
+    bne.s .simple
+    tst.w BombesJustes
+    bne.s .bravo
+    tst.w SouffleBombe
+    bne.s .encore
+    bra.s .rate
+.bravo
+    st TemoinLecon
+    move.w #58,AttenteLecon
+    rts
+.simple
     tst.w TemoinLecon
     beq.s .rate
     move.w #32,AttenteLecon
@@ -61,6 +104,8 @@ TourEcole
     or.w Archer+VieG,d0
     or.w SensFleche,d0
     bne .fin
+.encore
+    clr.w TemoinLecon
     move.w #46,AttenteLecon
     rts
 .avance
@@ -107,6 +152,45 @@ TourEcole
 
 Consignes
     move.w Lecon,d0
+    cmp.w #LeconChoc,d0
+    beq.s .choc
+    cmp.w #LeconBombe,d0
+    beq.s .bombe
+    cmp.w #FinLecons,d0
+    bne.s .arc
+    moveq #8,d0
+    bra .index
+.choc
+    moveq #13,d0
+    tst.w Carambolages
+    bne.s .bravo
+    tst.w AttenteLecon
+    bne.s .rate
+    cmp.w #48,Charge
+    blo.s .index
+    moveq #14,d0
+    bra.s .index
+.bombe
+    moveq #15,d0
+    tst.w BombesJustes
+    bne.s .bravo
+    tst.w AttenteLecon
+    bne.s .rate
+    tst.w RenvoiBombe
+    bne.s .index
+    cmp.w #29,AgeBombe
+    blo.s .index
+    tst.w MecheBombe
+    beq.s .index
+    moveq #16,d0
+    bra.s .index
+.rate
+    moveq #18,d0
+    bra.s .index
+.bravo
+    moveq #17,d0
+    bra.s .index
+.arc
     cmp.w #5,d0
     bne.s .index
     tst.w TemoinLecon
@@ -126,7 +210,7 @@ Consignes
 .index
     subq.w #1,d0
     mulu #80,d0
-    lea TextesEcole(pc),a2
+    lea TextesEcole,a2
     adda.w d0,a2
     move.l Dos,a0
     lea 33*160(a0),a0
@@ -136,31 +220,6 @@ Consignes
     lea 45*160(a0),a0
     moveq #39,d7
     jmp TexteVoyage
-TextesEcole
-    dc.b '       1/7   LAND A DAGGER THRUST       '
-    dc.b '         CLOSE IN AND TAP FIRE          '
-    dc.b '      2/7   BLOCK AT CHEST HEIGHT       '
-    dc.b '      HOLD BACK + FIRE THEN CENTER      '
-    dc.b '      3/7   STOP THE OVERHEAD BLOW      '
-    dc.b '       KEEP FIRE HELD AND MOVE UP       '
-    dc.b '         4/7   COVER YOUR LEGS          '
-    dc.b '      KEEP FIRE HELD AND MOVE DOWN      '
-    dc.b '   5/7   CATCH AN ARROW ON THE SHIELD   '
-    dc.b '    HOLD FIRE AND CENTER YOUR SHIELD    '
-    dc.b '  6/7   CAST THE STORM WITH 3 CRYSTALS  '
-    dc.b '  DOWN THEN BACK AND FIRE   OR PRESS M  '
-    dc.b '      7/7   BREAK THE GOBLIN GUARD      '
-    dc.b '      DOWN + FIRE   OR   UP + FIRE      '
-    dc.b '           TRAINING COMPLETE            '
-    dc.b '       BRAM IS READY FOR THE RAID       '
-    dc.b '  PUSH RIGHT AND RELEASE FIRE TO LEAP   '
-    dc.b '        THEN TAP FIRE IN THE AIR        '
-    dc.b '           STRIKE THE ARCHER            '
-    dc.b '        TAP FIRE BEFORE YOU LAND        '
-    dc.b '              COUNTER HIT               '
-    dc.b '   IN BATTLE BLOCK JUST BEFORE IMPACT   '
-    dc.b '             ARROW BLOCKED              '
-    dc.b '    TIME THE BLOCK TO LEAP IN BATTLE    '
-    ifne *-TextesEcole-12*80
-    fail "Invalid training text width"
+    ifd LANCEUR
+    include "raid/asm/lecons.i"
     endc

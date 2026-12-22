@@ -18,7 +18,15 @@ FondMatin incbin "out/matin.dat"
 BraceletMatin incbin "out/bracelet.dat"
     else
 Berges incbin "out/rive.pair"
+    ifd MiroirsRaid
+    ; La visite brute saute les deux escales. Leur marge reste libre
+    ; jusqu’au chargement des îles, qui remplace aussi les chutes.
+    incbin "out/val.vue",40960,20480
+    dc.l 0
+RefletsVol incbin "out/chute.reflets"
+    else
     incbin "out/val.vue",40960,26624
+    endc
     endc
 PontBrut incbin "out/arches.dat"
     ifd DISQUETTE
@@ -36,13 +44,25 @@ BanqueRoi incbin "out/roi.dat"
 FinRoi
 Bandeau incbin "out/raid-hud.dat"
     ifd CONTINENT
-    ifnd LANCEUR
 RoiCompact equ 1
-    endc
     endc
     include "out/couronne.i"
     ifd RoiCompact
     include "raid/asm/calque.i"
+    ; Effets du roi et, en GEMDOS, consignes dans le bourrage des calques.
+    ; RetourVal recharge ce bloc avant toute leçon au retour des quais.
+    ifnd LANCEUR
+    include "raid/asm/lecons.i"
+    endc
+BraiseRoi incbin "out/onde.dat"
+FerVolant incbin "out/hache.dat"
+    ; Les rideaux de la visite ne servent plus après le roi.
+    ; RetourVal restaure ce bloc avant de réafficher le titre.
+TablesRideau incbin "out/val.rideaux"
+FinRideaux
+    ifgt *-Couronnebas-StockRoi
+    fail "Effects exceed king bank"
+    endc
     ; Le même emplacement sert aux décors après le duel.
     ifgt Couronnebas+StockRoi-*
     dcb.b Couronnebas+StockRoi-*,0
@@ -59,9 +79,10 @@ FinPieces
     ifgt Couronnebas+StockRoi-FinPieces
     fail "Harbor overlaps king effects"
     endc
-    endc
+    else
 BraiseRoi incbin "out/onde.dat"
 FerVolant incbin "out/hache.dat"
+    endc
 FuiteIndex incbin "out/fuite.idx"
     ifd CONTINENT
 GardeIndex incbin "out/rondache.idx"
@@ -100,6 +121,9 @@ BoisArcher incbin "out/archer.col"
 FinBoisArcher
     else
 BoisArcher incbin "out/archer.simple"
+    ifd MiroirsRaid
+RefletsArc incbin "out/archer.reflets"
+    endc
     endc
     endc
     endc
@@ -112,7 +136,8 @@ InviteDroite incbin "out/droite.dat"
 Objets incbin "out/potions.dat"
 MasseCeleste incbin "out/marteau.dat"
 VisageOdin equ MasseCeleste+1140
-RotationFer equ VisageOdin+1800
+CuirOdin equ VisageOdin+80*30
+RotationFer equ CuirOdin+18*20
     else
 ChoixJeu incbin "out/serments.dat"
 PauseJeu equ ChoixJeu+1600
@@ -140,6 +165,7 @@ Intact
     endc
     dcb.b 116*160-(*-Intact),0
 Portraits incbin "out/portraits.dat"
+    ifnd CONTINENT
 TablesRideau
     ifd ILES
     incbin "out/ile.rideaux"
@@ -147,6 +173,7 @@ TablesRideau
     incbin "out/val.rideaux"
     endc
 FinRideaux
+    endc
 SentierChamps incbin "out/champs.dat",16640,1152
 Paysages incbin "out/val.plans"
     ifnd ILES
@@ -171,11 +198,20 @@ NomsEtapes
     endc
     endc
     ifd CONTINENT
-    ; Les deux commandes de la visite renvoient au menu et au titre.
-    incbin "out/voyage.dat",0,10*160
-    incbin "out/voyage.dat",18*160,2*160
-    incbin "out/voyage.dat",12*160,6*160
+    ; Onze lieux et trois cartouches. Omettre les dix entrées
+    ; inutilisées du catalogue commun pour loger le portrait d’Odin.
+    incbin "out/voyage.dat",0,4*160
+    incbin "out/voyage.dat",12*160,160
     incbin "out/voyage.dat",20*160,6*160
+ConsignesVisite
+    incbin "out/voyage.dat",9*160,160
+    incbin "out/voyage.dat",18*160,2*160
     else
     incbin "out/voyage.dat",0,18*160
+    endc
+
+    ; Laisser contigus les blocs lus par Destinations et RetourVal.
+    ifd CONTINENT
+Gerbe incbin "out/impacts.dat"
+NuagesSol incbin "out/nuages.dat"
     endc

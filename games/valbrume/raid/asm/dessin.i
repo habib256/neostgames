@@ -46,8 +46,13 @@ DessineHorde
     lea Eclaireur,a5
     bsr.s PeintG
     tst.w Archer+VieG
+    ifd CONTINENT
+    bne PeintArcher
+    jmp GuetteurFour
+    else
     beq.s .fin
     bra PeintArcher
+    endc
 .fin
     rts
 PeintG
@@ -143,8 +148,39 @@ DessinePoseG
     beq MasqueG
     ifd CONTINENT
     cmp.w #VolG,ModeG(a5)
-    blo.s .sol
+    blo.s .appui
     jsr HauteurVolG
+    bra.s .sol
+.appui
+    ; Soulèvement bref, puis tassement. Garder les pieds du crabe au sol.
+    cmp.w #2,ModeG(a5)
+    bne.s .sol
+    tst.w Port
+    beq.s .secousse
+    cmpa.l #Bande+TailleG,a5
+    beq.s .sol
+.secousse
+    move.w TempsG(a5),d0
+    cmp.w #10,d0
+    bhs.s .sol
+    lea .elan(pc),a0
+    move.b (a0,d0.w),d0
+    ; Le mousse décolle plus haut, le capitaine plie à peine.
+    tst.w Port
+    beq.s .leve
+    cmpa.l #Eclaireur,a5
+    bne.s .chef
+    add.w d0,d0
+    bra.s .leve
+.chef
+    tst.w Capitaine
+    beq.s .leve
+    lsr.w #1,d0
+.leve
+    mulu #160,d0
+    suba.w d0,a3
+    bra.s .sol
+.elan dc.b 2,4,5,5,4,3,2,1,0,1
 .sol
     endc
     move.l a3,d0
@@ -300,16 +336,16 @@ PhaseMarin
 .pas
     lsr.w #2,d2
     and.w #3,d2
-    bra.s .code
+    bra.s CodeMarin
 .garde
     ifd CONTINENT
     moveq #10,d2
     cmp.w #7,ModeG(a5)
     bne.s .botte
     cmp.w #2,Capitaine
-    bne.s .code
+    bne.s CodeMarin
     move.w d0,d2
-    bra.s .code
+    bra.s CodeMarin
 .botte
     ; L’estoc reste horizontal pendant que le lourd monte au-dessus du crâne.
     cmp.w #6,d0
@@ -317,7 +353,7 @@ PhaseMarin
     tst.w BotteG(a5)
     bne.s .angle
     moveq #16,d2
-    bra.s .code
+    bra.s CodeMarin
 .angle
     cmp.w #1,BotteG(a5)
     bne.s .pose
@@ -326,7 +362,7 @@ PhaseMarin
 .pose
     moveq #0,d2
     move.b (a0,d0.w),d2
-.code
+CodeMarin
     lea CodesMarins(pc),a0
     moveq #0,d0
     move.b (a0,d2.w),d0
@@ -366,6 +402,14 @@ CodesMarins
 
 ; Une signature par page évite de repeindre les gemmes à chaque VBL.
 Statut
+    ifd CONTINENT
+    tst.w PasScene
+    beq.s .normal
+    cmp.w #2,PasScene
+    beq.s .normal
+    jmp AfficheRang
+.normal
+    endc
     move.w AvanceRaid,d0
     lsl.w #2,d0
     or.w Bilan,d0
@@ -445,6 +489,27 @@ Statut
     subq.w #1,d6
     bne.s .vert
 .chiffre
+    ifd CONTINENT
+    ; La progression reste lisible même si une consigne masque le lieu.
+    ; La redessiner aussi à l’arrivée des renforts après la flèche.
+    move.w Epreuve,d0
+    or.w Lecon,d0
+    bne.s .centre
+    move.w Vague,d0
+    subq.w #1,d0
+    cmp.w #4,d0
+    bhi.s .centre
+    lsl.w #2,d0
+    lea .etapes(pc),a2
+    adda.w d0,a2
+    move.l Dos,a0
+    lea 1*160+56(a0),a0
+    moveq #3,d7
+    jsr TexteVoyage
+    bra.s .centre
+.etapes dc.b '1/5 ','2/5 ','3/5 ','4/5 ','5/5 '
+.centre
+    endc
     move.l Dos,a0
     lea 96(a0),a0
     tst.w Couronne

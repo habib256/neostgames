@@ -17,47 +17,44 @@ def traverse_continent(machine='st')
     gestes.merge!(t=>8,t+4=>0,t+8=>8,t+100=>0)
   end
   gestes.delete_if{|t,_|t>2635}
-  # Chaque séquence dure 86 tops. Les dates sont relatives au premier
-  # geste de la séquence, en comptant les temps d'armé et de récupération.
-  motifs={
-    marche: {2=>8,6=>0,10=>8,85=>0},
-    avance: {2=>8,6=>0,10=>8,69=>0,74=>128,78=>0},
-    attente: {1=>0},
-    charge: {2=>4,8=>0,10=>128,18=>132,61=>0,76=>128,80=>0},
-    boule: {2=>4,13=>0,16=>128,22=>132,37=>0,58=>128,62=>0,74=>128,78=>0},
-    fente: {2=>136,6=>0,21=>128,25=>0,44=>128,52=>136,69=>0},
-    tir: {3=>128,11=>136,33=>0,55=>128,60=>0,72=>128,78=>0},
-    retour: {3=>128,11=>132,33=>0,55=>128,60=>0,72=>128,78=>0}
-  }
-  {serie:128,haut:129,bas:130,gauche:132,droite:136}.each do |nom,bouton|
-    pas=[129,130].include?(bouton) ? 30 : 15
-    motifs[nom]=(3..83).step(pas).flat_map{|t|[[t,bouton],[t+4,0]]}.to_h
-  end
-  {ouest:4,est:8}.each do |nom,d|
-    motifs[nom]={2=>d,6=>0,10=>d,54=>0,56=>d+128,60=>0,71=>128,76=>0}
-    motifs[d==4 ? :tir_g : :tir_d]={2=>d,9=>0,11=>128,16=>d+128,20=>0,
-                                  48=>128,56=>d+128,63=>0,80=>128,84=>0}
-  end
-  suite=lambda do |t,actions|
-    actions.each do |nom|
-      motifs.fetch(nom).each{|debut,v|gestes[t+debut]=v}
-      t+=86
+  gestes[2635]=0
+  # Du premier archer au roi. Rejoindre chaque tireur de son côté
+  # avant la série, puis repartir au double appui vers la droite.
+  # Chaque ligne donne les gestes d'une vague en VBL depuis le démarrage.
+  # F = nombre de frappes, G/D = durée de marche, C = durée de course.
+  parcours=[
+    %w[2665G72 2737D12 2752F3 2794G144 2941F2 2973C88],
+    %w[3084F4 3141D18 3162F1 3174D90 3267F2 3304C56],
+    %w[3378F7 3480G24 3507F3 3549G144 3696F2 3728C88],
+    %w[3839F1 3851D18 3872F13 4064D114 4181F2 4243C56],
+    %w[4522F3 4574C56],
+    %w[4650G24 4677F4 4734D18 4755F3 4797D78 4878F2 4915C56],
+    %w[4994F4 5051D18 5072F4 5129G156 5288F2 5325C88],
+    %w[5431F10 5578G12 5593F3 5635D144 5782F2 5814C56],
+    %w[5893F1 5905D12 5920F12 6097G6 6106F2 6133G12 6148F2 6175G6 6184F2 6211G12 6226F2 6253G138 6394F2 6456C88],
+    %w[6762F3 6814C56],
+    %w[6890G24 6917F8 7034G144 7181F2 7213C88],
+    %w[7324F4 7381G18 7402F5 7474D72 7549F2 7586C56],
+    %w[7660F12 7837G150 7990F2 8022C88],
+    %w[8133F1 8145D18 8166F15 8388D12 8403F2 8430D138 8571F2]
+  ]
+  # Sur STE, engager la dernière course une VBL plus tôt.
+  avance=machine=='ste' ? 1 : 0
+  parcours.flatten.each do |geste|
+    date,action,valeur=geste.split(/([FGDC])/)
+    t=date.to_i
+    t-=avance if t>=8022
+    n=valeur.to_i
+    case action
+    when 'F'
+      n.times{|i|gestes.merge!(t+i*15=>128,t+i*15+4=>0)}
+    when 'C'
+      gestes.merge!(t=>8,t+4=>0,t+8=>8,t+n=>0)
+    else
+      gestes.merge!(t=>(action=='G' ? 4 : 8),t+n=>0)
     end
-    t
   end
-  t=suite.call(2635,%i[charge serie marche serie est est marche serie ouest ouest
-                       marche tir est tir_d avance serie avance haut serie])
-  # Sur STE le passage du deuxième pont tombe une trame plus tôt.
-  # Partir dès la chute de la cible et ajuster deux assauts sur le pont.
-  ste=machine=='ste'
-  t-=19 if ste
-  gestes.delete_if{|date,_|date>t}
-  pont=ste ? %i[marche fente ouest ouest marche serie] : %i[marche fente ouest tir_g marche fente]
-  t=suite.call(t,pont+%i[gauche est marche droite ouest retour tir_g marche
-                         attente attente marche serie avance gauche serie ouest ouest marche])
-  t=suite.call(t,[ste ? :bas : :droite]+%i[est serie marche bas serie boule
-                                            marche haut haut est tir_d])
-  gestes.merge!(duel(ste ? t : t+1)).sort
+  gestes.merge!(duel(8624-avance)).sort
 end
 
 def gestes_iles

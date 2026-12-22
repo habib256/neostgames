@@ -287,6 +287,33 @@ FondEtape
     lea -6*160(a0),a0
     lea Paysages,a1
     adda.w (sp)+,a1
+    ifd CONTINENT
+    ; Pendant les trois premières passes, garder les quartiers comprimés
+    ; dans Village et Berges. Une seule phase de chaque bande suffit.
+    tst.w Exhibition
+    beq.s .phases
+    lea PhaseMilieu,a4
+    lea CacheFrises,a5
+    move.l Camera,d0
+    lsr.l #2,d0
+    moveq #5,d7
+    bsr MasqueLong
+    move.l Camera,d0
+    lsr.l #2,d0
+    moveq #23,d7
+    bsr BandeLongue
+    lea -8*160(a0),a0
+    move.l Camera,d0
+    lsr.l #1,d0
+    moveq #7,d7
+    bsr MasqueLong
+    move.l Camera,d0
+    lsr.l #1,d0
+    moveq #15,d7
+    bsr BandeLongue
+    bra .sol
+.phases
+    endc
     cmpa.l SourceCourse,a1
     beq.s .rapide
     clr.l PontManquant
@@ -389,14 +416,21 @@ FondEtape
     include "raid/asm/masques.i"
     include "raid/asm/relief.i"
 
-; D ou trente secondes sans geste. Les pages du menu sont reconstruites
-; à la sortie du défilé. Aucun ennemi ni point de campagne n'est créé.
+; D ou trente secondes sans geste pour la démo complète, V pour la visite.
 AvanceDemo
+    ifd CONTINENT
+    tst.w PlanDemo
+    bne.s .controle
+    cmp.w #2,TitreDemande
+    bne.s .controle
+    clr.w TitreDemande
+    bra .depart
+.controle
+    endc
     move.b Manche,d0
     tst.b d0
-    bne .retour
-    ; Les 128 codes IKBD sont alignés. Seule la touche D ($20)
-    ; qui lance la visite est ignorée dans le test de sortie.
+    bne QuitteBalade
+    ; Ignorer les touches de départ dans le test de sortie.
     lea Touches,a0
     move.l (a0)+,d0
     rept 7
@@ -405,20 +439,44 @@ AvanceDemo
     move.l (a0)+,d1
     and.l #$00ffffff,d1
     or.l d1,d0
+    ifd CONTINENT
+    or.l (a0)+,d0
+    or.l (a0)+,d0
+    move.l (a0)+,d1
+    clr.b d1
+    or.l d1,d0
+    rept 20
+    or.l (a0)+,d0
+    endr
+    else
     rept 23
     or.l (a0)+,d0
     endr
-    bne .retour
+    endc
+    tst.l d0
+    bne QuitteBalade
     tst.w PlanDemo
-    bne .tour
+    bne TourBalade
+    ifd CONTINENT
+    tst.b Touches+$2f
+    beq.s .clavier
+    clr.b DemoComplete
+    bra .depart
+.clavier
+    endc
     tst.b Touches+$20
-    bne .depart
+    bne .jeu
     addq.w #1,DelaiDemo
     move.w SeuilDemo,d0
     cmp.w DelaiDemo,d0
-    bhi .fin
+    bhi FinTopDemo
+.jeu
+    ifd CONTINENT
+    st DemoComplete
+    endc
 .depart
     ifd CONTINENT
+    clr.w LettreTitre
     ifd LANCEUR
     tst.w VisiteUsee
     beq.s .prete
@@ -432,9 +490,9 @@ AvanceDemo
     endc
     move.w #1,PlanDemo
     tst.w Port
-    beq .attend
+    beq ReprendDemo
     move.w #6,PlanDemo
-.attend
+ReprendDemo
     clr.w DecorCache
     move.w #-1,EffetDemo
     move.w #-1,CleMilieu
@@ -446,6 +504,27 @@ AvanceDemo
     clr.l TexteDemo
     clr.l TexteDemo+4
     ifd CONTINENT
+    tst.b DemoComplete
+    beq.s .visite
+    ; 817 tops de combat à chaque fréquence. Deux courses de 18 s,
+    ; puis neuf étapes dont la dernière absorbe les deux tops restants.
+    move.w #900,d0
+    move.w #709,d1
+    cmp.w #1800,SeuilDemo
+    bne.s .premieres
+    move.w #1080,d0
+    move.w #869,d1
+.premieres
+    cmp.w #2,PlanDemo
+    bhi.s .suite
+    move.w d0,d1
+    bra.s .delai
+.suite
+    cmp.w #26,PlanDemo
+    bne.s .delai
+    addq.w #2,d1
+    bra.s .delai
+.visite
     ; Dix rendez-vous de 545 tops suivis de 550. En NTSC, 654 puis
     ; 660. Les rideaux et la préparation font partie des deux minutes.
     moveq #1,d0
@@ -461,16 +540,41 @@ AvanceDemo
 .pal
     mulu #5,d0
     sub.w d0,d1
+.delai
     move.w d1,DelaiDemo
     endc
     ifnd CONTINENT
     move.w #680,DelaiDemo
     endc
-.fin
+FinTopDemo
     rts
-.tour
+TourBalade
     subq.w #1,DelaiDemo
-    bne.s .fin
+    bne.s FinTopDemo
+    ifd CONTINENT
+    tst.b DemoComplete
+    beq.s .seule
+    move.w PlanDemo,d0
+    cmp.w #2,d0
+    beq.s .combat
+    cmp.w #13,d0
+    beq.s .combat
+    cmp.w #23,d0
+    beq.s .combat
+    cmp.w #26,d0
+    bne.s .suivant
+.combat
+    move.w d0,-(sp)
+    bsr QuitteBalade
+    move.w (sp)+,d0
+    jmp MontreCombat
+.seule
+    cmp.w #26,PlanDemo
+    bne.s .suivant
+    bsr QuitteBalade
+    jmp MerciDemo
+.suivant
+    endc
     lea .ordre(pc),a0
     move.w PlanDemo,d0
     move.b (a0,d0.w),d0
@@ -484,18 +588,19 @@ AvanceDemo
 .choisi
     endc
     move.w d0,PlanDemo
-    bra .attend
+    bra ReprendDemo
+
 .ordre
     ifd CONTINENT
     dc.b 0,2,3,4,13,0,0,0,0,0,0,0,0,21,0,0,0,0,0,0,0,22,23,24,25,26,1,0
     else
     dc.b 0,2,17,4,18,0,7,8,9,6,0,0,0,1,0,0,0,3,13,0
     endc
-.retour
+QuitteBalade
     clr.w EffetDemo
     clr.w DelaiDemo
     tst.w PlanDemo
-    beq.s .fin
+    beq FinTopDemo
     clr.w PlanDemo
     ifd CONTINENT
     jsr FinBalade
@@ -525,9 +630,12 @@ TourDemo
     move.w PlanDemo,d0
     ifd CONTINENT
     cmp.w #21,d0
-    bhs VisitePort
+    bhs.s .port
     cmp.w #3,d0
-    beq VisitePort
+    bne.s .terre
+.port
+    jmp VisitePort
+.terre
     tst.w VueVisite
     beq.s .val
     jsr FinBalade
@@ -639,9 +747,12 @@ LegendeDemo
     move.l Dos,a0
     move.w PlanDemo,d0
     ifd CONTINENT
-    cmp.w #21,d0
+    cmp.w #13,d0
     blo.s .nom
-    subq.w #2,d0
+    beq.s .quais
+    subq.w #7,d0
+.quais
+    subq.w #8,d0
 .nom
     endc
     subq.w #1,d0
@@ -649,7 +760,11 @@ LegendeDemo
     lea NomsEtapes,a1
     adda.w d0,a1
     bsr Cartouche
+    ifd CONTINENT
+    lea ConsignesVisite,a1
+    else
     lea NomsEtapes+9*160,a1
+    endc
     move.l Dos,a0
     lea 40(a0),a0
     moveq #2,d5

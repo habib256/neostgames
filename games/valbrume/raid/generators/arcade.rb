@@ -55,12 +55,24 @@ FONT.merge!('>' => [8,4,2,31,2,4,8], '+' => [0,4,4,31,4,4,0], '↓' => [4,4,4,4,
 # Plaques du premier disque. Même format que les six rubans de score.
 # Les flèches montrent un geste au manche, la frappe ne part qu'au bouton.
 File.open('out/riposte.dat','wb') do |f|
-  ['← LEAP', 'LEAP →', 'TAP FIRE', 'SKILL +200', 'BRACED', 'THUNDER READY'].each do |nom|
+  # Flèches diagonales, bouton, étoile, bouclier et éclair.
+  signes = [
+    [127,96,112,88,76,70,3], [127,3,7,13,25,49,96],
+    [28,62,127,127,127,62,28], [8,28,8,119,8,28,8],
+    [127,99,99,99,54,28,8], [14,28,56,126,14,28,48]
+  ]
+  ['LEAP', 'LEAP', 'TAP', '+400', 'GUARD', 'THUNDER'].each_with_index do |nom,i|
     t=Toile.new(96,12,0)
     t.r(0,11,96,1,3)
     t.r(1,10,94,1,2)
     texte(t.l,48-3*nom.size,1,nom,1,orfin)
-    [6,89].each{|x| [2,3,4,3,2].each_with_index{|l,y|t.r(x-l/2,2+y,l,1,acier[y])}}
+    (i<3 ? [20,69] : [5,84]).each do |x|
+      signes[i].each_with_index do |bits,y|
+        couleur = i==4 ? acier[y] : orfin[y]
+        couleur = [6,14,13,12,12,11,11][y] if i==2
+        7.times{|b| t.p(x+b,1+y,couleur) if bits[6-b]==1}
+      end
+    end
     t.export(f)
   end
   raise 'Invalid counter labels' unless f.pos==6*576

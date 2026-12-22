@@ -6,6 +6,11 @@
     include "raid/asm/colonnes.i"
     endc
     ifd RAID
+    ifnd CONTINENT
+    ifnd DISQUETTE
+MiroirsRaid equ 1
+    endc
+    endc
 Campagne
     ifd LANCEUR
     ifd CONTINENT
@@ -364,6 +369,10 @@ FinPas
     ; La page prête peut attendre une VBL. Garder séparées la page
     ; balayée, celle du prochain balayage, la file et le dessin.
     ifd RAID
+    ifd CONTINENT
+    tst.w Exhibition
+    bne.s .accueil
+    endc
     cmp.w #3,Bilan
     ifd CONTINENT
     beq.s .accueil
@@ -736,6 +745,10 @@ Affiche
     ifd ROUTE
     ifd RAID
     ifd CONTINENT
+    tst.w Generique
+    beq.s .sansMerci
+    jmp PeintMerci
+.sansMerci
     tst.w Panneau
     bne DessineMenu
     endc
@@ -877,6 +890,11 @@ Affiche
     bsr DessineChoc
     bsr Statut
     ifd CONTINENT
+    move.w DefiPort,d0
+    or.w ChronoQuai,d0
+    beq.s .repos
+    jsr DelaiEscorte
+.repos
     tst.w AvanceRaid
     beq.s .sansDepart
     jsr JaugeDepart
@@ -1019,6 +1037,10 @@ Retour
     include "raid/asm/balade.i"
     include "raid/asm/lamento.i"
     include "raid/asm/raccord.i"
+    include "raid/asm/merci.i"
+    include "raid/asm/exhibition.i"
+    include "raid/asm/rafale.i"
+    include "raid/asm/exploits.i"
     endc
     ifd DISQUETTE
     include "raid/asm/prologue.i"
@@ -1090,8 +1112,8 @@ Fond incbin "out/salle.dat"
     ifd CONTINENT
     ifnd LANCEUR
     ; GEMDOS occupe davantage de mémoire basse que le lanceur. Décoder
-    ; les miroirs rares à la demande dans le PRG de développement.
-TailleReflets equ 100
+    ; tous les miroirs sauf le bloc vide dans le PRG de développement.
+TailleReflets equ 10
     endc
     endc
     ifd DISQUETTE
@@ -1281,6 +1303,11 @@ TouchesPhysiques ds.b 128
     endc
     ifd ROUTE
 Ecran ds.b 128256
+    ifd CONTINENT
+    ifgt OrdreRideau+1000-Ecran-128000
+    fail "Transition exceeds spare page"
+    endc
+    endc
     ifd DISQUETTE
 Reflets ds.b TailleReflets
     endc

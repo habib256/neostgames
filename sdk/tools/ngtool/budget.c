@@ -1,4 +1,4 @@
-#include "assets.h"
+#include "manifest.h"
 #include "vendor/lodepng.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -17,7 +17,7 @@ static size_t extra(size_t n, unsigned threshold)
 /* Même recherche gloutonne que RaidPack.compresse(lazy: false).
    Chaque chaîne relie les mots de même empreinte. Seules les occurrences
    du mot exact comptent parmi les 32 essais. Aucun flux temporaire. */
-static size_t packed_size(const uint8_t *data, size_t size)
+size_t packed_size(const uint8_t *data, size_t size)
 {
     uint32_t *head = calloc(65536,sizeof(*head));
     uint32_t *prev = malloc(65536*sizeof(*prev));
@@ -71,8 +71,48 @@ int budget(int argc, char **argv)
 {
     unsigned long long ram = 0, disk = 0, packed = 0;
     unsigned limit = 0, reserve = 0, files = 0;
-    int prg = 0;
+    int prg = 0, transition = 0;
+    const char *areas[] = {"--screens","--audio","--stack","--scratch"};
+    unsigned specified = 0;
     for (int i = 2; i < argc; ++i) {
+        if (!strcmp(argv[i],"--transition")) {
+            if (transition || i+3>=argc) fail("expected --transition manifest FROM TO");
+            transition = 1;
+            Manifest m = read_manifest(argv[++i],1);
+            unsigned from = number(argv[++i],UINT32_MAX);
+            unsigned to = number(argv[++i],UINT32_MAX);
+            if (!from || !to || (from&(from-1)) || (to&(to-1))) fail("expected two single scene bits");
+            unsigned seen = 0;
+            uint64_t shared = 0, outgoing = 0, incoming = 0;
+            for (unsigned j=0; j<m.banks; ++j) {
+                BankDef *b = m.bank+j;
+                seen |= b->mask;
+                if (!(b->mask&(from|to))) continue;
+                if (!(b->mask&from)) incoming += b->size;
+                else if (!(b->mask&to)) outgoing += b->size;
+                else shared += b->size;
+                printf("%s disk=%u unpacked=%u scratch=0\n",b->path,b->size,b->size);
+                ram += b->size;
+                disk += b->size;
+                packed += b->packed;
+                ++files;
+            }
+            if (!(seen&from) || !(seen&to)) fail("unknown scene bit");
+            printf("Transition shared=%llu outgoing=%llu incoming=%llu\n",
+                   (unsigned long long)shared,(unsigned long long)outgoing,(unsigned long long)incoming);
+            free_manifest(&m);
+            continue;
+        }
+        unsigned area = 0;
+        while (area<4 && strcmp(argv[i],areas[area])) ++area;
+        if (area<4) {
+            if (++i>=argc || (specified&(1u<<area))) fail("missing or duplicate RAM area");
+            specified |= 1u<<area;
+            unsigned bytes = byte_count(argv[i]);
+            ram += bytes;
+            printf("%s ram=%u\n",areas[area]+2,bytes);
+            continue;
+        }
         if (!strcmp(argv[i],"--ram") || !strcmp(argv[i],"--reserve")) {
             int is_ram = !strcmp(argv[i],"--ram");
             if (++i >= argc) fail("missing byte count");

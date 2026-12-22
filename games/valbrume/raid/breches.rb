@@ -34,7 +34,7 @@ SondeValbrume.essai('st') do |s|
       raise 'Lost shortcut on retry' unless retry_frame &&
         retry_frame.values_at(:Breche,:PV4,:ObjetPort,:Points)==[3,0,0,f[:Points]]
     when 4
-      raise 'Rockfall missed' unless f.values_at(:PV2,:PV3)==[3,3] && f[:Coeurs]==8
+      raise 'Rockfall missed' unless f.values_at(:PV2,:PV3)==[3,2] && f[:Coeurs]==5
     when 5
       raise 'Wrong side of gate' unless f.values_at(:PV,:PV2,:PV4)==[4,0,1]
     end

@@ -1,12 +1,14 @@
-; Chaque patrouille laisse une seule fiole. Dix tops accroupi pour la
-; recueillir. Tant que la jauge est pleine, le bonus attend sur la route.
+; Une fiole bleue à la première étape, une rouge aux étapes deux et
+; quatre. Aux étapes trois et cinq, laisser en place tout soin non pris.
 Flacon dc.w 0
 FlaconX dc.w 0
 PriseFlacon dc.w 0
 Distribue dc.w 0
 ReserveVue dcb.w 4,0
 PrepareMagie dc.w 0
-ToucheMagie dc.w 0
+ToucheMagie dc.b 0
+MancheZero dc.b 0
+OrageDemande dc.w 0
 Tempete dc.w 0
 ForceSort dc.w 0
 FinSort dc.w 0
@@ -18,9 +20,15 @@ DeposeFlacon
     tst.w Distribue
     bne.s .fin
     move.w #1,Distribue
-    move.w Vague,d0
-    and.w #1,d0
+    moveq #1,d0
+    cmp.w Vague,d0
+    bne.s .soin
     addq.w #1,d0
+    bra.s .depose
+.soin
+    btst #0,Vague+1
+    bne.s .fin
+.depose
     move.w d0,Flacon
     clr.w PriseFlacon
     move.w (a5),FlaconX
@@ -65,21 +73,23 @@ Ramasse
     cmp.w #1,Flacon
     beq.s .rouge
     cmp.w #3,Mana
-    bhs.s .fin
+    bhs .fin
     addq.w #1,Mana
     move.w #6,TeinteChoc
-    move.w #14,Bruit
+    move.w Mana,d0
+    add.w #27,d0
+    move.w d0,Bruit
     bra.s .cueille
 .rouge
-    cmp.w #8,Coeurs
+    cmp.w #VieMaxBram,Coeurs
     bhs.s .fin
     addq.w #1,Coeurs
     tst.w Difficulte
     beq.s .soin
     addq.w #2,Coeurs
-    cmp.w #8,Coeurs
+    cmp.w #VieMaxBram,Coeurs
     bls.s .soin
-    move.w #8,Coeurs
+    move.w #VieMaxBram,Coeurs
 .soin
     move.w #13,TeinteChoc
     move.w #13,Bruit
@@ -96,6 +106,30 @@ Ramasse
 ; Repeindre après la restauration des pieds et des chutes sur chaque page.
 HautFlacon equ 183-16
 DessineFlacon
+    ; Pendant le premier répit, un chevron invite à se baisser. Il reste
+    ; solidaire de la fiole et partage son effacement sur les trois pages.
+    cmp.w #1,Secteur
+    bne.s .objet
+    tst.w Port
+    bne.s .objet
+    tst.w Epreuve
+    bne.s .objet
+    cmp.w #1,Vague
+    bne.s .objet
+    move.w FlaconX,d0
+    subq.w #8,d0
+    move.l Dos,a0
+    lea (HautFlacon-7)*160(a0),a0
+    lea .bas(pc),a1
+    moveq #5,d7
+    bsr PeintObjet
+    bra.s .objet
+.bas
+    dc.w $e007,0,0,0,0
+    dc.w $e007,0,$1998,$1998,$1998, $f00f,0,$0db0,$0db0,$0db0
+    dc.w $f81f,0,$0660,$0660,$0660, $fc3f,0,$03c0,$03c0,$03c0
+    dc.w $fe7f,0,0,0,0
+.objet
     move.w FlaconX,d0
     subq.w #8,d0
     move.l Dos,a0
@@ -187,52 +221,71 @@ PeintObjet
     dbra d7,.bout
     rts
 
-; Trois heaumes à gauche du raccourci, trois cristaux à droite.
-; Le compteur du défi éventuel occupe les 32 pixels du milieu.
+; Une reprise vaut un cœur doré. Les trois marteaux ne scintillent
+; ensemble qu’à pleine réserve. Le défi conserve ses 32 pixels centraux.
 AfficheReserve
     move.w Reprises,d0
     lsl.w #2,d0
     or.w Mana,d0
     addq.w #1,d0
+    cmp.w #3,Mana
+    bne.s .cle
+    btst #4,HorlogeJeu+1
+    beq.s .cle
+    bset #15,d0
+.cle
     lea ReserveVue,a1
     adda.w Page,a1
     cmp.w (a1),d0
-    beq.s .fin
+    beq .finReserve
+    move.w (a1),d1
     move.w d0,(a1)
+    eor.w d0,d1
+    cmp.w #$8000,d1
+    beq .magie
     move.l Dos,a0
     lea 16*160+48(a0),a0
     lea Objets+320,a1
-    move.w Reprises,d5
-    bsr .trois
-    cmp.w #3,Reprises
-    bls.s .sortilege
+    moveq #11,d7
+.vie
+    move.l (a1)+,(a0)
+    move.l (a1)+,4(a0)
+    lea 160(a0),a0
+    dbra d7,.vie
+    lea -12*160+8(a0),a0
+    ; Le plafond de neuf reprises tient sur un seul chiffre.
     move.w Reprises,d0
     add.b #'0',d0
     move.b d0,.nombre+1
-    move.l a0,-(sp)
-    lea -16(a0),a0
     lea .nombre(pc),a2
     moveq #3,d7
     jsr TexteVoyage
-    move.l (sp)+,a0
-.sortilege
     move.w Serment,d0
     or.w Epreuve,d0
-    bne.s .defi
+    bne.s .magie
     lea .sort(pc),a2
+    cmp.w #3,Mana
+    bne.s .nom
+    addq.l #4,a2
+.nom
     moveq #3,d7
     jsr TexteVoyage
-    bra.s .magie
-.defi
-    lea 16(a0),a0
 .magie
+    move.l Dos,a0
+    lea 16*160+88(a0),a0
     lea Objets+416,a1
+    lea ReserveVue,a2
+    adda.w Page,a2
+    tst.w (a2)
+    bpl.s .normal
+    lea 96(a1),a1
+.normal
     move.w Mana,d5
     bra.s .trois
-.fin
+.finReserve
     rts
-.nombre dc.b 'X4  '
-.sort dc.b '  M '
+.nombre dc.b 'X0  '
+.sort dc.b 'MAG ','ODIN'
 .trois
     moveq #2,d4
 .case
@@ -268,9 +321,36 @@ AfficheReserve
 ; reste le coup de pied. Bas seul puis arrière + Feu appelle l'orage.
 EssaieMagie
     move.b ToucheMagie,d0
-    move.b Touches+$32,ToucheMagie
+    move.b MancheZero,d1
+    and.b #$80,d1
+    or.b Touches+$32,d1
+    move.b d1,ToucheMagie
+    beq.s .attente
+    tst.b d0
+    bne.s .attente
+    move.w Mana,OrageDemande
+.attente
     tst.w Mana
     beq .libre
+    ; Garder l'appui pendant un saut ou une frappe. Au sol, la magie
+    ; directe prend la priorité sur la garde et la charge, même sans cible.
+    tst.w OrageDemande
+    beq.s .geste
+    tst.w Gel
+    bne .libre
+    tst.w Hauteur
+    bne .libre
+    tst.w Echelle
+    bne .libre
+    tst.w Action
+    beq.s .direct
+    cmp.w #6,Action
+    bne .libre
+.direct
+    clr.w Action
+    clr.w Charge
+    bra LanceTempete
+.geste
     tst.w VieCible
     beq .libre
     tst.w Action
@@ -285,11 +365,6 @@ EssaieMagie
     bne.s .annule
     tst.b Haut
     bne.s .annule
-    tst.b ToucheMagie
-    beq.s .joystick
-    tst.b d0
-    beq.s LanceTempete
-.joystick
     tst.w PrepareMagie
     beq.s .bas
     subq.w #1,PrepareMagie
@@ -320,6 +395,7 @@ EssaieMagie
     rts
 
 LanceTempete
+    clr.w OrageDemande
     clr.w ArriereReserve
     move.w Mana,ForceSort
     move.w Mana,d0

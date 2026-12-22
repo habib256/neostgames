@@ -53,8 +53,8 @@ SondeValbrume.essai('st') do |s|
   # Bram se blesse puis reprend une fiole rouge. Même avec ses huit
   # gemmes à la sortie, cette vague ne doit pas compter comme parfaite.
   rue=actif.select{|f|f.values_at(:Port,:Secteur,:Vague)==[0,4,2]}
-  raise 'Lost healing scenario' unless rue.any?{|f|f[:Flacon]==1 && f[:Coeurs]<8} &&
-    rue.last.values_at(:Coeurs,:Integrite,:AvanceRaid)==[8,0,1]
+  raise 'Lost healing scenario' unless rue.any?{|f|f[:Flacon]==1 && f[:Coeurs]<5} &&
+    rue.last.values_at(:Coeurs,:Integrite,:AvanceRaid)==[5,0,1]
   raise 'Perfect after damage' if rue.any?{|f|f[:Ruban]==5}
   quai=actif.select{|f|f[:Port]==1 && f[:Quartier]==0}
   raise 'Harbor ambushes missing' unless quai.select{|f|f[:PV4]>0}.map{|f|f[:Vague]}.uniq==[4,5]

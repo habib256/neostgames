@@ -20,16 +20,26 @@ ENV.fetch('MACHINES','st ste').split.each do |machine|
   end
   {'uk'=>50,'us'=>60}.each do |zone,hz|
     SondeValbrume.essai(machine,zone,19) do |s|
+      if hz==50
+        # Trois impulsions pendant le premier mouvement, dont des pressions
+        # joystick d'une seule VBL et des touches relâchées entre deux tops.
+        taps={270=>128,271=>0,278=>128,279=>0,286=>128,287=>0}
+        [[taps,{}],[{},{270=>0x39,278=>0x1d,286=>0x1c}],[{},{270=>0x10,278=>0x10,286=>0x10}]].each do |joy,touches|
+          f=s.parcours(425,joy,%i[CleRade AppuisPhare CoupsPhare],clavier:touches,maintien:2)
+          raise "Lost bell input #{touches}" unless f[305][:AppuisPhare]==3 &&
+            f.last[:CoupsPhare]==3 && f.last[:CleRade]==8
+        end
+      end
       # Le premier maintien ne doit pas compter pour deux coups. Un autre
       # appui pendant le départ ne doit pas écourter la réponse.
       g={120=>128,260=>0,285=>128,333=>0,355=>128,362=>0,412=>128,420=>0,
-         610=>128,640=>0,1500=>128,1510=>0}
+         610=>128,640=>0}
       # À 60 Hz, deux appuis arrivent pendant le premier mouvement.
       if hz==60
         g={120=>128,260=>0,285=>128,290=>0,295=>128,300=>0,305=>128,310=>0,
-           610=>128,640=>0,1500=>128,1510=>0}
+           610=>128,640=>0,1500=>128,1520=>0,1600=>128,1610=>0}
       end
-      a=s.parcours(1550,g,%i[FilmMer CleRade Traversee CoupsPhare PasCloche ReculEira
+      a=s.parcours(hz==50 ? 2700 : 1660,g,%i[Generique FilmMer CleRade Traversee CoupsPhare PasCloche ReculEira
                             EchoPhare AppelEira SonActif SonPas Panneau Pose])
       raise 'Missing entrance' unless a.take(200).map{|f|f[:Pose]}.uniq.size>=16
       raise 'Wrong order' unless a.map{|f|f[:CleRade]}.uniq==[0,4,8,12]
@@ -46,7 +56,10 @@ ENV.fetch('MACHINES','st ste').split.each do |machine|
       raise 'Missing echoes' unless appels==(1..12).to_a
       raise 'Missing pause' unless a.count{|f|f[:CleRade]==8 && f[:ReculEira]>=660}>=hz
       raise 'Missing sequel or menu' unless a[1430][:FilmMer]==4 && a.last[:Panneau]==1
-      puts "#{machine} #{hz} Hz: bell, four replies, ship for #{mer.size} VBL, end card and menu OK"
+      credits=a.select{|f|f[:Generique]==2}
+      raise 'Missing credits' unless credits.size.between?(*(hz==50 ? [1091,1093] : [98,102]))
+      raise 'Lost music' unless credits.all?{|f|f[:FilmMer]==4}
+      puts "#{machine} #{hz} Hz: bell, four replies, ship for #{mer.size} VBL, end card, credits and menu OK"
     end
   end
 end

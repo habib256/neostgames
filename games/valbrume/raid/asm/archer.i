@@ -48,7 +48,7 @@ PlacePatrouille
     move.w d0,DirG(a5)
     move.w Vague,ChoixG(a5)
     bsr.s DecaleEntree
-    bsr.s PlaceEntree
+    bsr PlaceEntree
     bra Cible
 
 ; Même bord que le premier ou le second sabreur. Une vingtaine de
@@ -98,9 +98,44 @@ PlaceEntree
     rts
 
 ArriveG
+    ifd CONTINENT
+    tst.w Salut
+    beq.s .ordinaire
+    cmpa.l #Bande,a5
+    bne.s .ordinaire
+    jmp SalutDuChef
+.ordinaire
+    ; Le guetteur du bois appelle le sabreur au premier tir. Sur
+    ; le pont, le second lancier relève son camarade dès sa chute.
+    tst.w Port
+    bne.s .delai
+    tst.w Epreuve
+    bne.s .delai
+    cmpa.l #Bande+TailleG,a5
+    bne.s .delai
+    cmp.w #2,Secteur
+    bne.s .pont
+    cmp.w #2,Vague
+    bne.s .delai
+    tst.w TirsArcher
+    bne.s .appel
+    tst.w Archer+VieG
+    beq.s .appel
+    bra.s .delai
+.pont
+    cmp.w #3,Secteur
+    bne.s .delai
+    cmp.w #1,Vague
+    bne.s .delai
+    tst.w Bande+VieG
+    bne.s .delai
+.appel
+    clr.w TempsG(a5)
+.delai
+    endc
     tst.w TempsG(a5)
     beq.s .pas
-    bsr.s PlaceEntree
+    bsr PlaceEntree
     subq.w #1,TempsG(a5)
     rts
 .pas
@@ -147,15 +182,21 @@ ArriveG
 .fin
     rts
 
-; Une botte en appui, l'autre en vol. La phase dépend du déplacement,
-; y compris lors des deux pas de recul. Garder l'arc en main.
+; A5 = fiche du tireur, D0 libre. Une botte en appui, l’autre en vol.
+; Le recul peut être entièrement compensé par le suivi de caméra.
+; La boucle du décor (73 728 pixels) contient un nombre entier de pas.
 PasArcher
     move.w (a5),d0
+    add.w Camera+2,d0
     muls DirG(a5),d0
     ; À l'entrée il avance de cinq pixels par top. Un cycle de
     ; 64 pixels évite de sauter des poses en pleine course.
     cmp.w #5,ModeG(a5)
     bne.s .recule
+    ifd CONTINENT
+    ; Centrer le pas de cinq pixels dans la tranche de huit.
+    subq.w #2,d0
+    endc
     lsr.w #1,d0
 .recule
     lsr.w #2,d0
@@ -209,6 +250,16 @@ PenseArcher
     blo.s .tendu
     subq.w #4,d0
 .monte
+    ifd CONTINENT
+    ; Marquer les appuis avant de monter le bras. Rattraper les
+    ; deux tops à l'encoche pour décocher à la même date.
+    cmp.w #12,d0
+    bhs.s .cadence
+    cmp.w #4,d0
+    blo.s .cadence
+    subq.w #2,d0
+.cadence
+    endc
     lsr.w #2,d0
     bra.s .image
 .decoche
@@ -259,13 +310,17 @@ PenseArcher
     cmp.w #38,d1
     bhs.s .reset
 .fuit
+    ifd CONTINENT
+    cmp.w #44,d1
+    blo.s .vite
+    endc
     move.w HorlogeJeu,d0
     btst #0,d0
     bne.s .fin
+.vite
     sub.w d2,(a5)
     clr.w TempsG(a5)
-    bsr BorneG
-    bra PasArcher
+    bra BorneG
 .reset
     clr.w TempsG(a5)
 .immobile
@@ -292,18 +347,36 @@ VolFleche
     cmp.w #-6,d1
     blt .bord
     cmp.w #26,Hauteur
-    bhs .bord
+    blo.s .contact
+    ifd CONTINENT
+    ; Prime au franchissement de l'axe du joueur, une fois par vague.
+    tst.w d1
+    bgt .bord
+    tst.w Lecon
+    bne .bord
+    bset #4,PrimesVague+1
+    bne .bord
+    jsr PrimeAdresse
+    endc
+    bra .bord
+.contact
     move.w #IntervalleG,RepitParade
     bsr PareDeFace
     bne.s .atteint
     move.w #1,ChuteFleche
     tst.w FenetreEcu
-    beq.s .fin
+    beq .fin
     tst.w Archer+VieG
     beq ParadeJuste
     move.w Sens,SensBond
     ifd CONTINENT
     move.w #30,DureeBond
+    tst.w Port
+    beq.s .bond
+    tst.w Quartier
+    bne.s .bond
+    move.w #1,FaitLieu
+.bond
     else
     move.w #20,DureeBond
     endc
@@ -342,6 +415,7 @@ PaireArc macro
     move.w col(a4),d1
     lea (a3,d1.w),a1
     iflt \1
+    ifnd MiroirsRaid
     tst.w d1
     beq.s .videArc\@
     move.l a0,d3
@@ -349,6 +423,7 @@ PaireArc macro
     lea RefletsRares+col*5,a1
     bsr ReflechitBloc
 .videArc\@
+    endc
     endc
     DecaleNain 0,1
     endm
@@ -416,11 +491,20 @@ PeintTireur
     endc
     lea BoisArcher,a3
     lea CacheArc,a2
+    ifd CONTINENT
+    tst.w Port
+    beq.s .val
+    lea CacheArcPort,a2
+.val
+    endc
     tst.w DirG(a6)
     bpl .droite
     LignesArc 0,2
     bra .termine
 .droite
+    ifd MiroirsRaid
+    lea RefletsArc,a3
+    endc
     LignesArc 6,-2
 .termine
     move.w #-1,(a2)
@@ -434,6 +518,12 @@ PeintTireur
     move.l Dos,a0
     adda.w d0,a0
     lea CacheArc,a1
+    ifd CONTINENT
+    tst.w Port
+    beq.s .adresse
+    lea CacheArcPort,a1
+.adresse
+    endc
     cmp.w #120,d5
     bhi.s .bord
     bsr MarqueArcher

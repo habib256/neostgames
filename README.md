@@ -1,72 +1,92 @@
 # NeoSTGames
 
-An Atari ST and STE development kit, two games and five demo disks. The primary target is a 1 MiB colour PAL machine with a stock Motorola 68000. The [SDK](sdk/README.md) can be copied into a separate project. It needs no emulator source, game data or ROM to build.
+Games, demos and a development kit for the Atari ST and STE. The primary target is a 1 MiB colour PAL machine with a stock Motorola 68000.
 
-[![Étincelle running on an emulated Atari ST](docs/etincelle.png)](games/etincelle/README.md)
+**One production is released: [NeoST Megademo](#released).** Everything else, Valbrume included, is [in development](#in-development) and must be built from source.
 
-## Project directory
+## Released
 
-| Task | Where to start |
-| --- | --- |
-| Play or distribute | [Bootable disks and release candidates](releases/) |
-| Develop a game | [Valbrume](games/valbrume/) · [Étincelle](games/etincelle/) |
-| Explore effects | [Vibe](demos/vibedemo/) · [Megademo](demos/neostmegademo/) · [Iron Dawn](demos/neostmegademo-belier/LISEZMOI.md) · [Megademo II and Scrolling](demos/neostmegademo2/) |
-| Use the standalone SDK | [SDK](sdk/) · [Assembly interfaces](sdk/docs/CONTRATS.md) · [Examples](examples/DEPART.md) |
-| Work on host tools or art | [Tools](tools/) · [Shared Valbrume generators](assets/valbrume/) |
-| Measure performance | [Benchmark profiles](benchmarks/PROFILS.md) |
+### NeoST Megademo
 
-Use `make help` at the repository root. See the [workspace layout](docs/ORGANISATION.md) for local files and build paths.
+[![Atari 1040ST picture from NeoST Megademo](demos/neostmegademo/tests/1040-ST.png)](demos/neostmegademo/README.md)
 
-## Play
+A demo lasting 10 minutes and 20 seconds, on one 720 KiB disk.
 
-Download a disk image and boot a **copy** in drive A. Keep the disk mounted during play. Use joystick port 1.
+**[Download Megademo.st](releases/Megademo.st)** · [Guide](demos/neostmegademo/README.md) · [Timeline and credits](demos/neostmegademo/VERSION-10MIN.md) · [All scenes](demos/neostmegademo/tests/NeoST-Megademo-ST.png)
 
-| 720 KiB disk | Start here |
-| --- | --- |
-| [Vibe](releases/VibeDemo.st) | [320 particles, wireframe animation and original YM2149 score](demos/vibedemo/README.md) |
-| [Valbrume · The Goblin Raid](releases/Valbrume-RC25.st) | Press Fire at the title, then choose Start Game or Combat School. [Quick guide](games/valbrume/SERMENTS.md) · [RC25 with screenshots](releases/Valbrume-RC25.zip) |
-| [Valbrume (earlier build)](releases/Valbrume.st) | Fire starts the campaign. Right + Fire goes to the harbour, Left + Fire to the Ash Mines. [Controls and combat](games/valbrume/RAID.md) |
-| [Étincelle](releases/Etincelle.st) | Fly through the ruins, collect ice crystals and dodge fireballs. [Controls](games/etincelle/README.md) |
-| [NeoST Megademo](releases/Megademo.st) | [The original 10 minute 20 second production](demos/neostmegademo/README.md) |
-| [Iron Dawn](releases/IronDawn.st) | [Alternate art edition](demos/neostmegademo-belier/LISEZMOI.md) |
-| [NeoST Megademo II](releases/MegademoII.st) | [26 effects and Étincelle on one 720 KiB disk](demos/neostmegademo2/) |
-| [Scrolling](releases/Scrolling.st) | [Four scrolling scenes](demos/neostmegademo2/SCROLLING.md) |
+Boot a **copy** of the disk in drive A on a colour PAL ST or STE with 1 MiB. Leave the disk in the drive while the demo runs.
+
+## In development
+
+You can build and run these productions, but they may change or break at any time. No disk is offered for download.
+
+| Production | Type | Status | Build | Disk |
+| --- | --- | --- | --- | --- |
+| [Valbrume · The Goblin Raid](games/valbrume/README.md) | Game | Release candidate, latest RC26.4 | `make valbrume-i` | `games/valbrume/out/Continent.st` |
+| [Étincelle](games/etincelle/README.md) | Game | In development | `make etincelle` | `games/etincelle/out/Etincelle.st` |
+| [NeoST Megademo II](demos/neostmegademo2/README.md) | Demo | In development | `make megademo2` | `demos/neostmegademo2/out/NeoST Megademo II.st` |
+| [Scrolling](demos/neostmegademo2/SCROLLING.md) | Demo | In development | `make scrolling` | `demos/neostmegademo2/out/Scrolling.st` |
+| [Iron Dawn](demos/neostmegademo-belier/LISEZMOI.md) | Demo, alternate art for the first Megademo | In development | `make belier` | `demos/neostmegademo-belier/out/NeoST - Iron Dawn.st` |
+| [Vibe](demos/vibedemo/README.md) | Demo | In development | `make vibe` | `demos/vibedemo/out/VibeDemo.st` |
+
+`make valbrume` also builds the second Valbrume disk, `Iles.st`. See the [controls](games/valbrume/SERMENTS.md) and [combat mechanics](games/valbrume/RAID.md).
+
+The [SDK](sdk/README.md) has its own [version and compatibility notes](sdk/docs/VERSION.md). You can copy its directory into a separate project. It needs no emulator source, game data or ROM to build.
+
+## Where disks go
+
+| Directory | Contents | In Git |
+| --- | --- | --- |
+| [`releases/`](releases/) | Latest version of each released production, and nothing else | Yes |
+| `out/rc/` | Numbered release candidates and their packages | No |
+| `out/tests/` | Test disks of productions in development | No |
+| `out/` inside each project | Build output | No |
+
+- `make release` rebuilds NeoST Megademo and updates `releases/`.
+- `make snapshot` rebuilds everything and copies the development disks to `out/tests/`.
+- `make check` rebuilds everything and compares the files on each disk with its reference, ignoring volume IDs and timestamps. A difference in a released disk is an error. For development disks, a difference or a missing local reference is only reported. Valbrume is compared with `out/rc/Valbrume-RC26.4.st`.
+
+To release another production, add its name to `RELEASES` in [tools/disks.rb](tools/disks.rb), extend the `release` target in the [Makefile](Makefile) and move its entry to [Released](#released).
 
 ## Build from source
 
-Use GNU Make, Ruby, mtools and Motorola-syntax VASM. Valbrume and its animation tools also require Node.js 20. Set VASM to an absolute executable path or install vasmm68k_mot on PATH. The full demo build also needs Python 3 with Pillow, host C and C++17 compilers, m68k-elf GCC and binutils, LZ4 (library and CLI), ImageMagick 7 and patch. See the [toolchain notes](demos/neostmegademo/README.md) for the VASM revision.
+Every build uses GNU Make and Motorola-syntax VASM. Set `VASM` to an absolute executable path, or install `vasmm68k_mot` in `tools/bin/` or on PATH.
 
-```sh
-make -C sdk test
-make etincelle
-make valbrume
-make check
-```
+| To build | Also install |
+| --- | --- |
+| Étincelle | Ruby, mtools |
+| Valbrume | Ruby, mtools, Node.js 20 |
+| All demos | Ruby, mtools, Python 3 with Pillow, host C and C++17 compilers, m68k-elf GCC and binutils, LZ4 (library and CLI), ImageMagick 7, patch |
+| Megademo II | The demo tools above and [Pack68](sdk/tools/pack68/UTILISATION.md) |
 
-Each production writes to its own ignored out directory. The default make target builds all seven disks and the SDK example. The check target compares the FAT file names and bytes with releases, ignoring volume IDs and timestamps. Valbrume uses the RC25 disk as its reference. Run make release to update the unversioned images deliberately.
+See the [toolchain notes](demos/neostmegademo/README.md) for the VASM revision. `make` builds everything and `make help` lists the targets.
 
-Use `make valbrume-i` to build only The Goblin Raid and `make test-valbrume-i` to test it. The game disk is `games/valbrume/out/Continent.st`. The uncompressed first-episode build uses `AVENTURE.PRG`, `VAL.PAK` and `PORT.PAK` from the same directory.
+## Run and test
 
-## Run and measure
+[NeoST](https://github.com/habib256/neost) is a separate emulator project. Set `NEOST_ROOT` to its absolute path (default `../neost`). It must contain `build/neost`, `build/neost-headless` and your own `roms/tos104uk.img` and `roms/tos162uk.img`. ROMs and the assembler are not included here.
 
-[NeoST](https://github.com/habib256/neost) is a separate project. To use its desktop launcher and headless tests, set NEOST_ROOT to the absolute checkout path (default ../neost). Supply build/neost, build/neost-headless and your local PAL roms/tos104uk.img and roms/tos162uk.img. ROMs and the assembler are excluded from this repository.
+| Command | Purpose |
+| --- | --- |
+| `make run-valbrume-i`, `make run-valbrume`, `make run-etincelle`, `make run-vibe` | Build and play in NeoST |
+| `make test-changed` | Test what your local changes affect. Add `BASE=HEAD~1` to include the last commit |
+| `make test`, `make test-long` | Short and full test suites |
+| `make test-valbrume-i` | Test The Goblin Raid |
+| `make test-valbrume-disk` | Boot the rebuilt Valbrume disk on emulated ST and STE |
+| `make -C sdk test` | Test the SDK without an emulator |
+| `make bench` | Run the benchmarks |
 
-```sh
-make run-vibe
-make run-valbrume
-make run-etincelle
-make test
-make test-long
-make test-changed BASE=HEAD~1
-make test-valbrume-disk
-make bench
-```
+The [performance log](games/valbrume/raid/BANC.md) separates emulator measurements from tests on physical hardware.
 
-`make test-changed` includes untracked files and runs both the standalone game and demo tests for Étincelle changes. Use `make test-selection` to check the routing rules without an emulator.
+## Project directory
 
-`make test-valbrume-disk` compares both act banks with the generated files and boots a read-only copy of the rebuilt floppy on emulated 1 MB ST and STE machines. It checks the prologue, title, first village and return to the desktop. Both `make test-long` and `make update-valbrume` include this check. The full campaign still runs via GEMDOS.
-
-The [migration notes](docs/MIGRATION.md) describe scope, validation and what remains game-specific. The [performance log](games/valbrume/raid/BANC.md) distinguishes emulator measurements from physical hardware.
+| Directory | Contents |
+| --- | --- |
+| [games](games/) · [demos](demos/) | Productions, each with its own guide |
+| [sdk](sdk/) | 68000 routines, tools and tests. [Assembly interfaces](sdk/docs/CONTRATS.md) |
+| [examples](examples/DEPART.md) | Starting points for a new project |
+| [assets](assets/) · [tools](tools/) | Shared generators and host tools |
+| [benchmarks](benchmarks/PROFILS.md) | Measurement profiles |
+| [docs](docs/ORGANISATION.md) | Workspace layout and [migration notes](docs/MIGRATION.md) |
 
 ## Credits and licensing
 

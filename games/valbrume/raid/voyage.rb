@@ -72,14 +72,32 @@ def parcours(w)
   %w[horde.dat horde.blc].each_with_index do |nom,i|
     raise "Harbor column mismatch: #{nom}" unless ControleQuais.bloc_quai(5+i)==File.binread("out/port/#{nom}")
   end
-  # Départ par D. Laisser revenir le pont au tour suivant puis choisir
+  # Départ par V. Laisser revenir le pont au tour suivant puis choisir
   # le port. Le voyage complet de Bram est testé par campagne_st.rb.
   lance(a,'Continent',14000,'--joy-at','3600','80','--joy-at','3608','00',
-    '--key-hold','10','--scancode-at','4900','20',
+    '--key-hold','10','--scancode-at','4900','2f',
     '--joy-at','12100','80','--joy-at','12112','00',
     '--joy-at','12250','80','--joy-at','12260','00')
   parallaxe(a)
-  visite(a,4950,12050,[1,2,3,4,13,21,22,23,24,25,26,1,2,3])
+  visite(a,4950,12050,[1,2,3,4,13,21,22,23,24,25,26])
+  # Les deux lignes montent ensemble de 25 pixels par seconde.
+  lignes=[11150,11250].map do |t|
+    image=rendu(a,t)
+    y=(28..152).find do |ligne|
+      begin
+        legende(image,ligne,'RESERVOIR GODS',48)
+        true
+      rescue RuntimeError
+        false
+      end
+    end
+    raise 'Missing Reservoir Gods credit' unless y
+    legende(image,y+16,'FOR GODLIB',48)
+    y
+  end
+  raise 'Frozen credits' unless (lignes.first-lignes.last).between?(49,51)
+  legende(rendu(a,12050),2,'FIRE / MAIN MENU')
+  puts 'Credits OK: Reservoir Gods, GODLIB, title'
   frises=[7150,7300,7450].map{|t|ControleQuais.demo(rendu(a,t))}
   %w[market yard forge grotto lock beacon].each_with_index do |nom,i|
     t=(4900+(5+i)*545+300)/50*50
@@ -91,8 +109,14 @@ def parcours(w)
   check_preview(rendu(a,12650),'quais.dat','attente','Valbrume harbor')
   legende(rendu(a,12650),49,'VALBRUME HARBOR',96,centre:true)
   # Inclure la fin du sillage lorsque le mât et le pavillon ont disparu.
-  fuite=(13550..13800).step(50).map{|t|ControleQuais.navire(rendu(a,t),true)}
-  rade=ControleQuais.rade(rendu(a,13950)).first
+  # La taille comprimée influe sur la durée du chargement. Repérer le
+  # bandeau tricolore du bateau avant de comparer les six images entières.
+  depart=(13200..13650).step(50).find do |t|
+    rendu(a,t).byteslice(3*960,10*960).scan(/.../mn).uniq.size==3
+  end
+  raise 'Missing harbor scene' unless depart
+  fuite=6.times.map{|i|ControleQuais.navire(rendu(a,depart+i*50),true)}
+  rade=ControleQuais.rade(rendu(a,depart+350)).first
   raise 'Frozen harbor' unless frises.uniq.size==3 && fuite.each_cons(2).all?{|x,y|x<y}
   puts "Harbor masks OK: water and railings #{frises}, roadstead #{rade}, ship ticks #{fuite}"
   puts 'Valbrume: 11 panoramas, return to bridges, menu, loading art and Eira OK'

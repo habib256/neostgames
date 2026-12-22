@@ -51,7 +51,7 @@ ForcePassage
     bra EclatPort
 
 ; Le centre du bandeau annonce l'alternative. La consigne normale
-; garde sa place à droite. Le choix reste visible une fois appris.
+; garde sa place à droite. Le rappel revient après une hésitation.
 OffreBreche
     bsr OuvrageLocal
     bne.s .fin
@@ -74,6 +74,7 @@ OffreBreche
 EffetBreche
     move.w Breche,d0
     beq.s .fin
+    move.w HorlogeJeu,InstantBreche
     addq.w #2,d0
     move.w d0,AlertePort
     cmp.w #4,d0

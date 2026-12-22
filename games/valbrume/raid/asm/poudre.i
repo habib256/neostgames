@@ -14,6 +14,26 @@ ChoixTireur
 ; D1 distance, D2 direction de Bram. Le lanceur change de geste à
 ; chaque bombe. Au contact on peut interrompre son armé ou le coincer.
 PenseArtificier
+    ; Le tonnelet revient vers ses bottes. Les deux poses de sursaut
+    ; partagent le cache du tireur. Ne toucher ni à la mèche ni au délai.
+    tst.w RenvoiBombe
+    beq.s .calme
+    tst.w MecheBombe
+    beq.s .calme
+    move.w CibleBombe,d0
+    sub.w (a5),d0
+    add.w #32,d0
+    cmp.w #64,d0
+    bhi.s .calme
+    move.w AgeBombe,d0
+    cmp.w #20,d0
+    bhs.s .calme
+    lsr.w #2,d0
+    and.w #1,d0
+    add.w #44,d0
+    move.w d0,PoseG(a5)
+    rts
+.calme
     cmp.w #54,d1
     bls .proche
     tst.w TempsG(a5)
@@ -32,6 +52,16 @@ PenseArtificier
     seq d0
     add.w TirsBombe,d0
     and.w #1,d0
+    ; Sur la côte, l'artificier voit le bouclier et fait rouler
+    ; la mèche sous la garde haute. Il garde son choix jusqu'au lâcher.
+    tst.w Port
+    beq.s .choisi
+    cmp.w #6,Action
+    bne.s .choisi
+    tst.w HauteurEcu
+    ble.s .choisi
+    moveq #1,d0
+.choisi
     move.w d0,RouleBombe
 .arme
     addq.w #1,TempsG(a5)
@@ -40,7 +70,7 @@ PenseArtificier
     bhs.s .attend
     cmp.w #32,d0
     bne.s .image
-    bsr.s LanceBombe
+    bsr LanceBombe
 .image
     move.w TempsG(a5),d0
     lsr.w #2,d0
@@ -69,8 +99,7 @@ PenseArtificier
     btst #0,HorlogeJeu+1
     bne.s .fin
     sub.w d2,(a5)
-    bsr BorneG
-    bra PasArcher
+    bra BorneG
 .annule
     clr.w TempsG(a5)
 .repos
@@ -82,6 +111,11 @@ LanceBombe
     addq.w #1,TirsBombe
     move.w #15,Bruit
     move.w Difficulte,d0
+    ; La leçon emploie la longue mèche pour laisser le temps de lire.
+    cmp.w #LeconBombe,Lecon
+    bne.s .regle
+    moveq #Facile,d0
+.regle
     add.w d0,d0
     lea .meches(pc),a0
     move.w (a0,d0.w),MecheBombe
@@ -108,7 +142,7 @@ VolBombe
 .allumee
     move.w AgeBombe,d1
     cmp.w #48,d1
-    bhs.s .pied
+    bhs .pied
     move.w #177,BombeY
     tst.w RouleBombe
     bne.s .portee
@@ -132,6 +166,16 @@ VolBombe
 .arrive
     move.w d0,BombeX
     addq.w #1,AgeBombe
+    cmp.w #40,d1
+    bne.s .pied
+    tst.w RenvoiBombe
+    bne.s .pied
+    move.w #35,Bruit
+    move.w d0,ChocX
+    ; Garder les quatre voyants de la mèche entièrement lisibles.
+    move.w #155,ChocY
+    move.w #6,TeinteChoc
+    jsr NoteChoc
 .pied
     cmp.w #18,Etat
     bne.s .temps
@@ -218,7 +262,7 @@ Detone
     move.w #21,SouffleBombe
     move.w #IntervalleG,RepitParade
     tst.w RenvoiBombe
-    beq.s .bram
+    beq .bram
     lea Bande,a5
     moveq #3,d7
 .troupe
@@ -236,6 +280,19 @@ Detone
     movem.l d7/a5,-(sp)
     bsr DistanceG
     bsr ChocEnnemi
+    ; Une prime par explosion renvoyée qui atteint une cible.
+    cmp.w #1,RenvoiBombe
+    bne.s .degats
+    addq.w #1,RenvoiBombe
+    addq.w #1,BombesJustes
+    tst.w Port
+    bne.s .primeRetour
+    cmp.w #3,Secteur
+    bne.s .primeRetour
+    move.w #1,FaitLieu
+.primeRetour
+    jsr PrimeAdresse
+.degats
     moveq #3,d0
     bsr Degats
     movem.l (sp)+,d7/a5
@@ -266,6 +323,10 @@ Detone
     bsr BlesseNain
 .son
     move.w #17,Bruit
+    cmp.w #2,RenvoiBombe
+    bne.s .finSon
+    move.w #36,Bruit
+.finSon
     rts
 
 ; Les pertes appartiennent à chaque témoin, jamais à la patrouille

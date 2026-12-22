@@ -56,7 +56,12 @@ DessineMenu
     moveq #0,d0
     lea ValeursMenu(pc),a2
     tst.w d4
+    bne.s .options
+    tst.w Trainer
     beq.s .valeur
+    lea NomTrainer(pc),a2
+    bra.s .valeur
+.options
     cmp.w #1,d4
     bne.s .difficulte
     move.w NiveauDepart,d0
@@ -127,12 +132,26 @@ DessineMenu
 .actions
     cmp.w #1,d0
     bne.s .suite
+    tst.w Trainer
+    bne.s .suite
     cmp.w #1,NiveauMax
     bne.s .suite
     moveq #LigneQuitter+1,d0
 .suite
+    cmp.w #LigneQuitter,d0
+    bne.s .aide
+    tst.w Trainer
+    beq.s .aide
+    lea QuitteTrainer(pc),a2
+    bra.s .texte
+.aide
     mulu #36,d0
     adda.w d0,a2
+    cmp.w #1,LigneMenu
+    bne.s .texte
+    tst.w ModeMenu
+    bne.s .texte
+    jsr AideRang
 .texte
     move.l Dos,a0
     lea 183*160+8(a0),a0
@@ -274,6 +293,7 @@ IndexNiveau
     add.w #(EscalesMenu-ValeursMenu)/14-6,d0
 .fin
     rts
+NomTrainer dc.b 'TRAINER       '
 ValeursMenu
     dc.b 'GOBLIN RAID   '
     dc.b '1  FIELDS     '
@@ -303,6 +323,7 @@ EscalesMenu
     dc.b '9  GROTTO     '
     dc.b '10 LOCK       '
     dc.b '11 BEACON     '
+QuitteTrainer dc.b '     FIRE / QUIT WITHOUT SAVING     '
 AidesMenu
     dc.b '  UP DOWN / SELECT    FIRE / PLAY   '
     dc.b '   LEFT RIGHT / LEVEL   FIRE / PLAY '

@@ -262,6 +262,19 @@ BlocVol macro
     lea (a4,d1.w),a3
     tst.w d5
     beq.s .pret\@
+    ifd MiroirsRaid
+    ; Le dictionnaire du port et les flèches ont leurs propres indices.
+    cmpa.l #BlocsChutes,a4
+    bne.s .inverse\@
+    tst.w Port
+    bne.s .inverse\@
+    cmp.w #Arcade-BlocsChutes-6140,d1
+    blo.s .inverse\@
+    lea RefletsVol-(Arcade-BlocsChutes-6140),a3
+    adda.w d1,a3
+    bra.s .pret\@
+.inverse\@
+    endc
     bsr MiroirVol
 .pret\@
     endm

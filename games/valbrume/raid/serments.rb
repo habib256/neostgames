@@ -6,11 +6,11 @@ require 'zlib'
 require_relative 'parcours'
 Dir.chdir(File.expand_path('..',__dir__))
 
-def endurance
+def endurance(machine)
   # Invoquer la foudre puis rejoindre la première tenaille au bord droit.
   choix = [[220,4],[230,0],[244,1],[250,0],[263,1],[270,0],[300,128],[304,0],[306,8],[329,0]]
   choix+5.times.flat_map do |n|
-    t = 330+430*n
+    t = (machine=='ste' ? 328 : 329)+430*n
     22.times.flat_map{|i|[[t+15*i,128],[t+15*i+4,0]]}+
       [[t+340,8],[t+344,0],[t+348,8],[t+405,0]]
   end
@@ -64,15 +64,15 @@ Dir.mktmpdir('valbrume-oaths-') do |w|
     boss = run.call(defi,1170)
     raise 'Boss relay' unless boss[1170].values_at('Epreuve','Port','Couronne','RoiVie','EtapeSauvee')==[2,1,1,20,0] &&
       boss[1170]['Points']==boss[850]['Points'] && boss[850]['Bilan']==1
-    survie = run.call(endurance,2490)
+    survie = run.call(endurance(m),2490)
     raise "Survival rotation #{survie[2490]}" unless survie[2490].values_at('Epreuve','Serment','TotalVagues','Vague','TourSurvie','Couronne')==[3,2,6,1,1,0] &&
       survie.values.any?{|h|h['Foudre']>0}
     puts "#{m}: siege, charge, pause, boss relay, six waves and lightning OK"
     # Écrire une vraie victoire, relancer le même binaire puis charger le port.
-    # Sur STE le coup bas en ville remplace une série, d'où les 100
-    # points d'écart. Le profil doit contenir le score réellement gagné.
-    score = m=='ste' ? 34200 : 34300
+    # Le dernier bonus dépend du top de contact. Vérifier la copie
+    # exacte du score de fin dans les deux champs puis au rechargement.
     partie = run.call(traverse_continent(m),9580,{9450=>'01'},save:true)
+    score = m=='ste' ? 37300 : 37500
     fichier = File.binread(Dir["#{dir}/*"].find{|f|f.upcase.end_with?('.SAV')})
     raise "Checkpoint #{partie[9400]} #{fichier.unpack('a4nnNn7N')}" unless
       partie[9400].values_at('Bilan','Points','TotalVagues','RoiVie')==[1,score,20,0] &&

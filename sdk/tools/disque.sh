@@ -19,7 +19,13 @@ work=$(mktemp -d "$(dirname "$dest")/.disque.XXXXXX")
 disk="$work/image.st"
 trap 'rm -f "$disk"; rmdir "$work"' EXIT
 dd if=/dev/zero of="$disk" bs=1024 count=720 2>/dev/null
-mformat -i "$disk" -a -t 80 -h 2 -s 9 -v "$label" ::
+# La géométrie reste celle d'une disquette double face. Un petit
+# catalogue peut libérer des secteurs pour les sauvegardes du jeu.
+if [ -n "${NEOST_ROOT_SECTORS:-}" ]; then
+    mformat -i "$disk" -a -t 80 -h 2 -s 9 -r "$NEOST_ROOT_SECTORS" -v "$label" ::
+else
+    mformat -i "$disk" -a -t 80 -h 2 -s 9 -v "$label" ::
+fi
 mmd -i "$disk" ::AUTO
 mcopy -i "$disk" "$prg" ::AUTO/
 if [ "$#" -gt 0 ]; then

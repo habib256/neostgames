@@ -30,7 +30,7 @@ VueRetour
     jmp VueAttente
 .val dc.b ' VALBRUME VALE  '
 
-; La queue de commande du lanceur reste vide. La zone 132..163 est
+; La queue de commande du lanceur reste vide. La zone 132..205 est
 ; réservée au relais privé, avant l'entête de RAID.PRG à l'octet 228.
 RetourVal
     clr.w FinChargee
@@ -49,6 +49,12 @@ RetourVal
     move.w NiveauSauve,(a0)+
     move.w TitreDemande,(a0)+
     move.w RecordComplet,(a0)+
+    move.w Trainer,(a0)+
+    lea RecordsLieu,a1
+    moveq #39,d0
+.rangs
+    move.b (a1)+,(a0)+
+    dbra d0,.rangs
     move.w #$5642,-(sp)
     move.w #$4c,-(sp)
     trap #1
@@ -56,7 +62,7 @@ RecoitRetour
     move.l BaseEnfant,a0
     lea 132(a0),a0
     cmp.l #'VB1R',(a0)+
-    bne.s .normal
+    bne .normal
     clr.l -4(a0)
     move.w (a0)+,NiveauDepart
     move.w (a0)+,NiveauMax
@@ -70,6 +76,12 @@ RecoitRetour
     move.w (a0)+,NiveauSauve
     move.w (a0)+,TitreDemande
     move.w (a0)+,RecordComplet
+    move.w (a0)+,Trainer
+    lea RecordsLieu,a1
+    moveq #39,d0
+.rangs
+    move.b (a0)+,(a1)+
+    dbra d0,.rangs
     move.w #1,RetourDirect
     move.w Record,Meilleur
     bra.s RechargeVal

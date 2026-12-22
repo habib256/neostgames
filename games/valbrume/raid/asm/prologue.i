@@ -1,7 +1,6 @@
-; Prologue à une image toutes les quatre VBL (12,5 ou 15 i/s). Les décalages
+; Prologue à une image toutes les quatre VBL (cinq pour la poursuite). Les décalages
 ; du village, des berges et du muret ne seront générés qu'après le film.
 ; Les pages vidéo 3 et 4 contiennent provisoirement les listes de dessin.
-SonMatin dc.w 0
 Prologue
     move.w #$2700,sr
     move.l #AubeVbl,$70.w
@@ -22,7 +21,7 @@ Prologue
 .image
     move.w (a4)+,d0
     bmi .fin
-    move.w d0,SonMatin
+    move.w d0,-(sp)
     move.l a4,-(sp)
     move.l a5,-(sp)
     move.l a5,a0
@@ -33,8 +32,8 @@ Prologue
     move.l (sp)+,a5
     move.l (sp)+,a4
     ; Octet haut, nombre de listes moins un. Bit 7, gros plan des
-    ; poignets. Bits 0 à 6, effet sonore à lancer à la prochaine VBL.
-    tst.b SonMatin+1
+    ; poignets. Bit 6, poursuite. Bits 0 à 5, effet sonore à lancer à la prochaine VBL.
+    tst.b 1(sp)
     bpl.s .acteurs
     lea BraceletMatin,a1
     lea 93*160+96(a5),a0
@@ -49,7 +48,7 @@ Prologue
 .acteurs
     lea MasquesMatin,a6
     moveq #0,d7
-    move.b SonMatin,d7
+    move.b (sp),d7
 .acteur
     move.w (a4)+,d4
     move.l a5,a0
@@ -125,6 +124,11 @@ Prologue
     dbra d5,.ligne
     movem.l (sp)+,a4-a5
     dbra d7,.acteur
+    ; Allonger la pose sans changer la distance parcourue par foulée.
+    move.w (sp)+,d1
+    btst #6,d1
+    beq.s .attend
+    addq.w #1,d6
 .attend
     tst.b Touches+1
     bne.s .passe
@@ -140,8 +144,8 @@ Prologue
     move.l a5,d0
     NgAfficheEcran
     ; Faire partir le son à la prise de la page, une seule fois.
-    moveq #127,d0
-    and.w SonMatin,d0
+    moveq #63,d0
+    and.w d1,d0
     beq.s .affiche
     move.w d0,Bruit
 .affiche

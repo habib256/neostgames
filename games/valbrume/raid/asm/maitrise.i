@@ -6,6 +6,7 @@ PrimesVague dc.w 0
 GardeBrisee dc.w 0
 
 SansBlessure
+    addq.w #1,SansFaute
     move.w #5,Ruban
     move.w #54,DelaiRuban
     move.w #500,d0
@@ -36,6 +37,11 @@ PareVeteran
     bne .passe
     bra .pare
 .coupe
+    tst.w Artificier
+    beq.s .brise
+    move.w #1,FaitLieu
+.brise
+    move.w #8,Gel
     clr.w Archer+VieG
     clr.w Archer+ModeG
     clr.w Artificier
@@ -76,16 +82,21 @@ PareVeteran
     cmp.w #4,d1
     beq.s .pare
     cmp.w #27,d1
-    blo.s .passe
+    blo .passe
     cmp.w #29,d1
-    bhi.s .passe
+    bhi .passe
 .pare
     tst.w Port
     bne.s .choc
     cmp.w #LeconGarde,Lecon
     beq.s .choc
-    move.w #4,ModeG(a5)
-    move.w #8,TempsG(a5)
+    ; La rondache dévie le troisième estoc. Le vétéran riposte
+    ; avec un lourd lisible et respecte les créneaux de ses alliés.
+    move.w #1,ModeG(a5)
+    clr.w TempsG(a5)
+    move.w #2,ChoixG(a5)
+    jsr ArmeG
+    move.w DirG(a5),d2
 .choc
     move.w #3,Gel
     move.w #4,Bruit
@@ -114,7 +125,7 @@ ObserveBram
     tst.w Port
     beq.s .terre
     cmp.w #1,Capitaine
-    bne.s .fin
+    bne .fin
     bra.s .commun
 .terre
     tst.w Epreuve
@@ -126,8 +137,11 @@ ObserveBram
     cmp.w #4,Vague
     beq.s .commun
 .pont
+    cmp.w #1,Secteur
+    beq.s .dernier
     cmp.w #3,Secteur
     blo.s .fin
+.dernier
     cmp.w #5,Vague
     bne.s .fin
 .commun
@@ -142,6 +156,10 @@ ObserveBram
     tst.w d0
     bne.s LeveRondache
     move.w #50,PrevoitG
+    ; Le capitaine retient un estoc plus longtemps que les gardes.
+    tst.w Port
+    beq.s .fin
+    move.w #88,PrevoitG
 .fin
     rts
 LeveRondache
@@ -219,19 +237,38 @@ PrimeTechnique
     cmp.w #30,Etat
     bne .fin
     tst.w RiposteArc
-    beq.s .fin
-    bra.s .prime
+    bne .prime
+    ; Sauter la flèche et atteindre l'archer en plongeant.
+    btst #4,PrimesVague+1
+    beq .fin
+    bra .prime
 .sabre
     move.w ModeG(a5),d1
     cmp.w #6,d1
-    beq.s .prime
+    beq .prime
     cmp.w #RondacheG,d1
     bne.s .lourd
+    cmp.w #2,Capitaine
+    bne.s .garde
+    tst.w Artificier
+    bne.s .garde
+    move.w #27,Bruit
+.garde
     ; Une ouverture par vague, même si une interruption a déjà payé.
     ; Le bit de la cible reste le témoin du défi DUEL.
     tst.w GardeBrisee
-    bne.s .fin
+    bne .fin
     st GardeBrisee
+    ; À la porte, désarmer la sentinelle confère la foudre.
+    tst.w Port
+    bne.s .primeGarde
+    cmp.w #4,Secteur
+    bne.s .primeGarde
+    cmp.w #1,Vague
+    bne.s .primeGarde
+    move.w #1,FaitLieu
+    move.w #1,FoudrePrete
+.primeGarde
     bset #0,PrimesVague+1
     bra.s .paie
 .lourd
@@ -242,14 +279,27 @@ PrimeTechnique
     cmp.w #34,TempsG(a5)
     bhs.s .fin
 .prime
+    cmpa.l #Archer,a5
+    bne.s .poste
+    tst.w Port
+    bne.s .poste
+    cmp.w #2,Secteur
+    bne.s .poste
+    move.w #1,FaitLieu
+.poste
     move.l a5,d1
     sub.l #Bande,d1
     lsr.w #4,d1
     bset d1,PrimesVague+1
-    bne.s .fin
+    beq.s .paie
+.fin
+    rts
 .paie
+
+PrimeAdresse
+    addq.w #1,Exploits
     move.w d0,-(sp)
-    move.w #200,d0
+    move.w #400,d0
     jsr Renom
     move.w (sp)+,d0
     move.w #10,Ruban

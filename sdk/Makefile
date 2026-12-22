@@ -8,8 +8,11 @@ c:
 	AVEC_C=1 sh examples/scroll/build.sh
 test: all
 	ruby tests/modules.rb
+	ruby tests/dense.rb
+	ruby tests/diagnostic.rb
 	ruby tests/ui.rb
 test-video: test-inputs test-restore
+	ruby tests/dense_tos.rb
 	sh tests/scroll.sh
 bench:
 	ruby benchmarks/pack.rb
@@ -28,9 +31,12 @@ ngtool:
 	cmake --install out/ngtool --config Release --prefix out
 
 test-ngtool: ngtool
+	ruby tests/compat.rb
 	ruby tests/ngtool.rb
 	ruby tests/assets.rb
 	ruby tests/bank.rb
+	ruby tests/verify_bank.rb
+	ruby tests/manifest.rb
 	ruby tests/motion.rb
 	ruby tests/sample.rb
 
@@ -49,7 +55,7 @@ bench-anim: ngtool
 preview:
 	ruby examples/preview/build.rb "$(ANIM)" "$(PAL)" "$(SEQ)" "$(BOXES)"
 
-test-scenes: test-ngtool
+test-scenes: test-diagnostic test-ngtool test-assets test-cutscene test-menu
 	ruby tests/scenes.rb
 	ruby tests/preview.rb
 	ruby tests/editor.rb
@@ -82,7 +88,7 @@ test-restore:
 	ruby tests/restore.rb
 
 .PHONY: test-dma
-test-dma: ngtool test-mix
+test-dma: ngtool test-mix test-impacts bench-pan bench-mix-rates
 	ruby benchmarks/dma_margin.rb
 	ruby tests/sample.rb
 	ruby tests/dma.rb
@@ -90,3 +96,57 @@ test-dma: ngtool test-mix
 .PHONY: test-mix
 test-mix: ngtool
 	ruby tests/mix.rb
+
+.PHONY: test-impacts
+test-impacts: ngtool
+	ruby tests/impacts.rb
+
+.PHONY: bench-pan
+bench-pan:
+	ruby benchmarks/pan.rb
+
+.PHONY: bench-mix-rates
+bench-mix-rates: ngtool
+	ruby benchmarks/mix_rates.rb
+
+.PHONY: test-assets
+test-assets: ngtool
+	ruby tests/assets_scene.rb
+
+.PHONY: test-cutscene
+test-cutscene: ngtool
+	ruby tests/cutscene.rb
+	COAST_SCRIPT=1 ruby tests/coast.rb
+
+.PHONY: menu test-menu
+menu: ngtool
+	COAST_MENU=1 UI_OUT=out/menu ruby examples/ui/build.rb
+
+test-menu: ngtool
+	ruby tests/menu.rb
+	ruby tests/menu_video.rb
+
+.PHONY: bench-profile
+bench-profile:
+	ruby tests/profile.rb
+	ruby benchmarks/profile.rb
+
+.PHONY: test-compiled bench-compiled
+test-compiled: ngtool
+	ruby tests/compiled.rb
+
+bench-compiled:
+	ruby benchmarks/compiled.rb "$(ANIM)"
+
+.PHONY: verify-host verify-sdk package
+verify-host:
+	ruby distribution/verify.rb --host
+verify-sdk:
+	ruby distribution/verify.rb
+package:
+	sh distribution/build.sh
+	ruby distribution/package.rb
+
+.PHONY: test-diagnostic
+test-diagnostic:
+	ruby tests/diagnostic.rb --video

@@ -28,6 +28,8 @@ def frise(i,proche)
     y,x=p.divmod(256)
     next if a<150
     gain=proche ? 0.76-y*0.006 : (i==1 ? 1.07 : 0.89)-y*0.004
+    # Garder le liseré des racines, assombrir le fond derrière les armes.
+    gain*=0.68 if i==1 && (proche || y>=masque)
     r,g,b=[r,g,b].map{|v|v*gain}
     t.p(x,y,PALETTE_ST.each_index.min_by do |c|
       u,v,w=PALETTE_ST[c]

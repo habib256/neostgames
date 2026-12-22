@@ -10,7 +10,32 @@ La caméra traverse le verre et suit ce point sur la carte mère. Le processeur 
 
 Un repère traverse tout le film, deux pistes de cuivre parallèles séparées par une interruption. Le point saute le vide à chaque reprise du thème. Les pistes deviennent les deux barres du **II**. Réserver le titre complet pour le moment où elles dépassent le cadre.
 
-## Partition de travail
+## Montage actuel
+
+Le montage dure **8 min 04,8 s** à 50 Hz, hors démarrage. Floppy Drive, Quartz Lens, YM2149, Desoldering, The Great Wave et Outside ont été raccourcis de 60 mesures au total. La partition garde la levée avant Player Piano. Le menu, les interruptions et les générateurs utilisent les dates de [spectacle.h](../spectacle.h).
+
+| Menu | Tableau | Début PAL | Durée en secondes |
+|---:|---|---:|---:|
+| 2 | The Glass | 0:00,00 | 30,72 |
+| 3 | Motherboard | 0:30,72 | 61,44 |
+| 4 | Memory City | 1:32,16 | 30,72 |
+| 5 | 68000 | 2:02,88 | 30,72 |
+| 6 | Floppy Drive | 2:33,60 | 15,36 |
+| 7 | Four Planes | 2:48,96 | 30,72 |
+| 8 | Shifter | 3:19,68 | 30,72 |
+| 9 | Rotozoom | 3:50,40 | 30,72 |
+| 10 | Unlimited Bobs | 4:21,12 | 30,72 |
+| 11 | Quartz Lens | 4:51,84 | 11,52 |
+| 12 | YM2149 | 5:03,36 | 16,32 |
+| 13 | Player Piano | 5:19,68 | 30,72 |
+| 14 | Shadow Theatre | 5:50,40 | 30,72 |
+| 15 | Liquid Tin | 6:21,12 | 30,72 |
+| 16 | Desoldering | 6:51,84 | 11,52 |
+| 17 | Breaking Borders | 7:03,36 | 30,72 |
+| 18 | The Great Wave | 7:34,08 | 15,36 |
+| 19 | Outside | 7:49,44 | 15,36 |
+
+## Partition de travail initiale (archives)
 
 **10 minutes hors démarrage**, soit 30 000 trames PAL à 50 Hz. Les onze tableaux du premier montage gardent leurs durées. Sept nouveaux tableaux de seize mesures ajoutent 3 min 35,04 s. Une levée de deux temps ajoute les 0,96 s restantes avant le piano mécanique.
 

@@ -23,7 +23,7 @@ raise 'Neon score changed' unless Digest::SHA256.file('neon.ym').hexdigest==
   '87f6e5160c10997062d263a291b3ca2612ceecb26cbf7980958fe9a454ff3e2e'
 notes=File.binread('notes')
 score=File.binread('partition2')
-raise 'Invalid score size' unless score.size==40000 && notes.size<=32768
+raise 'Invalid score size' unless score.size==File.read("../spectacle.h")[/^#define DATES (.*)$/,1].split(",").last.to_i/6*8 && notes.size<=32768
 score.unpack('n*').each_slice(4) do |a,b,c,d|
   6.times do |t|
     tons=[a,b,c].map { |pos| notes[pos+2*t,2] }.join

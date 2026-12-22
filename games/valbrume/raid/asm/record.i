@@ -2,15 +2,21 @@
 ; Supexec et après le dernier. D0-D7/A0-A1 et A5 libres, aucune IRQ du jeu.
 LitProfil
     lea ProfilA(pc),a5
-    bsr.s LitCopie
+    bsr LitCopie
     lea ProfilB(pc),a5
-    bsr.s LitCopie
+    bsr LitCopie
     move.w Profil+12,Difficulte
     move.w Profil+14,Record
     move.l Profil+16,EtapeSauvee
     move.l Profil+20,ModeSauve
     move.w Profil+24,NiveauSauve
     ifd CONTINENT
+    lea Profil+30(pc),a0
+    lea RecordsLieu,a1
+    moveq #9,d1
+.rangs
+    move.l (a0)+,(a1)+
+    dbra d1,.rangs
     move.w Profil+28,RecordComplet
     move.w Profil+26,NiveauMax
     move.w NiveauMax,NiveauDepart
@@ -26,7 +32,7 @@ LitCopie
     bmi .protege
     move.w d0,FichierPort
     pea LectureProfil
-    move.l #35,-(sp)           ; un octet de plus pour détecter un excédent
+    move.l #75,-(sp)           ; un octet de plus pour détecter un excédent
     move.w d0,-(sp)
     move.w #$3f,-(sp)
     trap #1
@@ -47,12 +53,33 @@ LitCopie
     cmp.w #1,4(a0)
     beq .ancien
     ifd CONTINENT
+    ; V5 ajoute 33 rangs, un octet nul et trois masques de 11 bits.
+    cmp.w #5,4(a0)
+    bne.s .version4
+    cmp.l #74,d4
+    bne .fin
+    lea 30(a0),a1
+    moveq #32,d1
+.rang
+    cmp.b #4,(a1)+
+    bhi .fin
+    dbra d1,.rang
+    tst.b (a1)+
+    bne .fin
+    moveq #2,d1
+.masque
+    cmp.w #$7ff,(a1)+
+    bhi .fin
+    dbra d1,.masque
+    bra.s .long
+.version4
     ; V4 conserve les offsets de V3. Deux octets avant le CRC portent
     ; le mot haut du record. Le butin d'avant les quais reste sur 16 bits.
     cmp.w #4,4(a0)
     bne.s .version3
     cmp.l #34,d4
     bne .fin
+.long
     cmp.w #9,28(a0)
     bhi .fin
     cmp.w #5+NbQuartiers,26(a0)
@@ -117,7 +144,7 @@ LitCopie
     beq.s .prend
     move.l 8(a0),d0
     sub.l 8(a1),d0             ; comparaison modulo 2^32
-    ble.s .fin
+    ble .fin
 .prend
     move.l a5,DerniereCopie
     move.l 8(a0),8(a1)
@@ -126,6 +153,20 @@ LitCopie
     clr.l 20(a1)
     clr.w 24(a1)
     ifd CONTINENT
+    lea 30(a1),a1
+    move.w 4(a0),d2
+    moveq #9,d1
+.copie
+    moveq #0,d0
+    cmp.w #5,d2
+    bne.s .vide
+    move.l 30(a0),d0
+    addq.l #4,a0
+.vide
+    move.l d0,(a1)+
+    dbra d1,.copie
+    lea LectureProfil,a0
+    lea Profil(pc),a1
     move.w #1,26(a1)
     clr.w 28(a1)
     cmp.w #1,4(a0)
@@ -136,7 +177,7 @@ LitCopie
     blo.s .reprend
     move.w 26(a0),26(a1)
     cmp.w #4,4(a0)
-    bne.s .reprend
+    blo.s .reprend
     move.w 28(a0),28(a1)
 .reprend
     else
@@ -153,6 +194,10 @@ LitCopie
     rts
 
 EcritProfil
+    ifd CONTINENT
+    tst.w Trainer
+    bne .fin
+    endc
     tst.b ProfilVerrou
     bne .fin
     lea Profil(pc),a0
@@ -175,6 +220,16 @@ EcritProfil
     move.l ModeSauve,d1
     cmp.l 20(a0),d1
     bne.s .modifie
+    ifd CONTINENT
+    lea RecordsLieu,a1
+    lea 30(a0),a0
+    moveq #9,d1
+.compare
+    cmpm.l (a0)+,(a1)+
+    dbne d1,.compare
+    lea Profil(pc),a0
+    bne.s .modifie
+    endc
     move.w NiveauSauve,d1
     cmp.w 24(a0),d1
     beq .fin
@@ -184,7 +239,7 @@ EcritProfil
     move.w #3,4(a0)
     move.w #32,6(a0)
     move.w NiveauMax,26(a0)
-    ; Les premières étapes continuent à produire une sauvegarde V3.
+    ; Sans classement, conserver le format court si le record le permet.
     move.w RecordComplet,28(a0)
     bne.s .etendu
     cmp.w #5,26(a0)
@@ -193,6 +248,21 @@ EcritProfil
     move.w #4,4(a0)
     move.w #34,6(a0)
 .court
+    lea RecordsLieu,a1
+    lea 30(a0),a0
+    moveq #9,d1
+    moveq #0,d2
+.rangs
+    move.l (a1)+,d3
+    or.l d3,d2
+    move.l d3,(a0)+
+    dbra d1,.rangs
+    lea Profil(pc),a0
+    tst.l d2
+    beq.s .vide
+    move.w #5,4(a0)
+    move.w #74,6(a0)
+.vide
     else
     tst.w EtapeSauvee
     beq.s .encode
@@ -259,5 +329,8 @@ Profil dc.l 'VBRM'
     dc.w Normal,0
     dcb.b 10,0
     dc.w 1,0,0,0
+    ifd CONTINENT
+    dcb.b 40,0
+    endc
 DerniereCopie dc.l 0
 ProfilVerrou dc.w 0

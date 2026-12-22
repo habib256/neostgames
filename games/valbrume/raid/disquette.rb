@@ -14,10 +14,33 @@ images.each do |nom,banques|
   disque=File.join(File.dirname(source),"#{nom}.st")
   banques.each do |bank|
     bytes, status = Open3.capture2('mtype', '-i', disque, "::#{bank}", binmode: true)
-    expected = File.binread(File.join(File.dirname(source), bank))
+    path = bank=='VAL.PAK' ? 'continent/VAL.PAK' : bank
+    expected = File.binread(File.join(File.dirname(source), path))
     abort "Invalid disk bank: #{bank}" unless status.success? && !bytes.empty? && bytes == expected
   end
 end
+
+# Vérifier les deux destinations des escales (bas des vues, puis hauts).
+# La disquette réserve la place à zéro, le banc GEMDOS garde ses images.
+def escales(path)
+  data=File.binread(File.join(__dir__,'../out',path))
+  offset=512
+  blocs=4.times.map do |i|
+    size=data.unpack1("@#{4+8*i}N")
+    offset+=size
+    RaidPack.verifie(data.byteslice(offset-size,size))
+  end
+  blocs[2].byteslice(128*160..)+blocs[3]
+end
+vide="\0"*(6144+30720)
+abort 'Unexpected sea artwork on disk' unless escales('continent/VAL.PAK')==vide
+attendu=if ENV['VALBRUME_I']=='1'
+  vide
+else
+  File.binread(File.join(__dir__,'../out/val.vue'),6144,3*128*160)+
+    File.binread(File.join(__dir__,'../out/escales.dat'))
+end
+abort 'Wrong GEMDOS sea artwork' unless escales('VAL.PAK')==attendu
 
 def capture(prefix, frame)
   data = File.binread(format('%s%05d.ppm', prefix, frame))

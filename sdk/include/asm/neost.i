@@ -1,3 +1,5 @@
+NG_SDK_VERSION equ $010000
+NG_SDK_ABI equ 1
 ; Sélectionner les modules avec -DNG_SYSTEME=1, -DNG_SPRITE=1, etc.
 ; Inclure en section texte hors du chemin normal, sauf pour l'entrée système.
     ifd NG_SYSTEME
@@ -52,6 +54,21 @@
     ifd NG_BANK
     include "asm/common/banque.i"
     endc
+    ifd NG_CUTSCENE
+    include "asm/common/cutscene.i"
+    endc
+    ifd NG_ASSET
+    ifnd NG_BANK
+    include "asm/common/banque.i"
+    endc
+    include "asm/common/asset.i"
+    endc
+    ifd NG_MENU
+    include "asm/common/menu.i"
+    endc
+    ifd NG_RANDOM
+    include "asm/common/random.i"
+    endc
     ifd NG_REPLAY
     include "asm/common/replay.i"
     endc
@@ -87,4 +104,7 @@
     endc
     ifd NG_DMA_MIX
     include "asm/ste/mix.i"
+    endc
+    ifd NG_MIX_QUEUE
+    include "asm/ste/mix_queue.i"
     endc

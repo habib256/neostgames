@@ -4,7 +4,7 @@ require_relative 'sonde'
 require_relative 'route_i'
 Dir.chdir(File.expand_path('..',__dir__))
 
-POUDRE=%i[HorlogeJeu Page Bilan Vague X CameraX Sens Etat Hauteur HauteurEcu
+POUDRE=%i[SonActif HorlogeJeu Page Bilan Vague X CameraX Sens Etat Hauteur HauteurEcu
   Coeurs Points Flacon RepitParade TirsArcher SensFleche Artificier TirsBombe
   RouleBombe MecheBombe SouffleBombe AgeBombe BombeX BombeY DepartBombe
   CibleBombe RenvoiBombe Tempete Fuites PertesVues VieCible AvanceRaid
@@ -54,7 +54,7 @@ def verifie_tirs(s,roule)
   raise "Wrong entrance #{trajet}" unless trajet.last==70 &&
     trajet.each_cons(2).all?{|u,v|[0,5,10].include?(v-u)}
   raise 'Missing windup' unless a.fetch(entree.size)[:Mode4]==0
-  raise 'Wrong gait' unless course.all?{|f|f[:P4]==36+(((f[:A4]*f[:Dir4])>>3)&7)}
+  raise 'Wrong gait' unless course.all?{|f|f[:P4]==36+(((f[:A4]*f[:Dir4]-2)>>3)&7)}
   tirs=a.select{|f|f[:MecheBombe]>0}.group_by{|f|f[:TirsBombe]}
   raise 'Missing second throw' unless tirs.keys==[1,2]
   tirs.each do |n,tir|
@@ -71,36 +71,40 @@ def verifie_tirs(s,roule)
   end
   raise 'Fixed throw range' if tirs.values.map{|tir|(tir.first[:DepartBombe]-tir.first[:CibleBombe]).abs}.uniq.size<2
   coups=a.each_cons(2).count{|x,y|y[:SouffleBombe]>0 && x[:SouffleBombe]==0}
-  raise 'One heart per burst' unless coups==2 && a.map{|f|f[:Coeurs]}.uniq==[8,7,6]
+  raise 'One heart per burst' unless coups==2 && a.map{|f|f[:Coeurs]}.uniq==[5,4,3]
+  raise 'Landing cue missing' unless a.any?{|f|f[:SonActif]==35}
   verifie_meche(s,a) if !roule && s.machine=='st' && s.zone=='uk'
   # Renvoi à gauche dès le roulement, à droite après le premier rebond.
   gestes=roule ? {71=>4,76=>0,85=>130,91=>0} : {140=>130,146=>0}
   b=s.parcours(225,gestes,POUDRE)
+  raise 'Direct hit cue missing' unless b.any?{|f|f[:SonActif]==36}
   retour=b.select{|f|f[:RenvoiBombe]==1}
   raise 'Missed low kick' if retour.empty? || retour.first[:Etat]!=18 || retour.first[:RouleBombe]!=1
+  sursaut=retour.select{|f|f[:MecheBombe]>0 && f[:AgeBombe].between?(2,19)}
+  raise 'Missing grenadier panic' unless sursaut.map{|f|f[:P4]}.uniq.sort==[44,45]
   explosion=->(v){v.index{|f|f[:SouffleBombe]>0}}
   raise 'Kick reset fuse' unless explosion[b] && (explosion[b]-explosion[a]).abs<=2
-  raise 'Wrong returned blast' unless b.last.values_at(:Coeurs,:PV4,:TirsBombe)==[8,0,1] &&
-    b.any?{|f|f[:SouffleBombe]>0 && f[:Points]==250}
+  raise 'Wrong returned blast' unless b.last.values_at(:Coeurs,:PV4,:TirsBombe)==[5,0,1] &&
+    b.any?{|f|f[:SouffleBombe]>0 && f[:Points]==650}
   puts "#{s.machine} #{s.zone}: #{roule ? 'west' : 'east'}, windup, aim, arc, roll, fuse, impact and kick OK"
 end
 
 def parades(s)
   a=s.parcours(218,{169=>1,176=>0},POUDRE)
-  raise 'Jump did not clear fire' unless a.find{|f|f[:SouffleBombe]>0}[:Hauteur]>=22 && a.last[:Coeurs]==8
+  raise 'Jump did not clear fire' unless a.find{|f|f[:SouffleBombe]>0}[:Hauteur]>=22 && a.last[:Coeurs]==5
   # Reculer de vingt pixels puis abaisser l'écu vers la droite.
   g={116=>4,136=>0,146=>136,153=>128,159=>138,166=>130}
   b=s.parcours(212,g,POUDRE)
-  raise 'Low guard failed' unless b.last[:Coeurs]==8 && b.any?{|f|f[:SouffleBombe]>0 && f[:HauteurEcu]==65535}
+  raise 'Low guard failed' unless b.last[:Coeurs]==5 && b.any?{|f|f[:SouffleBombe]>0 && f[:HauteurEcu]==65535}
   c=s.parcours(212,g.merge(159=>137,166=>129),POUDRE)
-  raise 'High guard stopped blast' unless c.last[:Coeurs]==7
+  raise 'High guard stopped blast' unless c.last[:Coeurs]==4
   # Partir après le lâcher. Le sol, la cible et la bombe défilent ensemble.
   d=s.parcours(216,{113=>8,117=>0,121=>8,148=>0,149=>128,153=>0,164=>128,169=>0},POUDRE)
   en_vol=d.select{|f|f[:MecheBombe]>0}
   raise 'Shot changed with camera' unless en_vol.last[:CameraX]-en_vol.first[:CameraX]>=28 &&
     en_vol.map{|f|(f[:CibleBombe]+f[:CameraX])&65535}.uniq.size==1
   raise 'Dead thrower cancelled bomb' unless en_vol.last[:PV4]==0 && d.any?{|f|f[:SouffleBombe]>0}
-  raise 'Homing bomb' unless d.last[:Coeurs]==8
+  raise 'Homing bomb' unless d.last[:Coeurs]==5
   raise 'Wave ended too soon' if d.any?{|f|f[:AvanceRaid]>0 && f[:MecheBombe]+f[:SouffleBombe]>0}
   puts "#{s.machine}: jump, low guard, camera, attack after release and delayed wave end OK"
 end
@@ -112,7 +116,7 @@ def duree(s,n)
   raise "Wrong #{n}-tick fuse" unless lancement && impact &&
     lancement[:MecheBombe].between?(n-2,n-1) &&
     (impact[:HorlogeJeu]-lancement[:HorlogeJeu]-lancement[:MecheBombe]).abs<=1 &&
-    impact.values_at(:Coeurs,:BombeX)==[7,lancement[:CibleBombe]]
+    impact.values_at(:Coeurs,:BombeX)==[4,lancement[:CibleBombe]]
   puts "#{s.machine}: #{n}-tick fuse and impact OK"
 end
 
@@ -151,6 +155,22 @@ def temoins(s)
 end
 
 def pont(s)
+  # En sautant dans le groupe, Bram oblige le sabreur et l’artificier
+  # à reculer. Deux sondes peuvent entourer la mise à jour d’une pose.
+  sauts=(0...8).to_h{|i|[40+i*40,i.even? ? 9 : 8]}
+  essai=s.parcours(460,sauts,POUDRE)
+  [2,4].each do |rang|
+    x,mode,pv,pose=%w[A Mode PV P].map{|k|:"#{k}#{rang}"}
+    pas=essai.each_cons(2).filter_map do |u,v|
+      next unless u[mode]==0 && v[mode]==0 && v[pv]>0
+      distance=v[x]+v[:CameraX]-u[x]-u[:CameraX]
+      next unless distance.abs.between?(1,6)
+      v[pose]
+    end
+    marche=rang==2 ? (2..2) : (36..43)
+    raise "Missing steps #{rang}" unless pas.count{|p|marche.include?(p)}>=10
+    raise "Sliding enemy #{rang}" if pas.each_cons(3).any?{|trio|trio.all?{|p|[0,1,20].include?(p)}}
+  end
   a=s.parcours(429,{},POUDRE)
   raise 'Wrong bridge patrol' unless a.first.values_at(:PV,:PV2,:PV3,:PV4,:Artificier)==[3,4,2,1,1]
   appels=a.map do |f|
@@ -161,8 +181,8 @@ def pont(s)
   raise 'Too many windups' unless appels.max==2
   chocs=a.each_index.select{|i|i>0 && a[i][:RepitParade]==12 && a[i-1][:RepitParade]!=12}
   raise "Contacts too close: #{chocs}" unless chocs.size>=4 && chocs.each_cons(2).all?{|i,j|j-i>=12}
-  g=RouteValbrume.gestes([[29,128,3],[156,2,1,7],[164,132,1,6],[238,128,7]])
-  b=s.parcours(460,g,POUDRE)
+  g=RouteValbrume.gestes([[29,128,3],[156,2,1,7],[164,132,1,6],[238,128,7],[380,132,7]])
+  b=s.parcours(580,g,POUDRE)
   fuite(b,3,-1)
   puts 'st: four enemies, separated attacks and escape to the left OK'
 end

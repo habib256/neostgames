@@ -46,7 +46,7 @@ Dir.mktmpdir('valbrume-mill-') do |dir|
   prefixe=File.join(dir,'matin')
   _,log,statut=Open3.capture3("#{racine}/build/neost-headless","#{racine}/roms/tos104uk.img",
     '--machine','st','--quartz','auto','--mem','1m','--disk',disque,'--disk-ro',
-    '--frames','5100','--shot-from','2600','--shot-every','4',prefixe)
+    '--frames','5100','--shot-from','2600','--shot-every','1',prefixe)
   raise log unless statut.success? && log.include?('@ 50 Hz') && !log.include?('halted')
   vues=Dir["#{prefixe}*.ppm"].sort
   matin=MatinTemoin.new
@@ -57,7 +57,13 @@ Dir.mktmpdir('valbrume-mill-') do |dir|
     # Le bandeau du moulin sert de repère indépendant du numéro de VBL.
     debut||=vues.index{|vue|ecran_pal(vue).byteslice(0,12*960)==attendu.byteslice(0,12*960)}
     raise 'Missing windmill prologue' unless debut
-    obtenu=ecran_pal(vues.fetch(debut+t))
+    # La pose de départ est tenue un top de plus avant la première
+    # foulée. Vérifier les deux extrémités de chaque pose de course.
+    index=debut+4*t+[t-359,0].max
+    obtenu=ecran_pal(vues.fetch(index))
+    if t>=360 && t<Matin::DUREE-1
+      raise "Short running pose #{t}" unless obtenu==ecran_pal(vues.fetch(index+4))
+    end
     next if attendu==obtenu
     i=(0...64000).find{|k|attendu.byteslice(k*3,3)!=obtenu.byteslice(k*3,3)}
     raise "Prologue mismatch at step #{t}, pixel #{i%320},#{i/320}"

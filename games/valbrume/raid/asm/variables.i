@@ -26,6 +26,12 @@ CacheMilieu equ Arches+7*2944
 CacheAvant equ CacheMilieu+42*160
 CacheChemin equ Arches+16*2944-16*512
     ifd CONTINENT
+    ifgt CacheFrises+960+3072+1280+2048-SauveQuais
+    fail "Demo layers overlap harbor"
+    endc
+    ifgt SauveQuais+116*160-CacheChemin
+    fail "Demo harbor overlaps road"
+    endc
     ifgt TableVisite+1024-FlotVisite
     fail "Demo overlaps scrolling water"
     endc
@@ -48,7 +54,7 @@ CleAvant ds.w 1
 CielDemo ds.w 4
 PositionToits ds.w 4
 TexteDemo ds.w 4
-LectureProfil ds.b 36
+LectureProfil ds.b 76
 Vues ds.l 4
     ifd CONTINENT
 Quartier ds.w 1
@@ -57,8 +63,10 @@ ObstacleX ds.w 1
 AgeObjet ds.w 1
 RestePiste ds.w 1
 NbPieges ds.w 1
-Pieges ds.l 10
-Attaches ds.w 4
+Pieges ds.l 24
+; Jusqu’à 24 empreintes de deux octets par page. Page vaut 0,2,4,6.
+NbAttaches ds.w 4
+Attaches ds.b 4*64
 ProchainObjet ds.l 1
 EquipePort ds.l 1
     endc
@@ -147,15 +155,18 @@ FinPoudre
     ifne (FinPoudre-Artificier)&3
     fail "Incomplete patrol reset"
     endc
-; Les coureurs du titre redeviennent visibles si le joueur quitte
-; une rencontre puis redemande le titre. L'arc garde son propre cache.
     include "out/cachearc.i"
-CacheArc ds.b GroupesArc*14+2
-; La visite ne peint aucun tireur. Réutiliser son cache pour les pavés.
-OrdreRideau equ CacheArc
-    iflt GroupesArc*14+2-1000
-    fail "Wipe exceeds archer cache"
+; Le tireur ne joue jamais pendant la visite à trois pages. Il reprend
+; les anciennes marges du ciel dans la vallée, puis le bourrage avant
+; la voile dans la banque des marins. Ne pas toucher aux 128 lignes.
+TailleArc equ GroupesArc*14+2
+CacheArc equ Berges+26624+128*160
+CacheArcPort equ Voilier-TailleArc
+    ifgt TailleArc-6144
+    fail "Archer cache overlaps bridge"
     endc
+; Les deux vues occupent au plus 30 720 octets sur la quatrième page.
+OrdreRideau equ Escales+30720
     endc
 RepitParade ds.w 1
 AvanceRaid ds.w 1

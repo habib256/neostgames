@@ -2,7 +2,7 @@
 require_relative '../../../../assets/valbrume/nain'
 require_relative 'recit'
 
-# Bram de face et gobelin de profil, un chiffre hexadécimal par pixel.
+# Bram de face et insigne adverse, un chiffre hexadécimal par pixel.
 NAIN = %w[
   0000345dc4300000
   0035655ed5543000
@@ -20,21 +20,22 @@ NAIN = %w[
   000bbcdedcbbb000
   00000bcccb000000
 ]
-GOBELIN = %w[
-  0000000233320000
-  0000023655332000
-  0000235533322000
-  0000ddcdccdcb009
-  0008999888880898
-  00898888889998b0
-  08900e08998bb800
-  899800899888d000
-  88888889808bc000
-  008e00e008223320
-  00800e0083655320
-  0008998835333220
-  000088802edcccb0
-  0000000002222200
+# Deux lames désignent la cible, y compris au port et au phare.
+CIBLE = %w[
+  0000000000000000
+  0660000000000660
+  0656000000006560
+  0035600000065300
+  0003560000653000
+  0000356006530000
+  0000035665300000
+  0000003563000000
+  00000d6565d00000
+  0000db5335bd0000
+  00dd5bd00db5dd00
+  000bd000000db000
+  00db0d0000d0bd00
+  0ed0000000000de0
   0000000000000000
 ]
 OR = [6,14,14,13,12,13,14]
@@ -61,6 +62,29 @@ def rivet(t,x)
 end
 
 # Un point de vie occupe un groupe de seize pixels, plein ou vide.
+def coeur(plein)
+  t=plaque(16)
+  %w[
+    00bbb0000bbb00
+    0bdefb00bfffb0
+    bd6effbbfffffb
+    beeffffffffffb
+    bfffffffffffbb
+    0bfffffaaaaab0
+    00bfffaaaaab00
+    000bffaaabb000
+    0000bfaabb0000
+    00000bfbb00000
+    000000bb000000
+  ].each_with_index do |ligne,y|
+    ligne.chars.each_with_index do |c,x|
+      next if c=='0'
+      t.p(x+1,y+2,plein ? c.tr('bfa','acb').hex : (c=='b' ? 3 : 1))
+    end
+  end
+  t
+end
+
 def gemme(couleurs)
   t=plaque(16)
   couleurs.each_with_index do |c,i|
@@ -83,16 +107,21 @@ def bilan(msg,action)
 end
 
 base=plaque(320)
-[NAIN,GOBELIN].each_with_index do |portrait,i|
+[NAIN,CIBLE].each_with_index do |portrait,i|
   portrait.each_with_index do |s,y|
     raise unless s.size==16
     base.l[y][304*i,16]=s.chars.map{|c|c.to_i(16)}
   end
 end
 vide=gemme([1,1,1,1,1,1,2,1])
-((1..8).to_a+(14..18).to_a).each do |i|
-  vide.l.each_with_index{|ligne,y|base.l[y][16*i,16]=ligne}
+repos=coeur(false)
+((1..5).to_a+(14..18).to_a).each do |i|
+  (i<=5 ? repos : vide).l.each_with_index{|ligne,y|base.l[y][16*i,16]=ligne}
 end
+# Les trois groupes libérés accueillent le repère du récit. En duel,
+# à l'école ou en défi, garder la signature du héros.
+rivet(base,100)
+titre(base,115,'BRAM',OR)
 rivet(base,147)
 rivet(base,218)
 titre(base,161,'WAVE',ACIER)
@@ -100,7 +129,7 @@ FONT['5'] ||= [31,16,30,1,1,17,14]
 
 File.open('out/raid-hud.dat','wb') do |f|
   base.export(f)                                        # 0
-  gemme([12,14,13,13,12,12,11,10]).export(f)           # 2560
+  coeur(true).export(f)           # 2560
   gemme([8,6,9,9,9,8,8,7]).export(f)                   # 2688
   (1..5).each do |n|                                   # 2816 + (n-1)*128
     t=plaque(16)
@@ -129,8 +158,7 @@ end
 # Le premier épisode garde cette invite même après le chargement du
 # bandeau du port. Les neuf lignes remplacent uniquement les gemmes.
 droite=plaque(80)
-titre(droite,4,'GO RIGHT',OR)
-[55,64].each do |x|
+[17,29,41,53].each do |x|
   9.times{|i|droite.r(x+4-(4-i).abs,3+i,4,1,OR[[i,6].min])}
 end
 invite=Toile.new(80,9)

@@ -48,7 +48,7 @@ La chronologie du jeu, sa logique et ses collisions restent celles du code 68000
 
 ## Mettre à jour Valbrume
 
-Depuis la racine, `make update-valbrume` reconstruit l’atelier, les prototypes et le jeu. La commande vérifie les banques, le joystick, le parcours des trois actes sur ST et les Mines sur ST et STE. Elle remplace ensuite `releases/Valbrume.st` localement. Les tests requièrent NeoST, TOS 1.04 et 1.62 dans l’environnement de développement. Pour compiler uniquement le jeu, `make valbrume` suffit.
+Depuis la racine, `make update-valbrume` reconstruit l’atelier, les prototypes et le jeu. La commande vérifie les banques, le joystick, le parcours des trois actes sur ST et les Mines sur ST et STE. Elle remplace ensuite `out/tests/Valbrume.st` localement. Les tests requièrent NeoST, TOS 1.04 et 1.62 dans l’environnement de développement. Pour compiler uniquement le jeu, `make valbrume` suffit.
 
 La campagne et l’atlas appellent `animations/hybrid/bank.js` directement avec Node 20. Les 170 poses comprennent la garde (16), la marche et la course (32 chacune), le saut de combat et la frappe chargée (16 chacune), la chute de face (10), le repos (8), le salut face caméra (24) et le saut libre de l’atlas (16). Les autres gestes Ruby reprennent le profil, la barbe et l’épaulière de `profil.json`. Les retouches explicites de `animations/edits.json` restent prioritaires. Une retouche pixel ne déplace pas les collisions. Modifier le point du fer dans le générateur pour changer le contact du coup chargé.
 

@@ -84,6 +84,13 @@ module Eira
         cible=membre.last.downcase.end_with?('foot') ? [12.5,12] : [10.5,11]
         raise "Stretched limb #{nom} #{membre.first}" unless segments.zip(cible).all?{|u,v|(u-v).abs<0.001}
       end
+      # De face, en miroir et pendant le portage, les deux iris restent
+      # visibles entre deux blancs. Exclure les clignements volontaires.
+      if %w[surprise recule alerte appel saisie taille noeud pieds bascule1 bascule3 portee0 portee1 portee3].include?(nom)
+        x,y=j.fetch('head').values_at('x','y').map(&:round)
+        yeux=image.l[y..y+6].sum{|ligne|ligne[x-9,19].each_cons(3).count([6,7,6])}
+        raise "Unreadable eyes #{nom}" unless yeux==2
+      end
       next if nom.start_with?('bascule','portee')
       raise "Sliding Eira stance #{nom}" unless image.l.rindex{|l|l.any?{|c|c>=0}}==62
     end

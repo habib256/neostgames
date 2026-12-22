@@ -23,7 +23,7 @@ NgDebrancheIkbd macro
     move.b \2,$fffffa15.w
     endm
 
-; NgReceptionIkbd touches[128],paquet,manche[,frontFeu[,decodeTouche]]
+; NgReceptionIkbd touches[128],paquet,manche[,frontFeu[,decodeTouche[,manche0]]]
 ; Les octets de travail persistent entre deux interruptions. Un paquet
 ; peut arriver en plusieurs passages. Les touches valent $FF ou zéro.
 NgReceptionIkbd macro
@@ -41,13 +41,23 @@ NgReceptionIkbd macro
     ifd NG_IKBD_ETAT
     cmp.b #$fd,\2
     bne.s .evenement\@
-    ; Réponse à $16, écarter le port zéro puis lire le port un.
+    ; Réponse à $16, port zéro puis port un.
+    ifnb \6
+    move.b d0,\6
+    endc
     move.b #$ff,\2
     bra.s .lit\@
 .evenement\@
     endc
     cmp.b #$ff,\2
+    ifnb \6
+    beq.s .portUn\@
+    move.b d0,\6
+    bra.s .ignore\@
+.portUn\@
+    else
     bne.s .ignore\@
+    endc
     ifnb \4
     tst.b d0
     bpl.s .manche\@

@@ -151,8 +151,12 @@ Dir.mktmpdir do |w|
       EtatDma ds.b NG_DMA_BYTES
       EtatMix ds.b NG_MIX_BYTES
           endc
+          ifd NG_MIX_QUEUE
+      EtatFile ds.b NG_MIX_QUEUE_BYTES
+          endc
     ASM
-    [[],%w[-DNG_DMA=1 -DNG_DMA_MIX=1 -DNG_BLITTER=1]].each do |flags|
+    mixer = %w[-DNG_DMA=1 -DNG_DMA_MIX=1 -DNG_BLITTER=1]
+    [[],mixer,mixer+%w[-DNG_MIX_QUEUE=1]].each do |flags|
       system(ENV.fetch('VASM','vasmm68k_mot'),'-quiet','-m68000','-Ftos','-nosym','-no-opt',*flags,
              '-o',"#{w}/restore.prg","#{w}/restore.s",exception:true)
     end

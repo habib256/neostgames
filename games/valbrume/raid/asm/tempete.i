@@ -122,7 +122,7 @@ Apparition
     move.l Dos,a0
     lea 30*160+56(a0),a0
     lea VisageOdin,a1
-    moveq #59,d7
+    moveq #79,d7
 .ligne
     move.l a0,a2
     lea 40(a0),a4
@@ -140,20 +140,43 @@ Apparition
     dbra d5,.groupe
     lea 160(a0),a0
     dbra d7,.ligne
-    lea -39*160+24(a0),a0
-    lea BandeauOdin(pc),a1
-    moveq #8,d7
+    ; Le cache-œil en cuir masque l’orbite à droite de l’écran.
+    lea -53*160+24(a0),a0
+    lea CuirOdin,a1
+    moveq #17,d7
 .oeil
-    move.w (a1)+,d0
-    or.w d0,(a0)
-    not.w d0
-    and.w d0,2(a0)
-    and.w d0,4(a0)
-    and.w d0,6(a0)
+    move.l a0,a2
+    bsr GroupeSort
+    bsr GroupeSort
     lea 160(a0),a0
     dbra d7,.oeil
+    ; L’œil libre luit à l'impact. Étoile à quatre branches,
+    ; puis contraction ponctuelle à la fin de la décharge.
+    move.w Tempete,d0
+    sub.w #21,d0
+    cmp.w #15,d0
+    bhi.s .fin
+    lea -9*160-8(a0),a0
+    move.w #$1c00,d1
+    cmp.w #9,d0
+    bhs.s .lueur
+    lea -480(a0),a1
+    moveq #6,d2
+.rayon
+    and.w #$f7ff,(a1)
+    or.w #$0800,2(a1)
+    or.l #$08000800,4(a1)
+    lea 160(a1),a1
+    dbra d2,.rayon
+    move.w #$fff0,d1
+.lueur
+    or.w d1,2(a0)
+    or.w d1,4(a0)
+    or.w d1,6(a0)
+    not.w d1
+    and.w d1,(a0)
+.fin
     rts
-BandeauOdin dc.w $0007,$001e,$0078,$0ff0,$1ff0,$1ff0,$3ff0,$79e0,$e0c0
 
 FerTournant
     move.w Tempete,d4

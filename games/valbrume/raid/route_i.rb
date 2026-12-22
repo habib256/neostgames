@@ -18,7 +18,7 @@ module RouteValbrume
     [
       [29,FEU,1,10], [89,FEU,7], [221,DROITE,1,approche], [268,BAS,1,15],
       [296,DROITE,1,38], [359,FEU,10], [596,DROITE,1,38],
-      [652,FEU,18], [999,DROITE,1,38], [1039,BAS,1,14], [1055,FEU,18],
+      [652,FEU,18], [999,DROITE,1,34], [1039,BAS,1,14], [1055,FEU,18],
       [1402,DROITE,1,38], [1491,BAS,1,6], [1500,REVERS,1,6],
       [1564,FEU,10]
     ]
@@ -124,7 +124,12 @@ module RouteValbrume
         g[t-31]=FEU
         g[t-26]=DROITE
         t-=4
-      when 'c','s'
+      when 's'
+        # Se figer hors de la verticale pendant la chute du glaçon.
+        g[t-34]=0
+        g[t-18]=DROITE
+        t-=4
+      when 'c'
         g[t-34]=DROITE|BAS
         g[t+24]=DROITE
         t+=14
@@ -134,6 +139,8 @@ module RouteValbrume
         g[t]=DROITE|1
         g[t+(obstacle[0]=='t' ? 18 : 13)]=DROITE
         t+=retard
+        # Le deuxième et le troisième fût entrent depuis le bord après le saut.
+        t+=4 if i==3 && obstacle[0]=='t'
       else
         raise "Unknown obstacle #{obstacle}"
       end

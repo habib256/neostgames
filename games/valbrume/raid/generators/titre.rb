@@ -66,14 +66,7 @@ end
       duo(t,x+i,y+j,k==r ? 0 : k==r-1 ? (i+j<=0 ? 14 : 11) : k==r-2 ? 10 : i+j<0 ? 13 : 15)
     end
   end
-  if r==8
-    # Rune du marteau incrustée sur chaque garde.
-    (-2..2).each{|i|duo(t,x+i,y-2,10);duo(t,x+i,y-1,11)}
-    (-1..3).each{|j|duo(t,x,y+j,10)}
-    (-1..1).each{|i|duo(t,x+i,y-3,14)}
-  else
-    duo(t,x-1,y-1,6)
-  end
+  duo(t,x-1,y-1,6)
 end
 
 # Biseau éclairé à gauche. Un reflet horizontal sépare ciel et sol.

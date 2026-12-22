@@ -149,7 +149,24 @@ module.exports=function eira(g,k,clip){
     const lignes=dessin[v.expression]
     face.splice(11,lignes.length,...lignes)
   }
+  const yeuxInclines=v.tete && v.expression==='alerte'
+  if(yeuxInclines){
+    for(const i of [12,13])face[i]=face[i].replace(/[78]/g,'6')
+  }
   motif(j.head,11,10,face,v.tete,v.droite)
+  // En basculant, une pupille d’un pixel peut disparaître entre deux
+  // colonnes. Reposer les iris dans les blancs après la rotation.
+  if(yeuxInclines){
+    const a=v.tete*rad
+    for(const x of [-6,1]){
+      const u=j.head.x+Math.round(x*Math.cos(a)-2.5*Math.sin(a))
+      const w=j.head.y+Math.round(x*Math.sin(a)+2.5*Math.cos(a))
+      g.pixel(u-1,w,6)
+      g.pixel(u,w,7)
+      g.pixel(u,w+1,8)
+      g.pixel(u+1,w,6)
+    }
+  }
   // Les boucles suivent les bras et les chevilles jusqu'au portage.
   g.layer(7)
   function boucle(x1,y1,x2,y2){

@@ -101,3 +101,76 @@ void inspect_bank(const uint8_t *data, size_t size)
     }
     if (pos!=size) fail("unexpected trailing data");
 }
+
+/* Rouvrir le fichier livré. La liste source fixe les noms et leur ordre.
+   Comparer par blocs, sans construire une seconde banque en mémoire. */
+static int compare_entry(const uint8_t *bank, unsigned index, const char *arg)
+{
+    const uint8_t *entry = bank+HEADER+index*ENTRY;
+    const char *name = (const char *)entry;
+    const char *eq = strchr(arg,'=');
+    if (!eq || !valid_name(arg,eq-arg) || !eq[1]) fail("expected NAME=path");
+    if (strlen(name)!=(size_t)(eq-arg) || memcmp(name,arg,eq-arg)) {
+        fprintf(stderr,"ngtool: entry %u at offset %u: expected %.*s, found %s\n",
+                index,HEADER+index*ENTRY,(int)(eq-arg),arg,name);
+        return 2;
+    }
+    unsigned offset = get(entry+16), len = get(entry+20);
+    FILE *src = fopen(eq+1,"rb");
+    if (!src) {
+        fprintf(stderr,"ngtool: cannot open source for %s: %s\n",name,eq+1);
+        return 1;
+    }
+    unsigned pos = 0;
+    uint8_t buf[4096];
+    while (pos<len) {
+        size_t count = len-pos;
+        if (count>sizeof(buf)) count = sizeof(buf);
+        size_t got = fread(buf,1,count,src);
+        size_t i = 0;
+        while (i<got && buf[i]==bank[offset+pos+i]) ++i;
+        pos += (unsigned)i;
+        if (i<count) break;
+    }
+    int extra = pos==len && fgetc(src)!=EOF;
+    int error = ferror(src);
+    fclose(src);
+    if (error) {
+        fprintf(stderr,"ngtool: read failed for %s\n",name);
+        return 1;
+    }
+    if (pos!=len || extra) {
+        fprintf(stderr,"ngtool: %s mismatch at bank offset %u (source offset %u)\n",
+                name,offset+pos,pos);
+        return 2;
+    }
+    return 0;
+}
+
+int verify_bank(int argc, char **argv)
+{
+    if (argc<4 || argc>4099) fail("expected bank and 1 to 4096 named assets");
+    uint8_t *data = NULL;
+    size_t size = 0;
+    unsigned err = lodepng_load_file(&data,&size,argv[2]);
+    if (err) fail(lodepng_error_text(err));
+    if (size<HEADER || memcmp(data,"NGB1",4)) fail("expected NGB1");
+    inspect_bank(data,size);
+    unsigned n = get(data+4);
+    if (n!=(unsigned)(argc-3)) fail("source count differs from bank directory");
+    int status = 0;
+    for (unsigned i=0; i<n; ++i) {
+        const uint8_t *entry = data+HEADER+i*ENTRY;
+        unsigned len = get(entry+20);
+        for (size_t j=strlen((const char *)entry)+1; j<16; ++j)
+            if (entry[j]) fail("invalid name padding");
+        for (unsigned j=0; j<i; ++j)
+            if (!memcmp(entry,data+HEADER+j*ENTRY,16)) fail("duplicate asset name");
+        if ((len&1) && data[get(entry+16)+len]) fail("invalid asset padding");
+        status = compare_entry(data,i,argv[i+3]);
+        if (status) break;
+    }
+    free(data);
+    if (!status) printf("Verified %u assets against sources\n",n);
+    return status;
+}

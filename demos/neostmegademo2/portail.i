@@ -81,9 +81,8 @@ BouclePortail
 .navigation
     move.w Page,d2
     moveq #5,d1
-    cmp.w #5,d2
+    cmp.w #4,d2
     bne.s .gauche
-    moveq #3,d1
     cmp.b #$1f,d0
     bne.s .gauche
     addq.w #1,Vitesse
@@ -101,12 +100,9 @@ BouclePortail
 .precedente
     subq.w #1,d2
     bpl.s .derniere
-    moveq #5,d2
+    moveq #4,d2
 .derniere
     move.w #4,Ligne
-    cmp.w #5,d2
-    bne.s .page
-    move.w #2,Ligne
     bra.s .page
 .bas
     cmp.b #$50,d0
@@ -116,7 +112,7 @@ BouclePortail
     bhi .lit
 .suivante
     addq.w #1,d2
-    cmp.w #6,d2
+    cmp.w #5,d2
     blo.s .premiere
     moveq #0,d2
 .premiere
@@ -151,7 +147,7 @@ BouclePortail
 RetourPortail
     rts
 ; Les pages sont préconverties en plans ST. L'écran visible précède
-; le logo, la musique puis les six panneaux de 150 lignes.
+; le logo, la musique puis les cinq panneaux de 150 lignes.
 PeintPage
     move.l Ecran,a1
     lea 32000(a1),a0
@@ -168,12 +164,12 @@ PeintPage
 .ligne
     move.l (a0)+,(a1)+
     dbra d0,.ligne
-    cmp.w #5,Page
+    cmp.w #4,Page
     bne.s .fin
     move.l Ecran,a1
     move.w Vitesse,d0
-    lsl.w #4,d0
-    lea 162*160+80(a1),a1
+    lsl.w #3,d0
+    lea 176*160+104(a1),a1
     move.l #$ffc0ffc0,(a1,d0.w)
     move.w #$ffc0,4(a1,d0.w)
 .fin

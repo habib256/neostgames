@@ -12,6 +12,7 @@ SortDuLieu
     moveq #1,d0
 QuitteScene
     move.w d0,PasScene
+    jsr ClasseLieu
     clr.w AvanceRaid
     clr.w PasDroite
     clr.w PieceLibre
@@ -30,6 +31,17 @@ QuitteScene
     rts
 
 PasDeScene
+    ; À la sortie du duel, un dernier regard vers la mer avant le phare.
+    cmp.w #4,PasScene
+    bne.s .marche
+    move.w PasBram,d0
+    cmp.w #64,d0
+    bhs.s .marche
+    addq.w #1,PasBram
+    jsr GesteVisiere
+    move.w d0,Pose
+    rts
+.marche
     addq.w #2,X
     addq.w #1,PasBram
     move.w PasBram,d0

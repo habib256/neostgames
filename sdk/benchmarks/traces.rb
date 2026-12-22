@@ -2,25 +2,7 @@ require_relative '../tests/ngfixture'
 require_relative '../tests/probe'
 require_relative '../tools/pack'
 
-# Deux poses de mêmes dimensions et de mêmes bornes, seize phases chacune.
-# Les bandes regroupent les lignes consécutives de même intervalle opaque.
-def regions(rows)
-  lines = []
-  bands = []
-  rows.each_with_index do |row,y|
-    x = row.index{|c| c >= 0}
-    next unless x
-    width = row.rindex{|c| c >= 0} - x + 1
-    lines << [x,y,width,1]
-    last = bands.last
-    if last && last[0]==x && last[2]==width && last[1]+last[3]==y
-      last[3] += 1
-    else
-      bands << lines.last.dup
-    end
-  end
-  {'Rect'=>[[0,0,96,32]], 'Lines'=>lines, 'Bands'=>bands}
-end
+require_relative 'regions'
 
 def measure(w,name,rows)
   File.binwrite("#{w}/pose.png",indexed_png(rows))

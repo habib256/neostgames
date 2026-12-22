@@ -354,8 +354,10 @@ class Matin
     plan(mot.l,160-titre.size*3,186)
     son={SIGNAL=>19,108=>2,125=>6,143=>20,160=>20,177=>8,292=>4,315=>4,344=>2,359=>8}.fetch(t,0)
     n=@calques.size/3
-    raise 'Invalid frame header' unless n.between?(1,128) && son<128
-    @film << [((n-1)<<8)|(gros_plan?(t) ? 128 : 0)|son,*@calques].pack('n*')
+    raise 'Invalid frame header' unless n.between?(1,128) && son<64
+    # Une VBL de plus par pose de course après le réveil de Bram.
+    tempo=t>=360 ? 64 : 0
+    @film << [((n-1)<<8)|(gros_plan?(t) ? 128 : 0)|tempo|son,*@calques].pack('n*')
   end
 
   def retardataires(t)

@@ -206,6 +206,17 @@ class Mines < Toile
         r(u,v,1,20,10);p(u,v,11)
       end
     end
+    # Guetteurs gobelins dans les galeries occupées, derrière les chaînes.
+    [32,101,161,217].each do |x|
+      r(x-5,26,11,11,0)
+      [ '   0000000   ', '  098888880  ', '0099999888800',
+        '0988008800880', ' 080ee88ee00 ', '  088888880  ',
+        '   0600060   ', '    08880    ' ].each_with_index do |row,j|
+        row.chars.each_with_index{|c,k|p(x-6+k,21+j,c.hex) unless c==' '}
+      end
+      fil(x-6,32,x-10,34,9);fil(x+6,32,x+11,34,9)
+      r(x+10,23,1,14,12);fil(x+10,20,x+8,25,5);fil(x+10,20,x+12,25,5)
+    end
     bandes(0,37,w,10,11,10)
     self
   end

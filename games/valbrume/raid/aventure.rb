@@ -14,8 +14,8 @@ DEPART=MENU.merge(133=>128,139=>0).freeze
 def garde(s)
   depart={29=>128,39=>0,89=>128,96=>0}
   champs=%i[Action Sens HauteurEcu Coeurs PV PrimesVague Points]
-  # Espace seul, Feu puis avant, et quart de tour avant puis Feu.
-  [[{}, {130=>0x39}], [{130=>128,138=>136,145=>128,164=>0},{}],
+  # Maj seule, Feu puis avant, et quart de tour avant puis Feu.
+  [[{}, {130=>0x2a}], [{130=>128,138=>136,145=>128,164=>0},{}],
    [{130=>2,134=>10,138=>8,140=>136,150=>128,164=>0},{}]].each do |g,touches|
     a=s.parcours(167,depart.merge(g),champs+%i[Canal Orbe Charge],clavier:touches,maintien:30)
     raise 'Shield shortcut failed' unless a[146..156].all?{|f|f.values_at(:Action,:Charge)==[6,0]} &&
@@ -27,20 +27,20 @@ def garde(s)
   a=s.parcours(208,axes,champs)
   poses=a.select{|r|r[:Action]==6}.map{|r|r.values_at(:Sens,:HauteurEcu)}.uniq
   raise 'Lost shield control' unless poses==[[1,0],[1,1],[1,65535],[65535,0]]
-  raise 'Shield dropped while turning' unless a.drop(150).all?{|r|r[:Action]==6 && r[:Coeurs]==8}
+  raise 'Shield dropped while turning' unless a.drop(150).all?{|r|r[:Action]==6 && r[:Coeurs]==5}
   # Une impulsion sans contact doit conserver le revers vers l'arrière.
   a=s.parcours(160,depart.merge(141=>132,145=>0),champs)
   raise 'Lost quick backhand' unless a.any?{|r|r[:Action]==31 && r[:Sens]==65535}
   a=s.parcours(206,depart.merge(128=>128,133=>0,139=>132,153=>128,170=>129,
                               176=>130,184=>128,199=>0),champs)
   suite=a.drop(122).map{|r|r[:Action]}.reject(&:zero?).uniq
-  raise 'Buffered guard triggered a combo' unless suite==[27,6] && a.last.values_at(:Coeurs,:PV)==[8,1]
+  raise 'Buffered guard triggered a combo' unless suite==[27,6] && a.last.values_at(:Coeurs,:PV)==[5,1]
   # La flèche gauche peut précéder Ctrl de deux tops au clavier.
   a=s.parcours(200,depart,champs,clavier:{142=>0x4b,144=>0x1d},maintien:38)
-  raise 'Keyboard shield late' unless a[168][:Action]==6 && a.last.values_at(:Coeurs,:PV)==[8,2]
+  raise 'Keyboard shield late' unless a[168][:Action]==6 && a.last.values_at(:Coeurs,:PV)==[5,2]
   a=s.parcours(196,depart.merge(164=>132,169=>0,173=>128,177=>0),champs)
   raise 'Backhand after parry' if a.any?{|r|r[:Action]==31}
-  raise 'Lost counter bonus' unless a.last.values_at(:Coeurs,:PV,:PrimesVague,:Points)==[8,1,1,300]
+  raise 'Lost counter bonus' unless a.last.values_at(:Coeurs,:PV,:PrimesVague,:Points)==[5,1,1,500]
   puts "#{s.machine} #{s.zone}: directional guard, backhand, attack recovery, keyboard and counter OK"
 end
 
@@ -49,11 +49,11 @@ def titre(s)
   # Revenir aussi du combat avec Échap et demander une nouvelle visite.
   gestes=MENU.merge(112=>1,120=>0,136=>1,144=>0,170=>128,226=>0,
                     251=>128,257=>0,300=>128,306=>0,795=>4,802=>0,836=>128,844=>0)
-  touches={400=>1,408=>129,460=>1,525=>129,712=>32,724=>160}
+  touches={400=>1,408=>129,460=>1,525=>129,712=>47,724=>175}
   a=s.parcours(896,gestes,ETAT+%i[TitreDemande VisiteUsee],clavier:touches)
   raise 'Missing title row' unless a[160].values_at(:Panneau,:LigneMenu)==[1,6]
   raise 'Held fire left the title' unless a[215].values_at(:Bilan,:Panneau,:VisiteUsee)==[3,0,0]
-  raise 'Cannot restart after title' unless a[365].values_at(:Bilan,:Secteur,:Coeurs)==[0,1,8]
+  raise 'Cannot restart after title' unless a[365].values_at(:Bilan,:Secteur,:Coeurs)==[0,1,5]
   raise 'Menu unavailable in combat' unless a[442][:Panneau]==1
   raise 'ESC did not restore title' unless a[665].values_at(:Bilan,:Panneau,:TitreDemande)==[3,0,0]
   raise 'Demo unavailable after menu' unless a[768][:PlanDemo]==1
@@ -62,19 +62,19 @@ def titre(s)
 end
 
 def vies(s)
-  a=s.parcours(3270,DEPART.merge(2910=>128,3230=>0),ETAT)
-  raise 'Invalid normal game' unless a[150].values_at(:Coeurs,:Reprises,:Difficulte)==[8,3,0]
+  a=s.parcours(2450,DEPART.merge(2160=>128,2400=>0),ETAT)
+  raise 'Invalid normal game' unless a[150].values_at(:Coeurs,:Reprises,:Difficulte)==[5,3,0]
   phases=a.drop(150).chunk{|r|r[:Panneau]}.map{|x,g|[x,g]}
   raise 'End of game sequence' unless phases.map(&:first)==[0,2,0,2,0,2,0,3,1]
   combats=phases.select{|x,_|x==0}.map(&:last)
   raise 'Extra continue' unless combats.map{|g|g.last[:Reprises]}==[3,2,1,0]
   combats.each do |g|
-    raise 'Partial life refill' unless g.any?{|r|r[:Coeurs]==8}
+    raise 'Partial life refill' unless g.any?{|r|r[:Coeurs]==5}
     raise 'Wrong wave after KO' unless g.last[:Vague]==1 && g.last[:Secteur]==1
   end
   raise 'Game over too short' unless phases[-2].last.size>=140
   raise 'Held fire restarted the game' unless a.last[:Bilan]==5
-  puts "#{s.machine}: 8 hearts, 3 wave retries, game over and main menu with fire held OK"
+  puts "#{s.machine}: 5 hearts, 3 wave retries, game over and main menu with fire held OK"
 end
 
 def ecole(s,clavier)
@@ -93,10 +93,21 @@ def ecole(s,clavier)
   end
   # Vérifier la rondache du partenaire avant de la contourner.
   gestes.merge!(1104=>128,1109=>0,1150=>(clavier ? 129 : 130),1156=>0)
-  a=s.parcours(1380,gestes,ETAT+%i[Rebond Etat Mode TeinteChoc DureeChoc],clavier:touches)
-  raise 'Skipped combat exercise' unless a.map{|r|r[:Lecon]}.uniq==(0..8).to_a
+  sondes=ETAT+%i[Rebond Etat Mode TeinteChoc DureeChoc Carambolages BombesJustes RenvoiBombe AttenteLecon Charge SouffleBombe Rangs0]
+  # Une frappe brève abat le partenaire sans le projeter. Le même
+  # exercice doit revenir avant de pouvoir charger le marteau.
+  echec=s.parcours(1350,gestes.merge(1240=>128,1246=>0),sondes,clavier:touches)
+  raise 'Short hit skipped practice' unless echec.any?{|f|f[:Lecon]==8 && f[:AttenteLecon]>0} &&
+    echec.last.values_at(:Lecon,:PV,:PV2,:Carambolages)==[8,1,1,0]
+  gestes.merge!(1240=>128,1298=>0)
+  rate=s.parcours(1700,gestes,sondes,clavier:touches)
+  raise 'Missed bomb skipped practice' unless rate.any?{|f|f[:SouffleBombe]>0 && f[:Lecon]==9} &&
+    rate.last.values_at(:Lecon,:PV4,:BombesJustes,:Coeurs)==[9,1,0,5]
+  gestes.merge!(1510=>130,1516=>0)
+  a=s.parcours(1890,gestes,sondes,clavier:touches)
+  raise 'Skipped combat exercise' unless a.map{|r|r[:Lecon]}.uniq==(0..10).to_a
   cours=a.select{|r|r[:Lecon]!=0}
-  raise 'Training changed the score' unless cours.all?{|r|r[:Points]==0 && r[:Coeurs]==8 && r[:Reprises]==3}
+  raise 'Training changed the score' unless cours.all?{|r|r[:Points]==0 && r[:Coeurs]==5 && r[:Reprises]==3}
   raise 'No intercepted arrow' unless cours.any?{|r|r[:Lecon]==5 && r[:ChuteFleche]>0}
   saut=cours.select{|r|r[:Lecon]==5}
   if clavier
@@ -111,8 +122,12 @@ def ecole(s,clavier)
   garde=cours.select{|r|r[:Lecon]==7}
   raise 'Training guard missing' unless garde.any?{|r|r[:Mode]==7 && r[:TeinteChoc]==6 && r[:DureeChoc]>0}
   raise 'Training guard never broken' unless garde.any?{|r|r[:PV]==0 && r[:Etat]==(clavier ? 19 : 18)}
+  raise 'No charged collision' unless cours.any?{|r|r[:Lecon]==8 && r[:Charge]>=48} &&
+    cours.any?{|r|r.values_at(:Lecon,:Carambolages,:PV2)==[8,1,0]}
+  raise 'No bomb hit' unless cours.any?{|r|r.values_at(:Lecon,:RenvoiBombe,:BombesJustes,:PV4)==[9,2,1,0]}
+  raise 'Training changed rank' unless a.last[:Rangs0]==0
   raise 'No return from tutorial' unless a.last[:Bilan]==5 && a.last[:NiveauMax]==1
-  puts "#{s.machine}: 7 exercises, bow, #{clavier ? 'keyboard' : 'joystick'} storm, shield break and safe exit OK"
+  puts "#{s.machine}: 9 exercises, collision, bomb return, bow, #{clavier ? 'keyboard' : 'joystick'} storm, shield break and safe exit OK"
 end
 
 def repit(s)
@@ -166,7 +181,16 @@ def voyage(s)
   raise 'No wave checkpoint' unless a.any?{|r|r[:Vague]==2 && r[:ManaVague]==1}
   raise 'Missing magic attack' unless a.any?{|r|r[:Tempete]>0 && r[:ForceSort]==1 && r[:Mana]==0}
   raise 'Missing healing drop' unless a.any?{|r|r[:Flacon]==1}
-  puts "#{s.machine}: ground pickup, stored crystal, spell and health drop OK"
+  # Traverser les champs en gardant les soins au sol. Aux étapes 3 et 5,
+  # le premier KO ne doit ni déplacer la fiole rouge ni donner de magie.
+  champs=s.parcours(1750,RouteValbrume.gestes(RouteValbrume::CHAMPS),%i[Vague Distribue Flacon FlaconX Mana])
+  depots=champs.each_cons(2).select{|avant,apres|avant[:Distribue]==0 && apres[:Distribue]==1}
+  raise 'Missing field encounter' unless depots.map{|_,f|f[:Vague]}==[1,2,3,4,5]
+  raise 'Unexpected potion schedule' unless depots.map{|_,f|f[:Flacon]}==[2,1,1,1,1]
+  depots.values_at(2,4).each do |avant,apres|
+    raise 'Replaced potion' unless avant.values_at(:FlaconX,:Flacon,:Mana)==apres.values_at(:FlaconX,:Flacon,:Mana)
+  end
+  puts "#{s.machine}: stored spell, one blue potion and two healing drops OK"
 end
 
 # Entrer au marché depuis une sauvegarde étendue. Un tonneau arrive
@@ -179,14 +203,14 @@ def marche(s)
     Coeurs Mana Points Reprises PauseRecit AvanceRaid CameraX PV PV2 NiveauDepart RecordComplet Record])
   raise 'Lost market selection' unless a[545].values_at(:NiveauDepart,:Quartier,:Vague,:Bilan)==[6,1,1,0]
   raise 'Wrong record' unless (a[545][:RecordComplet]<<16)+a[545][:Record]==96250
-  raise 'No barrel damage' unless a[545][:Coeurs]==8 && a[920][:Coeurs]==7
+  raise 'No barrel damage' unless a[545][:Coeurs]==5 && a[920][:Coeurs]==4
   attente=a[950..1265]
   raise 'Walked through a chest' unless attente.all?{|f|f[:ObstacleX]-f[:X]==28 &&
     f.values_at(:ObjetPort,:RestePiste,:Points,:PV,:PV2,:AvanceRaid)==[1,2,50,0,0,0]} &&
     attente.map{|f|f[:CameraX]}.uniq.size==1
   raise 'Chest did not open' unless a[1276..1315].any?{|f|f[:ObjetPort]==2 && f[:Reprises]==4} && a[1315][:ObjetPort]==10
   raise 'Missed high coin' unless a[1480].values_at(:ObjetPort,:Mana,:Points,:PV,:PV2)==[0,0,100,3,2]
-  reprise=a.drop(1480).find{|f|f[:Reprises]==3 && f[:Coeurs]==8 && f[:Bilan]==0}
+  reprise=a.drop(1480).find{|f|f[:Reprises]==3 && f[:Coeurs]==5 && f[:Bilan]==0}
   raise 'Lost loot or repeated passage' unless reprise &&
     reprise.values_at(:Quartier,:Vague,:ObjetPort,:Mana,:Points,:PV,:PV2)==[1,1,0,0,100,3,2]
   puts "#{s.machine}: market, barrel hit, chest, high coin and fight retry with loot OK"
@@ -212,7 +236,18 @@ def profil(s)
   b=s.parcours(980,DEPART.merge(900=>128,908=>0),ETAT,clavier:{602=>1,611=>129,662=>1,673=>129})
   raise 'Harbor did not restore title' unless b[850].values_at(:Port,:Secteur,:Bilan,:PauseRecit)==[0,1,3,0]
   raise 'Title lost the selected level' unless b.last.values_at(:Panneau,:NiveauDepart,:NiveauMax,:Record)==[1,5,5,2345]
-  puts "#{s.machine}: V3 recovery, level selection, harbor and return to fields OK"
+  # Une copie plus récente illisible, puis un rang hors limites avec
+  # CRC valide, doivent tous deux laisser la priorité à la V5 intacte.
+  valide=SondeValbrume.profil(4,12,91000,rangs:[4,3,2],medailles:[5,0,0])
+  File.binwrite(un,valide)
+  casse=SondeValbrume.profil(5,13,rangs:[2])
+  casse.setbyte(30,3)
+  [casse,SondeValbrume.profil(5,14,rangs:[5])].each do |mauvaise|
+    File.binwrite(deux,mauvaise)
+    f=s.parcours(90,{},%i[NiveauMax Rangs0 Rangs1 Medailles RecordComplet Record]).last
+    raise "Bad recovery #{f}" unless f.values==[4,0x0403,0x0200,5,1,25464]
+  end
+  puts "#{s.machine}: V3 and V5 recovery, level selection, harbor and return to fields OK"
 end
 
 def progression(s)
@@ -222,25 +257,36 @@ def progression(s)
   ancien=corps+[Zlib.crc32(corps)].pack('N')
   fichier="#{s.dossier}/VALBRM1.SAV"
   File.binwrite(fichier,ancien)
-  # Dépenser les deux cristaux sur la quatrième vague puis ouvrir la
-  # garde du dernier vétéran avec deux coups bas avant les frappes.
+  # Le second groupe entre du même bord. Un remontant bien placé
+  # projette le premier sur le second avant que Bram ne soit touché.
+  approche=RouteValbrume::CHAMPS.take_while{|t,*_|t<652}
+  vol=s.parcours(710,RouteValbrume.gestes(approche,[[670,129,1,6]]),%i[Vague Mode PV2 Coeurs FaitLieu])
+  raise 'Missing field feat' unless vol.last[:FaitLieu]==1
+  raise 'No field collision' unless vol.any?{|f|f.values_at(:Vague,:Mode,:PV2,:Coeurs)==[3,10,2,5]}
+  # La première menace vient de gauche. Arrière + Feu se joue vers
+  # la droite. Deux estocs puis un pied sous la rondache du vétéran.
   debut=RouteValbrume::CHAMPS.take_while{|t,*_|t<1055}
-  gestes=RouteValbrume.gestes(debut,[[1090,2,1,6],[1099,132,1,6],[1370,8,1,38],
-    [1420,128,12],[1605,130,2,5,26],[1657,128,10],[1866,8,1,38],[2190,1],[2240,128]])
-  a=s.parcours(2380,gestes,ETAT,clavier:{2140=>1,2150=>129},ecriture:true)
+  gestes=RouteValbrume.gestes(debut,[[1090,2,1,6],[1099,136,1,6],[1370,8,1,38],
+    [1443,128,2],[1485,130,1,6],[1866,8,1,38],[2190,1],[2240,128]])
+  a=s.parcours(2380,gestes,ETAT+%i[Mode GardeBrisee SonActif],clavier:{2140=>1,2150=>129},ecriture:true)
+  raise 'Missing hammer notes' unless [28,29].all?{|n|a.any?{|r|r[:SonActif]==n}}
+  duel=a.select{|f|f.values_at(:Secteur,:Vague)==[1,5]}
+  raise 'Missing field duel' unless duel.all?{|f|f[:PV2]==0} &&
+    duel.any?{|f|f[:Mode]==7} && duel.any?{|f|f[:GardeBrisee]>0}
   raise 'Lost legacy score' unless a[50][:Record]==8350
   raise 'Missing level unlock' unless a[2110].values_at(:Secteur,:NiveauMax,:Reprises)==[2,2,3]
   raise 'Two-crystal attack missing' unless a.any?{|r|r[:Tempete]>0 && r[:ForceSort]==2}
   raise 'Profile overwritten' unless File.binread(fichier)==ancien
   sauve=File.binread("#{s.dossier}/VALBRM2.SAV")
-  raise 'Invalid save or CRC' unless sauve==SondeValbrume.profil(2,8,8350)
-  b=s.parcours(250,DEPART,ETAT)
+  raise 'Invalid save or CRC' unless sauve==SondeValbrume.profil(2,8,8350,rangs:[4])
+  b=s.parcours(250,DEPART,ETAT+%i[Rangs0])
+  raise 'S rank lost on reboot' unless b.last[:Rangs0]==0x0400
   raise 'Forest not playable' unless b.last.values_at(:NiveauDepart,:Secteur,:Record)==[2,2,8350]
   puts "#{s.machine}: normal fields cleared, two crystals, quit, legacy record and forest restart OK"
 end
 
-# Après un tour complet, passer le pont une seconde fois, quitter
-# la visite au manche, la rappeler avec D et lancer le phare avec Feu.
+# Après le générique de la visite, revenir au titre, rappeler la
+# visite avec V et lancer le phare avec Feu.
 # Le profil V4 dépasse 65 535 et ne doit pas perdre son mot haut.
 def tour(s)
   hz=s.zone=='us' ? 60 : 50
@@ -248,38 +294,55 @@ def tour(s)
   sortie=fin+24*hz
   File.binwrite("#{s.dossier}/VALBRM1.SAV",SondeValbrume.profil(11,100,103625,butin:34800))
   gestes={sortie=>4,sortie+9=>0,sortie+135=>128,sortie+145=>0,sortie+215=>128,sortie+222=>0}
-  a=s.parcours(sortie+700,gestes,%i[Bilan PlanDemo Vague Quartier SeuilDemo VueVisite Port
-    Panneau NiveauDepart NiveauMax PauseRecit ObjetPort RecordComplet Record],clavier:{sortie+60=>0x20},maintien:10)
+  a=s.parcours(sortie+700,gestes,%i[Bilan PlanDemo Generique PasMerci Vague Quartier SeuilDemo VueVisite Port
+    Panneau NiveauDepart NiveauMax PauseRecit ObjetPort RecordComplet Record],clavier:{30*hz-2=>0x2f,sortie+60=>0x2f},maintien:10)
   plans=a.take(sortie).chunk{|f|f[:PlanDemo]}.map{|i,z|[i,z.size]}
-  ordre=[0,1,2,3,4,13,21,22,23,24,25,26,1,2,3]
+  ordre=[0,1,2,3,4,13,21,22,23,24,25,26,0]
   raise "Wrong demo sequence #{plans}" unless plans.map(&:first)==ordre
   raise 'Unexpected idle delay' unless (plans.first.last-30*hz).abs<=1
   duree=plans[1,11].sum(&:last)
   raise "Wrong demo length #{duree}" unless (duree-120*hz).abs<=1
   raise 'Short scene' unless plans[1,11].all?{|_,t|t.between?(10*hz,11*hz+1)}
+  # Le raccord recharge les dalles du pont. Le moteur peut consommer
+  # plusieurs tops entre deux observations GEMDOS de la première page.
+  fin_credits=a.index{|f|f[:Generique]==1}
+  raise 'Missing credits' unless fin_credits
+  fin_credits+=1 while a[fin_credits][:Generique]==1
+  raise 'Wrong credit distance' unless a[fin_credits][:PasMerci]==(546*hz/25.0).ceil*(300/hz)
+  raise 'Wrong credit duration' unless (fin_credits-plans.first.last-duree-546*hz/25.0).abs<=1
   raise 'Bridge still cached' unless a[sortie+50].values_at(:VueVisite,:PlanDemo,:Bilan)==[0,0,3]
-  raise 'D did not restart the tour' unless a[sortie+120][:PlanDemo]==1
+  raise 'V did not restart the tour' unless a[sortie+120][:PlanDemo]==1
   raise 'Fire did not reach menu' unless a[sortie+200][:Panneau]==1
   f=a.last
   raise "Bad saved stage #{f}" unless f.values_at(:NiveauDepart,:NiveauMax,:Quartier,:Vague,:Bilan,:ObjetPort)==[11,11,6,1,0,10]
   raise 'High score truncated' unless (f[:RecordComplet]<<16)+f[:Record]==103625
-  puts "#{s.machine} #{s.zone}: 11 levels in #{duree} ticks, bridge, title, D, menu and saved beacon OK"
+  puts "#{s.machine} #{s.zone}: 11 levels in #{duree} ticks, credits, title, V, menu and saved beacon OK"
 end
 
 def delai(s)
   n=s.zone=='us' ? 1800 : 1500
   a=s.parcours(n+175,{65=>8,79=>0,n+113=>4,n+122=>0,n+140=>128,n+146=>0},
-               %i[PlanDemo DelaiDemo SeuilDemo Panneau Bilan])
+               %i[PlanDemo Exhibition DelaiDemo SeuilDemo Panneau Bilan])
   raise 'Wrong demo delay' unless a[20][:SeuilDemo]==n
-  t=a.index{|r|r[:PlanDemo]>0}
+  t=a.index{|r|r[:PlanDemo]==1}
   raise "Unexpected demo time #{t}" unless t && (t-79-n).abs<=3
-  raise 'Direction did not restore title' unless a[n+132].values_at(:PlanDemo,:Bilan)==[0,3]
+  raise 'Direction did not exit demo' unless a[n+132].values_at(:PlanDemo,:Exhibition,:Bilan)==[0,0,3]
+  raise 'Unexpected combat' unless a.all?{|f|f[:Exhibition]==0}
   raise 'Demo return blocked the menu' unless a.last[:Panneau]==1
   puts "#{s.machine} #{s.zone}: idle demo in #{n} ticks and return to title OK"
 end
 
 ENV.fetch('MACHINES','st ste').split.each do |machine|
   SondeValbrume.essai(machine) do |s|
+    if ENV['PROFILE_ONLY']=='1'
+      progression(s)
+      profil(s)
+      next
+    end
+    if ENV['SCHOOL_ONLY']=='1'
+      ecole(s,machine=='ste')
+      next
+    end
     garde(s)
     titre(s)
     ecole(s,machine=='ste')
@@ -292,6 +355,7 @@ ENV.fetch('MACHINES','st ste').split.each do |machine|
     marche(s) if machine=='st'
     tour(s) if machine=='ste'
   end
+  next if ENV['SCHOOL_ONLY']=='1' || ENV['PROFILE_ONLY']=='1'
   SondeValbrume.essai(machine,'us') do |s|
     garde(s)
     repit(s)

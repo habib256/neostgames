@@ -61,11 +61,11 @@ SurveilleDefi
     cmp.w #1,ModeG(a5)
     beq .tard
     tst.w ModeG(a5)
-    bne.s .fin
+    bne .fin
     tst.w VieG(a5)
     beq .tard
     tst.w ChoixG(a5)
-    bne.s .fin
+    bne .fin
     move.w #1,ChoixG(a5)
     jmp LeveRondache
 .bombe
@@ -84,6 +84,15 @@ SurveilleDefi
 .marin
     clr.l Bande+VieG
 .gagne
+    cmp.w #1,Quartier
+    bne.s .paie
+    addq.w #1,Alarmes
+    cmp.w #3,Alarmes
+    bne.s .paie
+    move.w #1,FaitLieu
+.paie
+    ; L'interception est payée avant le dernier adversaire.
+    jsr PrimeAdresse
     move.w #4,Bruit
     move.w #1,AlertePort
     bra.s .change
@@ -116,3 +125,43 @@ ConsignePort
     jmp TexteVoyage
 .titres dc.b ' KICK LOW ','KICK BOMB ','PARRY BOW ',' NO BACKUP',' BACKUP!  '
     dc.b ' THUNDER  ',' CREW LATE',' NO BOMBS ',' ROCKFALL ',' GATE SHUT',' THUNDER  '
+    dc.b ' NO FUSES ',' HOT STEEL',' ICE STORM',' GATE SHUT',' FIRE OUT ','CLEAR RUN '
+
+; Ligne 13 sous la consigne. Deux tops par pixel. Les derniers
+; seize pixels changent de couleur. Le délai de l'IA gère aussi le gel.
+DelaiEscorte
+    move.w Eclaireur+TempsG,d0
+    tst.w ChronoQuai
+    beq.s .temps
+    move.w ChronoQuai,d0
+    lsr.w #2,d0
+.temps
+    move.w d0,d3
+    addq.w #1,d0
+    lsr.w #1,d0
+    move.l Dos,a0
+    lea 13*160+72(a0),a0
+    moveq #4,d7
+.groupe
+    moveq #0,d1
+    tst.w d0
+    ble.s .trace
+    moveq #-1,d1
+    moveq #16,d2
+    sub.w d0,d2
+    ble.s .trace
+    lsl.w d2,d1
+.trace
+    move.w d1,-156(a0)
+    move.w d1,-154(a0)
+    move.w d1,4(a0)
+    move.w d1,6(a0)
+    sub.w #16,d0
+    addq.l #8,a0
+    dbra d7,.groupe
+    cmp.w #32,d3
+    bhi.s .fin
+    clr.w -196(a0)
+    clr.w -36(a0)
+.fin
+    rts

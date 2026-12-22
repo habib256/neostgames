@@ -4,7 +4,7 @@ GestesVus dc.w 0
 Capitaine dc.w 0
 SabreBas equ 14
 SabreHaut equ 15
-DelaiRenfortPhare equ 80
+DelaiRenfortPhare equ 96
 CoupsPhare dc.w 0
 EchoPhare dc.w 0
 
@@ -68,12 +68,29 @@ NomDuLieu
     move.w Quartier,d0
     addq.w #5,d0
 .val
+    ; Après les deux premières rencontres, une seule invite par combat.
+    ; Rendre son nom au lieu dès la fin de la vague.
+    cmp.w #1,d0
+    bne.s .lieu
+    tst.w AvanceRaid
+    bne.s .lieu
+    move.w Vague,d1
+    subq.w #3,d1
+    cmp.w #2,d1
+    bhi.s .lieu
+    mulu #10,d1
+    lea .ecole(pc),a2
+    adda.w d1,a2
+    bra.s .texte
+.ecole dc.b ' UP FIRE  ','PARRY HIGH',' LOW KICK '
+.lieu
     subq.w #1,d0
     cmp.w #10,d0
     bhi.s .fin
     mulu #10,d0
     lea .lieux(pc),a2
     adda.w d0,a2
+.texte
     move.l Dos,a0
     lea 1*160+72(a0),a0
     moveq #9,d7
