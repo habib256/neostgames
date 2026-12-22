@@ -4,11 +4,27 @@ La RC25 se concentre sur le premier disque, **The Goblin Raid**, pour ST et STE 
 
 Voir [le guide de la RC25](SERMENTS.md) pour les commandes, les modes, les runes et la sauvegarde. Les sections historiques sur les autres actes et leurs mesures restent disponibles pour les anciennes versions.
 
+## Version de développement après RC25
+
+Le chantier, la fonderie, la grotte et le phare ont des trajets raccourcis. Le marché conserve ses trois tonneaux consécutifs. Le premier renvoi par vague vaut 400 points et retire un point de vie au premier combattant de mêlée qui en possède au moins deux. Le [rang de sortie](SERMENTS.md#décrocher-le-rang-s) récompense aussi les détours sans blessure. Les compteurs de technique sont restaurés à la reprise de la vague pour éviter de créditer deux fois le même exploit.
+
+## Apprentissage et poursuites en développement
+
+Les deux premières formations restent inchangées. Le [banc de maîtrise](raid/maitrise.rb) rejoue le remontant pendant l’armé du premier sabreur de la troisième vague, la parade haute de la quatrième et la chute au bord du pont. La chute réutilise la fin de la cabriole. Le score de KO n’est versé qu’une fois, même si le coup initial a déjà vaincu l’adversaire.
+
+Les cinq indices de chaque lieu restent les repères du profil et du calcul des rangs. Le nombre de combats varie. À la quatrième étape du marché, le voleur emprunte les poses de course du mousse pendant 64 tops. Le rubis recule de 32 pixels jusqu’à son emplacement normal. Le voleur reste hors des fiches de collision. Sur les autres parcours à plusieurs objets se terminant par un rubis, la course au sol permet aussi de passer sans combat. Le répit, le soin et le décompte des passages parfaits restent communs.
+
+Le treuil du chantier lève le crochet de 21 pixels en 128 tops aller-retour. Le foyer de la fonderie est actif 80 tops et refroidit pendant 48 tops, dont huit avec des braises. Les pièges laissés derrière Bram utilisent la même horloge pour le dessin et les collisions. Le freinage sur glace passe par les limites de déplacement habituelles.
+
 ## Raccourcis et ruptures de garde
 
-Les [six raccourcis](raid/asm/breche.i) s’ouvrent sur le chemin de 26 des 30 patrouilles. La marche et la course à droite restent les seules façons de lancer la vague. Un ouvrage forcé termine le passage courant et appelle la même patrouille avec un avantage local. Le [guide](SERMENTS.md#forcer-le-passage) détaille les effets. Le numéro de quartier reste en mémoire pendant les reprises de ce combat. Le choix de la vague suivante le remet à zéro.
+Les [six raccourcis](raid/asm/breche.i) s’ouvrent sur le chemin de 11 des 30 patrouilles. La marche et la course à droite restent les seules façons de lancer la vague. Un ouvrage forcé termine le passage courant et appelle la même patrouille avec un avantage local. Le [guide](SERMENTS.md#forcer-le-passage) détaille les effets. Le numéro de quartier reste en mémoire pendant les reprises de ce combat. Le choix de la vague suivante le remet à zéro.
 
 La troisième touche ordinaire conserve ses dégâts et son interruption. Seuls la rune Storm et un coup chargé de foudre dessinent un éclair de série. Hors roi, la valeur d’un impact dépend des dégâts après le bonus et avant la soustraction des points de vie. Le premier désarmement d’une rondache peut rapporter sa prime même après une interruption sur la même cible. Le sort de zone et la bombe renvoyée conservent leur barème.
+
+## Les champs en mode récit
+
+La première fiole porte un chevron vers le sol. La deuxième rencontre commence à gauche et laisse 86 tops avant le départ du second gobelin à droite. Les deux suivants arrivent par la droite à 24 tops d’intervalle, assez près pour se heurter sur un remontant. La quatrième rencontre place Bram entre deux attaques lourdes. Les deux fioles bleues précédentes suffisent à vaincre le groupe dès que les deux adversaires ont fini leur entrée. Au dernier duel, le vétéran lève sa rondache après deux estocs rapprochés en Normal et Hard. Aucun de ces gestes n’est obligatoire. Le départ vers la droite reste à la main du joueur.
 
 ## Lumière et combats de la vallée
 
@@ -48,8 +64,9 @@ La disquette et le lancement rapide `raid/dev.sh` jouent le prologue
 une seule fois. Feu ou Ctrl passe au titre. Relâcher puis appuyer de
 nouveau pour ouvrir le menu. [Voir le signal d’Eira dans NeoST](../../docs/valbrume-rc16.png).
 
-Les 424 poses durent quatre tops chacune, soit 33,92 secondes à 50 Hz
-ou 28,27 secondes à 60 Hz. Le décor, le médaillon et les listes de
+Les 424 poses défilent à quatre tops par pose, puis cinq pendant la
+poursuite de Bram. Le prologue dure 35,20 secondes à 50 Hz ou 29,33
+secondes à 60 Hz. Le décor, le médaillon et les listes de
 dessin occupent provisoirement les décalages du village, des berges et
 des arches. Pendant le film, les deux dernières pages vidéo accueillent
 les listes. Le dictionnaire des masques est commun à toutes les poses.
@@ -73,20 +90,22 @@ Au titre, **Feu**, **Ctrl** ou **Entrée** ouvre le menu. Haut et bas déplacent
 
 | Mode | Soins entre les vagues | Parade | Protection après blessure | Vie au début de chaque boss |
 | --- | --- | --- | --- | --- |
-| EASY | 2 gemmes | 9 tops | 1,30 s | 8 gemmes |
-| NORMAL (par défaut) | 1 gemme | 6 tops | 0,84 s | 8 gemmes |
-| HARD | Aucun | 4 tops | 0,60 s | 6 gemmes |
+| EASY | 2 gemmes | 9 tops | 1,30 s | 5 cœurs |
+| NORMAL (par défaut) | 1 gemme | 6 tops | 0,84 s | 5 cœurs |
+| HARD | Aucun | 4 tops | 0,60 s | 3 cœurs |
 
-Un top PAL dure 20 ms. Les soins sont plafonnés à huit gemmes.
+Un top PAL dure 20 ms. Les soins sont plafonnés à cinq cœurs.
 Une partie commence avec trois reprises en plus de la jauge courante. Une reprise restaure le score et les cristaux de l'entrée dans la vague ou dans le duel. L'épuisement des reprises suivi d'un nouveau KO déclenche le panneau **Game Over** puis le menu. Un bouton resté enfoncé ne valide pas le choix suivant.
 
 ## Jouer
 
-Au titre, D ou 30 secondes sans commande lancent la démo des paysages. Après 1 500 tops en PAL ou 1 800 en NTSC, la visite montre les onze niveaux dans l’ordre du jeu. Les dix premiers durent chacun 545 tops en PAL et 654 en NTSC. Le phare ferme le tour en 550 ou 660 tops. Les transitions du SDK sont incluses dans les deux minutes. Une direction revient au titre et Feu ouvre le menu. Pour affronter le roi en entraînement, choisir le mode **King Duel**. Les trois dialogues dans la vallée suspendent les combats pendant 200 tops chacun. Feu permet de les passer.
+Au titre, **D** ou 30 secondes sans commande lancent la démo de trois minutes. Les onze courses alternent avec quatre combats, après la forêt, les quais, la fonderie et le phare. Les transitions sont comprises dans les 9 000 tops PAL ou 10 800 tops NTSC. Le générique suit.
+
+**V** lance la visite sans combat. Elle montre les onze niveaux dans l’ordre du jeu. Les dix premiers durent chacun 545 tops en PAL et 654 en NTSC. Le phare ferme le tour en 550 ou 660 tops. Les transitions du SDK sont incluses dans les deux minutes. Pendant la course, une direction revient au titre et Feu ouvre le menu. Pendant les combats de démonstration, les deux ouvrent le menu. Pour affronter le roi en entraînement, choisir le mode **King Duel**. Les trois dialogues dans la vallée suspendent les combats pendant 200 tops chacun. Feu permet de les passer.
 
 Hors de portée, le nain range son marteau. Après quatre secondes sans commande,
 il se tourne vers le joueur et le salue. Toute commande interrompt le geste.
-Maintenir Espace suffit pour lever le bouclier. Au manche, maintenir Feu au neutre puis pousser dans une direction horizontale, ou faire un quart de tour de Bas vers l’avant suivi de Feu. Avant et Feu simultanés donnent toujours un estoc. Arrière + Feu lève immédiatement le bouclier. Le geste peut être amorcé
+Maintenir Maj suffit pour lever le bouclier. Au manche, maintenir Feu au neutre puis pousser dans une direction horizontale, ou faire un quart de tour de Bas vers l’avant suivi de Feu. Avant et Feu simultanés donnent toujours un estoc. Arrière + Feu lève immédiatement le bouclier. Le geste peut être amorcé
 pendant la fin d’une frappe. Bram finit son mouvement et se protège dès
 le premier top libre. Relâcher les deux commandes avant le sixième top
 sans avoir paré donne un revers. Un contact, un changement de hauteur
@@ -95,7 +114,7 @@ Une fois le bouclier sorti, relâcher la direction arrière et garder Feu.
 Haut protège la tête, Bas les jambes et le neutre le torse. Gauche ou droite
 retourne Bram sans ranger le bouclier. Les diagonales changent le côté et
 la hauteur en même temps.
-Relâcher Espace ou Feu le range sans frapper. Une attaque dans le dos reste dangereuse.
+Relâcher Maj ou Feu le range sans frapper. Une attaque dans le dos reste dangereuse.
 
 Après le dernier danger, le jeu laisse une seconde de répit puis attend
 sans limite. Si la droite était déjà tenue, **RELEASE** invite à la
@@ -129,7 +148,7 @@ La patrouille se termine une fois le fuyard sorti et les projectiles éteints.
 
 En Normal et Hard, le vétéran de la cinquième vague des ponts et des vagues 1, 4 et 5 de la ville réagit à deux estocs rapprochés. Sa rondache bloque une frappe frontale ordinaire. Pendant 42 tops, **Braced** invite à changer de hauteur, charger le marteau ou prendre le vétéran à revers. La septième leçon de l’école permet de s’y exercer.
 
-Le premier adversaire vaincu de la vague laisse une fiole. À douze pixels ou moins, Bram doit rester accroupi dix tops consécutifs (Bas ou K seul). Tout déplacement ou coup interrompt le ramassage. Rouge, elle rend un point en Normal et trois dans les autres modes, jusqu’au plafond de huit. Bleue, elle ajoute un cristal sur les trois possibles. **M** ou Bas seul suivi d’arrière + Feu lance le marteau céleste. Avec un cristal, le marteau tourne puis rayonne au centre de l’écran. Avec deux, deux masses tombent de chaque côté de Bram. Avec trois, Odin abat trois marteaux. Les ennemis ayant achevé leur entrée perdent deux, quatre ou six points selon la réserve. Le roi en perd deux, trois ou quatre. À trois cristaux, **Thunder Ready** conserve la foudre pour le prochain coup au contact. Cette réserve passe à la vague suivante et fait partie du point de reprise. Les fioles sont relevées de sept pixels pour que leur base affleure le chemin.
+Le premier adversaire vaincu laisse une fiole bleue à l’étape 1 et une rouge aux étapes 2 et 4 de chaque lieu. Les étapes 3 et 5 ne remplacent pas une fiole restée au sol. À douze pixels ou moins, Bram doit rester accroupi dix tops consécutifs (Bas ou K seul). Tout déplacement ou coup interrompt le ramassage. Rouge, elle rend un point en Normal et trois dans les autres modes, jusqu’au plafond de cinq. Bleue, elle ajoute un cristal sur les trois possibles. Espace, le clic gauche (Feu du port 0) ou la touche Orage lancent le marteau céleste, même sans cible. En combat, Bas seul suivi d’arrière + Feu conserve la même fonction. Avec un cristal, le marteau tourne puis rayonne au centre de l’écran. Avec deux, deux masses tombent de chaque côté de Bram. Avec trois, Odin abat trois marteaux. Les ennemis ayant achevé leur entrée perdent deux, quatre ou six points selon la réserve. Le roi en perd deux, trois ou quatre. À trois cristaux, **Thunder Ready** conserve la foudre pour le prochain coup au contact. Cette réserve passe à la vague suivante et fait partie du point de reprise. Les fioles sont relevées de sept pixels pour que leur base affleure le chemin.
 
 | Geste du gobelin | Délai avant le choc à 50 Hz | Réponse possible |
 | --- | --- | --- |
@@ -143,7 +162,7 @@ cœurs et laisse 28 tops entre le contact et la fin de la récupération.
 Une gerbe en trois phases marque le contact pendant neuf tops. Elle est
 blanche sur le bouclier, rouge sur Bram et dorée sur l’adversaire.
 
-Les huit gemmes orange représentent la vie du nain. Les vertes indiquent
+Les cinq cœurs représentent la santé de Bram. En mode récit, le compteur voisin indique l’étape dans le lieu, de 1/5 à 5/5. Les segments verts indiquent
 celle de l'adversaire vivant le plus proche. La garde se tourne vers lui
 à moins de 69 pixels. Le nain clignote pendant sa brève protection
 après une blessure.
@@ -164,7 +183,7 @@ après une blessure.
 | Esquive basse ou retrait | Avant puis bas-avant, ou deux fois arrière | Même geste avec les flèches |
 | Saut, rebond | Haut, retomber sur le casque | Flèche haut |
 | Frappe plongeante | Feu en vol | Ctrl en vol |
-| Bouclier pendant la charge | Maintenir Feu puis pousser vers l’avant | Espace maintenu |
+| Bouclier pendant la charge | Maintenir Feu puis pousser vers l’avant | Maj maintenu |
 | Niveau suivant après victoire ou revanche après défaite | Relâcher puis presser Feu | Ctrl |
 | Marteau céleste | Bas, puis arrière + Feu | M |
 | Revenir au menu | | Échap |
@@ -204,19 +223,22 @@ passe au-dessus de sa carapace.
 
 Après les quais viennent le marché nocturne, le chantier naval, la fonderie,
 la grotte, l’écluse du roi et le phare. Chaque quartier s’ouvre sur un
-dialogue de 200 tops que Feu permet de passer. Il possède cinq patrouilles. Le bandeau indique le nom du lieu pendant le récit. Avant les vagues 2 à 4, marcher à droite ouvre le passage et courir à droite permet d’intercepter une sentinelle. Sur les 30 rencontres, 18 offrent ce choix et 3 commencent sans obstacle au dernier départ du chantier, de l’écluse et du phare. Les détours sans blessure rapportent 200 points chacun. En Normal, les indications s’effacent après une réussite et reviennent après 210 tops sur le même objet. En Easy, elles restent visibles. En Hard, elles apparaissent seulement après ce délai.
+dialogue de 200 tops que Feu permet de passer. Il possède cinq patrouilles. Le bandeau indique le nom du lieu pendant le récit. Avant les vagues 2 à 4, marcher à droite ouvre le passage et courir à droite permet d’intercepter une sentinelle. Sur les 30 rencontres, 18 offrent ce choix et 3 commencent sans obstacle au dernier départ du chantier, de l’écluse et du phare. Les détours sans blessure rapportent 400 points chacun. En Normal, les indications s’effacent après une réussite et reviennent après 210 tops sur le même objet. En Easy, elles restent visibles. En Hard, elles apparaissent seulement après ce délai.
 
 Chaque quartier présente une des six permutations de trois défis. Le marin avance en garde, l’artificier lance une bombe et l’archer vise le torse. Briser la garde, renvoyer la bombe ou parer la flèche au dernier instant annule les deux entrées en attente. L’adversaire en jeu et ses projectiles restent actifs. En cas d’échec, la mêlée continue avec le premier renfort puis le second. Une reprise rétablit la même formation. Le [guide](SERMENTS.md#du-port-au-phare) décrit les commandes.
 
 La [liste des passages](raid/generators/pistes.rb) indique les distances,
-les objets et les postes de combat. Les 97 obstacles et bonus se déplacent
+les objets et les postes de combat. Les 86 obstacles et bonus se déplacent
 avec le chemin. Chaque quartier contient un coffre de 32 × 32 pixels.
 Le couvercle porte Bram à 32 pixels du sol. Le saut suivant culmine à
 56 pixels. Une frappe ouvre le coffre et ajoute une reprise, une seule
 fois par quartier. Le compteur passe de trois heaumes à un nombre au-delà
-de trois reprises. Les crochets et les
-stalactites demandent de ramper. Sauter évite les tonneaux de 32 pixels,
-les pointes de glace et les flammes. Ces deux derniers pièges restent actifs après le saut. Un coup de pied bas les détruit. Les bonus au sol rendent une gemme de soin et
+de trois reprises. Rampe sous les crochets. Dans la grotte, la stalactite de 26 pixels
+vibre pendant 24 tops quand Bram approche à 56 pixels. Elle tombe ensuite
+en 29 tops. Arrête-toi avant son aplomb ou brise-la au remontant.
+Face au tonneau, Avant + Feu déclenche le coup de pied à courte distance.
+Bas + Feu fonctionne aussi. Sauter évite les tonneaux de 32 pixels,
+la glace de la grotte, les flammes de la fonderie, les pierres et les braseros du phare. Ces pièges fixes restent actifs après le saut. Un coup de pied bas les détruit. Les bonus au sol rendent une gemme de soin et
 rapportent 50 points. Les pièces en hauteur tournent sur quatre images et
 rapportent 50 points. Une fois le passage franchi, le jeu mémorise le
 butin et accorde 24 tops avant la première entrée. Une reprise pendant le
@@ -415,7 +437,9 @@ leur portée. Les deux dernières vagues ajoutent des feintes.
 
 **Échap** rend la main au menu. **Quit** écrit le meilleur score, la difficulté et le plus haut niveau de Story ouvert sur une copie inscriptible. En lancement rapide avec `make run-valbrume-i`, les sauvegardes restent dans `.local/raid/continent/`. Quitter directement NeoST risque de perdre la progression de la session.
 
-[Le code 68000](raid/asm/record.i) lit VALBRM1.SAV et VALBRM2.SAV au lancement. Les écritures ont lieu en mode utilisateur hors du combat. La version 3 ajoute le niveau atteint sur un mot à l’octet 26, puis le CRC32 IEEE à l’octet 28. Les profils V1 de 20 octets, V2 de 30 octets et V3 de 32 octets sont lus en ordre Motorola. À partir du sixième niveau ou d’un record supérieur à 65 535, le jeu écrit une V4 de 34 octets. Le mot faible du record reste à l’octet 14, le mot fort occupe l’octet 28 et le CRC32 passe à l’octet 30. Une sauvegarde antérieure valide reste disponible pendant l’écriture suivante. Une signature inconnue bloque toute réécriture.
+[Le code 68000](raid/asm/record.i) lit VALBRM1.SAV et VALBRM2.SAV au lancement. Les écritures ont lieu en mode utilisateur hors du combat. La version 3 ajoute le niveau atteint sur un mot à l’octet 26, puis le CRC32 IEEE à l’octet 28. Les profils V1 de 20 octets, V2 de 30 octets et V3 de 32 octets sont lus en ordre Motorola. Sans rang enregistré, à partir du sixième niveau ou d’un record supérieur à 65 535, le jeu écrit une V4 de 34 octets. Le mot faible du record reste à l’octet 14, le mot fort occupe l’octet 28 et le CRC32 passe à l’octet 30. Une sauvegarde antérieure valide reste disponible pendant l’écriture suivante. Une signature inconnue bloque toute réécriture.
+
+Avec un classement, la V5 conserve les 30 premiers octets de données de la V4 et mesure 74 octets. Les octets 30 à 62 contiennent onze rangs par difficulté dans l’ordre Normal, Hard, Easy (0 pour une case vide, 1 à 4 pour C à S). L’octet 63 reste nul. Les trois mots aux octets 64, 66 et 68 contiennent les exploits, du bit 0 pour les champs au bit 10 pour le phare. Le CRC32 couvre les 70 premiers octets. Le jeu écarte les rangs et les masques hors limites avant de comparer les générations des deux copies.
 
 ### Commandes
 
@@ -450,7 +474,7 @@ raid. Les flammes gardent leur cycle de couleurs.
 ## Le Roi Gobelin
 
 Après la cinquième vague de la ville, la caméra se fixe et Bram commence le duel
-avec six ou huit gemmes selon la difficulté. Le roi a vingt points de vie. Chaque gemme verte en représente
+avec trois cœurs en Hard ou cinq en Normal et Easy. Le roi a vingt points de vie. Chaque gemme verte en représente
 quatre. Approcher sous sa masse et frapper au poignard. Avant + Feu
 permet ici de donner un coup d’épaule sans élan.
 

@@ -2,13 +2,13 @@
 set -eu
 asm=${VASM:-../../tools/bin/vasmm68k_mot}
 if ! test -x "$asm"; then asm=${VASM:-vasmm68k_mot}; fi
-"$asm" -DSUITE=1 ${OPTIONS:-} -m68000 -Ftos -nosym -no-opt -o out/INSIDE.PRG voyage.s
+"$asm" -I../../sdk/ -DSUITE=1 ${OPTIONS:-} -m68000 -Ftos -nosym -no-opt -o out/INSIDE.PRG voyage.s
 sh ../../sdk/tools/disque.sh out/Inside.st INSIDE out/INSIDE.PRG
 # Les trois programmes autonomes restent inchangés. Leurs variantes pour
 # le chargeur acceptent un numéro de chapitre avant l'entrée superviseur.
 case "$asm" in */*) asm="$(cd "$(dirname "$asm")" && pwd)/$(basename "$asm")";; esac
 dest="$PWD/out"
-"$asm" -DSUITE=1 -DCOLLECTION=1 ${OPTIONS:-} -m68000 -Ftos -nosym -no-opt -o out/SHOW.PRG voyage.s
+"$asm" -I../../sdk/ -DSUITE=1 -DCOLLECTION=1 ${OPTIONS:-} -m68000 -Ftos -nosym -no-opt -o out/SHOW.PRG voyage.s
 ruby orbite.rb
 (cd ../vibedemo && "$asm" -DCOLLECTION=1 -m68000 -Ftos -nosym -no-opt -o "$dest/VIBE.PRG" vibe.s)
 (cd ../../games/etincelle && "$asm" -DCOLLECTION=1 -m68000 -Ftos -nosym -no-opt -o "$dest/SPARK.PRG" vol.s)

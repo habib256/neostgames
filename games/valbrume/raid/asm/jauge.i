@@ -1,8 +1,16 @@
 ; L'ancien emplacement du projectile restaure les trois groupes de la
 ; jauge. Quarante-huit pixels, un par top de charge, juste au-dessus de Bram.
 LueurCharge
+    tst.w Capitaine
+    beq.s .charge
+    tst.w PasScene
+    bne.s .charge
+    jsr Pavillon
+.charge
     cmp.w #10,Charge
-    blo .fin
+    bhs.s .jauge
+    jmp Rafale
+.jauge
     move.w X,d0
     sub.w #16,d0
     lsr.w #4,d0
@@ -48,5 +56,4 @@ LueurCharge
 .suite
     addq.l #8,a0
     dbra d7,.bloc
-.fin
     rts

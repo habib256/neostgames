@@ -7,6 +7,106 @@ les ROM locales que le test du jeu. Il assemble dans un répertoire temporaire,
 y installe un disque vide et un C isolé, et lit la trace au fil de l'eau.
 Aucun fichier de jeu existant n'est monté en écriture.
 
+## Progression et sauvegarde sur le Continent
+
+Après compilation, lancer `ruby raid/maitrise.rb` depuis `games/valbrume`.
+Les bancs 38 et 39 comparent les réactions à la projection et à la parade
+dans les champs. Le banc 38 vérifie aussi sur la capture les cinq cœurs,
+le compteur 3/5 et la consigne de projection. Le banc 40 contrôle la chute depuis le pont et le banc
+22 les deux issues de la poursuite au marché.
+
+Le programme comprimé occupe 406 868 octets. Le catalogue racine de
+Continent.st occupe trois secteurs, soit 48 entrées. Il reste 4 096 octets
+libres avant la première sauvegarde. Avec deux Kio libres, le jeu pouvait
+atteindre le générique sans enregistrer le profil. Pour contrôler le disque,
+lancer `MACHINE=st ruby raid/traversee_test.rb out/Continent.st` puis
+répéter avec `MACHINE=ste`. Vérifier la relecture des exploits après
+redémarrage sur les deux machines.
+
+## Recul des patrouilles et cadence
+
+Sur le banc 5 de `raid/patrouilles.rb`, sauter à droite au top 40 puis
+maintenir la droite au top 80. Le tireur recule pendant que son abscisse
+écran reste à 226. Les captures ST et STE montrent quatre appuis successifs
+au niveau des bottes. Le banc 12 de `raid/artificier.rb` contrôle également
+le recul après séparation des adversaires sur le pont.
+
+La simulation conserve quatre mots sur la pile entre le suivi de caméra
+et la résolution des contacts. Dans le premier épisode en GEMDOS, la
+réserve des miroirs de Bram passe de 100 à 10 octets pour tenir sur 1 Mo.
+Le lanceur garde sa réserve habituelle. Sur la première disquette, le jeu
+comprimé passe de 405 294 à 405 386 octets. Il reste 4 096 octets libres.
+Les deux banques VAL.PAK et PORT.PAK sont identiques à celles de la RC26.4.
+
+Le PRG brut des vingt vagues précalcule les miroirs du tireur et réemploie
+6 140 octets des escales pour les chutes. Le texte passe de 51 368 à
+51 486 octets, les données de 708 194 à 716 864 et le BSS reste à 169 352.
+Sur NeoST PAL, 1 Mo, avec les mêmes gestes du parcours de développement,
+les pages publiées passent de 45,99 à 47,02 par seconde sur ST et de
+46,00 à 47,04 sur STE. La cible de 49 reste hors d’atteinte sur ce trajet.
+Le plus long arrêt atteint trois VBL sur ST et deux sur STE. Le retard
+logique maximal reste de deux tops en combat.
+
+Sur 25 VBL ST à partir de la trame 7 040, à 160 256 cycles par VBL,
+le coût moyen d’une image complète passe de 207 527 à 200 570 cycles
+et le pic de 278 356 à 247 688. Le traitement des adversaires passe
+de 2 530 à 2 802 cycles par top. La scène publie 20 pages contre 19.
+
+## Vérifier toute la traversée
+
+Après la compilation, depuis `games/valbrume`, utiliser la disquette et les sources correspondant à la même version. La sonde retrouve les adresses à partir de la liste d’assemblage et de la VBL. Elle mesure le démarrage en lecture seule, puis joue sur une copie temporaire inscriptible avec le joystick et le clavier.
+
+```sh
+ruby raid/traversee_test.rb out/Continent.st
+MACHINE=ste ruby raid/traversee_test.rb out/Continent.st
+```
+
+Le parcours en mode normal à 50 Hz vérifie les 55 rencontres, la défaite du roi, la seconde garde du capitaine, les trois coups au phare, les douze réponses et le générique. Il compte les K.-O. et les fins de partie. Utiliser `TRACE=1` pour retrouver les décisions du pilote. Ce parcours ne visite pas toutes les variantes d’une rencontre.
+
+Pour isoler la projection, le rebond, le renvoi de bombe de la démo et les six quartiers, lancer `ruby raid/rythme.rb`.
+
+## Exploits et disquette
+
+Le programme du premier épisode emploie les calques compacts du roi dans les deux versions. Les effets de la hache et de l’onde occupent la réserve du roi avant le chargement du port. La version disquette comprimée passe de 411 554 à 404 224 octets, exploits et sauvegarde inclus. La disquette de 720 Kio garde 10 240 octets libres avant les deux copies du profil.
+
+Sur la copie reconstruite, le [bilan ST](../../../docs/valbrume-bilan.png) donne 109 750 points, les rangs `SBBAABAAABB` et six K.-O. Le STE donne 111 100 points, les rangs `SBBAABABABB` et sept K.-O. Les deux pilotes terminent les 55 rencontres sans épuiser les reprises. Après Quit et redémarrage, chacun retrouve ses onze rangs et le masque $0448 (ville, chantier et phare).
+
+## Après RC25, rythmes et rangs
+
+Le pilote vérifie aussi les deux poses du salut et recalcule le rang à chacune des onze sorties. Sur la disquette reconstruite avec `make valbrume-i`, les deux parcours NeoST PAL avec 1 Mio atteignent le générique avec les rangs `SBBAABAAABB` sur ST et `SBBABBAAABB` sur STE, six K.-O. et aucune fin de partie prématurée. La séquence du phare compte trois coups et douze réponses. Les anciens parcours à dates fixes de la RC25 ne sont pas recalés sur ces sorties.
+
+| Mesure du pilote ST à 50 Hz | Avant les retouches | Après |
+| --- | ---: | ---: |
+| Objets et bonus sur les trajets à pied | 97 | 86 |
+| Temps avec un objet actif dans les six quartiers | 223,1 s | 199,6 s |
+| Dont grotte | 52,3 s | 42,9 s |
+| Temps avec un ennemi vivant dans les six quartiers | 232,0 s | 224,7 s |
+| K.-O. sur toute la campagne | 7 | 6 |
+
+Les temps incluent les reprises. Chaque intervalle de la trace est attribué au premier état observé. Les différences de combat incluent l’effet des décisions du pilote. Le ressenti au joystick et la découverte spontanée des gestes restent à évaluer avec des joueurs.
+
+`ruby raid/objets.rb` couvre le renvoi du tonneau. `ruby raid/breches.rb` contrôle les six effets locaux et la reprise à la fonderie. La [planche de captures](../../../docs/valbrume-exploits.png) montre les compteurs, le bois, la fonderie avant et après la charge et les deux poses de salut.
+
+L’image de 720 Kio contient un RAID.PRG compressé de 411 554 octets. Il reste 3 072 octets avant la sauvegarde, soit 1 024 après allocation des deux copies du profil. La commande `tools/disks.rb check` compare le contenu à la copie locale de la RC26.4 et signale un écart sans échouer.
+
+## Rangs, exploits et interception
+
+Depuis la racine, `make test-valbrume-story` enchaîne la construction, les tests de raccord, les choix du marché et les traversées sur ST et STE. Le pilote compare les onze records en Normal aux rangs calculés à chaque sortie et vérifie que le premier rang en Hard reste vierge. Le lanceur transporte les 33 rangs, le bourrage et les trois masques d’exploits entre les octets 166 et 205 de la page de base, avant l’entête à 228. Le pilote compare le bilan du générique au parcours, choisit Quit, vérifie le CRC puis redémarre la copie pour relire les résultats.
+
+Les bancs 32 à 36 de `raid/merites.rb` sélectionnent les passages du chantier au phare. Le banc 37 place une flamme entre Bram et son adversaire pour vérifier les dégâts, l’étourdissement et la disparition du piège. `PROFILE_ONLY=1 ruby raid/aventure.rb` vérifie la migration, la reprise et le rejet d’une copie au CRC erroné ou au rang invalide.
+
+Pendant une interception, le délai de l’éclaireur commande les 80 pixels du trait. La pause de 70 tops du test fige ce délai, les compteurs et la sentinelle. À la reprise, le test attend l’arrivée effective des renforts.
+
+La [capture du moulin](../../../docs/valbrume-rang-s.mp4) vient de NeoST en ST PAL. Le montage raccourcit l’attente après la pause et prolonge la dernière image du menu. Sur la sortie YM6 du jeu, le rang S fait entendre les périodes 239, 190, 159 et 119 sur la voix C. La dernière note décroît de 13 à 10 puis à 7. Ce relevé vérifie le déclenchement et l’enveloppe. Il reste à écouter l’équilibre avec la musique sur matériel réel.
+
+## École de combat
+
+Après compilation, `SCHOOL_ONLY=1 ruby raid/aventure.rb` joue les neuf leçons sur ST et STE à 50 Hz. Le test vérifie aussi deux échecs volontaires. Une frappe brève doit ramener les deux partenaires, et une bombe laissée au sol doit relancer le dernier exercice. Les réussites exigent une collision, puis une explosion renvoyée qui atteint l’artificier. Le score reste nul, les cinq cœurs et les trois reprises restent disponibles.
+
+Les dix-huit paires de lignes de [consignes](asm/lecons.i) occupent 1 440 octets. Sous GEMDOS, elles tiennent dans l’espace réservé après les calques du roi. L’assembleur en vérifie la limite et le retour depuis les quais recharge ce bloc. Sur disquette, le lanceur les conserve avec le code de l’école.
+
+## Mesurer les performances
+
 Exemple pour étendre la recherche de limite sur 1040 ST
 
 ```sh
@@ -798,6 +898,20 @@ changer de page.
 
 ### Démo et départ
 
+Le test `ruby raid/rythme.rb` suit la démo déclenchée par D. Il vérifie
+l’ordre des onze décors et des quatre passes de combat, les gestes de
+Bram, le record et l’arrivée du générique après exactement trois minutes
+à une VBL près. Les 817 tops des combats gardent la cadence du jeu.
+Les deux premières courses durent 18 secondes chacune. Les neuf suivantes
+se partagent le temps restant.
+
+Les trois premières passes conservent la quatrième page pour les quartiers.
+Une seule phase de chaque frise est calculée dans les arches. La vue des
+quais y occupe temporairement 18 560 octets. Les tables des rideaux
+tiennent dans la réserve du roi jusqu’au passage au port. Le programme
+comprimé du premier disque occupe 405 516 octets, avec 3 072 octets libres.
+
+
 `VALBRUME_I=1 ruby raid/voyage.rb` mesure neuf secondes après le rideau
 de chaque vue. Sur la disquette PAL, les champs, la forêt, la ville et
 les quais défilent à 50 images distinctes/s. Le pont atteint 48,8 et les
@@ -806,7 +920,7 @@ par moitiés, puis composée une fois pour les trois pages. Le départ de
 Bram tient 35,5 images distinctes/s pendant quatre secondes, grande
 voile comprise. Six captures de chaque bateau sont recomposées et
 comparées au pixel près. Le [tour complet](../../../docs/valbrume-rc19.png)
-demande 6 000 tops PAL ou 7 200 NTSC après 30 secondes d’inactivité.
+par V demande 6 000 tops PAL ou 7 200 NTSC.
 
 ### Occupation du disque
 

@@ -68,7 +68,11 @@ ImageChapitre
     bsr Portrait
     move.l Dos,a0
     lea 2*160(a0),a0
+    ifd CONTINENT
+    move.w #1039,d7
+    else
     move.w #559,d7
+    endc
 .noirHaut
     clr.l (a0)+
     dbra d7,.noirHaut
@@ -77,6 +81,15 @@ ImageChapitre
     moveq #19,d7
     bsr TexteVoyage
     move.l Dos,a0
+    ifd CONTINENT
+    move.l a2,-(sp)
+    jsr ButActuel
+    lea 14*160+40(a0),a0
+    moveq #19,d7
+    bsr TexteVoyage
+    movea.l (sp)+,a2
+    move.l Dos,a0
+    endc
     lea 134*160+32(a0),a0
     moveq #23,d7
     bsr TexteVoyage

@@ -6,7 +6,7 @@ JoueBruit
     beq.s .lecture
     clr.w Bruit
     ifd CONTINENT
-    cmp.w #27,d0
+    cmp.w #36,d0
     else
     cmp.w #21,d0
     endc
@@ -67,7 +67,11 @@ JoueBruit
     subq.w #1,d1
     divu #3,d1
     add.w d1,d1
+    ; La soustraction sur un volume déjà faible ne doit pas
+    ; réactiver le bit d’enveloppe du YM pendant les silences.
     sub.b d1,d0
+    bcc.s .volume
+    moveq #0,d0
 .volume
     endc
     move.b d0,2(a1)
@@ -80,7 +84,7 @@ JoueBruit
 PrioriteSon
     dc.b 0,1,1,3,4,2,4,5,6,4,7,7,5,7,2,3,4,7,1,7,3,7
     ifd CONTINENT
-    dc.b 6,2,7,7,7,7
+    dc.b 6,2,7,7,7,7,5,5,5,6,6,6,6,4,7
     endc
     even
 IndexSon
@@ -95,6 +99,9 @@ IndexSon
     ifd CONTINENT
     dc.w SonPanique-IndexSon,SonPique-IndexSon
     dc.w SonMaximum-IndexSon,SonBeffroi-IndexSon,SonSignal-IndexSon,SonEnclume-IndexSon
+    dc.w SonRune1-IndexSon,SonRune2-IndexSon,SonRune3-IndexSon
+    dc.w SonRangC-IndexSon,SonRangB-IndexSon,SonRangA-IndexSon,SonRangS-IndexSon
+    dc.w SonSol-IndexSon,SonRetour-IndexSon
     endc
 
 ; Une ligne par top. Période tonale (zéro pour bruit seul),
@@ -107,6 +114,35 @@ NoteRaid macro
     endm
 
     ifd CONTINENT
+; Un degré de plus à chaque rang. La basse et le bruit restent à la musique.
+SonRangS
+    NoteRaid 239,0,12,4
+SonRangA
+    NoteRaid 190,0,12,4
+SonRangB
+    NoteRaid 159,0,12,4
+SonRangC
+    NoteRaid 119,0,13,4
+    NoteRaid 119,0,10,3
+    NoteRaid 119,0,7,3
+    dc.w -1
+; Même accord sur les trois prises, avec une résolution à l’octave.
+SonRune1
+    NoteRaid 239,0,13,3
+    NoteRaid 179,0,11,4
+    NoteRaid 179,0,7,3
+    dc.w -1
+SonRune2
+    NoteRaid 190,0,13,3
+    NoteRaid 142,0,11,4
+    NoteRaid 142,0,7,3
+    dc.w -1
+SonRune3
+    NoteRaid 159,0,13,3
+    NoteRaid 119,0,14,3
+    NoteRaid 80,0,12,4
+    NoteRaid 80,0,8,4
+    dc.w -1
 ; Un balayage ascendant se résout en octave au seuil de puissance.
 SonMaximum
     NoteRaid 284,0,13,2
@@ -135,7 +171,9 @@ SonSignal
     NoteRaid 213,0,12,3
     NoteRaid 213,0,10,3
     NoteRaid 213,0,8,4
-    NoteRaid 213,0,6,6
+    NoteRaid 213,0,6,3
+    NoteRaid 214,0,4,3
+    NoteRaid 214,0,2,3
     dc.w -1
 SonBeffroi
     NoteRaid 142,2,15,1
@@ -415,3 +453,16 @@ SonEira
     NoteRaid 213,0,4,3
     NoteRaid 213,0,2,6
     dc.w -1
+
+    ifd CONTINENT
+SonSol
+    NoteRaid 310,3,14,2
+    NoteRaid 155,0,12,3
+    dc.w -1
+SonRetour
+    NoteRaid 0,12,15,4
+    NoteRaid 240,4,14,3
+    NoteRaid 160,0,14,4
+    NoteRaid 120,0,12,6
+    dc.w -1
+    endc

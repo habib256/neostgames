@@ -1,5 +1,7 @@
 ; Aventure du premier disque. L'état de la partie reste hors de la
 ; plage Vues..Ecran réinitialisée à la lecture des quais.
+Trainer dc.w 0
+LettreTitre dc.w 0
 NiveauMax dc.w 1
 NiveauDepart dc.w 1
 Reprises dc.w 3
@@ -38,8 +40,8 @@ AncienneCamera dc.l 0
 EffacePanneau
     clr.w Panneau
     clr.w ARepeindre
-    clr.l Attaches
-    clr.l Attaches+4
+    clr.l NbAttaches
+    clr.l NbAttaches+4
     clr.l Ciels
     clr.l Ciels+4
     clr.l Rideau
@@ -57,9 +59,13 @@ EffacePanneau
     rts
 
 OuvreMenu
+    clr.w LettreTitre
     clr.w PasScene
     clr.l DefiPort
+    clr.w ChronoQuai
     clr.w CoursePort
+    clr.w Salut
+    clr.w Breche
     clr.w Capitaine
     clr.w ObjetPort
     clr.w EffetDemo
@@ -193,6 +199,10 @@ PiloteMenu
     clr.w ModeMenu
     lea NiveauDepart(pc),a0
     move.w NiveauMax,d3
+    tst.w Trainer
+    beq.s .limiteNiveau
+    moveq #11,d3
+.limiteNiveau
     subq.w #1,d3
     subq.w #1,(a0)
     bsr.s .cycle
@@ -232,6 +242,7 @@ PiloteMenu
 Entrainement
     move.w #1,Lecon
 LanceChoix
+    jsr DebutBilan
     clr.w GestesVus
     st VisiteUsee
     move.w ModeMenu,Epreuve
@@ -291,14 +302,14 @@ LanceChoix
     rts
 
 ; Après la lecture du val, distinguer la demande explicite de titre
-; de la visite déclenchée par D ou par les trente secondes d'attente.
+; de la visite déclenchée par V.
 TitreRecharge
     clr.w RetourDirect
     clr.w VisiteUsee
     bsr.s RetourTitre
     cmp.w #2,TitreDemande
     bne.s .pret
-    move.w SeuilDemo,DelaiDemo
+    rts
 .pret
     clr.w TitreDemande
     rts

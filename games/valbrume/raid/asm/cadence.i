@@ -27,6 +27,19 @@ TickRaid
     bne Fin
     bra FinPas
 .echap
+    tst.w Generique
+    beq.s .clavier
+    jsr TourMerci
+    tst.w Transition
+    bne Fin
+    bra FinPas
+.clavier
+    tst.w Exhibition
+    beq.s .manuel
+    jsr JoueCombat
+    tst.w Exhibition
+    beq FinPas
+.manuel
     tst.b Touches+1
     beq.s .bilan
     cmp.w #3,Bilan

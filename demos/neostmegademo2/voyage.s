@@ -2,7 +2,16 @@
     section text
     include "../../sdk/asm/common/systeme.i"
     ifd SUITE
+NG_SYSTEME equ 1
+NG_PAL equ 1
+NG_RESTORE equ 1
+    include "asm/common/restore.i"
+    include "asm/common/traces.i"
+    include "asm/common/blitter.i"
+    include "transferts.i"
 Ecart equ 65536
+PalettePage equ 64512
+NumeroPage equ PalettePage+32
     else
 Ecart equ 32000
     endc
@@ -13,9 +22,18 @@ Chapitre dc.w 0
 Demarre
     btst #1,$ffff8260.w
     bne Retour
+    ifd SUITE
+    bsr NgBlitterProbe
+    endc
     move.w sr,-(sp)
     move.w #$2700,sr
     bsr SauveSysteme
+    ifd SUITE
+    bsr NgRestoreInit
+    ifnd SANS_BLITTER
+    bsr NgBlitterOpen
+    endc
+    endc
     clr.b $fffffa07.w
     clr.b $fffffa09.w
     clr.b $fffffa1b.w
@@ -66,21 +84,44 @@ Demarre
     move.l #Vertical,$70.w
     move.w #$2300,sr
 Boucle
-    ; La troisième page évite de réécrire celle encore visible.
+    ifd SUITE
+    ; Avec deux pages, attendre la prise en compte de la base par le Shifter.
+    ; Les autres tableaux conservent la rotation à trois pages.
+    tst.b AttendPage
+    beq.s .dessine
+.attend
+    stop #$2300
+    tst.b Quitte
+    bne.s Fin
+    tst.b AttendPage
+    bne.s .attend
+    tst.w Fixe
+    bne.s .attend
+.dessine
+    endc
     bsr Dessine
-    move.w #$2700,sr
+    ; Exclure la VBL pendant la publication, mais laisser passer le
+    ; timer B (niveau 6) pour ne pas manquer la fenêtre du bord bas.
+    move.w #$2500,sr
     tst.b Quitte
     bne.s Fin
     bsr Publie
     move.w #$2300,sr
     bra.s Boucle
 Fin
+    move.w #$2700,sr
     clr.b $fffffa1b.w
     clr.b $fffffa07.w
     bsr YmMuet
     move.b #7,$ffff8800.w
     move.b Ancien,$ffff8802.w
+    ifd SUITE
+    bsr NgRestoreRelease
+    endc
     bsr RendSysteme
+    ifd SUITE
+    bsr NgRestoreVideo
+    endc
     move.l Pile,sp
     move.w (sp)+,sr
 Retour
@@ -104,8 +145,46 @@ Publie
     move.l Face,d1
     move.l Dos,d0
     move.l d0,Face
+    ifd SUITE
+    move.l d0,a0
+    adda.l #NumeroPage,a0
+    cmp.w #8,(a0)
+    bne.s .triple
+    move.l d1,Dos
+    ; Deux images de 32 000 octets par page. La seconde commence à
+    ; 126 blocs de 256 octets. L'adresse logique de Face reste inchangée.
+    btst #1,Alternance+1
+    beq.s .premiere
+    add.l #32256,d0
+.premiere
+    addq.w #1,Alternance
+    cmp.w #1536,Alternance
+    blo.s .avance
+    clr.w Alternance
+.avance
+    st AttendPage
+    bra.s .adresse
+.triple
+    cmp.w #15,(a0)
+    beq.s .vis
+    cmp.w #16,(a0)
+    bne.s .libre
+.vis
+    addq.w #1,Alternance
+    and.w #127,Alternance
+    st AttendPage
+    bra.s .rotation
+.libre
+    cmp.w #2,(a0)
+    bne.s .sansAttente
+    st AttendPage
+.sansAttente
+    clr.w Alternance
+.rotation
+    endc
     move.l Reserve,Dos
     move.l d1,Reserve
+.adresse
     lsr.l #8,d0
     lea $ffff8201.w,a0
     movep.w d0,0(a0)
@@ -122,11 +201,14 @@ Dessine
     rts
     endc
 Vertical
+    ifd SUITE
+    clr.b AttendPage
+    endc
     movem.l d0-d7/a0-a2,-(sp)
     clr.b $fffffa1b.w
     ifd SUITE
     move.l Face,a0
-    adda.l #64000,a0
+    adda.l #PalettePage,a0
     cmp.w #1,32(a0)
     beq.s .carte
     movem.l (a0),d0-d7
@@ -135,6 +217,10 @@ Vertical
     blo .temps
     cmp.w #16,32(a0)
     bhi .temps
+    ; Figer la table de cette page pendant toute la trame. Face peut
+    ; déjà désigner l'image suivante lorsque le timer B se déclenche.
+    lea 34(a0),a1
+    move.l a1,Suite
     ; Démarrage 60 Hz puis retour PAL une fois le haut franchi.
     move.b #0,$ffff820a.w
     move.l #BordHaut,$120.w
@@ -173,7 +259,7 @@ Vertical
     move.w Reprise,Phase
     else
     ifd SUITE
-    cmp.w #30000,Phase
+    cmp.w #DureeSuite,Phase
     else
     cmp.w #768,Phase
     endc
@@ -225,16 +311,16 @@ Vertical
 .avance
     endc
     move.l Face,a0
-    adda.l #64032,a0
+    adda.l #NumeroPage,a0
     move.w (a0),d1
     add.w d1,d1
     lea Suivants,a0
     move.w 0(a0,d1.w),Phase
     ifd COLLECTION
     ; La VBL suivante franchira la borne et rendra la main au chargeur.
-    cmp.w #30000,Phase
+    cmp.w #DureeSuite,Phase
     bne.s .recentre
-    move.w #29999,Phase
+    move.w #DureeSuite-1,Phase
     endc
 .recentre
     clr.w Decale
@@ -277,10 +363,17 @@ BordHaut
     move.b #2,$ffff820a.w
     clr.b $fffffa1b.w
     move.l a0,-(sp)
-    move.l Face,a0
-    adda.l #64034,a0
+    move.l Suite,a0
     tst.w (a0)+
     beq.s .titre
+    ; La table défile à chaque VBL, indépendamment du rendu des vis.
+    move.l d0,-(sp)
+    move.w Phase,d0
+    and.w #127,d0
+    mulu #440,d0
+    lea Prismes,a0
+    adda.l d0,a0
+    move.l (sp)+,d0
     move.l a0,Suite
     move.w #109,Restants
     move.l #Ruban,$120.w
@@ -298,7 +391,7 @@ BordHaut
 Ruban
     move.l a0,-(sp)
     move.l Suite,a0
-    move.w (a0)+,$ffff8240.w
+    move.l (a0)+,$ffff8240.w
     move.l a0,Suite
     move.l (sp)+,a0
     subq.w #1,Restants
@@ -376,17 +469,18 @@ FinTeintes
 Visite dc.w 0
 Enchaine dc.w 0
 Reprise dc.w 0
-LimitePhase dc.w 30000
-Debuts dc.w 0
+LimitePhase dc.w DureeSuite
     endc
-Suivants dc.w 1536,4608,6144,7680,9216,10752,12288,13824,15360,16896,18480,20016,21552,23088,24624,26160,28464
+    include "out/dates.i"
     ifd COLLECTION
-    dc.w 30000
+    dc.w DureeSuite
     else
     dc.w 0
     endc
 Notes incbin "out/notes"
 Partition incbin "out/partition2"
+Niveaux incbin "out/niveaux"
+Prismes incbin "out/prismes"
 Art incbin "out/art"
 Tableaux incbin "out/suite.bin"
     else
@@ -412,9 +506,13 @@ Pile ds.l 1
     ds.b 8192
 FinPile
     ifd SUITE
+EtatExtensions ds.b NG_RESTORE_BYTES
+EtatBlitter ds.b NG_BLITTER_BYTES
 Restants ds.w 1
 Paquet ds.b 12
-Travail ds.b 33000+65536
+Alternance ds.w 1
+AttendPage ds.w 1
+Travail ds.b 33000+2   ; liste des plans jusqu’à 32804, puis témoin de la loupe
     endc
 Ecrans ds.b 3*Ecart+256
     end

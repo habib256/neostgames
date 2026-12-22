@@ -7,7 +7,7 @@ const keys=[0,1,2,3,4,5,6,7,8,9,10,11,12,11,10,9,10,11,12,11,8,6,4,2]
 const arm=[
   [38,27,39,33],[38,27,39,33],[39,27,40,33],[40,27,41,33],
   [41,27,42,33],[42,27,44,32],[44,26,49,29],[46,24,54,23],
-  [47,20,56,16],[47,17,56,10],[46,16,54,8],[45,16,51,7],[44,16,48,7]]
+  [47,20,56,16],[47,17,56,10],[45,16,49,8],[44,16,42,7],[43,15,35,9]]
 // Les sourcils décollent de la visière. Un trait sombre sépare le nez
 // de la moustache, dont les pointes se relèvent pendant le salut.
 function visage(sourire){
@@ -102,8 +102,11 @@ function draw(g,k,idle=false){
   if(n<7)piece('poing',wx-4,hand.y-3)
   else stamp(palm,wx-5,wy-7,false)
   const near=joint('backShoulder',23-turn,21+lift,4)
-  const bend=joint('backElbow',20-turn,28+wrist,4)
-  const fist=joint('backHand',22-turn,33+wrist,4)
+  // Du bout du gantelet, vérifier la fixation du fer avant le salut.
+  const touche=n===2?[15,25,14,17]:n===1||n===3?[15,27,13,22]:null
+  const [bx,by,fx,fy]=touche||[20-turn,28+wrist,22-turn,33+wrist]
+  const bend=joint('backElbow',bx,by,4)
+  const fist=joint('backHand',fx,fy,4)
   link(near,bend,4,2,4);link(bend,fist,3,7,9)
   function sleeve(){
     piece('epaule',near.x-6,near.y-4)
@@ -120,7 +123,13 @@ function draw(g,k,idle=false){
   }else{
     const x=hx-12,y=hy-11
     stamp(front.face.slice(0,9),x,y)
-    stamp(n>=6?sourire:repos,x,y+9)
+    stamp(n>=6&&n<11?sourire:repos,x,y+9)
+    // Au passage devant la visière, le poignet passe au premier plan.
+    if(n>=11){
+      link({...elbow,z:6},hand,3,7,9)
+      g.layer(7)
+      stamp(palm,wx-5,wy-7)
+    }
   }
   return p
 }

@@ -94,7 +94,11 @@ Esquive
     or.w Echelle,d2
     or.w Duree,d2
     or.b Haut,d2
+    ifd CONTINENT
+    or.b $2a(a0),d2
+    else
     or.b $39(a0),d2
+    endc
     or.b $1d(a0),d2
     or.b $1c(a0),d2
     tst.w d2

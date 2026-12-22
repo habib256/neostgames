@@ -11,7 +11,7 @@ module RaidPack
     flux << n
   end
 
-  def compresse(data, lazy: false)
+  def compresse(data, lazy: false, depth: 32)
     flux=''.b
     positions={}
     precedent=Array.new(65536)
@@ -28,7 +28,7 @@ module RaidPack
       meilleur=3
       distance=nil
       limite=[65535,data.size-i].min
-      32.times do
+      depth.times do
         break unless ancien && i-ancien<=65535
         if data.getbyte(ancien+meilleur)==data.getbyte(i+meilleur)
           n=4
@@ -46,7 +46,7 @@ module RaidPack
       if lazy && meilleur<64 && i+meilleur+2<data.size
         suivant=positions[data.byteslice(i+1,4)]
         avance=false
-        32.times do
+        depth.times do
           break unless suivant && i+1-suivant<=65535
           if data.byteslice(suivant,meilleur+2)==data.byteslice(i+1,meilleur+2)
             avance=true

@@ -12,14 +12,14 @@ Le dépôt commence par un instantané des productions. Les ROM, caches et outil
 | neostmegademo2/{raid,salle,traversee,mouvements} | games/valbrume |
 | Ressources partagées entre le jeu et les panoramas | assets/valbrume |
 | Conversion Spectrum 512 pour la première démo | tools/spectrum512 |
-| Disquettes distribuables | releases |
+| Disquettes distribuables | releases pour les versions terminées, out/rc et out/tests en local pour les autres |
 
 Le jeu principal produit Raid.st, publié sous le nom Valbrume.st. Les premières études de mouvements, de salle et de traversée se reconstruisent avec `make prototypes`.
 Le correctif Iron Dawn conserve la version de Caldera de cette édition. La mégadémo principale garde la révision suivante du shoot.
 
 ## Vérification
 
-Depuis une copie des sources versionnées, reconstruire avec `make check`. Le contrôle compare les noms et chaque octet des fichiers FAT des six images de 737 280 octets. Les horodatages et identifiants de volume peuvent varier.
+Depuis une copie des sources versionnées, reconstruire avec `make check`. Le contrôle compare les noms et chaque octet des fichiers FAT des images de 737 280 octets. Les horodatages et identifiants de volume peuvent varier.
 Les deux éditions de la première démo disposent aussi de sommes de contrôle internes.
 Les [profils de test](../benchmarks/PROFILS.md) nécessitent une installation locale de NeoST pour les essais en émulation.
 

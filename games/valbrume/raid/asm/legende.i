@@ -2,6 +2,10 @@
 ; conserver la hauteur déjà peinte et ne copier que les nouvelles lignes.
 Accueil
     bsr AvanceDemo
+    ifd CONTINENT
+    tst.w Exhibition
+    bne .immobile
+    endc
     ifnd CONTINENT
     bsr ChoixTitre
     cmp.w #Reprise,Epreuve
@@ -450,6 +454,8 @@ Renom
     move.l #655350,d0
 .borne
     move.l d0,ScoreComplet
+    tst.w Exhibition
+    bne.s .fin
     cmp.l RecordComplet,d0
     bls.s .fin
     move.l d0,RecordComplet

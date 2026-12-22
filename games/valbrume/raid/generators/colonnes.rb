@@ -152,10 +152,20 @@ File.binwrite('out/chute.cadres',(terre+quai[10,20]).join)
 # seulement l'orientation d'origine, y compris dans la banque du port.
 inverse=File.binread('out/inverse.dat').bytes
 %w[chute port/chute archer].each do |nom|
+  reflets=[]
   blocs=File.binread("out/#{nom}.blc").bytes.each_slice(20).map do |b|
     ligne=b.first(10)
     raise 'Invalid mirror pair' unless ligne.each_slice(2).flat_map{|a,c|[inverse[c],inverse[a]]}==b.drop(10)
+    reflets << b.drop(10)
     ligne
+  end
+  # Le PRG de mesure lit directement les poses du tireur et les blocs
+  # de chute propres aux gobelins. Les projectiles gardent le lecteur commun.
+  if nom=='archer'
+    taille=File.binread('out/archer.idx')[20*96..].unpack('n*').max+10
+    File.binwrite('out/archer.reflets',reflets.flatten.pack('C*')[0,taille])
+  elsif nom=='chute'
+    File.binwrite('out/chute.reflets',reflets.flatten.pack('C*')[-6140,6140])
   end
   File.binwrite("out/#{nom}.simple",blocs.flatten.pack('C*'))
   colonnes("#{nom}.col",blocs) unless nom.start_with?('port/')

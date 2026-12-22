@@ -7,7 +7,8 @@ Dir.mktmpdir do |w|
   File.open(disk,'wb'){|f|f.truncate(720*1024)}
   system('mformat','-i',disk,'-a','-t','80','-h','2','-s','9','::',exception:true)
   [['st',104,200],['ste',162,700]].each do |m,rom,t|
-    system({'TARGET'=>m,'UI_OUT'=>"#{w}/c"},'ruby','examples/ui/build.rb',exception:true)
+    build = {'TARGET'=>m,'UI_OUT'=>"#{w}/c"}
+    system(build,'ruby','examples/ui/build.rb',exception:true)
     command = ["#{root}/build/neost-headless","#{root}/roms/tos#{rom}uk.img",
                '--machine',m,'--mem','1m','--disk',disk,'--disk-ro',
                '--gemdos',"#{w}/c",'--gemdos-ro','--auto','UI.PRG']
@@ -31,6 +32,17 @@ Dir.mktmpdir do |w|
            out:File::NULL,err:"#{w}/log",exception:true)
     desktop = File.binread(Dir["#{w}/exit#{m}*.ppm"].last)
     raise 'Space exit mismatch' unless strip.call(desktop,60,120)==strip.call(frames.last,60,120)
+    if ENV['COAST_SCRIPT']=='1'
+      system(build.merge('COAST_SCRIPT'=>'0'),'ruby','examples/ui/build.rb',exception:true)
+      system(*command,'--frames',(t+1100).to_s,'--shot-from',t.to_s,'--shot-every','10',"#{w}/ref#{m}_",
+             out:File::NULL,err:"#{w}/log",exception:true)
+      reference = Dir["#{w}/ref#{m}_*.ppm"].sort.map{|path|Digest::SHA256.file(path).digest}
+      actual = frames.map{|frame|Digest::SHA256.digest(frame)}
+      # Le retour au bureau dépend du chargement TOS. Comparer les six scènes et les deux premiers relevés du fondu final.
+      last = frames.rindex(stable.last)+2
+      differences = (0..last).reject{|i|reference[i]==actual[i]}
+      raise "Playback differences #{m} #{differences}" unless differences.empty? && reference.size==actual.size
+    end
     puts "#{m} UI: six scenes, scores, dialogue, palette and desktop exits OK"
   end
 end

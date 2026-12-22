@@ -6,15 +6,15 @@ require 'tmpdir'
 require 'zlib'
 
 class SondeValbrume
-  attr_reader :dossier, :origine, :machine, :zone
+  attr_reader :dossier, :origine, :machine, :zone, :saut_prologue
 
-  def self.essai(machine,zone='uk',banc=nil)
+  def self.essai(machine,zone='uk',banc=nil,disquette:nil)
     Dir.mktmpdir('valbrume-i-') do |w|
-      yield new(w,machine,zone,banc)
+      yield new(w,machine,zone,banc,disquette)
     end
   end
 
-  def initialize(w,machine,zone,banc)
+  def initialize(w,machine,zone,banc,disquette=nil)
     @dossier="#{w}/c"
     @machine=machine
     @zone=zone
@@ -28,6 +28,7 @@ class SondeValbrume
     asm='vasmm68k_mot' unless File.executable?(asm)
     options=%w[-DROUTE=1 -DRAID=1 -DCONTINENT=1 -m68000 -Ftos -nosym -no-opt]
     options<<"-DBENCH=#{banc}" if banc
+    options.concat(%w[-DDISQUETTE=1 -DLANCEUR=1]) if disquette
     system(asm,*options,'-L',listing,'-o',programme,'salle/salle.s',out:File::NULL,exception:true)
     FileUtils.cp('out/PORT.PAK',dossier)
     longueurs=File.binread(programme,8,2).unpack('N2')
@@ -37,6 +38,10 @@ class SondeValbrume
     # Les sondes lisent des mots. Suivre l'abscisse dans le monde
     # nécessite le mot bas du compteur long de la caméra.
     @symboles[:CameraX]=@symboles.fetch(:Camera)+2
+    # Deux rangs par mot, dans l’ordre des lieux, en difficulté normale.
+    6.times{|i| @symboles[:"Rangs#{i}"]=@symboles.fetch(:RecordsLieu)+2*i}
+    6.times{|i| @symboles[:"Bilan#{i}"]=@symboles.fetch(:BilanRangs)+2*i}
+    3.times{|i| @symboles[:"Chiffres#{i}"]=@symboles.fetch(:ScoreBilan)+2*i}
     %w[A PV Mode T Dir P Choix Style].each_with_index do |nom,i|
       4.times do |n|
         cle=n.zero? ? nom : "#{nom}#{n+1}"
@@ -51,8 +56,16 @@ class SondeValbrume
     # Le réveil du disque GEMDOS et l'installation de la VBL changent
     # avec le TOS. Exprimer les gestes en tops depuis cette installation.
     t=machine=='st' ? 350 : 1020
-    t+=500 if banc==19 || banc==29 || (22..27).cover?(banc) # Les deux lectures du dénouement précèdent la VBL.
-    trace=execute('--gemdos-ro','--frames',t.to_s,'--probe-every','1','--probe','v=70:4')
+    t+=500 if banc==19 || banc==29 || (22..27).cover?(banc) || (32..36).cover?(banc) # Les deux lectures du dénouement précèdent la VBL.
+    demarrage=['--gemdos-ro']
+    if disquette
+      @cmd=@cmd.take(@cmd.index('--disk'))+['--disk',disquette,'--disk-ro']
+      @saut_prologue={['st','uk']=>3600,['ste','uk']=>4100,
+                      ['st','us']=>4300,['ste','us']=>4900}.fetch([machine,zone])
+      demarrage=['--joy-at',saut_prologue.to_s,'80','--joy-at',(saut_prologue+8).to_s,'00']
+      t=saut_prologue+1500
+    end
+    trace=execute(*demarrage,'--frames',t.to_s,'--probe-every','1','--probe','v=70:4')
     vecteurs=trace.scan(/^probe frame=(\d+) screen=\h+ v=0x(\h+)/)
     vecteur=vecteurs.last.fetch(1)
     @base=vecteur.hex-@symboles.fetch(:Vertical)
@@ -67,14 +80,37 @@ class SondeValbrume
     trace
   end
 
-  def parcours(fin,gestes,sondes,clavier:{},ecriture:false,maintien:nil)
-    args=sondes.uniq.flat_map do |nom|
+  def lectures(sondes)
+    sondes.uniq.flat_map do |nom|
       adresse=@base+@symboles.fetch(nom)
       ['--probe',"#{nom}=#{adresse.to_s(16)}:2"]
     end
+  end
+
+  # Le pilote peut quitter vers TOS et relire le profil. Ne jamais
+  # ouvrir en écriture le fichier fourni par l'appelant.
+  def disque_prive
+    i=@cmd.index('--disk-ro')
+    raise 'Expected read-only floppy' unless i
+    copie=File.join(dossier,'campagne.st')
+    FileUtils.cp(@cmd[i-1],copie)
+    @cmd[i-1]=copie
+    @cmd.delete_at(i)
+    copie
+  end
+
+  def serveur(sondes,&bloc)
+    args=@cmd+['--server']+lectures(sondes)
+    args<<'--gemdos-ro' if @cmd.include?('--gemdos')
+    IO.popen(args,'r+',err:"#{dossier}/log",&bloc)
+  end
+
+  def parcours(fin,gestes,sondes,clavier:{},souris:{},ecriture:false,maintien:nil)
+    args=lectures(sondes)
     args << '--gemdos-ro' unless ecriture
     args.push('--key-hold',maintien.to_s) if maintien
     gestes.each{|t,v|args.push('--joy-at',(origine+t).to_s,'%02x'%v)}
+    souris.each{|t,v|args.push('--mouse-at',(origine+t).to_s,v)}
     clavier.each{|t,v|args.push('--scancode-at',(origine+t).to_s,'%02x'%v)}
     trace=execute(*args,'--frames',(origine+fin).to_s,'--probe-every','1')
     trames=[]
@@ -89,11 +125,16 @@ class SondeValbrume
     trames
   end
 
-  def self.profil(niveau,generation=1,score=2345,butin:0)
+  def self.profil(niveau,generation=1,score=2345,butin:0,rangs:nil,medailles:[0,0,0])
     etendu=niveau>5 || score>65_535
     corps=['VBRM',etendu ? 4 : 3,etendu ? 34 : 32,generation,0,score&65535,
            niveau>=5 ? 1 : 0,0,0,butin,0,niveau].pack('a4nnNn8')
     corps<<[score>>16].pack('n') if etendu
+    if rangs
+      corps[4,4]=[5,74].pack('nn')
+      corps<<[0].pack('n') unless etendu
+      corps<<rangs.pack('C*').ljust(34,"\0")<<medailles.pack('n3')
+    end
     corps+[Zlib.crc32(corps)].pack('N')
   end
 end

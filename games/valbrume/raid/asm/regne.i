@@ -60,7 +60,7 @@ EntreeRoi
     move.l #-1,(a1)+
     dbra d0,.pages
     move.w #6,Vague
-    move.w #8,Coeurs
+    move.w #VieMaxBram,Coeurs
     cmp.w #Difficile,Difficulte
     bne.s .pret
     subq.w #2,Coeurs

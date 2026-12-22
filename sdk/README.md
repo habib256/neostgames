@@ -1,4 +1,10 @@
-# NeoSTGames SDK
+# NeoSTGames SDK 1.0.0
+
+See [compatibility and migration](docs/VERSION.md) and [credits and licenses](CREDITS.md).
+Binary archives include NGTool in `bin/`. Run `ruby tests/compat.rb bin/ngtool`
+(or `bin/ngtool.exe` on Windows) to verify it without an emulator.
+Use `make verify-host` for a clean source build and `make verify-sdk` for
+the optional C bridge and emulator tests. Build scripts require a POSIX shell.
 
 Copy this directory alone. Ruby and VASM are sufficient for the assembly example and the host tests. Run make test here. Use make c for the optional m68k-elf GCC example. The emulator integration tests are a separate target, make test-video.
 
@@ -36,9 +42,19 @@ make test-disk
 
 The optional disk test requires mtools. `make test` exercises the assembly profiles and the host graphics and compression tools independently of mtools.
 
+### Pack a TOS program
+
+The default packer and its `--lazy` option use RaidPack. For a relocatable PRG with enough spare BSS, try the optional dense format. It runs a C99 encoder on the host (`HOSTCC`, default `cc`) and embeds a standalone 68000 decoder. Each 16 KiB block uses either raw bytes or length-limited canonical Huffman codes over LZ matches. The build verifies the output byte for byte and checks the in-place unpacking margin.
+
+```sh
+ruby tools/pack.rb "$VASM" out/GAME.PRG out/BOOT.PRG --dense
+```
+
+Use one packing mode per program. The [memory contract](docs/CONTRATS.md) gives the alignment and workspace limits. `make test-video` runs the dense loader on emulated ST and STE and checks the relocated program, data and cleared BSS.
+
 [Pack68](tools/pack68/UTILISATION.md) is an optional toolkit for raw 68000 data and self-extracting TOS programs.
 
-## NGTool 0.4
+## NGTool 1.0
 
 Build the optional native converter with a C99 compiler and CMake 3.15 or later.
 Run these commands from the SDK directory.
@@ -119,6 +135,10 @@ runs of matching rows on dense and sparse sprites. It reports registration
 and restoration cycles separately. It also runs `make bench-blitter` to
 compare CPU, blocking and overlapping copies with YM and joystick input.
 See the [measurements](docs/TRACES.md).
+
+The optional `make test-compiled` and `make bench-compiled ANIM=out/walk.nga FRAME=0`
+targets compare prototype code generation with generic renderers for
+masked 16-shift banks. See [benchmark constraints](docs/CONTRATS.md#poses-compilées).
 
 ### Preview and replay on Atari
 
@@ -203,6 +223,7 @@ the animation, sequence or collision rules.
 ```sh
 out/bin/ngtool bank PLAYER=out/walk.nga COLORS=out/walk.pal -o out/COMMON.NGB
 out/bin/ngtool bank MAP=level.bin SKY=sky.bin -o out/LEVEL.NGB
+out/bin/ngtool verify-bank out/LEVEL.NGB MAP=level.bin SKY=sky.bin
 out/bin/ngtool inspect out/LEVEL.NGB
 out/bin/ngtool budget --ram 1m --reserve 128k out/COMMON.NGB out/LEVEL.NGB
 ```
@@ -213,9 +234,103 @@ digit. Payloads are stored verbatim and aligned to even offsets. The bank
 limit is 64 MiB. Keep common resources in a separate resident bank. Include
 both outgoing and incoming banks in the budget when staging a scene change.
 
+Use `verify-bank` with the original ordered assignments. It checks the
+bank structure, padding, names and payload bytes without writing files.
+Exit status 0 means an exact match, 2 indicates a name or payload mismatch,
+and 1 covers malformed banks, invalid input lists and read errors.
+Coastal Radio checks all 15 entries before assembly.
+
 Select `NG_BANK` for the read-only GEMDOS loader and indexed lookup.
 See the [assembly contracts](docs/CONTRATS.md). Run `make test-scenes` for
 the bank, replay and interactive preview tests with the test-sparse setup.
+
+### Probe failure reports
+
+When the emulator fails or the probe misses a unique Succes marker,
+open the directory named in the error with the following command.
+
+```sh
+ruby tools/diagnostic.rb out/failures/probe-ste-EXAMPLE
+```
+
+The probe saves failure.json, TEST.PRG and the VASM listing (sym).
+Set NG_FAILURE_DIR to change the output directory. The reader checks
+both CRC32 values to catch stale files. The report includes up to eight
+text-relative PCs and 64 active calls or interrupts inferred from the
+trace. Addresses become available after the first observed VBL handler.
+The checkpoint is null until replay records a step with a seed and tick.
+Run `make test-diagnostic` to exercise a deliberate failure in the emulator.
+
+### Asset manifests
+
+Keep the existing NGB1 files. Place a text manifest next to the banks.
+Each row gives the bank stem, resource name, type and decimal scene mask.
+Use directory order within each bank and group its rows together.
+For example, with the banks above, save this as `out/scenes.txt`.
+
+```text
+COMMON PLAYER NGA1 3
+COMMON COLORS PAL 3
+LEVEL MAP RAW 2
+LEVEL SKY RAW 2
+```
+
+```sh
+out/bin/ngtool manifest out/scenes.txt --format asm -o out/ids.i
+out/bin/ngtool manifest out/scenes.txt --format c -o out/ids.h
+out/bin/ngtool budget --transition out/scenes.txt 1 2 --ram 1m \
+    --screens 96000 --audio 1180 --stack 4k --scratch 8k
+make test-assets
+```
+
+IDs start at zero in manifest order. Scene bits 1 and 2 share COMMON.
+Budgeting counts it once while both scenes are live. Supply only memory
+areas that are not already included in the PRG or bank sizes.
+Enable NG_ASSET and include the generated IDs before `neost.i`. Emit
+`NgAssetTables` once in a resident data section. The optional NG_ASSET_LOG
+records scene masks by ID. Export one buffer per run, then use
+`out/bin/ngtool audit out/scenes.txt run1.log run2.log` to check dependencies.
+See the [assembly contract](docs/CONTRATS.md#ng_asset) and
+[ST and STE transition test](tests/assets_scene.s).
+
+### Linear cutscenes
+
+With the manifest above, save this as `out/scene.txt`.
+
+```text
+backdrop 1 SKY
+animate 2 PLAYER
+move 3 PLAYER 80 -5
+wait 3
+wait 2
+delay 50
+```
+
+```sh
+out/bin/ngtool cutscene out/scene.txt --manifest out/scenes.txt --scene 2 -o out/scene.ngc
+make test-cutscene
+COAST_SCRIPT=1 TARGET=ste ruby examples/ui/build.rb
+```
+
+Include the generated IDs and enable NG_CUTSCENE. Call NgCutTick once per
+logical step, then dispatch NgCutNext events until blocked or finished.
+The application runs each effect and calls NgCutComplete with its operation ID.
+See the [68000 contract](docs/CONTRATS.md#ng_cutscene) and [Coastal Radio](examples/ui/script.i).
+For an existing image or video, run `ruby tools/ghostty.rb path/to/file.mp4`
+directly in Ghostty 1.4 with FFmpeg installed. Silent playback targets 25 fps.
+Press any key to exit.
+
+### Interactive Coastal Radio
+
+Run `make menu` and launch `out/menu/UI.PRG` on a color ST or STE.
+Use the arrow keys or joystick to navigate and adjust settings. Press
+Enter, Space or fire to confirm and Escape to go back. Pick a starting
+scene or play all six. Space exits during playback. Finishing the last
+scene shows the three highest scores and shortest times for this run.
+
+The [page definitions](examples/ui/menu.rb) use the experimental
+[NG_MENU interface](docs/CONTRATS.md#ng_menu). Each page retains its
+selection. Run `make test-menu` for direct input, replay and video checks.
 
 ### Animation events, visible bounds and YM effects
 
@@ -228,7 +343,7 @@ make test-motion
 
 Bounds are computed from the unshifted mask of each pose. Keep each NGD1
 table with the animation that produced it. The preview automatically uses
-tight bounds when NGTool 0.4 is built and both files fit its 512 KiB limit.
+tight bounds when NGTool 1.0 is built and both files fit its 512 KiB limit.
 Empty poses need no background restoration. Bounds do not define hitboxes.
 
 For an animation with at least three poses, a sample walk.txt is
@@ -362,6 +477,25 @@ timestamp, elapsed tick cycles and the run-wide maximum timer IRQ delay.
 The state contains held, pressed and released action bits followed by
 the test's movement and fire accumulator. Timing can differ by machine.
 
+## Replay profiling
+
+Enable NG_RANDOM and initialize an even NG_RANDOM_BYTES buffer in A0
+with the NGR1 seed in D1.L using NgRandomInit. Use NgRandomLogic for
+game decisions and NgRandomVisual for optional effects.
+
+```sh
+PROFILE_REPORT=out/before.json make bench-profile
+# Rebuild after a change.
+make bench-profile
+ruby tools/profile_diff.rb out/before.json out/profile.json
+```
+
+The benchmark runs the same inputs twice per machine, with particles
+disabled and enabled. A deliberate slowdown at step 7 checks worst-case
+attribution. The comparison prints signed changes (after minus before)
+and rejects different logical checkpoints. See the [timing and memory
+definitions](docs/CONTRATS.md#ng_profile) before comparing results.
+
 ## Mono samples on STE
 
 ```sh
@@ -389,7 +523,9 @@ simulation and the two-voice playback test.
 ### Two-voice DMA playback
 
 Select NG_DMA_MIX in addition to NG_DMA and reserve an even-aligned
-`EtatMix` of NG_MIX_BYTES in ST RAM. Use two 6,258 Hz mono NGP1 samples.
+`EtatMix` of NG_MIX_BYTES in ST RAM. Both mono NGP1 samples must match
+NG_MIX_MODE (0 for 6,258 Hz by default, 1 for 12,517 Hz, 2 for 25,033 Hz,
+3 for 50,066 Hz). At the highest rate, prime the mixer during loading.
 Call `NgMixStart` with address and length pairs A0/D0.L and A2/D4.L.
 Call `NgMixUpdate` once per PAL frame from the main loop, passing the
 number of elapsed VBLs in D0.L. Keep both samples resident. Call
@@ -399,3 +535,22 @@ so the application can play a YM effect instead.
 Run `make test-mix` to generate `out/dma-mix.svg`. The chart tracks the
 DMA and write cursors across three wraparound tests with a skipped update.
 See the [mixer contract and measurements](docs/CONTRATS.md#ng_dma_mix).
+
+### Sound priorities and latency
+
+Enable NG_MIX_QUEUE with NG_DMA_MIX. Reserve an even-aligned
+`EtatFile ds.b NG_MIX_QUEUE_BYTES`. After each mixer update, pass a sample
+(A0/D0.L), priority (D4.W) and maximum wait in PAL frames (D5.W) to
+`NgMixRequest`. A zero wait requests voice replacement. A positive wait
+queues a background sound for a free voice. Keep the samples resident.
+Voice replacement leaves already mixed audio intact, so prefer NG_YMFX
+for immediate impacts. See the [priority rules](docs/CONTRATS.md#ng_mix_queue).
+
+```sh
+make test-impacts
+make bench-pan
+make bench-mix-rates
+```
+
+All three targets run as part of `make test-dma`. Stereo panning is a
+benchmark only. The streaming mixer remains mono.

@@ -58,6 +58,8 @@ end
 
 target = ENV.fetch('TARGET','st').to_sym
 palette = %w[001 012 123 134 245 356 367 147 257 467 577 676 743 764 775 777].map(&:hex)
+menu = ENV['COAST_MENU']=='1'
+target = :st if menu
 palette.map!{|v| v|0x888} if target==:ste
 out = ENV.fetch('UI_OUT','out')
 dir = File.join(out,'ui')
@@ -79,5 +81,22 @@ File.open("#{dir}/messages.bin",'wb') do |f|
     f.write([text.size/4].pack('n')+text)
   end
 end
+scripted = menu || ENV["COAST_SCRIPT"]=="1"
+if menu
+  require_relative 'menu'
+  %w[settings scenes].zip(coast_pages){|name,data| File.binwrite("#{dir}/#{name}.ngm",data)}
+  help = font.layout('ARROWS / ENTER / ESC',y:184,center:true)
+  File.binwrite("#{dir}/help.bin",help)
+  results = font.layout('COASTAL RADIO / RESULTS',y:24,center:true)+
+    font.layout('SCENE  SCORE',x:32,y:60,width:128)+font.layout('SCENE  TIME IN VBL',x:168,y:60,width:152)+
+    font.layout('SPACE TO EXIT',y:176,center:true)
+  File.binwrite("#{dir}/results.bin",results)
+  colors = palette.map{|v|v|0x888}.pack('n*')
+  File.binwrite("#{dir}/enhanced.bin",NgUI.fade(:black,colors,steps:24,target: :ste))
+end
+if scripted
+  require_relative "script"
+  compile_coast(dir,menu:menu)
+end
 system(ENV.fetch('VASM','vasmm68k_mot'),'-quiet','-m68000','-Ftos','-no-opt','-nosym',
-       "-I#{dir}",'-o',File.join(out,'UI.PRG'),'examples/ui/ui.s',exception:true)
+       "-I#{dir}",*(menu ? ["-DCOAST_MENU=1"] : []),*(scripted ? ["-DCOAST_SCRIPT=1"] : []),'-o',File.join(out,'UI.PRG'),'examples/ui/ui.s',exception:true)

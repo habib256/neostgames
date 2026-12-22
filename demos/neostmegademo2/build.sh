@@ -5,6 +5,8 @@ if [ "${1:-}" != --ready ]; then
     make -C ../.. scrolling vibe etincelle
 fi
 ./voyage-build.sh
+# Un seul calendrier pour les générateurs, le menu et la VBL.
+ruby -e 'd=File.read("spectacle.h")[/^#define DATES (.*)$/,1].split(","); puts "DureeSuite equ #{d.pop}", "Debuts dc.w #{d.shift}", "Suivants dc.w #{d.join(",")}"' >out/dates.i
 cc -O2 -Wall -Wextra musique.c -lm -o out/musique
 cc -O2 -Wall -Wextra decors.c -lm -o out/decors
 out/musique >out/partition2

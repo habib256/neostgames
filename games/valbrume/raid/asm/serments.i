@@ -125,6 +125,14 @@ PauseRaid
     rts
 
 PanneauPause
+    ifd CONTINENT
+    tst.w Epreuve
+    bne.s .simple
+    tst.w Lecon
+    bne.s .simple
+    jmp PauseLieu
+.simple
+    endc
     move.l Dos,a0
     lea 40(a0),a0
     lea PauseJeu,a1
@@ -152,7 +160,7 @@ PierreParade
     bne.s .fin
     tst.w PierreUse
     bne.s .fin
-    cmp.w #8,Coeurs
+    cmp.w #VieMaxBram,Coeurs
     bhs.s .fin
     addq.w #1,Coeurs
     st PierreUse
@@ -355,9 +363,16 @@ RetraitRaid
     cmp.w #7,TempsG(a5)
     bhi.s .attend
     move.w #2,PoseG(a5)
+    ifd CONTINENT
+    cmpa.l #Eclaireur,a5
+    bne.s .court
     sub.w d2,(a5)
     sub.w d2,(a5)
-    bra BorneG
+.court
+    endc
+    sub.w d2,(a5)
+    sub.w d2,(a5)
+    jmp BorneG
 .fin
     clr.w ModeG(a5)
 .attend

@@ -23,6 +23,60 @@
     bra Fin
     endc
     endc
+    ifge BENCH-32
+    ifle BENCH-36
+    move.w #BENCH-25,NiveauDepart
+    move.w #1,Transition
+    bra Fin
+    endc
+    endc
+    ifeq BENCH-38
+    ; Reprendre les vrais champs juste avant les deux leçons.
+    move.w #2,Vague
+    bsr Renforts
+    endc
+    ifeq BENCH-39
+    move.w #3,Vague
+    bsr Renforts
+    endc
+    ifeq BENCH-40
+    ; Un sabreur léger à portée du parapet.
+    move.w #3,Secteur
+    move.w #189,X
+    move.w #1,Sens
+    move.w #232,Bande
+    move.w #3,Bande+VieG
+    clr.l Bande+ModeG
+    move.w #100,Bande+TempsG
+    clr.w Assauts
+    endc
+    ifeq BENCH-37
+    ; Une flamme entre le premier adversaire et Bram.
+    move.w #160,X
+    move.w #1,NbPieges
+    move.w #232,Pieges
+    move.w #7,Pieges+2
+    move.w #270,Bande
+    move.w #3,Bande+VieG
+    clr.l Bande+ModeG
+    endc
+    ifeq BENCH-31
+    ; Trois cibles légères alignées pour vérifier le relais de charge.
+    move.w #140,X
+    move.w #1,Sens
+    lea Bande,a0
+    move.w #176,d0
+    moveq #2,d1
+.relais
+    move.w d0,(a0)
+    move.w #3,VieG(a0)
+    clr.w ModeG(a0)
+    move.w #220,TempsG(a0)
+    add.w #44,d0
+    lea TailleG(a0),a0
+    dbra d1,.relais
+    clr.w Assauts
+    endc
     ifeq BENCH-21
     ; Deux fantassins au repos pendant la montée de charge.
     move.w #160,X
@@ -52,7 +106,7 @@
     bra Fin
     endc
     ifeq BENCH-18
-    ; Fiole à portée, avec assez de place pour distinguer un et trois soins.
+    ; Fiole à portée, à un cœur du plafond.
     move.w #4,Coeurs
     move.w X,FlaconX
     move.w #1,Flacon

@@ -1,9 +1,32 @@
-; Deux NGP1 à 6258 Hz. Une seule session, lecture mono en boucle.
+; Deux NGP1 de même fréquence. Une seule session, lecture mono en boucle.
     ifnd NG_DMA
     fail "NG_DMA_MIX requires NG_DMA"
     endc
-NG_MIX_CAP equ 1024
-NG_MIX_LEAD equ 378
+    ifnd NG_MIX_MODE
+NG_MIX_MODE equ 0
+    endc
+    iflt NG_MIX_MODE
+    fail "NG_MIX_MODE must be 0..3"
+    endc
+    ifgt NG_MIX_MODE-3
+    fail "NG_MIX_MODE must be 0..3"
+    endc
+    ifeq NG_MIX_MODE
+NG_MIX_HZ equ NG_DMA_HZ0
+    endc
+    ifeq NG_MIX_MODE-1
+NG_MIX_HZ equ NG_DMA_HZ1
+    endc
+    ifeq NG_MIX_MODE-2
+NG_MIX_HZ equ NG_DMA_HZ2
+    endc
+    ifeq NG_MIX_MODE-3
+NG_MIX_HZ equ NG_DMA_HZ3
+    endc
+; Arrondi supérieur du nombre d'octets par VBL à 50 Hz.
+NG_MIX_CAP equ 1024<<NG_MIX_MODE
+NG_MIX_BLOCK equ (NG_MIX_HZ+49)/50
+NG_MIX_LEAD equ NG_MIX_BLOCK*3
 NgMixA equ EtatMix
 NgMixB equ EtatMix+8
 NgMixRead equ EtatMix+16
@@ -13,20 +36,44 @@ NgMixLate equ EtatMix+26
 NgMixUnderruns equ EtatMix+28
 NgMixActive equ EtatMix+30
 NgMixBuffer equ EtatMix+32
+NgMixReadCursor macro
+    lea $ffff8901.w,a0
+    ; Deux lectures concordantes des 16 bits bas suffisent modulo NG_MIX_CAP.
+.retry
+    movep.w 10(a0),d1
+    movep.w 10(a0),d2
+    cmp.w d1,d2
+    bne.s .retry
+    endm
+
+    ifd NG_MIX_VBL
+NgMixSample equ EtatMix+32+NG_MIX_CAP
+NG_MIX_BYTES equ 34+NG_MIX_CAP
+
+; VBL seulement. Publier le mot en une écriture, avant le compteur VBL.
+NgMixCapture
+    tst.b NgMixActive
+    beq.s .end
+    NgMixReadCursor
+    move.w d1,NgMixSample
+.end
+    rts
+    else
 NG_MIX_BYTES equ 32+NG_MIX_CAP
+    endc
 
 ; A0/D0.L et A2/D4.L = adresses et tailles totales. Valider les deux
 ; avant d'arrêter la lecture précédente et de réutiliser le tampon.
 NgMixStart
     bsr NgDmaCheck
-    tst.l d0
+    cmp.l #NG_MIX_MODE,d0
     bne .bad
     move.l d1,d5
     move.l d2,d6
     movea.l a2,a0
     move.l d4,d0
     bsr NgDmaCheck
-    tst.l d0
+    cmp.l #NG_MIX_MODE,d0
     bne .bad
     tst.b NgDmaReady
     beq .off
@@ -47,9 +94,16 @@ NgMixStart
     bsr NgMixFill
     move.l #NgMixBuffer,d1
     move.l #NgMixBuffer+NG_MIX_CAP,d2
-    moveq #0,d0
+    moveq #NG_MIX_MODE,d0
     moveq #3,d3
     bsr NgDmaStart
+    ifd NG_MIX_QUEUE
+    bsr NgMixQueueReset
+    endc
+    ifd NG_MIX_VBL
+    move.l #NgMixBuffer,d1
+    move.w d1,NgMixSample
+    endc
     st NgMixActive
     rts
 .off
@@ -70,13 +124,14 @@ NgMixUpdate
     cmp.l #3,d0
     bhi.s .lost
 .sample
-    lea $ffff8901.w,a0
-    ; Deux lectures concordantes des 16 bits bas suffisent modulo 1024.
-.retry
-    movep.w 10(a0),d1
-    movep.w 10(a0),d2
-    cmp.w d1,d2
-    bne.s .retry
+    ifd NG_MIX_QUEUE
+    bsr NgMixService
+    endc
+    ifd NG_MIX_VBL
+    move.w NgMixSample,d1
+    else
+    NgMixReadCursor
+    endc
     move.l #NgMixBuffer,d0
     sub.w d0,d1
     sub.w NgMixRead+2,d1
@@ -92,9 +147,9 @@ NgMixUpdate
     move.w #NG_MIX_LEAD,d7
     sub.w d2,d7
     beq .off
-    cmp.w #252,d7
+    cmp.w #NG_MIX_BLOCK*2,d7
     bls.s .go
-    move.w #252,d7
+    move.w #NG_MIX_BLOCK*2,d7
 .go
     move.w d7,-(sp)
     bsr NgMixFill

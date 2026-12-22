@@ -43,7 +43,9 @@ ruby -e '
 }
 ruby raid/generators/banques.rb
 assemble_episode -DCONTINENT=1 -DLANCEUR=1
-sh ../../sdk/tools/disque.sh out/Continent.st VALBRUME "$travail/BRAM.PRG" "$travail/RAID.PRG" out/VAL.PAK out/PORT.PAK
+# 48 entrées suffisent à la racine. Conserver quatre grappes libres
+# pour les deux profils alternés et la marge de fin de volume du TOS.
+NEOST_ROOT_SECTORS=3 sh ../../sdk/tools/disque.sh out/Continent.st VALBRUME "$travail/BRAM.PRG" "$travail/RAID.PRG" out/continent/VAL.PAK out/PORT.PAK
 if [ "${VALBRUME_I:-0}" = 1 ]; then
   # Aussi jouable par GEMDOS, avec l'épilogue des quais.
   "$asm" -DROUTE=1 -DRAID=1 -DDISQUETTE=1 -DCONTINENT=1 -m68000 -Ftos -nosym -no-opt -o out/AVENTURE.PRG salle/salle.s

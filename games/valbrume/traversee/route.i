@@ -113,6 +113,8 @@ Ballade
     clr.l HorlogeRoute
 .joue
     ifd CONTINENT
+    tst.w Generique
+    bne .musique
     cmp.w #2,FilmMer
     bhs .musique
     tst.w Tempete
@@ -238,7 +240,7 @@ Ballade
     endc
     ifd RAID
 .musique
-    bsr PartitionRaid
+    jsr PartitionRaid
     else
     move.w Mesure,d0
     mulu #11,d0

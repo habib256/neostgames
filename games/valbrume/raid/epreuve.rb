@@ -54,7 +54,7 @@ Dir.mktmpdir('mines-','/tmp') do |w|
       end
     end
     corps=royal.call(duel(m=='ste' ? 249 : 250),780)
-    raise 'No melee victory' unless corps.last.values_at('Bilan','Coeurs','RoiVie')==[1,8,0] && corps.all?{|h|h['Orbe']==0}
+    raise 'No melee victory' unless corps.last.values_at('Bilan','Coeurs','RoiVie')==[1,5,0] && corps.all?{|h|h['Orbe']==0}
     raise 'Guard never broke' unless corps.any?{|h|h['RoiPhase']==5 && h['GardeFer']==0}
     # Se placer aussi à portée de la botte, puis ajuster la hauteur
     # pendant les armés du roi, sans jamais relâcher Feu.
@@ -62,7 +62,7 @@ Dir.mktmpdir('mines-','/tmp') do |w|
                       390=>130,480=>129,575=>128,665=>130,
                       755=>128,850=>129,1190=>130},1220)
     styles=garde.select{|h|h['RoiPhase']==2}.map{|h|h['RoiStyle']}.uniq.sort
-    raise "Shield failure #{styles}" unless styles==(0..7).to_a && garde.last['Coeurs']==8
+    raise "Shield failure #{styles}" unless styles==(0..7).to_a && garde.last['Coeurs']==5
     puts "#{m} king OK: eight attacks, shield, guard break and melee victory"
     if m=='st' && ENV['CAMPAGNE']
       require_relative 'controle_musique'
@@ -88,11 +88,11 @@ Dir.mktmpdir('mines-','/tmp') do |w|
       # Encaisser deux coups avant d'éliminer le premier gobelin.
       blessure=[[260,128],[264,0]]+14.times.flat_map{|i|[[444+i*15,128],[448+i*15,0]]}
       blessure+=[[649,8],[653,0],[655,8]]
-      modes=[['Normal',[],42,6,8,1],['Hard',difficile,30,4,6,0],['Easy',facile,65,9,8,2]]
+      modes=[['Normal',[],42,6,5,1],['Hard',difficile,30,4,3,0],['Easy',facile,65,9,5,2]]
       modes.each do |nom,choix,repit,parade,vie,soin|
         test=parcours.call(choix+blessure,740)
-        raise "#{nom} damage" unless test.any?{|h|h['Vague']==1 && h['Coeurs']==6}
-        raise "#{nom} healing" unless test.last.values_at('Vague','Coeurs')==[2,6+soin]
+        raise "#{nom} damage" unless test.any?{|h|h['Vague']==1 && h['Coeurs']==3}
+        raise "#{nom} healing" unless test.last.values_at('Vague','Coeurs')==[2,3+soin]
         rep=File.join(w,nom)
         Dir.mkdir(rep)
         trames=parcours.call(choix+campagne,9800,rep,[0,1,3,4,5])
@@ -121,7 +121,7 @@ Dir.mktmpdir('mines-','/tmp') do |w|
       essai=parcours.call(facile+approche+defaite,3120)
       score=essai.find{|h|h['RoiVie']==20}.fetch('Points')
       raise 'Missing defeat' unless essai.any?{|h|h['Bilan']==2 && h['Points']>score}
-      raise 'Easy rematch' unless essai.last.values_at('Vague','Bilan','Coeurs','RoiVie','Points')==[6,0,8,20,score]
+      raise 'Easy rematch' unless essai.last.values_at('Vague','Bilan','Coeurs','RoiVie','Points')==[6,0,5,20,score]
       puts 'ST Easy boss rematch and score OK'
     end
     entrees.each{|t,b|cmd+=['--joy-at',(t+dt).to_s,'%02x'%b]}

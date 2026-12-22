@@ -7,7 +7,7 @@ D1 = demos/neostmegademo
 D2 = demos/neostmegademo2
 V = games/valbrume
 E = games/etincelle
-.PHONY: all sdk c demos games megademo belier megademo2 scrolling etincelle valbrume prototypes run-valbrume run-etincelle test-sdk test-valbrume test-etincelle test-demos test test-long test-changed check bench release
+.PHONY: all sdk c demos games megademo belier megademo2 scrolling etincelle valbrume prototypes run-valbrume run-etincelle test-sdk test-valbrume test-etincelle test-demos test test-long test-changed check bench release snapshot
 .PHONY: forge run-forge test-forge bake-forge kaykit run-kaykit hybrid run-hybrid hybrid-disk
 .PHONY: update-valbrume valbrume-i run-valbrume-i test-valbrume-i animations run-animations test-animations import-animations
 .PHONY: vibe run-vibe test-vibe test-valbrume-disk test-selection help
@@ -19,10 +19,10 @@ help:
 	  'Studio    make animations | run-animations | test-animations' \
 	  'Games     make games | valbrume | valbrume-i | update-valbrume | etincelle | prototypes' \
 	  'Demos     make demos | megademo | belier | megademo2 | scrolling | vibe' \
-	  'SDK       make sdk | c | test-sdk | bench' \
-	  'Check     make check (rebuild and compare all seven disks)' \
-	  'Tests     make test | test-long | test-changed | test-valbrume-i | test-valbrume | test-valbrume-disk | test-etincelle | test-vibe | test-demos' \
-	  'Package   make release (update local releases/ only)'
+	  'SDK       make sdk | c | test-sdk | bench | bench-poses' \
+	  'Check     make check (rebuild and compare with releases/ and local out/ references)' \
+	  'Tests     make test | test-long | test-changed | test-valbrume-i | test-valbrume-story | test-valbrume | test-valbrume-disk | test-etincelle | test-vibe | test-demos' \
+	  'Package   make release (finished productions to releases/) | snapshot (development disks to out/tests/)'
 vibe:
 	sh demos/vibedemo/build.sh
 run-vibe: vibe
@@ -84,6 +84,15 @@ valbrume-i:
 	VALBRUME_I=1 sh $(V)/raid/build.sh
 run-valbrume-i:
 	VALBRUME_I=1 sh $(V)/raid/dev.sh
+.PHONY: test-valbrume-story
+test-valbrume-story: valbrume-i
+	SCHOOL_ONLY=1 ruby $(V)/raid/aventure.rb
+	PROFILE_ONLY=1 ruby $(V)/raid/aventure.rb
+	ruby $(V)/raid/raccord.rb
+	ruby $(V)/raid/choix.rb
+	ruby $(V)/raid/merites.rb
+	MACHINE=st ruby $(V)/raid/traversee_test.rb $(V)/out/Continent.st
+	MACHINE=ste ruby $(V)/raid/traversee_test.rb $(V)/out/Continent.st
 test-valbrume-i: valbrume-i
 	ruby $(V)/raid/manette.rb
 	ruby $(V)/raid/clavier.rb
@@ -92,8 +101,10 @@ test-valbrume-i: valbrume-i
 	ruby $(V)/raid/raccord.rb
 	ruby $(V)/raid/phare.rb
 	ruby $(V)/raid/choix.rb
+	ruby $(V)/raid/merites.rb
 	ruby $(V)/raid/breches.rb
 	ruby $(V)/raid/patrouilles.rb
+	ruby $(V)/raid/maitrise.rb
 	ruby $(V)/raid/artificier.rb
 	ruby $(V)/raid/aventure.rb
 	ruby $(V)/raid/campagne_i.rb
@@ -112,18 +123,23 @@ run-etincelle: etincelle
 	sh tools/run.sh $(E)/out/Etincelle.st
 test-sdk:
 	$(MAKE) -C sdk test test-disk test-video
-# Les retouches locales priment. Ne remplacer la disquette distribuée
+# Les retouches locales priment. Ne remplacer la disquette de test
 # qu'après la validation des banques et le parcours des trois actes.
 update-valbrume: hybrid-disk migration prototypes test-valbrume test-valbrume-disk
 	CAMPAGNE=1 ruby $(V)/raid/epreuve.rb
-	mkdir -p releases
-	cp $(V)/out/Raid.st releases/.Valbrume.st.tmp
-	mv releases/.Valbrume.st.tmp releases/Valbrume.st
+	mkdir -p out/tests
+	cp $(V)/out/Raid.st out/tests/.Valbrume.st.tmp
+	mv out/tests/.Valbrume.st.tmp out/tests/Valbrume.st
+	cp $(V)/out/Iles.st out/tests/.Valbrume-II.st.tmp
+	mv out/tests/.Valbrume-II.st.tmp out/tests/Valbrume-II.st
 test-valbrume-disk: valbrume
 	ruby $(V)/raid/disquette.rb
+	ruby $(V)/raid/voyage.rb
 test-valbrume: valbrume
 	ruby $(V)/animations/hybrid/check.rb
 	ruby $(V)/raid/manette.rb
+	ruby $(V)/raid/record.rb
+	ruby $(V)/raid/serments.rb
 test-etincelle: etincelle
 	sh $(E)/test.sh
 test-demos: demos test-vibe
@@ -144,9 +160,16 @@ bench: valbrume
 	SHORT=1 SCENES=1 EXTRA=0 FRAMES=20 ruby $(V)/raid/banc.rb
 check: all
 	ruby tools/disks.rb check
-release: all
+release: megademo
 	ruby tools/disks.rb release
+snapshot: all
+	ruby tools/disks.rb snapshot
 
 .PHONY: migration
 migration: animations
 	node $(V)/animations/hybrid/migration.js
+
+.PHONY: bench-poses
+bench-poses: etincelle
+	sh $(D2)/givre/build.sh
+	ruby tools/pose_profiles.rb

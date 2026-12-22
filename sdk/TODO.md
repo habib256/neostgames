@@ -1,8 +1,11 @@
 # Feuille de route du SDK
 
-**Prochain chantier — NG_DMA.** Mesurer le délai des impacts et les priorités
-avec le [mixeur à deux voix](docs/CONTRATS.md#ng_dma_mix). Voir la
-[troisième lecture de Reservoir Gods](docs/RESERVOIR.md#troisième-lecture-pendant-ng_dma).
+**Priorité — éprouver les idées du SDK dans Valbrume.**
+Le record et la difficulté persistent entre deux lancements.
+Garder ce format privé jusqu’à un deuxième usage. Voir les
+[pistes issues de la quatrième lecture de Reservoir Gods](docs/RESERVOIR.md#quatrième-lecture-pour-la-version-10)
+et le [contrat de compatibilité 1.0](docs/VERSION.md). La validation
+physique du profil, du son STE et la piste HBL restent ouvertes.
 Les travaux jusqu'à 0.6 figurent dans les [jalons réalisés](#jalons-réalisés).
 
 Le [dossier Reservoir Gods](docs/RESERVOIR.md) relie chaque piste aux sources
@@ -57,63 +60,81 @@ Le seuil automatique reste provisoire en attendant les essais physiques.
 - [x] Construire un tampon circulaire avec compteurs de production et de lecture. Visualiser les curseurs comme dans MIXER. Relever avance minimale, retards, sous-alimentations et cycles par bloc.
 - [x] Mixer deux sources de longueurs différentes. Découper aux limites du tampon et de chaque source, puis remplacer les voix terminées par du silence. Tester les trois positions autour du bouclage et un remplissage retardé d'une trame.
 - [x] Comparer les octets à une référence hôte, puis vérifier la capture WAV et le silence final. Contrôler simultanément le journal YM6 pour la musique.
-- [ ] Comparer la file de HotPot aux impacts immédiats. Expirer les ambiances périmées, préférer une voix libre, puis à priorité égale la durée restante la plus courte. Rejouer une rafale à deux voix occupées.
-- [ ] Mesurer du déclenchement au premier échantillon audible, avance du tampon comprise. Comparer l'impact YM immédiat et le remplacement DMA sous musique.
-- [ ] Comparer coût mono et stéréo, mémoire et débit. Tester cinq panoramiques, la symétrie, l’énergie au centre et deux crêtes simultanées dans le WAV.
-- [ ] Étendre les mesures du mixeur aux autres fréquences STE selon le budget PAL. Mesurer la prélecture, les retards et la marge sur matériel physique.
+- [x] Comparer la file de HotPot aux impacts immédiats. Expirer les ambiances périmées, préférer une voix libre, puis à priorité égale la durée restante la plus courte. Rejouer une rafale à deux voix occupées.
+- [x] Mesurer du déclenchement au premier échantillon audible, avance du tampon comprise. Comparer l'impact YM immédiat et le remplacement DMA sous musique.
+- [x] Comparer coût mono et stéréo, mémoire et débit. Tester cinq panoramiques, la symétrie, l’énergie au centre et deux crêtes simultanées dans le WAV.
+- [x] Mesurer l’amorçage, le coût courant et le rattrapage du mixeur mono aux quatre fréquences STE sous NeoST. Voir [le banc](benchmarks/mix_rates.rb).
+- [ ] Mesurer sur STE physique la prélecture, le délai audible sous musique et la marge de rattrapage. Vérifier les quatre modes et le retour bureau après interruption.
 
 ## 0.8 — Ressources, scènes et menus
 
 ### 0.8.1 — NG_ASSET
 
-- [ ] Étendre [les banques](asm/common/banque.i) avec un manifeste ordonné. Générer les mêmes identifiants en VASM et en C, préciser type, intégrité, taille, banque et scènes utilisatrices. Préserver la lecture NGB1.
-- [ ] Valider l'index une fois au chargement. Associer les ressources partagées à des masques de sections comme dans HotPot. Définir quand les pointeurs deviennent invalides.
-- [ ] Journaliser les accès sur plusieurs rejeux. Comparer ressources déclarées et observées. Signaler les données jamais vues et les dépendances manquantes sans supprimer les branches rares.
-- [ ] Étendre `ngtool budget` au pic de transition A vers B. Compter une fois les banques communes, puis A et B propres, écrans, audio, pile et espace de décompression. Comparer à un compteur de pic réel.
-- [ ] Produire un relevé par banque inspiré de PACKCHEK avec tailles disque, décompressée et temporaire. Refuser une taille réellement produite différente du manifeste.
-- [ ] Charger et valider B dans un tampon libre avant la bascule. Conserver A sur lecture courte, mauvais type, erreur d'intégrité ou manque de place. Attendre la fin des accès vidéo et audio avant réutilisation.
-- [ ] Invalider les références par génération après la dernière lecture DMA ou Blitter. Tester la réutilisation de la même adresse et les gardes autour des banques.
-- [ ] Tester A → B → A, annulation pendant un son et ressource commune à trois sections. Vérifier les transitions avec un budget de 1 Mio.
+Voir le [contrat des banques](docs/CONTRATS.md#ng_asset), les [essais hôte](tests/manifest.rb)
+et la [transition sur ST et STE émulés](tests/assets_scene.rb). Le test
+mesure 440 octets de banques simultanées pour les trois banques de sa
+transition. Les NGB1 sont stockées sans compression.
+
+- [x] Étendre [les banques](asm/common/banque.i) avec un manifeste ordonné. Générer les mêmes identifiants en VASM et en C, préciser type, intégrité, taille, banque et scènes utilisatrices. Préserver la lecture NGB1.
+- [x] Valider l'index une fois au chargement. Associer les ressources partagées à des masques de sections comme dans HotPot. Définir quand les pointeurs deviennent invalides.
+- [x] Journaliser les accès sur plusieurs rejeux. Comparer ressources déclarées et observées. Signaler les données jamais vues et les dépendances manquantes sans supprimer les branches rares.
+- [x] Étendre `ngtool budget` au pic de transition A vers B. Compter une fois les banques communes, puis A et B propres, écrans, audio, pile et espace de décompression. Comparer à un compteur de pic réel.
+- [x] Produire un relevé par banque inspiré de PACKCHEK avec tailles disque, décompressée et temporaire. Refuser une taille réellement produite différente du manifeste.
+- [x] Charger et valider B dans un tampon libre avant la bascule. Conserver A sur lecture courte, mauvais type, erreur d'intégrité ou manque de place. Attendre la fin des accès vidéo et audio avant réutilisation.
+- [x] Invalider les références par génération après la dernière lecture DMA ou Blitter. Tester la réutilisation de la même adresse et les gardes autour des banques.
+- [x] Tester A → B → A, annulation pendant un son et ressource commune à trois sections. Vérifier les transitions avec un budget de 1 Mio.
 
 ### 0.8.2 — NG_CUTSCENE
 
-- [ ] Compiler des scripts linéaires de décor, dialogue, animation, mouvement, son, fondu et transition. Résoudre les identifiants via NG_ASSET et refuser les commandes inconnues.
-- [ ] Associer un identifiant à chaque opération. Attendre un délai ou la fin précise d'un mouvement, d'une animation, d'un texte, d'un son ou d'un fondu. Définir le résultat d'une interruption.
-- [ ] Borner les commandes immédiates par pas logique. Refuser les attentes sans producteur et les appels récursifs. Tester la pause, la reprise et le saut de scène sans événement doublé.
-- [ ] Reproduire [Coastal Radio](examples/ui/ui.s) avec les mêmes six transitions. Ajouter une scène où dialogue et mouvement se chevauchent. Comparer les rejeux, la cadence et l'état final après interruption à chaque étape.
+- [x] Compiler des scripts linéaires de décor, dialogue, animation, mouvement, son, fondu et transition. Résoudre les identifiants via NG_ASSET et refuser les commandes inconnues.
+- [x] Associer un identifiant à chaque opération. Attendre un délai ou la fin précise d'un mouvement, d'une animation, d'un texte, d'un son ou d'un fondu. Définir le résultat d'une interruption.
+- [x] Borner les commandes immédiates par pas logique. Refuser les attentes sans producteur et les appels récursifs. Tester la pause, la reprise et le saut de scène sans événement doublé.
+- [x] Reproduire [Coastal Radio](examples/ui/ui.s) avec les mêmes six transitions. Ajouter une scène où dialogue et mouvement se chevauchent. Comparer les rejeux, la cadence et l'état final après interruption à chaque étape.
 
 ### 0.8.3 — NG_MENU
 
-- [ ] Compiler des pages inspirées de FEBUILD et FED. Commencer par une action, une liste de choix et un curseur borné avec titre, position et valeur initiale.
-- [ ] Distinguer visibilité et verrouillage. Utiliser NG_FONT et NgActions pour les entrées clavier et joystick. Préserver la sélection au retour d'une sous-page.
-- [ ] Tester page vide ou entièrement verrouillée, option indisponible sur ST, maintien des directions, impulsion brève, validation et retour. Vérifier le même parcours avec NG_REPLAY.
-- [ ] Éprouver le format sur un écran de réglages et un sélecteur de scènes avant de le figer.
-- [ ] Essayer un classement borné dans Coastal Radio, scores décroissants et chronos croissants, égalités stables et refus hors classement. Attendre un deuxième usage avant extraction.
+- [x] Compiler des pages inspirées de FEBUILD et FED. Commencer par une action, une liste de choix et un curseur borné avec titre, position et valeur initiale.
+- [x] Distinguer visibilité et verrouillage. Utiliser NG_FONT et NgActions pour les entrées clavier et joystick. Préserver la sélection au retour d'une sous-page.
+- [x] Tester page vide ou entièrement verrouillée, option indisponible sur ST, maintien des directions, impulsion brève, validation et retour. Vérifier le même parcours avec NG_REPLAY.
+- [x] Éprouver le format sur un écran de réglages et un sélecteur de scènes avant de le figer.
+- [x] Essayer un classement borné dans Coastal Radio, scores décroissants et chronos croissants, égalités stables et refus hors classement. Attendre un deuxième usage avant extraction.
 
 ## 0.9 — Diagnostic et optimisations à mesurer
 
 ### 0.9.1 — NG_PROFILE
 
-- [ ] Séparer les tirages logiques et visuels issus de la graine NGR1. Vérifier le même rejeu avec et sans particules.
-- [ ] Fixer à l’assemblage l’ordre vidéo, relevé DMA et YM en VBL. Mesurer le retard maximal du timer B avec défilement, Blitter et musique. Garder le mixage dans la boucle principale.
+- [x] Séparer les tirages logiques et visuels issus de la graine NGR1. Vérifier le même rejeu avec et sans particules.
+- [x] Fixer à l’assemblage l’ordre vidéo, relevé DMA et YM en VBL. Mesurer le retard maximal du timer B avec défilement, Blitter et musique. Garder le mixage dans la boucle principale.
 - [ ] Si des commandes analogiques ou multijoueurs arrivent, comparer NGR1 à un journal des octets modifiés sur les mêmes parcours, en taille et en cycles.
-- [ ] Associer les traces de la sonde 0.7 aux symboles VASM sur l'hôte, comme PROST associe profil et programme. Gérer la relocalisation et les appels imbriqués.
-- [ ] Rapporter par routine appels, temps propre, sous-appels, interruptions, médiane, maximum et dépassements de trame. Conserver le numéro et la graine permettant de rejouer le pire cas.
-- [ ] Réunir profil, pic mémoire et taille comprimée dans un rapport comparable entre deux versions. Tester un appel rare et long face à une routine courte et fréquente.
+- [x] Associer les traces de la sonde 0.7 aux symboles VASM sur l'hôte, comme PROST associe profil et programme. Gérer la relocalisation et les appels imbriqués.
+- [x] Rapporter par routine appels, temps propre, sous-appels, interruptions, médiane, maximum et dépassements de trame. Conserver le numéro et la graine permettant de rejouer le pire cas.
+- [x] Réunir profil, pic mémoire et taille comprimée dans un rapport comparable entre deux versions. Tester un appel rare et long face à une routine courte et fréquente.
 - [ ] Confronter les mesures NeoST au ST et au STE physiques. Étudier une sonde HBL séparée, mesurer son surcoût, les pertes du tampon et les conflits raster. Distinguer échantillonnage et cycles exacts.
 
 ### 0.9.2 — Sprites compilés et bandes de restauration
 
-- [ ] Choisir deux poses fréquentes à partir des profils. Générer du VASM sur l'hôte pour les quatre plans, en omettant les groupes vides et en simplifiant les groupes opaques. Garder Silhouette pour les bords.
-- [ ] Comparer le résultat à Silhouette et NgSparse sur les seize phases, au centre et hors champ. Vérifier masque, pivot, pages et octets de garde. Mesurer code et données ensemble, bruts et comprimés.
-- [ ] Tester les bandes précalculées de `bench-traces` sur des poses réelles denses et clairsemées. Comparer au rectangle visible et à la restauration par colonnes. Inclure l'enregistrement des zones dans les cycles.
-- [ ] Décider séparément de l'intégration de chaque optimisation sur deux productions. Documenter les compromis et conserver le rendu générique disponible.
+- [x] Choisir deux poses fréquentes à partir des profils. Générer du VASM sur l'hôte pour les quatre plans, en omettant les groupes vides et en simplifiant les groupes opaques. Garder Silhouette pour les bords.
+- [x] Comparer le résultat à Silhouette et NgSparse sur les seize phases, au centre et hors champ. Vérifier masque, pivot, pages et octets de garde. Mesurer code et données ensemble, bruts et comprimés.
+- [x] Tester les bandes précalculées de `bench-traces` sur des poses réelles denses et clairsemées. Comparer au rectangle visible et à la restauration par colonnes. Inclure l'enregistrement des zones dans les cycles.
+- [x] Décider séparément de l'intégration de chaque optimisation sur deux productions. Documenter les compromis et conserver le rendu générique disponible.
 
 ## 1.0 — Stabilisation et distribution
 
-- [ ] Stabiliser les formats et les contrats de registres retenus. Documenter compatibilité, versions et migrations. Retirer les expériences non retenues des interfaces publiques.
-- [ ] Vérifier une copie isolée du SDK sans ROM pour les tests hôte, puis avec les tests ST et STE, le chemin C facultatif et les exemples. Vérifier qu'aucun exemple ne dépend d'une production.
-- [ ] Distribuer les outils macOS, Linux et Windows avec exemples, tests, crédits et licences. Exclure ROM, captures privées, configurations locales et sorties de travail.
+- [x] Stabiliser les formats et les contrats de registres retenus. Documenter compatibilité, versions et migrations. Retirer les expériences non retenues des interfaces publiques.
+- [x] Vérifier une copie isolée du SDK sans ROM pour les tests hôte, puis avec les tests ST et STE, le chemin C facultatif et les exemples. Vérifier qu'aucun exemple ne dépend d'une production.
+- [x] Distribuer les outils macOS, Linux et Windows avec exemples, tests, crédits et licences. Exclure ROM, captures privées, configurations locales et sorties de travail.
+
+Les ZIP 1.0 sont produits localement par `make package`. Le test
+de compatibilité du binaire livré a été exécuté sur macOS arm64.
+La validation native des autres architectures reste à faire.
+
+## Suite proposée après 1.0
+
+- [ ] Exécuter `tests/compat.rb` sur les convertisseurs extraits sous Linux x86_64, Windows x86_64 et macOS Intel. Comparer les sept sorties binaires de référence.
+- [x] Comparer les fichiers sources et le contenu NGB1 de Coastal Radio. Détecter deux entrées permutées de même longueur et une modification de palette.
+- [x] Ajouter au diagnostic de la sonde les derniers PC relatifs, la pile des appels, la graine, le pas et l'identité du PRG. Tester deux relogements et le refus d'un listing périmé.
+- [x] Conserver la difficulté et le record de Valbrume. Tester écriture interrompue, version incompatible et support protégé sur ST et STE émulés.
+- [ ] Prévisualiser le masque dans l'atlas avec le noir opaque et les pixels transparents. Comparer la densité par phase aux coûts de dessin.
 
 ## Jalons réalisés
 

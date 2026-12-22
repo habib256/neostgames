@@ -1,5 +1,6 @@
     include "traversee/talus.i"
 ; Chaque attaquant garde son orientation pendant toute la fente.
+VieMaxBram equ 5
 VieG equ 2
 ModeG equ 4
 TempsG equ 6
@@ -14,6 +15,7 @@ VolG equ 9
 RebondG equ 10
 EnclumeG equ 11
 ChuteG equ 12
+RelaisG equ 13
     endc
 
 Relance
@@ -145,6 +147,7 @@ NouvellePartie
     clr.w Flacon
     clr.w NbPieges
     clr.w Tempete
+    clr.w OrageDemande
     clr.w PrepareMagie
     clr.w PauseRecit
     clr.w Suspendu
@@ -203,7 +206,7 @@ NouvellePartie
     clr.w Echelle
     move.w #160,X
     move.w #1,Sens
-    move.w #8,Coeurs
+    move.w #VieMaxBram,Coeurs
     clr.w Vague
     move.w #1,Secteur
     clr.w CycleRaid
@@ -233,6 +236,18 @@ NouvellePartie
     rts
 .sansPort
     endc
+    ifge BENCH-32
+    ifle BENCH-36
+    tst.w Port
+    beq.s .sansQuai
+    moveq #0,d0
+    move.b .passage+BENCH-32(pc),d0
+    move.w d0,Vague
+    bra.s .sansQuai
+.passage dc.b 3,1,2,2,3,0
+.sansQuai
+    endc
+    endc
     ifge BENCH-22
     ifle BENCH-27
     tst.w Port
@@ -259,11 +274,13 @@ Renforts
     bne.s .memePiste
     clr.w NbPieges
 .memePiste
+    jsr DebutExploit
     clr.w SurCoffre
     clr.w PieceLibre
     clr.w PrevoitG
     clr.w PrimesVague
     clr.w GardeBrisee
+    clr.w Echappee
     move.w FoudrePrete,FoudreVague
     clr.w PrepareMagie
     move.l Camera,AncienneCamera
@@ -426,6 +443,12 @@ Affrontement
     beq.s .bande
     subq.w #1,RepitParade
 .bande
+    ; Suivi a déjà soustrait la caméra. Garder les quatre abscisses
+    ; jusqu’après les corrections de distance et de bord (8 octets).
+    move.w Archer,-(sp)
+    move.w Eclaireur,-(sp)
+    move.w Bande+TailleG,-(sp)
+    move.w Bande,-(sp)
     lea Bande,a5
     bsr Rival
     lea Bande+TailleG,a5
@@ -455,6 +478,48 @@ Affrontement
     endc
 .espace
     bsr EspaceG
+    ; Un pas de recul ou de séparation peut suivre une décision de
+    ; repos. Conserver les attaques, impacts, entrées et projections.
+    lea Bande,a5
+    moveq #2,d7
+.appuis
+    move.w (sp)+,d0
+    cmp.w (a5),d0
+    beq.s .suivant
+    tst.w ModeG(a5)
+    bne.s .suivant
+    tst.w VieG(a5)
+    beq.s .suivant
+    ifnd CONTINENT
+    cmp.w #2,Port
+    beq.s .suivant
+    endc
+    cmp.w #1,PoseG(a5)
+    bhi.s .suivant
+    move.w #2,PoseG(a5)
+.suivant
+    lea TailleG(a5),a5
+    dbra d7,.appuis
+    move.w (sp)+,d0
+    cmp.w (a5),d0
+    beq.s .cible
+    tst.w ModeG(a5)
+    bne.s .cible
+    tst.w VieG(a5)
+    beq.s .cible
+    ; Le recul interrompt l’armé en remettant le compteur à zéro.
+    tst.w TempsG(a5)
+    beq.s .pasTireur
+    move.w PoseG(a5),d0
+    beq.s .pasTireur
+    ifd CONTINENT
+    cmp.w #20,d0
+    beq.s .pasTireur
+    endc
+    bra.s .cible
+.pasTireur
+    bsr PasArcher
+.cible
     bsr Cible
     ifd CONTINENT
     tst.w Lecon
@@ -551,7 +616,7 @@ Affrontement
     bsr Renom
 .aide
     endc
-    ; Aucune, une ou deux gemmes entre les vagues, sans dépasser huit.
+    ; Aucune, une ou deux gemmes entre les vagues, sans dépasser le plafond de Bram.
     cmp.w #Difficile,Difficulte
     beq.s .aucun
     cmp.w #Survie,Epreuve
@@ -564,9 +629,9 @@ Affrontement
     bne.s .plafond
     addq.w #1,Coeurs
 .plafond
-    cmp.w #8,Coeurs
+    cmp.w #VieMaxBram,Coeurs
     bls.s .aucun
-    move.w #8,Coeurs
+    move.w #VieMaxBram,Coeurs
 .aucun
     ifd CONTINENT
 .signal
@@ -899,6 +964,24 @@ Rival
     add.w d2,(a5)
     cmp.w #76,d1
     blo.s .pas
+    ifd CONTINENT
+    ; Appui lourd du vétéran. Trois pixels puis un au lieu de deux
+    ; pas égaux. Le dernier mètre conserve la cadence commune.
+    cmpa.l #Bande,a5
+    bne.s .rapide
+    cmp.w #5,Vague
+    bne.s .rapide
+    tst.w Epreuve
+    bne.s .rapide
+    tst.w Port
+    bne.s .rapide
+    tst.w PrevoitG
+    bne.s .rapide
+    btst #0,HorlogeJeu+1
+    beq.s .pas
+    add.w d2,(a5)
+.rapide
+    endc
     add.w d2,(a5)
 .pas
     move.w #2,PoseG(a5)
@@ -909,6 +992,26 @@ Rival
     sub.w d2,(a5)
     bra BorneG
 .pret
+    ifd CONTINENT
+    ; Première occasion de projection. Le premier gobelin hésite
+    ; devant la charge, puis arme son attaque même si Feu reste tenu.
+    tst.w Charge
+    beq.s .frappe
+    cmp.w #48,Charge
+    bhs.s .frappe
+    tst.w Port
+    bne.s .frappe
+    tst.w Epreuve
+    bne.s .frappe
+    cmp.w #1,Secteur
+    bne.s .frappe
+    cmp.w #3,Vague
+    bne.s .frappe
+    cmpa.l #Bande,a5
+    bne.s .frappe
+    rts
+.frappe
+    endc
     move.w #1,ModeG(a5)
     move.w #4,PoseG(a5)
     tst.b Feintes
@@ -1041,7 +1144,22 @@ RepliG
     cmp.w #4,d0
     bhi.s .soin
     ifd CONTINENT
-    ; Même recul total, avec une impulsion au contact (4, 2, 1, 1).
+    ; Le choc suit le sens de la frappe, même si Bram saute par-dessus.
+    ; Les pinces s'ancrent, le mousse glisse, le reste de la troupe
+    ; encaisse le recul initial de quatre, deux, un puis un pixel.
+    move.w DirG(a5),d2
+    tst.w Port
+    beq.s .impulsion
+    cmpa.l #Bande+TailleG,a5
+    bne.s .mobile
+    sub.w d2,(a5)
+    bra.s .soin
+.mobile
+    cmpa.l #Eclaireur,a5
+    bne.s .impulsion
+    sub.w d2,(a5)
+    sub.w d2,(a5)
+.impulsion
     sub.w d2,(a5)
     cmp.w #2,d0
     bhi.s .soin

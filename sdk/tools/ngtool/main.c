@@ -2,7 +2,7 @@
 #define _POSIX_C_SOURCE 200809L
 #endif
 #include "vendor/lodepng.h"
-#include "assets.h"
+#include "manifest.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -21,18 +21,24 @@ void fail(const char *msg)
 
 static void usage(void)
 {
-    puts("NGTool 0.4.0\n"
+    puts("NGTool " NGTOOL_VERSION "\n"
+         "  ngtool --version\n"
          "  ngtool image input.png -o output.bin\n"
          "  ngtool sprite input.png [--shifts 8|16] [--format masked|sparse] -o output.bin\n"
          "  ngtool palette input.png [--target st|ste] -o output.pal\n"
          "  ngtool anim input.png --frame WxH [--first N] [--count N] [--pivot X,Y]\n"
          "      [--mirror] [--rotate DEG] [--steps N] [sprite options] -o output.nga\n"
          "  ngtool budget [--ram BYTES] [--reserve BYTES] [--prg game.prg] [assets...]\n"
+         "  ngtool budget --transition manifest.txt FROM TO [--screens N] [--audio N] [--stack N] [--scratch N]\n"
+         "  ngtool manifest manifest.txt --format asm|c -o output\n"
+         "  ngtool cutscene script.txt --manifest assets.txt --scene BIT -o scene.ngc\n"
+         "  ngtool audit manifest.txt replay1.log [replay2.log ...]\n"
          "  ngtool bounds input.nga -o output.ngd\n"
          "  ngtool sequence steps.txt --anim input.nga [--loop] -o output.ngs\n"
          "  ngtool fx steps.txt -o output.ngf\n"
          "  ngtool sample input.wav --rate HZ -o output.ngp\n"
          "  ngtool bank NAME=path [NAME=path ...] -o scene.ngb\n"
+         "  ngtool verify-bank scene.ngb NAME=path [NAME=path ...]\n"
          "  ngtool inspect input.png|program.prg|bank.nga|scene.ngb|sample.ngp");
 }
 
@@ -128,6 +134,7 @@ static uint32_t be32(const uint8_t *p)
 
 int main(int argc, char **argv)
 {
+    if (argc == 2 && !strcmp(argv[1],"--version")) { puts("NGTool " NGTOOL_VERSION); return 0; }
     if (argc == 2 && !strcmp(argv[1],"--help")) { usage(); return 0; }
     if (argc < 3) { usage(); return 1; }
     int bounds = !strcmp(argv[1],"bounds"), seq = !strcmp(argv[1],"sequence");
@@ -148,6 +155,24 @@ int main(int argc, char **argv)
         free(result.data);
         return 0;
     }
+    if (!strcmp(argv[1],"cutscene")) {
+        if (argc!=9 || strcmp(argv[3],"--manifest") || strcmp(argv[5],"--scene") || strcmp(argv[7],"-o"))
+            fail("expected cutscene script --manifest assets --scene BIT -o output");
+        Bank result = compile_scene(argv[2],argv[4],number(argv[6],UINT32_MAX),argv[8]);
+        save(argv[8],result);
+        free(result.data);
+        return 0;
+    }
+    if (!strcmp(argv[1],"manifest")) {
+        if (argc!=7 || strcmp(argv[3],"--format") || strcmp(argv[5],"-o"))
+            fail("expected manifest file --format asm|c -o output");
+        Bank result = emit_manifest(argv[2],argv[6],argv[4]);
+        save(argv[6],result);
+        free(result.data);
+        return 0;
+    }
+    if (!strcmp(argv[1],"audit")) return audit_manifest(argc,argv);
+    if (!strcmp(argv[1],"verify-bank")) return verify_bank(argc,argv);
     if (!strcmp(argv[1],"budget")) return budget(argc,argv);
     if (!strcmp(argv[1],"bank")) {
         const char *path = NULL;

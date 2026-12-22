@@ -41,6 +41,7 @@ PistePort
     ; Zéro objet : même départ à droite, sans lire le poste suivant.
     beq OuvrePatrouille
     lea 10(a0),a0
+    jsr DepartPiste
 LitObstacle
     clr.l Scores
     clr.l Scores+4
@@ -55,17 +56,35 @@ LitObstacle
     add.w d0,d1
     move.w d1,ObstacleX
     clr.w AgeObjet
+    clr.w TempsGlace
+    move.w #28,GlaceY
+    move.w d0,DistanceGlace
+    cmp.w #10,ObjetPort
+    beq PlacePiece
+    ; Le voleur court sur les 32 derniers pixels puis lâche le rubis.
+    ; La marche seule trouve donc encore le bijou au repère initial.
+    bsr RubisFinal
+    bne.s .fin
+    cmp.w #1,Quartier
+    bne.s .fin
+    sub.w #32,ObstacleX
+.fin
     rts
 
+GardeSuivant
+    bsr GardeObjet
 ObjetSuivant
     move.w GestesVus,d0
     move.w ObjetPort,d1
     bset d1,d0
     move.w d0,GestesVus
+    bra.s ObjetManque
+GardeManque
+    bsr GardeObjet
 ObjetManque
     move.l ProchainObjet,a0
     subq.w #1,RestePiste
-    bne.s LitObstacle
+    bne LitObstacle
     clr.w ObjetPort
     tst.w Breche
     bne.s .sauve
@@ -76,16 +95,24 @@ ObjetManque
     blo.s .sauve
     cmp.w #4,Vague
     bhi.s .sauve
-    move.w #200,d0
-    jsr Renom
-    move.w #10,Ruban
-    move.w #40,DelaiRuban
+    jsr PrimeAdresse
 .sauve
     ; Une reprise en combat ne remet pas les bijoux sur le chemin.
+    jsr BilanPiste
+    move.l FaitLieu,SauveFait
+    move.w Exploits,PrimesSauvees
     move.l ScoreComplet,ButinVague
     move.w Mana,ManaVague
     move.w FoudrePrete,FoudreVague
     move.l Camera,AncienneCamera
+    tst.w Echappee
+    beq.s OuvrePatrouille
+    ; Les quatre fiches sont encore vides. Le répit, les soins et
+    ; la validation du lieu passent par le chemin normal de victoire.
+    clr.l Scores
+    clr.l Scores+4
+    move.w #14,AlertePort
+    jmp Cible
 OuvrePatrouille
     clr.w Capitaine
     cmp.w #NbQuartiers,Quartier
@@ -93,6 +120,7 @@ OuvrePatrouille
     cmp.w #5,Vague
     bne.s .ordinaire
     move.w #1,Capitaine
+    move.w #43,Salut
     move.w #8,Bruit
 .ordinaire
     move.l EquipePort,a0
@@ -119,7 +147,43 @@ OuvrePatrouille
     jsr PlaceEntree
     lea TailleG(a5),a5
     dbra d7,.entre
+    tst.w Capitaine
+    beq.s .ordinaireFin
+    clr.w Bande+TempsG
+.ordinaireFin
     bsr EffetBreche
+    jsr RecoitTonneau
+    jsr EffetDecor
+    tst.w CoursePort
+    bne.s .fin
+    ; Au chantier, sortir indemne du train de crochets retarde
+    ; le mousse. À l'écluse, le même exploit isole le tireur.
+    tst.w Integrite
+    beq.s .fin
+    tst.w Breche
+    bne.s .fin
+    cmp.w #4,Vague
+    bne.s .ecluse
+    ; Au phare, traverser le dernier passage sans blessure
+    ; électrise le marteau pour la dernière patrouille avant le duel.
+    cmp.w #6,Quartier
+    bne.s .chantier
+    move.w #1,FoudrePrete
+    move.w #1,FoudreVague
+    bra.s .fin
+.chantier
+    cmp.w #2,Quartier
+    bne.s .fin
+    add.w #92,Eclaireur+TempsG
+    bra.s .fin
+.ecluse
+    cmp.w #5,Quartier
+    bne.s .fin
+    cmp.w #3,Vague
+    bne.s .fin
+    add.w #80,Bande+TempsG
+    add.w #80,Eclaireur+TempsG
+.fin
     clr.l Scores
     clr.l Scores+4
     jmp Cible
@@ -152,6 +216,30 @@ LimitePiste
 ; Les entrées des pistes sont des positions du monde. Le temps ne peut
 ; faire venir une patrouille tout seul, même si un tonneau roule au sol.
 TraversePort
+    tst.w ChronoQuai
+    beq.s .objet
+    subq.w #1,ChronoQuai
+.objet
+    cmp.w #10,ObjetPort
+    bne.s .age
+    bsr GlissePiece
+.age
+    bsr RubisFinal
+    bne.s .avance
+    cmp.w #1,Quartier
+    bne.s .avance
+    cmp.w #FinPoursuite,AgeObjet
+    bhs.s .avance
+    btst #0,AgeObjet+1
+    beq.s .avance
+    addq.w #1,ObstacleX
+    cmp.w #FinPoursuite-1,AgeObjet
+    bne.s .avance
+    clr.l Scores
+    clr.l Scores+4
+.avance
+    cmp.w #32767,AgeObjet
+    beq.s .mesure
     addq.w #1,AgeObjet
     cmp.w #210,AgeObjet
     bne.s .mesure
@@ -170,7 +258,15 @@ SuiteObstacle
     bhs .bijou
     cmp.w #6,d0
     bhi PiegeNeuf
-    bne.s .fixe
+    bne .fixe
+    tst.w RetourFut
+    beq.s .aller
+    addq.w #6,ObstacleX
+    cmp.w #336,ObstacleX
+    blt .fin
+    clr.w RetourFut
+    bra ObjetSuivant
+.aller
     ; Un tonneau ne roule qu'une fois à l'écran.
     cmp.w #319,ObstacleX
     bgt .fin
@@ -179,9 +275,23 @@ SuiteObstacle
     subq.w #1,ObstacleX
     subq.w #1,d1
 .roule
+    ; Tolérer le contact pendant l’armé, renvoyer à l’extension du pied.
+    cmp.w #18,Etat
+    bne.s .danger
+    tst.w Sens
+    bmi.s .danger
+    cmp.w #44,d1
+    bhi.s .danger
+    move.w Pose,d2
+    and.w #15,d2
+    cmp.w #8,d2
+    blo .fin
+    cmp.w #12,d2
+    bls RenvoieTonneau
+.danger
     ; Bord arrondi : la largeur exposée diminue près du sommet.
     cmp.w #-19,d1
-    blt ObjetSuivant
+    blt GardeSuivant
     cmp.w #19,d1
     bgt .fin
     cmp.w #31,Hauteur
@@ -189,34 +299,64 @@ SuiteObstacle
     cmp.w #23,Hauteur
     blo.s .heurte
 .fixe
+    cmp.w #5,d0
+    beq ChuteGlace
     cmp.w #13,d1
     bgt.s .fin
     cmp.w #-13,d1
-    blt ObjetSuivant
+    blt GardeSuivant
     cmp.w #6,d0
     beq.s .heurte
+    bsr HauteurTreuil
+    sub.w Hauteur,d3
+    cmp.w #16,d3
+    bge.s .fin
     cmp.w #5,Etat
     beq.s .fin
 .heurte
     tst.w Protection
-    bne ObjetManque
+    bne GardeManque
     moveq #1,d2
     jsr BlesseNain
     tst.w Coeurs
-    bne ObjetManque
+    bne GardeManque
     jmp PerdVie
 .bijou
     cmp.w #-15,d1
-    blt ObjetManque
+    blt GardeManque
     cmp.w #9,d0
     beq.s .bas
     cmp.w #15,d1
-    bgt.s .fin
+    bgt .fin
     cmp.w #19,Hauteur
     bhs.s .haut
 .fin
     rts
 .haut
+    tst.w ChronoQuai
+    beq.s .marche
+    move.w #1,FaitLieu
+.marche
+    ; Sur la dernière passerelle du marché, le saut au-dessus
+    ; des trois tonneaux permet de surprendre l'artificier.
+    cmp.w #1,Quartier
+    bne.s .piece
+    cmp.w #4,Vague
+    bne.s .double
+    tst.w Integrite
+    beq.s .piece
+    move.w #1,FoudrePrete
+    bra.s .piece
+.double
+    ; Au marché, attraper la pièce après les deux tonneaux
+    ; électrise le marteau pour la patrouille qui les suit.
+    cmp.w #2,Vague
+    bne.s .piece
+    ; La pièce d'entrée vaut seulement ses 50 points.
+    cmp.w #1,RestePiste
+    bne.s .piece
+    move.w #1,FoudrePrete
+.piece
     move.w #121,ChocY
     bra.s .or
 .bas
@@ -225,7 +365,23 @@ SuiteObstacle
     cmp.w #12,Hauteur
     bhi.s .fin
     move.w #160,ChocY
-    cmp.w #8,Coeurs
+    bsr RubisFinal
+    bne.s .soin
+    cmp.w #1,Quartier
+    bne.s .sprint
+    cmp.w #FinPoursuite,AgeObjet
+    bhs.s .soin
+    bra.s .gagne
+.sprint
+    cmp.w #2,Etat
+    bne.s .soin
+    tst.b Droite
+    beq.s .soin
+.gagne
+    move.w #1,Echappee
+    jsr PrimeAdresse
+.soin
+    cmp.w #VieMaxBram,Coeurs
     bhs.s .or
     addq.w #1,Coeurs
 .or
@@ -251,7 +407,7 @@ Coffre
     cmp.w #2,d0
     bne.s .ferme
     cmp.w #18,AgeObjet
-    bhs ObjetManque
+    bhs GardeManque
     rts
 .ferme
     tst.w SurCoffre
@@ -273,7 +429,7 @@ Coffre
     rts
 .approche
     cmp.w #-18,d1
-    blt ObjetSuivant
+    blt GardeSuivant
     cmp.w #3,Action
     bne.s Ouvrage
     cmp.w #18,d1
@@ -354,12 +510,54 @@ EclatPort
 ; A2 renvoie offset, ligne en octets, hauteur - 1, pas et texte.
 FicheObjet
     move.w ObjetPort,d0
+FicheType
     mulu #18,d0
     lea ObstaclesPort-18,a2
     adda.w d0,a2
     rts
+; Un rubis au bout d'un trajet à obstacles peut clore le passage.
+; Exclure les bijoux isolés et les objets intermédiaires. Z si éligible.
+FinPoursuite equ 64
+Echappee dc.w 0
+RubisFinal
+    cmp.w #9,ObjetPort
+    bne.s .fin
+    cmp.w #1,RestePiste
+    bne.s .fin
+    move.l EquipePort,a0
+    cmp.b #1,9(a0)
+    bhi.s .oui
+    moveq #1,d0
+.fin
+    rts
+.oui
+    moveq #0,d0
+    rts
+
 GuidePiste
-    bsr OffreBreche
+    bsr RubisFinal
+    bne.s .normal
+    lea .course(pc),a2
+    cmp.w #1,Quartier
+    bne.s .texte
+    lea .voleur(pc),a2
+    cmp.w #FinPoursuite,AgeObjet
+    blo.s .texte
+    bra.s .autre
+.course dc.b 'RUN PAST  '
+.voleur dc.b 'GET THIEF '
+.normal
+    cmp.w #5,ObjetPort
+    bne.s .autre
+    lea .haut(pc),a2
+.texte
+    move.l Dos,a0
+    lea 1*160+72(a0),a0
+    moveq #9,d7
+    jsr TexteVoyage
+    bra.s .indique
+.haut dc.b ' UP FIRE  '
+.autre
     cmp.w #Facile,Difficulte
     beq.s .indique
     cmp.w #210,AgeObjet
@@ -371,6 +569,7 @@ GuidePiste
     btst d1,d0
     bne.s .discret
 .indique
+    bsr OffreBreche
     bsr FicheObjet
     addq.l #8,a2
     move.l Dos,a0
@@ -390,15 +589,44 @@ PatrouillePiece
     bne.s .fin
     cmp.w #1,Vague
     beq.s .place
+    cmp.w #1,Secteur
+    beq.s .fin               ; lire la tenaille sans pièce entre les deux lames
     cmp.w #4,Vague
     bne.s .fin
 .place
     move.w X,ObstacleX
     add.w #62,ObstacleX
     move.w #1,PieceLibre
+    bra.s PlacePiece
+.fin
+    rts
+
+; La caméra translate déjà ObstacleX. Conserver seulement la distance
+; à parcourir jusqu'à l'emplacement prévu, même si Bram se retourne.
+ApprocheOr dc.w 0
+PlacePiece
+    clr.w ApprocheOr
+    move.w #328,d0
+    sub.w ObstacleX,d0
+    ble.s .fin
+    move.w d0,ApprocheOr
+    move.w #328,ObstacleX
+.fin
+    rts
+GlissePiece
+    tst.w ApprocheOr
+    beq.s .fin
+    cmp.w #12,ApprocheOr
+    bls.s .lent
+    subq.w #1,ObstacleX
+    subq.w #1,ApprocheOr
+.lent
+    subq.w #1,ObstacleX
+    subq.w #1,ApprocheOr
 .fin
     rts
 PrendPiece
+    bsr.s GlissePiece
     cmp.w #19,Hauteur
     blo.s .fin
     move.w X,d0
@@ -415,29 +643,119 @@ PrendPiece
 DessinePiece
     lea FichePiece(pc),a2
     moveq #10,d0
-    bra.s TraceObjet
+    move.w ObstacleX,d5
+    lea PiecesOr(pc),a1
+    moveq #0,d6
+    bra TraceObjet
 DessineObstacle
+    ; Le mousse n'est pas encore entré en combat. Son empreinte
+    ; est disponible pour le voleur, sans PV ni collision de mêlée.
+    bsr RubisFinal
+    bne.s .objet
+    cmp.w #1,Quartier
+    bne.s .objet
+    move.w AgeObjet,d0
+    cmp.w #FinPoursuite,d0
+    bhs.s .objet
+    move.w ObstacleX,d1
+    add.w #17,d1
+    cmp.w #339,d1
+    bhi.s .objet
+    lea Eclaireur,a5
+    move.w d1,(a5)
+    move.w #1,DirG(a5)
+    move.w d0,d2
+    lsr.w #3,d2
+    and.w #3,d2
+    jsr CodeMarin
+.objet
     move.w ObjetPort,d0
-    subq.w #4,d0
-    cmp.w #1,d0
-    bhi.s .simple
-    bsr SuspendObjet
-.simple
-    bsr FicheObjet
-    move.w ObjetPort,d0
-TraceObjet
-    move.w ObstacleX,d3
+    move.w ObstacleX,d5
+; D0 type, D5 centre. Aucun échange avec la fiche active pendant le dessin.
+ObjetDuPort
+    move.w d5,d3
     add.w #15,d3
     cmp.w #350,d3
     bhi .fin
-    lea PiecesOr(pc),a1
-    tst.w PieceLibre
-    bne.s .source
+    movem.l d0/d5,-(sp)
+    bsr MarquePassage
+    movem.l (sp)+,d0/d5
+    cmp.w #5,d0
+    bne.s .crochet
+    move.w TempsGlace,d3
+    beq.s .simple
+    cmp.w #24,d3
+    bhi.s .simple
+    btst #1,d3
+    beq.s .gauche
+    addq.w #2,d5
+    bra.s .simple
+.gauche
+    subq.w #2,d5
+    bra.s .simple
+.crochet
+    cmp.w #4,d0
+    bne.s .simple
+    movem.l d0/d5,-(sp)
+    bsr SuspendObjet
+    movem.l (sp)+,d0/d5
+.simple
+    move.w d0,d6
+    bsr FicheType
+    move.w d6,d0
     lea ObstaclesPort+10*18,a1
-.source
-    adda.w (a2)+,a1
+    cmp.w #10,d0
+    bne.s .coffre
+    lea PiecesOr(pc),a1
+    bra TraceObjet
+.coffre
+    cmp.w #2,d0
+    bhi.s TraceObjet
+    ; Poser la plaque du quartier sur les deux états du coffre.
+    move.w d5,-(sp)
+    bsr TraceObjet
+    move.w (sp)+,d0
+    subq.w #8,d0
+    move.w Quartier,d1
+    subq.w #1,d1
+    mulu #120,d1
+    lea ObstaclesPort+180,a1
+    adda.w VariantesPort+4,a1
+    adda.w d1,a1
+    move.l Dos,a0
+    lea 166*160(a0),a0
+    moveq #11,d7
+    jmp PeintObjet
+.fin
+    rts
+TraceObjet
+    move.w d5,d3
+    add.w #15,d3
+    cmp.w #350,d3
+    bhi .fin
+    ; Le phare conserve les mêmes dimensions et collisions que les
+    ; flammes et les pointes du port, même après le passage de Bram.
+    move.w (a2)+,d3
+    cmp.w #6,Quartier
+    bne.s .motif
+    cmp.w #7,d0
+    bne.s .pierre
+    move.w VariantesPort,d3
+    bra.s .motif
+.pierre
+    cmp.w #8,d0
+    bne.s .motif
+    move.w VariantesPort+2,d3
+.motif
+    adda.w d3,a1
     move.w (a2)+,d1
     move.w (a2)+,d7
+    cmp.w #5,d0
+    bne.s .piece
+    move.w GlaceY,d1
+    mulu #160,d1
+    bra.s .pose
+.piece
     cmp.w #10,d0
     bne.s .autre
     move.w HorlogeJeu,d3
@@ -451,16 +769,37 @@ TraceObjet
     beq.s .pose
     adda.w (a2),a1
 .pose
-    move.w ObstacleX,d5
+    cmp.w #4,d0
+    bne.s .four
+    bsr HauteurTreuil
+    mulu #160,d3
+    sub.w d3,d1
+    bra.s .ancre
+.four
+    bsr FoyerFroid
+    bne.s .ancre
+    ; Ne garder que le bas du dessin, toujours à sa hauteur réelle.
+    cmp.w #120,d3
+    bhs.s .braise
+    lea 220(a1),a1
+    add.w #22*160,d1
+    moveq #3,d7
+    bra.s .ancre
+.braise
+    lea 170(a1),a1
+    add.w #17*160,d1
+    moveq #8,d7
+.ancre
     subq.w #8,d5
-    move.w #256,d4
-    move.w #288,d3
+    tst.w d6
+    beq.s .zone
     cmp.w #31,d7
-    bne.s .court
+    bne.s .peint
     subq.w #8,d5
-    move.w #320,d4
-    move.w #272,d3
-.court
+    bra.s .peint
+.zone
+    ; Seule la pièce libre hors du port partage la zone du tireur.
+    move.w #288,d3
     move.w d5,d0
     bpl.s .bord
     moveq #0,d0
@@ -476,13 +815,15 @@ TraceObjet
     lsl.w #4,d2
     lea Zones+4*7,a2
     move.w d0,(a2,d2.w)
-    or.w d7,d4
-    move.w d4,2(a2,d2.w)
+    move.w #256+15,2(a2,d2.w)
+.peint
     move.l Dos,a0
     adda.w d1,a0
     move.w d5,d0
     cmp.w #31,d7
-    bne PeintObjet
+    beq.s .double
+    jmp PeintObjet
+.double
     movem.l a0-a1,-(sp)
     jsr PeintObjet
     movem.l (sp)+,a0-a1
@@ -498,6 +839,7 @@ PistesPort
     incbin "out/pistes.dat"
     even
 ObstaclesPort equ BanqueRoi
+VariantesPort equ ObstaclesPort+2*18
 FichePiece dc.w 0,109*160,15,160
 PiecesOr incbin "out/piece.dat"
     even

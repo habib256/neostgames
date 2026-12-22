@@ -16,4 +16,13 @@ cmp "$tmp/SON.DAT" "$tmp/read"
 cp "$disk" "$tmp/ok.st"
 if sh tools/disque.sh "$disk" SDK "$tmp/DEMO.PRG" "$tmp/missing.dat" 2>/dev/null; then exit 1; fi
 cmp "$disk" "$tmp/ok.st"
-echo "SDK: disk layout and failed build recovery OK"
+# Franchir plusieurs secteurs et conserver le dernier octet isolé.
+ruby -e 'File.binwrite(ARGV.first,Random.new(68000).bytes(4097))' "$tmp/SON.DAT"
+sh tools/disque.sh "$disk" SDK "$tmp/DEMO.PRG" "$tmp/SON.DAT"
+mtype -i "$disk" ::SON.DAT >"$tmp/read"
+cmp "$tmp/SON.DAT" "$tmp/read"
+cp "$disk" "$tmp/ok.st"
+dd if=/dev/zero of="$tmp/SON.DAT" bs=1024 count=720 2>/dev/null
+if sh tools/disque.sh "$disk" SDK "$tmp/DEMO.PRG" "$tmp/SON.DAT" 2>/dev/null; then exit 1; fi
+cmp "$disk" "$tmp/ok.st"
+echo "SDK: disk layout, multi-sector data, missing file and full disk recovery OK"

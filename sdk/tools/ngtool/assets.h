@@ -14,6 +14,7 @@ Bank animate(const Image *source, Animation a, Format format, unsigned shifts);
 int budget(int argc, char **argv);
 int same_file(const char *a, const char *b);
 Bank make_bank(int argc, char **argv, const char **output);
+int verify_bank(int argc, char **argv);
 void inspect_bank(const uint8_t *data, size_t size);
 void validate_anim(const uint8_t *p, size_t size, uint8_t *bounds);
 Bank visible_rects(const char *path);

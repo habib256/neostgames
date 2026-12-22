@@ -20,10 +20,12 @@ Partir de la racine. `make help` liste les cibles, `make` construit les sept dis
 | Tester selon les fichiers modifiés | `make test-changed`, avec `BASE=HEAD~1` ou `LONG=1` au besoin |
 | Suite courte, puis longue | `make test`, `make test-long` |
 | Tester le démarrage de Valbrume depuis une copie de la disquette sur ST et STE émulés | `make test-valbrume-disk` |
-| Comparer les disquettes reconstruites à releases | `make check` |
+| Comparer les disquettes reconstruites à releases et aux références locales de out | `make check` |
 | Retouches d'animation | `make test-animations`, `make test-forge`, `make migration` |
 
-`make release` et `make update-valbrume` remplacent des images suivies dans releases. Les réserver à une mise à jour voulue.
+releases ne contient que la dernière version des productions terminées, aujourd'hui NeoST Megademo. Les candidates numérotées vont dans out/rc et les disquettes de développement dans out/tests, hors de Git. Pour publier une autre production, l'ajouter à RELEASES dans tools/disks.rb et au tableau du README.
+
+`make release` remplace l'image suivie dans releases. La réserver à une mise à jour voulue. `make snapshot` et `make update-valbrume` n'écrivent que dans out/tests.
 
 Le Makefile racine trouve VASM dans tools/bin et NeoST dans ../neost. Les appels directs, `make -C sdk` compris, n'héritent pas de ces valeurs. Les exporter avant de lancer un seul test.
 

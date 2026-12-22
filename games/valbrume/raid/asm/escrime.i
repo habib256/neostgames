@@ -4,6 +4,19 @@ ChoixG equ RaceG
 BotteG equ AltitudeG
 ; Départ, vie, délai, entrée dans le cycle pour les deux combattants,
 ; puis deux masques de charge et de feinte. Une ligne par vague.
+    ifd CONTINENT
+; Champs, récit. Le premier échange laisse le temps de voir la fiole.
+; Puis se retourner, aligner deux corps, lire une tenaille et casser
+; une garde. L'abscisse de départ désigne le bord d'entrée.
+; Le bit 2 seul choisit un masque explicite sans lancier parmi les
+; deux postes actifs, au lieu du lancier automatique au troisième combat.
+Champs
+    dc.w 278,2, 0,0, 40,0, 0,0, 0,0
+    dc.w  52,3, 0,2,266,2,86,0, 0,0
+    dc.w 240,3, 0,2,280,3,24,1, 4,0
+    dc.w  48,3, 0,2,262,3,34,2, 2,0
+    dc.w 258,5,12,2, 44,0, 0,0, 0,0
+    endc
 Patrouilles
     dc.w 278,2, 0,0, 40,0, 0,0, 0,0
     dc.w  52,3, 0,1,266,2,64,3, 0,0
@@ -25,6 +38,12 @@ Patrouille
     subq.w #1,d0
     mulu #20,d0
     lea Patrouilles(pc),a0
+    ifd CONTINENT
+    tst.w Epreuve
+    bne.s .ligne
+    lea Champs(pc),a0
+.ligne
+    endc
     adda.w d0,a0
     moveq #1,d1
 .place
@@ -60,6 +79,11 @@ PatrouilleQuai
     move.w Vague,d0
     subq.w #1,d0
     mulu #9,d0
+    ; Le premier marin feint dès le premier croisement.
+    tst.w d0
+    bne.s .equipage
+    move.b #1,Feintes
+.equipage
     lea .quais(pc),a0
     adda.w d0,a0
     lea Bande,a5
@@ -85,7 +109,7 @@ PatrouilleQuai
     dc.b 2,-1, 0,   0, 0, 0,    0, 0, 0
     dc.b 3,-1, 0,   2, 1,50,    0, 0, 0
     dc.b 4, 1,30,   3,-1, 0,    0, 0, 0
-    dc.b 5,-1,36,   4, 1,72,    1, 1, 0
+    dc.b 4,-1,52,   3, 1,106,    1, 1, 0
     dc.b 5, 1,22,   4,-1,62,    1,-1, 0
     even
     endc
@@ -238,6 +262,14 @@ ArmeG
     addq.w #1,d0
     bra.s .normal
 .capitaine
+    ; Après la rupture du signal, le capitaine ne temporise plus.
+    cmp.w #2,Capitaine
+    bne.s .cycle
+    tst.w FaitLieu
+    beq.s .cycle
+    moveq #2,d0
+    bra.s .normal
+.cycle
     cmp.w #3,Vague
     bhs.s .normal
     moveq #0,d0
@@ -358,7 +390,7 @@ EscrimeG
     sub.w d0,d4
     cmp.w #4,d4
     bhi .fin
-    bsr EstLancier
+    jsr EstLancier
     beq.s .portee
     cmp.w #34,d1
     blo.s .portee
@@ -418,6 +450,22 @@ EscrimeG
     move.w #6,ModeG(a5)
     clr.w TempsG(a5)
     move.w #12,PoseG(a5)
+    ifd CONTINENT
+    ; La tenaille des champs enseigne la parade haute. Le choc
+    ; charge la riposte même si les fioles ont déjà servi.
+    move.w Port,d0
+    or.w Epreuve,d0
+    or.w Lecon,d0
+    bne.s .pareFin
+    cmp.w #1,Secteur
+    bne.s .pareFin
+    cmp.w #4,Vague
+    bne.s .pareFin
+    cmp.w #2,BotteG(a5)
+    bne.s .pareFin
+    move.w #1,FoudrePrete
+.pareFin
+    endc
     bra ParadeJuste
 .passe
     tst.b Contre
@@ -447,23 +495,34 @@ EscrimeG
     cmpa.l #Eclaireur,a5
     bne.s .marin
     move.w #4,ModeG(a5)
-    move.w #9,TempsG(a5)
+    move.w #7,TempsG(a5)
     rts
 .marin
     cmpa.l #Bande,a5
-    bne.s .fin
+    bne .fin
     tst.w Capitaine
     bne.s .fin
+    ; Sur les quais, après sa première passe le marin feinte
+    ; encore si Bram reste en garde au lieu de prendre l'initiative.
     cmp.w #1,ChoixG(a5)
+    beq.s .feinte
+    tst.w Quartier
     bne.s .fin
+    cmp.w #6,Action
+    bne.s .fin
+.feinte
     bset #0,Feintes
     rts
 .terreFerme
     tst.w Lecon
     bne.s .fin
-    bsr EstLancier
+    jsr EstLancier
     beq.s .leger
     ; Une charge esquivée laisse le lancier exposé à la riposte.
+    ; Sur le pont, la lance engagée au-dessus du vide ne peut
+    ; être ramenée tout de suite, même après une parade ordinaire.
+    cmp.w #3,Secteur
+    beq.s .ouvert
     cmp.w #43,d1
     bhi.s .ouvert
     cmp.w DirG(a5),d2
@@ -480,6 +539,8 @@ EscrimeG
     cmp.w Sens,d2
     bne.s .fin
     move.w #5,TempsG(a5)
+    ; Le gobelin qui a pris le dos repart en revers rapide.
+    move.w #3,ChoixG(a5)
     endc
 .fin
     rts

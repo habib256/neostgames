@@ -63,37 +63,39 @@ magie=%w[
   ......0300......
   .......0........
 ]
-# Une marque de réserve est un heaume ailé, une charge un cristal.
-casque=%w[
-  0000000000000000
-  000000cccd000000
-  06000356dc300060
-  05603dddedcc0650
-  0256300000036520
-  0023dccdedccd200
-  00032000b0023000
-  00005466c6650000
-  0000db00c0bd0000
-  00000bcddd700000
-  000000abb0000000
+# Le cœur doré précède le nombre de reprises. Les trois marteaux
+# partagent la silhouette du sort et un reflet commun à pleine réserve.
+vie=%w[
+  000bbb0000bbb000
+  00bdeeb00beedb00
+  0bd6eedbbdeeedb0
+  0be6eeeeeeeeedb0
+  0bddeeeeeeeddcb0
+  00bcddddddddcb00
+  000bcddddddcb000
+  0000bcddddcb0000
+  00000bcddcb00000
+  000000bccb000000
+  0000000bb0000000
   2222222222222222
 ]
-cristal=%w[
-  0000000000000000
-  0000000550000000
-  0000005665000000
-  0000056968500000
-  0000659968850000
-  0005666669665000
-  0000358988830000
-  0000035998300000
-  0000003593000000
-  0000000330000000
-  0000000000000000
+marteau=%w[
+  0000000333000000
+  0036333663336300
+  0365665665665630
+  0363553553553630
+  0363353553533630
+  0035333663335300
+  0000003ed3000000
+  0000000dc0000000
+  0000000ed0000000
+  0000000dc0000000
+  0000003ee3000000
   2222222222222222
 ]
+reflet=marteau.map{|ligne|ligne.tr('35','56')}
 File.open('out/potions.dat','wb') do |f|
-  [soin,magie,casque,cristal].each_with_index do |objet,n|
+  [soin,magie,vie,marteau,reflet].each_with_index do |objet,n|
     objet.each do |ligne|
       raise 'Invalid bonus width' unless ligne.size==16
       f.write([ligne.chars.map{|c|c=='.' ? 1 : 0}.join].pack('B*')) if n<2
@@ -102,7 +104,7 @@ File.open('out/potions.dat','wb') do |f|
       end
     end
   end
-  raise 'Invalid object masks' unless f.pos==512
+  raise 'Invalid object masks' unless f.pos==608
 end
 
 # Le marteau de l'orage est forgé tête en bas. La hampe est rangée

@@ -36,7 +36,11 @@ Dir.mktmpdir('valbrume-story-') do |dir|
   profil,etat=Open3.capture2('mtype','-i',disque,'::VALBRM1.SAV',binmode:true)
   raise 'Missing profile after full disk playthrough' unless etat.success?
   # Le profil distingue le record final du butin acquis à la mort du roi.
-  attendu=SondeValbrume.profil(11,1,96450,butin:31050)
-  raise "Wrong harbor profile #{profil.unpack('a4nnNn9N')}" unless profil==attendu
+  raise 'Missing V5 records' unless profil.bytesize==74
+  rangs=profil[30,11].bytes
+  faits=profil[64,2].unpack1('n')
+  raise 'Invalid stage records' unless rangs.all?{|r|r.between?(1,4)} && faits<=0x7ff
+  attendu=SondeValbrume.profil(11,1,96450,butin:31050,rangs:rangs,medailles:[faits,0,0])
+  raise "Wrong harbor profile #{profil.unpack('a4nnNn9C34n3N')}" unless profil==attendu
   puts 'st: disk boot, story, harbor ending, menu, quit and saved level 11 with 96450 points OK'
 end

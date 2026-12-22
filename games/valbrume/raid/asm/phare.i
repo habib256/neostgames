@@ -2,6 +2,8 @@
 FinChargee dc.w 0
 PasCloche dc.w 0
 AppuisPhare dc.w 0
+ToucheCloche dc.b 0
+    even
 ; Le dernier lot précède les quartiers, sans changer l'adresse relative
 ; de la visite. La banque des attaques ne sert plus avant la relecture.
 LitPhare
@@ -33,9 +35,15 @@ LitPhare
     moveq #16,d0
     lea Motifs,a1
     lea Motifs+TailleFuite,a4
-    bsr.s OuvrePlan
+    bsr OuvrePlan
     tst.l d0
     bne.s .fin
+    ; Deux amplitudes de balancement autour de la suspente.
+    lea Cloches,a0
+    moveq #6,d4
+    bsr BalanceBronze
+    moveq #13,d4
+    bsr BalanceBronze
     st FinChargee
     clr.w Transition
     moveq #0,d0
@@ -49,7 +57,9 @@ LitPhare
 OuvrePlan
     lea Horde,a0
     lea (a0,d0.w),a2
-    adda.w (a2)+,a0
+    moveq #0,d1
+    move.w (a2)+,d1
+    adda.l d1,a0
     moveq #0,d0
     move.w (a2),d0
     jmp DecompacteSur
@@ -73,6 +83,8 @@ DebutPhare
     clr.w EchoPhare
     clr.w PasCloche
     clr.w AppuisPhare
+    clr.b Paquet
+    clr.b MancheZero
     clr.b Manche
     clr.b FrontFeu
     clr.w Capitaine
@@ -83,16 +95,43 @@ DebutPhare
     move.l #SoirPhare,TeinteSort
     moveq #0,d0
 PlanPhare
+    clr.b ToucheCloche
+    clr.b FrontFeu
     move.w d0,CleRade
+    cmp.w #12,d0
+    beq.s .carte
     lea Arches,a1
     lea Arches+32000,a4
     cmp.w #4,d0
     bne.s .lit
-    adda.w #7840,a4
+    lea Arches+16000,a1
 .lit
     bsr OuvrePlan
     tst.l d0
-    beq.s .pret
+    bne.s .erreur
+    bsr ConvertitPhare
+    bra.s .pret
+.carte
+    ; Laisser la mer entre les bandeaux de 32 et 48 lignes.
+    lea Intact,a1
+    lea Intact+12800,a4
+    bsr OuvrePlan
+    tst.l d0
+    bne.s .erreur
+    lea Intact,a0
+    lea Arches,a1
+    move.w #1279,d0
+.haut
+    move.l (a0)+,(a1)+
+    dbra d0,.haut
+    lea Arches+152*160,a1
+    move.w #1919,d0
+.bas
+    move.l (a0)+,(a1)+
+    dbra d0,.bas
+    move.w #-1,PhaseNef
+    bra.s .pret
+.erreur
     jmp OuvreMenu
 .pret
     st Feu
@@ -101,19 +140,32 @@ PlanPhare
     rts
 
 SoirPhare
-    dc.w $001,$112,$224,$346,$547,$766,$777,$013
-    dc.w $135,$357,$210,$422,$642,$753,$775,$712
+    dc.w $001,$112,$224,$346,$445,$655,$777,$013
+    dc.w $125,$236,$210,$421,$631,$752,$776,$712
 
 ; Plan 0, Bram franchit la jetée. Plan 4, le joueur donne trois coups.
 ; Plan 8, le bracelet répond pendant que la nef prend le large.
 SignalEira
+    ; Capturer aussi les pressions terminées entre deux images.
+    move.w sr,-(sp)
+    ori.w #$0700,sr
     move.b Feu,d1
     move.b Manche,d0
+    or.b MancheZero,d0
     and.b #$80,d0
     or.b Touches+$1d,d0
+    or.b Touches+$1c,d0
+    or.b Touches+$39,d0
     move.b d0,Feu
+    move.b FrontFeu,d2
+    or.b ToucheCloche,d2
+    clr.b ToucheCloche
     clr.b FrontFeu
+    move.w (sp)+,sr
     addq.w #1,Traversee
+    bne.s .plan
+    subq.w #1,Traversee
+.plan
     cmp.w #12,CleRade
     beq .carte
     cmp.w #8,CleRade
@@ -125,11 +177,14 @@ SignalEira
     moveq #4,d0
     bra PlanPhare
 .cloche
-    ; Mémoriser les frappes rapides pendant le balancement précédent.
+    ; Un front capturé et le niveau du même bouton ne valent qu’un coup.
+    tst.b d2
+    bne.s .ajoute
     tst.b d0
     beq.s .balance
     tst.b d1
     bne.s .balance
+.ajoute
     cmp.w #3,AppuisPhare
     bhs.s .balance
     addq.w #1,AppuisPhare
@@ -210,13 +265,20 @@ SignalEira
     move.w #4,FilmMer
     rts
 .carte
+    move.w #300,d2
+    cmp.w #1800,SeuilDemo
+    bne.s .attente
+    move.w #360,d2
+.attente
+    cmp.w Traversee,d2
+    bls MerciFin
     cmp.w #75,Traversee
     blo .fin
     tst.b d0
     beq .fin
     tst.b d1
     bne .fin
-    jmp OuvreMenu
+    jmp MerciFin
 
 NuitPhare
     dc.w $000,$001,$113,$235,$436,$655,$666,$002
@@ -256,13 +318,19 @@ DessinePhare
     move.w #199,d7
     jsr CopieRoute
     cmp.w #12,CleRade
-    beq.s .fin
+    bne.s .large
+    move.w ReculEira,-(sp)
+    move.w #320,ReculEira
+    bsr NefEira
+    move.w (sp)+,ReculEira
+    rts
+.large
     cmp.w #8,CleRade
     beq NefEira
     tst.w CleRade
     bne.s .interieur
     move.w Traversee,d0
-    cmp.w #206,d0
+    cmp.w #214,d0
     bhs.s .fin
     move.w d0,d6
     and.w #31,d0
@@ -285,22 +353,24 @@ DessinePhare
     moveq #39,d7
     jsr TexteVoyage
     move.l Dos,a0
-    lea 42*160+64(a0),a0
-    lea Arches+32000,a1
+    lea 49*160+56(a0),a0
+    lea Bronze,a1
+    moveq #7,d6
+    moveq #70,d5
     move.w PasCloche,d0
     beq.s .pose
     cmp.w #13,d0
     bhi.s .pose
     lea Cloches,a1
+    moveq #8,d6
+    moveq #80,d5
     cmp.w #6,d0
     blo.s .pose
     cmp.w #11,d0
     bhi.s .pose
-    lea 7840(a1),a1
+    lea 8960(a1),a1
 .pose
-    moveq #7,d6
     moveq #111,d7
-    moveq #70,d5
     bsr PeintCoque
     move.w PasCloche,d0
     beq.s .repos
@@ -310,7 +380,7 @@ DessinePhare
     blo.s .geste
     lea .choc(pc),a1
     move.l Dos,a0
-    lea 133*160+72(a0),a0
+    lea 144*160+56(a0),a0
     moveq #10,d7
 .brille
     move.w (a1)+,d1
@@ -322,23 +392,23 @@ DessinePhare
     lea 160(a0),a0
     dbra d7,.brille
 .geste
-    moveq #28,d1
-    sub.w d0,d1
-    lsr.w #1,d1
-    addq.w #1,d1
-    add.w #336,d1
+    ; Le fer du remontant croise le rebord aux poses 9 et 10.
+    moveq #0,d1
+    move.b .coup(pc,d0.w),d1
+    add.w #19*16,d1
     move.w d1,Pose
     bra.s .bram
+.coup dc.b 0,15,15,15,14,14,13,13,12,12,11,11,10,10,10,9,9,8,7,7,6,6,5,4,3,2,1,0
 .repos
     clr.w Pose
 .bram
-    moveq #101,d6
+    moveq #72,d6
     bra BramPhare
-.choc dc.w $0100,$0100,$0920,$0540,$0380,$7ffc,$0380,$0540,$0920,$0100,$0100
+.choc dc.w $0010,$0010,$0092,$0054,$0038,$07ff,$0038,$0054,$0092,$0010,$0010
 .appel
-    dc.b '        RING THE BELL   FIRE  1/3       '
-    dc.b '        RING THE BELL   FIRE  2/3       '
-    dc.b '        RING THE BELL   FIRE  3/3       '
+    dc.b ' RING BELL   FIRE / CTRL / SPACE   0/3  '
+    dc.b ' RING BELL   FIRE / CTRL / SPACE   1/3  '
+    dc.b ' RING BELL   FIRE / CTRL / SPACE   2/3  '
     dc.b '         EIRA   CAN YOU HEAR ME         '
 
 BramPhare
@@ -349,7 +419,7 @@ BramPhare
     add.w #140*160,d0
     tst.w CleRade
     beq.s .ancre
-    sub.w #12*160,d0
+    sub.w #3*160,d0
 .ancre
     move.l Dos,a0
     adda.w d0,a0
@@ -491,10 +561,25 @@ NefEira
     rts
 .reponse dc.b '          BRAM   I HEAR YOU             '
 
+; D4 = déport du bas en pixels. Le premier rang reste fixe.
+BalanceBronze
+    lea Bronze,a1
+    moveq #7,d6
+    moveq #111,d7
+    bra.s DecaleForme
 DecaleNef
     lea Intact,a0
+    moveq #0,d4
+DecaleForme
     subq.w #1,d6
 .ligne
+    tst.w d4
+    beq.s .constant
+    moveq #111,d2
+    sub.w d7,d2
+    mulu d4,d2
+    divu #111,d2
+.constant
     lea VideCoque,a3
     move.w d6,d5
 .bloc
@@ -516,5 +601,80 @@ DecaleNef
     lsr.l d2,d0
     move.w d0,(a0)+
     endr
+    dbra d7,.ligne
+    rts
+
+; Une paire d'indices donne quatre octets de deux bits, un par plan.
+; Intact est encore libre avant le départ de la nef. A0-A4 et D0-D7 libres.
+ConvertitPhare
+    lea Intact,a2
+    move.l a2,a1
+    moveq #0,d0
+.table
+    move.w d0,d1
+    moveq #0,d2
+    moveq #3,d3
+.plan
+    lsl.l #8,d2
+    btst #4,d1
+    beq.s .droite
+    addq.b #2,d2
+.droite
+    btst #0,d1
+    beq.s .suite
+    addq.b #1,d2
+.suite
+    lsr.b #1,d1
+    dbra d3,.plan
+    move.l d2,(a1)+
+    addq.b #1,d0
+    bne.s .table
+    lea Arches,a0
+    move.l a0,a1
+    moveq #19,d5
+    cmp.w #4,CleRade
+    bne.s .plein
+    lea 16000(a1),a1
+    moveq #9,d5
+.plein
+    move.w #199,d7
+    lea Inverse,a4
+.ligne
+    move.w d5,d6
+.groupe
+    moveq #0,d0
+    moveq #0,d1
+    rept 2
+    rept 4
+    moveq #0,d2
+    move.b (a1)+,d2
+    lsl.w #2,d2
+    lsl.l #2,d0
+    or.l (a2,d2.w),d0
+    endr
+    exg d0,d1
+    endr
+    movep.l d0,0(a0)
+    movep.l d1,1(a0)
+    addq.l #8,a0
+    dbra d6,.groupe
+    cmp.w #9,d5
+    bne.s .suivante
+    ; L'arcade symétrique occupe un demi-écran sur disque.
+    move.l a0,a3
+    moveq #9,d6
+.miroir
+    subq.l #8,a3
+    rept 4
+    moveq #0,d0
+    move.b (a3)+,d0
+    moveq #0,d1
+    move.b (a3)+,d1
+    move.b (a4,d1.w),(a0)+
+    move.b (a4,d0.w),(a0)+
+    endr
+    lea -8(a3),a3
+    dbra d6,.miroir
+.suivante
     dbra d7,.ligne
     rts

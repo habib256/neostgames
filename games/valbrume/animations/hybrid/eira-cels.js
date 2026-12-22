@@ -38,19 +38,20 @@ module.exports={
     '..0ba0cdbaaafaca000',
     '...000adcffddcb0'
   ],
+  // Les deux yeux ouverts gardent un reflet blanc, y compris de profil.
   alerte:[
-    '.0aa000cdc0000cdabc0bfc0',
-    '..0b076edc0766edbc00aba0',
-    '..0a077edc0786dcbcdbba0',
+    '.0aabaacddcaaaddabc0bfc0',
+    '..0c676edcd676edbc00aba0',
+    '..0c686ddcd686dcbcdbba0',
     '.0bb0cdecddbccdcba6ba0',
     '.0ba0acdddbaadcb0eb00',
     '..0ba0cdda00acca000',
     '...000adcfbcccb0'
   ],
   appel:[
-    '.0aa000cdc0000cdabc0bfc0',
-    '..0b076edc0766edbc00aba0',
-    '..0a077edc0786dcbcdbba0',
+    '.0aabaacddcaaaddabc0bfc0',
+    '..0c676edcd676edbc00aba0',
+    '..0c686ddcd686dcbcdbba0',
     '.0bb0cdebcddccdcba6ba0',
     '.0ba0acddaaaadcb0eb00',
     '..0ba0cda0ee0aca000',
@@ -59,8 +60,8 @@ module.exports={
   ],
   tendre:[
     '.0aaaabdddc0000dabc0bfc0',
-    '..0b000cdc076edcdc00aba0',
-    '..0a078eddd88dccbbdcba0',
+    '..0c676ddcd676dddc00aba0',
+    '..0c78edddd78dccbbdcba0',
     '.0bb0cdebcdddbdcba6ba0',
     '.0ba0acdddddaacb0eb00',
     '..0ba0cdbbaaacca000',

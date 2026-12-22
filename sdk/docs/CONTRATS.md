@@ -6,6 +6,8 @@ Les tampons et les écrans sont fournis par le programme. Aligner les mots et le
 - **Silhouette** reçoit en a0 le début de la ligne écran, en a1 les seize variantes par défaut, en d0.w l'abscisse modulo 512, en d1.w la largeur en groupes de seize avec débordement et en d2.w la hauteur positive. Limiter les sprites à la fenêtre de découpe prévue, par défaut de −112 à 319. Le programme contrôle la hauteur et le bas d'écran. Prévoir dix octets par groupe et par ligne par phase, masque de transparence puis quatre plans. Registres de travail d0 à d5, d7, a0 et a1.
 - **NgCopie160** utilise quatre MOVEM de dix registres par ligne. Adresses source et destination en a1 et a0, supplément de pas source signé en a6.w, nombre de lignes moins un en d7.w. Zones distinctes. Aucun tampon. Registres détruits en tête du module.
 - **DecompacteSur** reçoit a0 et d0.l pour la source et sa longueur, a1 et a4 pour la destination et sa fin exclusive. d0.l vaut zéro en cas de succès et −1 en cas d'erreur. Le contenu partiel doit alors être abandonné. La variante Decompacte est réservée aux flux internes validés à la construction. Le compresseur hôte vérifie systématiquement le retour aux octets originaux.
+- **Décompactage dense**. Le [chargeur TOS](../tools/pack.s) est le seul appelant du [décodeur](../asm/common/dense.i). En mode utilisateur, a0 pointe sur le premier mot du flux, a1 sur la destination et a6 sur la base de TEXT. Le décodeur conserve a6 et emploie d0 à d7 et a0 à a5. La pile TOS doit rester disponible. Les tranches contiennent au plus 16 384 octets dépliés. Le dictionnaire est constitué des octets déjà produits, sur 64 Kio au maximum. Une tranche brute peut alimenter les références suivantes.
+- **Mémoire du chargeur dense**. TEXT + DATA et la BSS doivent avoir des tailles paires. Le programme conserve sa réservation TOS initiale. En haut de la BSS se trouvent 1 024 octets de marge et 5 408 octets de travail, répartis en deux tables de 4 096 et 1 024 octets et 288 longueurs. Le [compacteur](../tools/pack.rb) refuse le programme si, après l'image et ses relogements, il reste au plus `5408 + 16384 + 4096 + 2 × floor(taille / 16384)` octets. La taille désigne le fichier sans l'en-tête TOS. Après relogement le chargeur efface toute la BSS. Pour une banque externe, utiliser le format borné de DecompacteSur.
 - **Toile** emploie des indices de 0 à 15 et une valeur négative pour les pixels transparents. Choisir une largeur multiple de seize. La méthode decalages ajoute un groupe et génère les seize phases de gauche à droite.
 
 Les coûts du rendu dépendent du nombre de blocs masqués et des lectures vidéo. Relever les cycles dans le programme consommateur avec son écran et ses interruptions actifs.
@@ -76,6 +78,8 @@ Conserver la souris coupée pendant la réception. Le gestionnaire suppose le fo
 1. Réserver en BSS un long pair pour Vecteur, un octet pour Masque, 128 octets pour Touches, un octet pour Paquet, un autre pour Manche et éventuellement un pour Front. Mettre les états à zéro avant le premier usage.
 2. Après avoir installé la VBL, appeler `NgBrancheIkbd Vecteur,Masque,Reception`. La macro sauvegarde $118 et IMRB, branche l’IRQ ACIA, réactive les interruptions et active le joystick. NG_IKBD_ETAT demande également les directions déjà tenues au démarrage. Définir les options avant l’installation et les conserver jusqu’au gestionnaire.
 3. Placer `NgReceptionIkbd Touches,Paquet,Manche,Front` au label Reception. Le gestionnaire conserve D0 et A0 et se termine par RTE. Il poursuit les paquets incomplets à l’interruption suivante. Une touche maintenue vaut $FF. NG_IKBD_COMPACT sélectionne le décodage compact des transitions clavier.
+   Un cinquième paramètre facultatif donne le label d’un décodeur clavier qui remplace le décodage standard ou compact. Il reçoit le code brut dans D0.W (bit 7 au relâchement) et le tableau Touches dans A0. Il s’exécute en interruption uniquement pour les événements clavier, met à jour le tableau, préserve tous les registres sauf D0 et revient par RTS.
+   Un sixième paramètre facultatif désigne un octet qui reçoit le port 0 (paquets $FE et réponse $FD). Le bit 7 correspond au feu de ce port, partagé avec le bouton gauche de la souris.
 4. `NgLisManche Manche,Front` donne en D6.B les directions du port 1 (bits 0 à 3 pour haut, bas, gauche, droite) et le feu (bit 7). Le paramètre Front est facultatif dans les deux macros. Si présent, la lecture consomme sous masque d’interruptions le dernier front montant mémorisé avec ses directions. Plusieurs fronts avant une lecture ne forment pas une file. La lecture sans Front renvoie l’état instantané.
 5. Avec SR=$2700, appeler `NgDebrancheIkbd Vecteur,Masque` avant `NgSortiePAL`. Les autres registres MFP sont restaurés par RendSysteme.
 
@@ -525,7 +529,7 @@ Sélectionner NG_SYSTEME, NG_PAL, NG_RESTORE et NG_DMA avant `neost.i`.
 Ajouter `EtatDma ds.b NG_DMA_BYTES` en BSS paire pour toute la session PAL.
 Le [pilote mono](../asm/ste/dma.i) prend dix octets. Sur un PRG minimal
 qui entre et sort du mode PAL, sélectionner le pilote fait passer la BSS
-de 82 à 92 octets et le fichier de 548 à 900 octets (491 à 814 après
+de 82 à 92 octets et le fichier de 548 à 900 octets (491 à 815 après
 RaidPack). Aucun tampon audio supplémentaire pour la lecture directe.
 
 NgEntreePAL réserve le périphérique sur STE si la lecture est arrêtée.
@@ -584,13 +588,14 @@ arrêt et sortie. Le mixeur optionnel est testé séparément dans la même cibl
 ## NG_DMA_MIX
 
 Activer NG_DMA_MIX en plus de [NG_DMA](#ng_dma). Réserver en RAM ST
-paire `EtatMix ds.b NG_MIX_BYTES`. Les 1 056 octets comprennent 32 octets
+paire `EtatMix ds.b NG_MIX_BYTES`. Par défaut, les 1 056 octets comprennent 32 octets
 d'état et un tampon circulaire de 1 024 octets. Les deux NGP1 restent
 résidents, en dehors de ce tampon. Le [mixeur](../asm/ste/mix.i) vise
-le PAL à 50 Hz et le mono à 6 258 Hz. Le lecteur direct conserve les
-quatre fréquences. Sur le même PRG minimal que NG_DMA, la BSS passe de
-92 à 1 148 octets, le fichier de 900 à 1 444 octets et sa compression
-RaidPack de 814 à 1 276 octets.
+le PAL à 50 Hz et le mono. Les deux sources doivent correspondre à
+NG_MIX_MODE, choisi à l'assemblage (0 par défaut, voir le tableau
+des fréquences plus bas). Sur le même PRG minimal que NG_DMA, la BSS passe de
+92 à 1 148 octets, le fichier de 900 à 1 452 octets et sa compression
+RaidPack de 815 à 1 278 octets.
 
 ```asm
     lea SonA,a0
@@ -616,7 +621,7 @@ PasAudio
 Le gestionnaire VBL incrémente le long Vbl. L'appelant réserve le long
 Derniere. Sérialiser les appels au pilote en superviseur, hors interruption.
 NgMixStart vérifie les deux sources avant de remplacer le son. Il renvoie
-1 après amorçage de 378 octets, 0 si le DMA est indisponible ou −1 en cas
+1 après amorçage de trois blocs, 0 si le DMA est indisponible ou −1 en cas
 de rejet. NgMixUpdate reçoit le nombre réel de VBL écoulées depuis le
 lancement ou l'appel précédent. Il renvoie le nombre d'octets produits,
 zéro sans travail ou −1 après arrêt sur rupture. Les deux routines
@@ -630,10 +635,12 @@ silence après la fin des deux voix. NgDmaStop, une lecture directe valide
 et NgSortiePAL désactivent le mixeur. Arrêter avant de libérer les sources.
 
 Le pilote lit deux fois les octets médian et bas du curseur jusqu'à
-concordance. La différence modulo 1 024 suffit pour retrouver les octets
+concordance. La différence modulo NG_MIX_CAP suffit pour retrouver les octets
 lus entre deux appels rapprochés. Les longs NgMixRead et NgMixWrite
 comptent les octets consommés et produits modulo 2³². Le remplissage vise
-378 octets d'avance, avec un maximum de 252 par appel. NgMixMinimum
+trois blocs d'avance, avec un maximum de deux par appel. Un bloc
+vaut NG_MIX_BLOCK octets, la fréquence divisée par 50 arrondie au
+supérieur (126 à 6 258 Hz). NgMixMinimum
 mémorise la plus petite avance avant production. NgMixLate compte les appels
 espacés de plusieurs VBL. Une avance épuisée ou plus de trois VBL sans
 mise à jour incrémentent NgMixUnderruns et arrêtent le DMA au prochain
@@ -663,4 +670,479 @@ Une pause volontaire de quatre trames après chaque essai vérifie l'alarme
 et l'arrêt. Le WAV confirme le passage de deux voix à une, puis au silence.
 Le journal YM6 contrôle les 40 trames de chaque essai. Sur ST le test
 vérifie l'indisponibilité, et `make test-dma` exerce le repli YM.
-Les mesures physiques, la stéréo et le remplacement des voix restent à faire.
+Les essais suivants étendent ce banc mono.
+
+## NG_MIX_QUEUE
+
+Activer NG_MIX_QUEUE avec NG_DMA_MIX et réserver en RAM paire
+`EtatFile ds.b NG_MIX_QUEUE_BYTES` (32 octets). Sur le programme minimal
+à 6 258 Hz, le PRG passe de 1 452 à 1 909 octets, de 1 278 à 1 617 après
+RaidPack et la BSS de 1 148 à 1 180 octets. La [file](../asm/ste/mix_queue.i)
+ne réserve aucun autre tampon. Conserver les NGP1 en RAM pendant la
+session, y compris ceux qui attendent une voix.
+
+```asm
+    ; Après NgMixUpdate, ambiance de priorité 3 valable cinq VBL
+    lea Ambiance,a0
+    move.l #FinAmbiance-Ambiance,d0
+    moveq #3,d4
+    moveq #5,d5
+    bsr NgMixRequest
+```
+
+D4.W et D5.W sont non signés. Les deux voix de départ ont priorité zéro.
+D0.L renvoie −1 pour des données invalides ou une fréquence différente,
+0 si la demande est refusée ou le mixeur inactif, 1 pour un remplacement
+et 2 pour une mise en attente. L'appel modifie D0–D3, D6–D7, A0–A1 et
+CCR. Prévoir huit octets de pile pour NgMixRequest et douze pour
+NgMixUpdate avec la file, appels compris, hors interruptions.
+
+- Avec D5.W nul, affecter une voix libre. Sinon choisir la moins prioritaire
+  des voix actives, puis celle dont il reste le moins d'octets à mixer.
+  À égalité complète, choisir A. Refuser toute priorité inférieure à celle
+  de la voix retenue. Les octets déjà produits restent dans le tampon.
+- Avec D5.W positif, attendre une voix libre. Deux places sont disponibles,
+  priorité la plus élevée en tête et ordre d'arrivée à priorité égale.
+  Une file pleine accepte une nouvelle demande seulement si elle dépasse
+  la priorité de la dernière entrée. Celle-ci est alors évincée.
+- NgMixUpdate décompte les VBL réellement écoulées et peut servir deux
+  demandes avant le remplissage. À l'échéance, la demande a une dernière
+  chance de démarrer. Une mise à jour plus tardive l'écarte même si une
+  voix est désormais libre. Une voix qui finit pendant le remplissage
+  redevient disponible pour la file à la mise à jour suivante.
+
+NgMixExpired compte les expirations et NgMixDropped les évictions et
+les refus de priorité ou de capacité. Ces mots repartent de zéro au
+démarrage du mixeur. L'arrêt, la lecture directe et la sortie PAL
+annulent les demandes en attente.
+
+### Délai des impacts
+
+`make test-impacts` rejoue une rafale à deux voix occupées, vérifie
+l'ordre, l'expiration et la reprise, puis compare les déclenchements sous
+une musique YM. Le [banc](../tests/impacts.rb) cale les cycles sur deux
+impulsions YM du WAV à 48 kHz. Il repère le premier échantillon dont
+l'amplitude absolue dépasse 2 000, au-dessus de la musique seule.
+Ces délais relatifs au marqueur incluent la phase du signal. Ils ne
+mesurent pas la latence des haut-parleurs.
+
+| Chemin | Machine émulée | Demande en cycles | Délai observé |
+| --- | --- | ---: | ---: |
+| YM sur C | ST | 460 | 1,33 ms |
+| YM sur C | STE | 460 | 0,10 ms |
+| Remplacement DMA | STE | 812 | 60,78 ms |
+| Attente d'une voix DMA | STE | 628 | 100,72 ms |
+
+Dans cet essai à 6 258 Hz, le remplacement arrive juste après la production.
+Les 378 octets d'avance représentent à eux seuls 60,4 ms. L'attente d'une
+voix ajoute environ deux trames. Garder les impacts synchronisés à l'image
+sur NG_YMFX et réserver la file aux sons qui supportent ce décalage.
+
+### Panoramique expérimental
+
+`make bench-pan` traite deux voix de 512 échantillons chacune à 6 258 Hz.
+Le [prototype](../benchmarks/pan.s) calcule les gains linéaires gauche et
+droit par voix, additionne en mots signés puis divise par deux pour
+conserver la marge aux crêtes. Le banc contrôle chaque octet, les deux
+crêtes simultanées, le niveau efficace du WAV et l'ordre des canaux avec
+deux sons de fréquences différentes. Cinq positions communes donnent les
+niveaux suivants, rapportés au canal gauche à pleine amplitude.
+
+| Position | Gauche | Droite |
+| --- | ---: | ---: |
+| Gauche | 1,000 | 0,000 |
+| Quart | 0,748 | 0,247 |
+| Centre | 0,497 | 0,497 |
+| Trois quarts | 0,246 | 0,746 |
+| Droite | 0,000 | 0,997 |
+
+Sur six blocs, NgMixFill mono prend 29 060 cycles en moyenne et au maximum.
+La boucle stéréo prend 97 320 cycles en moyenne et 98 344 au maximum.
+Pour la même durée, la sortie passe de 512 à 1 024 octets et le débit
+de 6 258 à 12 516 octets par seconde. Le banc réutilise le tampon mono
+pour un bloc isolé. Le mixeur continu reste mono.
+
+### Fréquences et budget PAL
+
+`make bench-mix-rates` assemble le [même essai](../benchmarks/mix_rates.s)
+pour chaque valeur de NG_MIX_MODE. Deux voix actives lisent le même PCM
+signé. Le banc vérifie le dernier tour complet du tampon, le débit réel
+au curseur, le rejet d'une demande de fréquence différente et le rattrapage
+après une mise à jour sautée. La file est activée et vide. Temps en cycles
+68000 sous NeoST, STE PAL 1 Mio, hors génération des échantillons.
+
+| Mode | Hz | Tampon en octets | Amorçage | Moyenne courante | Pire bloc courant | Rattrapage |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 6 258 | 1 024 | 23 272 | 7 832,7 | 8 148 | 14 876 |
+| 1 | 12 517 | 2 048 | 44 272 | 14 706,0 | 15 216 | 28 876 |
+| 2 | 25 033 | 4 096 | 86 272 | 28 201,5 | 29 092 | 56 876 |
+| 3 | 50 066 | 8 192 | 170 552 | 56 740,9 | 57 264 | 112 876 |
+
+Chaque ligne comprend un amorçage, 22 mises à jour ordinaires et un
+rattrapage. À 50 066 Hz, l'amorçage dépasse une trame de 160 256 cycles.
+Le prévoir pendant le chargement. Le rattrapage seul consomme 70,4 %
+d'une trame. Garder le mode 0 par défaut et mesurer la scène complète
+avant d'augmenter la fréquence. Ajouter au tampon 32 octets d'état du
+mixeur et, si elle est activée, 32 octets pour la file.
+
+## NG_ASSET
+
+Le [manifeste](../README.md#asset-manifests) accompagne les banques NGB1
+existantes. NGTool ouvre les fichiers `NOM.NGB` dans le répertoire du
+manifeste. Les noms de banques ont au plus huit caractères, ceux des
+ressources quinze, avec les mêmes règles ASCII que NGB1. Les noms des
+ressources sont uniques dans tout le manifeste. La limite est de 4 096
+entrées au total et de 1 Mio de texte. Les lignes vides et le texte
+suivant `#` sont ignorés. Une scène est un bit parmi 32. Écrire la somme
+des bits autorisés en décimal, par exemple 7 pour les scènes 1, 2 et 4.
+
+Le compilateur vérifie le nombre, le nom et l'ordre des entrées par
+banque. Utiliser RAW pour les octets opaques, PAL pour une palette de
+32 octets et NGA1, NGD1, NGS1, NGF1, NGP1 ou NGR1 pour les formats du SDK. Les contrôles portent sur la structure de chaque fichier.
+La correspondance entre une séquence et les poses d'une animation reste
+à vérifier par l'appelant. Le CRC32 détecte un changement de contenu.
+Il ne garantit pas la provenance des données.
+
+Les deux sorties définissent pour chaque nom les constantes NG_ID_,
+NG_OWNER_, NG_TYPE_, NG_SIZE_, NG_CRC_ et NG_MASK_ suivies du nom.
+NG_BANK_ID_, NG_BANK_SIZE_, NG_BANK_CRC_ et NG_BANK_MASK_ décrivent
+chaque banque, avec l'union des scènes de son contenu. Types et signatures
+sont des longs en grand-boutiste, terminés par zéro pour RAW et PAL.
+Les identifiants suivent l'ordre des lignes à partir de zéro. Régénérer
+les deux sorties après modification des banques ou du manifeste.
+
+### Chargement et durée de vie
+
+Activer NG_ASSET avant `neost.i`. NG_BANK est inclus automatiquement.
+Conserver les tables et des états distincts pendant toute la session.
+Exemple avec le manifeste du README, hors interruption et avant la prise
+de contrôle du MFP pour les appels GEMDOS.
+
+```asm
+    include "out/ids.i"
+NG_ASSET equ 1
+    section text
+    include "include/asm/neost.i"
+OuvreCommune
+    lea Fichier,a0
+    lea Memoire,a1
+    lea Commune,a2
+    lea NgTable_COMMON,a3
+    move.l #NG_BANK_SIZE_COMMON,d0
+    bsr NgAssetLoad
+    tst.l d0
+    bmi.s .fin
+    move.l d3,Generation
+.fin
+    rts
+LitPalette
+    lea Commune,a2
+    move.l Generation,d3
+    move.l #NG_ID_COLORS,d0
+    move.l #NG_TYPE_COLORS,d1
+    moveq #1,d2
+    bra NgAssetGet
+    section data
+    NgAssetTables
+Fichier dc.b "COMMON.NGB",0
+    section bss
+Commune ds.b NG_ASSET_BYTES
+Generation ds.l 1
+Memoire ds.b NG_BANK_SIZE_COMMON
+```
+
+- **NgAssetLoad** prend le nom ASCIIZ en A0, un tampon libre pair en A1,
+  sa capacité en D0.L, un état vide en A2 et le descripteur généré en A3.
+  **NgAssetOpen** prend en A0 une banque paire déjà en mémoire et en D0.L
+  sa longueur exacte. A2 et A3 sont identiques. Chaque chemin valide une
+  fois le répertoire, les animations, la taille et le CRC32 de la banque.
+  Succès avec D0.L nul et génération dans D3.L. Un échec rend −1 et laisse
+  l'état inchangé. Le tampon de destination peut avoir été écrit.
+- **NgAssetGet** prend l'identifiant global en D0.L, le type attendu en
+  D1.L, un seul bit de scène en D2.L et la génération en D3.L. A2 désigne
+  l'état. En cas de succès, D0.L vaut zéro, A1 pointe sur la ressource et
+  D1.L donne sa longueur. Sinon D0.L vaut −1. Le contrôle utilise la
+  table de la banque puis NgRessourceRapide, sans nouveau calcul du CRC.
+- **NgAssetRelease** reçoit A2 et D3.L. Il rend −1 sur état vide,
+  génération périmée ou lecture DMA active avec NG_DMA. Par prudence ce
+  refus couvre toutes les banques. Terminer le son ou appeler NgDmaStop.
+  Avec NG_BLITTER, la routine attend également NgBlitWait. Sur succès,
+  D0.L vaut zéro et les pointeurs deviennent invalides. Garder l'état
+  intact entre deux chargements. Sa génération passe au prochain long
+  non nul à chaque ouverture réussie. Un pointeur brut déjà copié par
+  l'appelant ne peut pas être révoqué.
+
+Réserver 12 octets pairs initialement nuls par état. Ne jamais superposer
+deux tampons actifs. Préparer B dans un état libre, conserver A si un
+chargement ou un contrôle de type échoue, puis publier B à une frontière
+de trame après les derniers accès à A. L'appelant contrôle cette bascule
+et garde les banques partagées ouvertes. Sérialiser ces opérations. Avec
+les pilotes matériels, effectuer la libération en superviseur.
+
+Les entrées de chargement utilisent D0–D3, A0–A1, A4 et CCR. A2 et A3
+sont conservés. Prévoir 104 octets de pile pour NgAssetOpen et 148 pour
+NgAssetLoad, appels compris, hors pile TOS et interruptions. NgAssetGet
+utilise D0–D1, D4–D5, A0–A1, A3 et CCR, avec 12 octets de pile.
+NgAssetRelease utilise D0–D1, A3 et CCR, avec huit octets de pile au plus.
+
+### Diagnostic et budget
+
+Avec NG_ASSET_LOG, réserver `NgAssetUses dc.l NG_ASSET_TAG` suivi de
+`ds.l NG_ASSET_COUNT` initialisé à zéro. Le premier long est le CRC32
+du texte exact du manifeste. Chaque long suivant cumule les bits de
+scènes demandés pour cet identifiant. Le relevé inclut les refus de
+masque après validation de la banque, de la génération et du type.
+Exporter NG_ASSET_LOG_BYTES octets dans l'ordre mémoire par rejeu.
+`ngtool audit` combine les relevés. Une dépendance non déclarée donne
+le code 2, une entrée jamais vue reste un avertissement. Aucun fichier
+n'est supprimé. L'[essai](../tests/assets_scene.rb) extrait le relevé via
+la sonde de l'émulateur.
+
+Avec NG_ASSET_STATS, réserver deux longs pairs nuls NgAssetLive et
+NgAssetPeak. Ils suivent les octets des banques validées simultanément.
+Le pic exclut la capacité inutilisée des tampons et les zones extérieures
+aux banques. `ngtool budget --transition` prend deux bits de scène,
+compte une fois chaque banque et affiche les octets partagés, sortants
+et entrants. Les NGB1 actuelles sont brutes, donc la taille sur disque
+égale la taille en mémoire et leur décompression ne demande aucun espace.
+La colonne RaidPack reste une estimation. Ajouter les réserves externes
+avec --screens, --audio, --stack, --scratch et --reserve, sans compter
+deux fois les zones déjà incluses dans la BSS du PRG.
+
+Sur ST et STE émulés à 1 Mio, le scénario A → B → A relève le même pic
+que le calcul hôte, 440 octets (96 communs, 304 pour A, 40 pour B).
+Avec les diagnostics, la validation en RAM de A prend 52 596 cycles et
+la recherche typée 592 cycles, préparation des registres comprise pour
+la recherche. Un PRG de mesure qui inclut uniquement NG_BANK pèse
+754 octets, soit 711 après RaidPack. Avec NG_ASSET, quatre descripteurs,
+cinq entrées et trois états, il passe à 1 194 octets, 1 110 comprimés
+et 36 de BSS. Avec journal et compteurs, il passe à 1 276 octets,
+1 171 comprimés et 44 de BSS. Les banques sont exclues de ces tailles.
+
+## NG_CUTSCENE
+
+Compiler avec `ngtool cutscene script.txt --manifest assets.txt --scene 1 -o scene.ngc`.
+Le bit de scène est une puissance de deux en décimal. Le compilateur vérifie
+les banques et le masque de chaque ressource. Une ligne par instruction,
+commentaires après `#`. Les opérations ont la forme `commande ID NOM` avec
+ID consécutif de 1 à 256. `move` prend aussi X puis Y signés sur 16 bits.
+
+| Événement D0.L | Commande | Type |
+| --- | --- | --- |
+| 1 | backdrop | RAW |
+| 2 | dialogue | RAW |
+| 3 | animate | NGA1 ou NGS1 |
+| 4 | move | tout type |
+| 5 | sound | NGF1 ou NGP1 |
+| 6 | fade | RAW |
+| 7 | wipe | RAW |
+
+`wait ID` exige une opération antérieure et attend uniquement sa fin.
+`delay N` attend 1 à 65535 pas. Aucun appel ni branchement.
+NGC1 contient la signature, NG_ASSET_TAG.L, le bit.L, le nombre de lignes
+utiles.W et le nombre d'opérations.W, puis 1 à 4096 enregistrements de
+cinq mots big-endian (commande, ID, indice NG_ASSET, X, Y). Les codes 8
+et 9 portent respectivement l'ID attendu et le délai dans le deuxième mot.
+Les champs inutilisés valent zéro.
+
+Inclure les identifiants avant neost.i. Réserver NG_CUT_BYTES (272 octets)
+à une adresse paire dans A2. Le script reste résident et immuable.
+
+- NgCutStart reçoit A0 pair, D0.L longueur et D1.L bit attendu. Retour
+  D0.L zéro ou −1 sans toucher au contexte en cas d'erreur. Modifie D1–D2
+  et A1. Contrôle structure, indices, tag et attentes. Le tag identifie
+  le manifeste, sans garantir l'intégrité des instructions. Pour une banque
+  dynamique, vérifier le type et la disponibilité avec NgAssetGet.
+- NgCutTick ouvre un budget de huit instructions par pas logique et avance
+  le délai. Appeler une fois avant le premier NgCutNext de chaque pas.
+- NgCutNext renvoie D0.L zéro si bloqué, 1 à 7 pour une opération émise
+  une seule fois (D1–D4.W ID, indice, X, Y), 8 après la dernière fin,
+  9 après abandon ou 10 en pause. Modifie A0 et D0–D4. Les attentes
+  satisfaites et les délais consomment aussi une instruction.
+- NgCutComplete prend D1.W et renvoie D0.L zéro ou −1 si l'ID est absent
+  ou déjà terminé. Les effets appartiennent au jeu. Ils peuvent se terminer
+  dans le désordre, y compris pendant une pause.
+- NgCutPause et NgCutResume gèlent puis reprennent les émissions et délais.
+  NgCutSkip annule les attentes et invalide les opérations en cours.
+  Les états terminaux restent stables. Arrêter les effets et vider leurs
+  notifications avant de relancer un script, car les ID repartent à 1.
+
+`make test-cutscene` rejoue une scène avec deux compteurs simulant le texte et
+le déplacement, interrompt chaque opération et vérifie les 256 ID sur ST et
+STE émulés. Coastal Radio utilise les pointeurs de sa banque intégrée et
+des effets séquentiels. Les captures des deux versions sont comparées tous
+les dix VBL jusqu'au fondu final. Le retour au bureau est contrôlé à part.
+
+## NG_MENU
+
+Interface expérimentale de [Coastal Radio](../examples/ui/menu.rb). Compiler
+une page par appel à `NgUI.menu(title:, items:, font:)` dans
+[tools/menu.rb](../tools/menu.rb). La police par défaut est NgUI::Font.new.
+Activer NG_MENU et NG_FONT, puis NG_REPLAY pour NgActions ou NgReplayLit.
+Le rendu utilise le même ordre de glyphes que le compilateur.
+
+Chaque ligne porte un `id` unique de 1 à 32767, `label`, `x` et `y`
+(24 à 192), puis `kind`. Une action `:action` renvoie son identifiant.
+Une liste `:choice` a de 2 à 16 libellés dans `choices`. Un curseur
+`:slider` varie de zéro à `max` inclus, avec un maximum de 1 à 15.
+`initial` vaut zéro par défaut. Les valeurs sont dessinées à X=200.
+Le champ `state` accepte `:normal`, `:hidden` (invisible), `:locked`
+(grisé) et `:ste` (grisé sur ST). La navigation saute les lignes
+invisibles et grisées. Une page sans choix accessible accepte le retour.
+
+NGM1 est une page compilée de confiance intégrée au PRG par incbin,
+paire, immuable et résidente. Les mots sont gros-boutistes. Après la
+signature viennent le nombre de lignes (0 à 16) et le décalage du titre
+sur un mot chacun. Chaque ligne contient deux octets (type et état)
+puis cinq mots (ID, valeur initiale, maximum, décalage du libellé et
+décalage de la table des valeurs). Chaque entrée de table est un décalage
+sur un mot. Tous les décalages partent de la base NGM1. Les textes
+contiennent un nombre de glyphes sur un mot puis le flux NgText.
+
+Garder un contexte pair de NG_MENU_BYTES (40 octets) dans A2 pour chaque
+page active. Conserver celui de la page parente pendant une sous-page.
+
+- NgMenuInit reçoit A0 page, D0.B non nul sur STE. Retour D0.L zéro ou
+  −1 pour une signature ou un nombre de lignes invalide. Les décalages
+  internes sont garantis par le compilateur. Détruit D1–D4, A1 et CCR.
+- NgMenuStep reçoit les appuis D2.B après NgActions ou NgReplayLit.
+  Bits 0 à 3 pour haut, bas, gauche, droite, 6 pour retour et 7 pour
+  validation. Les directions simultanées sont ignorées. La navigation
+  verticale boucle, les réglages saturent. Retour D0.L −2 si la page
+  doit être redessinée, −1 pour retour, zéro au repos ou l'ID validé.
+  Détruit D2–D6, A0, A1 et CCR. NgMenuIndex.W vaut −1 sans sélection.
+  NgMenuValues contient un mot par ligne dans l'ordre de compilation.
+- NgMenuDraw reçoit A0 écran 320 × 200 restauré et A1 police. Préserve
+  les registres hors CCR. Encres 15 pour le titre, 14 pour la sélection,
+  11 pour les libellés et 5 pour les verrous. Réserver 116 octets de pile
+  avec les retours et les appels de NG_FONT, hors interruptions.
+
+`make menu` compile les six points de départ NGC1 et les deux pages.
+La démo mesure en VBL le temps entre le début d'une transition et le
+dernier caractère, hors pause de lecture. Elle conserve en RAM les trois
+meilleurs scores et les trois temps les plus courts, à égalité dans
+l'ordre d'arrivée. Ce classement reste propre à l'exemple.
+
+## NG_RANDOM
+
+Sélectionner NG_RANDOM et réserver NG_RANDOM_BYTES (8 octets pairs)
+par simulation. Au démarrage, passer en A0 le contexte et en D1.L la
+graine du jeu ou celle rendue par NgReplayOuvre. NgRandomInit initialise
+les deux compteurs, y compris pour la graine zéro. Il détruit D0 et CCR.
+
+NgRandomLogic et NgRandomVisual prennent le même A0 et avancent chacun
+leur propre compteur. Résultat D0.L, D1 et CCR libres. Les trois appels
+ne placent sur la pile que l'adresse de retour. Réserver le premier flux
+aux décisions du jeu. Rendre un effet facultatif ne doit modifier ni
+le nombre ni l'ordre de ces décisions. Sauvegarder les huit octets pour
+reprendre les deux suites au milieu d'une scène. NGR1 reste inchangé.
+
+## NG_PROFILE
+
+`make bench-profile` assemble [le banc](../benchmarks/profile.s) en mode
+68000 et produit `out/profile.json` sur ST et STE émulés, PAL, 1 Mio.
+Aucune allocation dynamique dans le PRG. Les deux passages reprennent
+le même NGR1 de 12 pas à 50 Hz et la graine $FEEDBEEF. Huit tirages
+logiques par pas, puis zéro ou 24 tirages visuels. L'oracle Ruby vérifie
+les deux compteurs et le score après chaque pas.
+
+### VBL et timer B
+
+Activer NG_MIX_VBL avec NG_DMA_MIX pour lire le curseur en VBL. Le
+contexte EtatMix reste pair, avec deux octets supplémentaires inclus
+dans NG_MIX_BYTES. Appeler NgMixCapture en superviseur après la mise
+à jour vidéo, avant NgYm11 puis la publication du compteur VBL.
+D1–D2, A0 et CCR libres, quatre octets de retour. Aucun accès DMA si
+le mixeur est inactif. La lecture se répète jusqu'à deux mots identiques.
+NgMixUpdate utilise le dernier relevé et reste dans la boucle principale.
+L'appeler après la première VBL de lecture, avec le nombre réel de VBL
+écoulées. Sans l'option, la lecture reste dans NgMixUpdate.
+
+Le banc arme le timer B pour douze fins de ligne dès l'entrée en VBL,
+puis exécute vidéo, curseur DMA et YM dans cet ordre fixé à l'assemblage.
+Sur ST, la boucle principale recadre quatre lignes et copie une colonne
+au CPU. Sur STE, la VBL programme le défilement matériel et la boucle
+principale cale la copie Blitter sur le raster. Le banc vérifie que le
+timer intervient effectivement pendant l'attente de fin du transfert.
+
+`timer_b.max_delta` est le plus grand intervalle VBL → entrée du
+gestionnaire sous charge moins le plus petit intervalle au repos, en
+cycles. Ce retard relatif inclut la variation de prise en charge de
+la VBL elle-même. La valeur globale `timer_irq_max_cycles` de NeoST
+couvre aussi les autres timers et le démarrage.
+
+### Interprétation du profil
+
+La [sonde](../tests/probe.rb) recale les symboles texte VASM par l'adresse
+de Vertical à chaque IRQ de niveau 4. Le [lecteur](../tools/profile.rb)
+observe les fenêtres Tick → Checkpoint. Il empile BSR et JSR à l'entrée
+de la cible, puis dépile après RTS. Un saut terminal reste attribué à
+l'appelant. Une entrée sans symbole porte son décalage texte. L'IRQ
+s'étend de la première instruction du gestionnaire à la reprise après
+RTE. Les cycles antérieurs à cette première instruction restent dans
+l'intervalle interrompu. Les exceptions synchrones et changements de
+pile ne sont pas modélisés.
+
+Par routine, les cumuls de temps propre, sous-appels hors interruptions
+et interruptions s'additionnent au temps écoulé de ses appels. Médiane,
+maximum et dépassements de 160256 cycles portent sur chaque durée
+inclusive. Les coûts des lignes parent et enfant se recouvrent.
+`worst` conserve le pas global, le passage, le pas local, le numéro de
+VBL depuis le début de la trace et la graine. Le pic mémoire du banc
+additionne texte, données, BSS et profondeur maximale observée par A7
+depuis Tick, hors TOS, chargement et initialisation. La taille comprimée
+est celle du flux RaidPack du PRG entier, sans décompacteur.
+
+| NeoST | Médiane Tick | Maximum Tick | Écart maximal timer B | Timer pendant NgBlitWait |
+| --- | ---: | ---: | ---: | ---: |
+| ST TOS 1.04 | 45320 | 248244 | 20 | 0 / 26 |
+| STE TOS 1.62 | 47570 | 247028 | 260 | 22 / 26 |
+
+Sur les deux machines, le banc injecte volontairement un dépassement au
+pas 7 de chaque passage. Rare est appelée deux fois, NgRandomLogic 192
+fois à 168 cycles par appel. Le PRG mesure 12010 octets, le flux comprimé
+3231, le pic observé 110954 dont 38 de pile. Les charges des deux chemins
+vidéo diffèrent. Comparer les versions sur une même machine et distinguer
+ces traces des mesures physiques qui restent à faire.
+
+## Poses compilées
+
+Le générateur expérimental [pose_compiler.rb](../benchmarks/pose_compiler.rb) prend une
+NGA1 masquée de 16 phases, une pose à partir de zéro et un nom de routine
+VASM unique. Largeur de 16 à 112 pixels par multiples de 16. Inclure
+le résultat en section texte hors du chemin normal, après neost.i avec
+NG_SPRITE et sans NG_SPRITE_PAIRS. NG_SPRITE_GAUCHE doit couvrir la largeur.
+
+- A0 pointe sur la page paire 320 × 200 de 32000 octets. A1 désigne la
+  première phase de la pose masquée correspondante, paire et résidente.
+  NgPose peut fournir cette adresse. Conserver les données de la même
+  génération que le code.
+- D0.W et D1.W donnent les coordonnées signées du pivot. La routine
+  soustrait le pivot de la banque et rejette les poses entièrement hors
+  écran. Aucune répétition à X=512. D0–D5, D7, A0, A1 et CCR libres.
+  Quatre octets de pile pour le retour, hors interruptions.
+- À l'intérieur, la table de seize déplacements longs sélectionne le
+  code de phase. Les groupes vides ne génèrent aucune instruction. Un
+  groupe opaque écrit directement deux longs. Les masques partiels
+  utilisent AND et OR en omettant les opérations inutiles.
+- Au bord, la routine sélectionne la phase originale avant de rogner les
+  lignes du haut ou du bas. Elle aligne ensuite X sur le groupe de seize
+  et passe à Silhouette pour le cadrage horizontal. L'appelant garde la
+  responsabilité du fond et de la sélection de page.
+
+`make test-compiled` contrôle les masques, la forme sparse de NGTool,
+les pivots et le rendu sur ST et STE émulés. `make bench-compiled ANIM=pose.nga FRAME=0`
+mesure une pose sur la même machine de 1 Mio. Les trois chemins partagent
+50 positions, dont les seize phases au centre et des deux côtés.
+Huit cas supplémentaires vérifient le cadrage de la routine compilée.
+L'oracle reconstruit les pixels à partir de la phase zéro sur un fond
+non uniforme. Chaque moteur dispose d'une page avec gardes. La mémoire
+du banc doit contenir simultanément les trois moteurs, leurs données,
+les références par position et quatre pages.
+
+Le banc mesure aussi l'enregistrement et la copie des rectangles, des
+bandes de lignes identiques et des colonnes par groupe écran. Les
+colonnes sont essayées au CPU et via NgBlitTraces avec repli sur ST.
+Les mesures de copie incluent la barrière, sans recouvrement. Voir
+[les essais sur formes synthétiques](TRACES.md) pour les cas où les
+bandes économisent suffisamment de copies pour amortir leur coût.

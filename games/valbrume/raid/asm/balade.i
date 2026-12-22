@@ -237,7 +237,7 @@ AnticipeToits
     cmp.w #3,d0
     bne.s .seconde
     move.w d4,PhasePartielle
-    bra RangeesPignons
+    jmp RangeesPignons
 .seconde
     cmp.w #5,d0
     bne.s .fin

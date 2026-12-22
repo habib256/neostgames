@@ -40,7 +40,7 @@ def decor(rep)
   end
 end
 
-def archive(rep,signature,blocs,table,pieces)
+def archive(rep,signature,blocs,table,pieces,dossier: "out")
   unless rep=='val'
     base=rep=='mer' ? 'port' : rep
     hud=File.binread("out/#{base}/raid-hud.dat")
@@ -55,7 +55,7 @@ def archive(rep,signature,blocs,table,pieces)
     blocs << musique
   end
   raise "Archive index overflow" if blocs.length>14
-  File.open("out/#{rep.upcase}.PAK",'wb') do |f|
+  File.open("#{dossier}/#{rep.upcase}.PAK",'wb') do |f|
     index=signature.b
     f.seek(512)
     # Lot principal, puis éventuellement une seconde lecture. Ne
@@ -63,7 +63,7 @@ def archive(rep,signature,blocs,table,pieces)
     debut=512
     lot=0
     blocs.each do |brut|
-      code=RaidPack.compresse(brut,lazy:true)
+      code=RaidPack.compresse(brut,lazy:true,depth:%w[val port].include?(rep) ? 256 : 32)
       raise 'Input buffer overflow' if code.size>128000
       somme=code.each_byte.reduce(0){|s,b|(((s<<1)|(s>>31))+b)&0xffffffff}
       if f.pos-debut+code.size>128000
@@ -102,6 +102,9 @@ end
   raise 'Invalid harbor column size' unless brut.size%pas==0 && brut.size<=128000
   blocs[i]=brut.bytes.each_slice(pas).to_a.transpose.flatten.pack('C*')
 end
+# Le cache du tireur tient entre les motifs des marins et la voile.
+taille_arc=Integer(File.read('out/cachearc.i').split.last)*14+2
+raise 'No room for archer' unless File.binread('out/port/horde.blc',taille_arc,File.size('out/horde.blc')-14960-taille_arc)=="\0"*taille_arc
 # Les accessoires du port remplacent les motifs du roi après le duel.
 objets=File.binread('out/obstacles.dat')
 place=File.size('out/roi.dat')
@@ -119,7 +122,17 @@ end
 pres,suite=horizons('val')
 quais=File.binread('out/quais.dat').ljust(116*160,"\0")
 raise 'Invalid harbor preview' unless quais.size==116*160
-archive('val','VBVA',[quais,pres[116*160..],suite,File.binread('out/escales.dat')],nil,nil)
+# La disquette joue toujours la visite des onze lieux, même lors de la
+# construction des deux épisodes. Garder les quatre destinations du chargeur.
+Dir.mkdir('out/continent') unless Dir.exist?('out/continent')
+visite=suite[0,128*160].ljust(suite.bytesize,"\0")
+archive('val','VBVA',[quais,pres[116*160..],visite,"\0"*(2*96*160)],nil,nil,dossier: 'out/continent')
+# Le programme GEMDOS à deux épisodes utilise aussi les deux escales en mer.
+if ENV['VALBRUME_I']=='1'
+  File.binwrite('out/VAL.PAK',File.binread('out/continent/VAL.PAK'))
+else
+  archive('val','VBVA',[quais,pres[116*160..],suite,File.binread('out/escales.dat')],nil,nil)
+end
 # Les entrées sont décompactées avant la zone source des deux nouvelles vues.
 raise 'Val archive overlaps scenery' if File.size('out/VAL.PAK')-512>96256
 exit if ENV['VALBRUME_I']=='1'

@@ -11,6 +11,115 @@ décrit 39 effets par masques. Le SDK propose 39 motifs originaux calculés
 sur sa grille de 20 × 25 pavés. Il ne reprend ni les masques ni les routines
 de GODLIB. Chaque jeu exporte sa sélection avec `NgUI.wipe_compact`.
 
+## Quatrième lecture pour la version 1.0
+
+J'ai relu les deux révisions indiquées en tête de ce document après les
+bancs 0.9. Les dernières mesures recommandent de garder les bandes et
+les sprites compilés dans les bancs. Les gains suivants concernent surtout
+le temps perdu à diagnostiquer une version, une entrée ou une ressource.
+
+### 1. Faire voyager les tests avec le convertisseur
+
+[GOD_TEST](https://github.com/ReservoirGods/TOOLS.RG/blob/6e1830ae927741043240bedd46f8034092d8f396/GOD_TEST/GOD_TEST.C#L15-L70)
+utilise une liste commune pour déclarer, nommer et lancer ses tests.
+[UT_BASE](https://github.com/ReservoirGods/GODLIB/blob/ae600aae192f35c8fe8a7e8164ec0e4caaa7e6e9/BASE/TEST/UT_BASE.C#L49-L77)
+vérifie les largeurs de types et [l'ordre des octets](https://github.com/ReservoirGods/GODLIB/blob/ae600aae192f35c8fe8a7e8164ec0e4caaa7e6e9/BASE/TEST/UT_BASE.C#L225-L241).
+[LinkFile_Relocate](https://github.com/ReservoirGods/GODLIB/blob/ae600aae192f35c8fe8a7e8164ec0e4caaa7e6e9/LINKFILE/LINKFILE.C#L663-L676)
+convertit le champ de version avant d'examiner les dossiers.
+
+**Application immédiate.** Le SDK vérifie désormais la largeur des arguments
+du pont C dans [camera.c](../examples/scroll/camera.c). Un même
+[test de compatibilité](../tests/compat.rb) peut prendre comme argument le
+convertisseur décompressé de chaque archive. Il vérifie sept productions
+octet par octet et le refus d'une signature NGA2 inconnue. La
+[liste de distribution](../distribution/FILES) sert aussi à constituer la
+copie isolée testée. Un fichier oublié devient donc détectable avant livraison.
+
+Il faut aussi tester le support final. [UT_DISK](https://github.com/ReservoirGods/GODLIB/blob/ae600aae192f35c8fe8a7e8164ec0e4caaa7e6e9/DRIVE/TEST/UT_DISK.C#L56-L103)
+exerce la recherche d'une place libre et écrit un bloc de huit secteurs.
+Le [test ST du SDK](../tests/disque.sh) relit 4097 octets pour couvrir
+le début du secteur suivant et vérifie que la saturation du disque laisse
+l'image précédente intacte.
+
+### 2. Comparer les ressources de développement et la banque finale
+
+[ASCOT](https://github.com/ReservoirGods/TOOLS.RG/blob/6e1830ae927741043240bedd46f8034092d8f396/ASCOT/README.TXT#L78-L112)
+travaille sur des fichiers individuels, puis les regroupe avant compression.
+Pour Coastal Radio, la banque et la table de pointeurs viennent déjà du
+[même générateur](../examples/ui/script.rb). Le test actuel compare le
+rendu historique au rendu scripté. Une ressource rarement affichée peut
+encore échapper aux captures.
+
+**Premier essai recommandé.** Construire sur l'hôte un relevé de chaque
+nom, type, longueur et contenu source, puis rouvrir NGB1 et comparer
+chaque entrée avec le fichier d'origine. Signaler le premier nom divergent
+et son décalage. Échanger deux textes de même taille et modifier un octet
+de palette sans changer la longueur. La commande doit refuser les deux
+cas. Garder la lecture par répertoire sur l'hôte pour éviter un second
+chargeur et des accès GEMDOS supplémentaires en jeu.
+
+### 3. Transformer une panne en point de rejeu
+
+[Except_ShowRegisters](https://github.com/ReservoirGods/GODLIB/blob/ae600aae192f35c8fe8a7e8164ec0e4caaa7e6e9/EXCEPT/EXCEPT.C#L279-L335)
+affiche les registres, le PC, la base du texte, leur différence et une
+partie de la pile. [Except_Main](https://github.com/ReservoirGods/GODLIB/blob/ae600aae192f35c8fe8a7e8164ec0e4caaa7e6e9/EXCEPT/EXCEPT.C#L259-L272)
+reste ensuite dans une boucle. La priorité du SDK est de préserver le
+retour bureau et les vecteurs.
+
+**Essai sur l'hôte.** Réutiliser la base VBL de [probe.rb](../tests/probe.rb)
+et la pile d'appels de [NG_PROFILE](../tools/profile.rb). À l'échec,
+conserver les huit derniers PC relatifs, la routine appelante, le dernier
+pas complet, la graine et le CRC du PRG. Distinguer une étiquette Echec
+d'un plantage avant le premier point de contrôle. Tester deux bases de
+chargement, un symbole absent et une sortie normale. Le rapport doit
+retrouver le même décalage aux deux bases et refuser un listing périmé.
+Aucun nouveau gestionnaire d'exception sur le 68000 dans ce premier essai.
+
+### 4. Tester les doubles commandes plutôt que multiplier les pilotes
+
+[Input_CombinedUpdate](https://github.com/ReservoirGods/GODLIB/blob/ae600aae192f35c8fe8a7e8164ec0e4caaa7e6e9/INPUT/INPUT.C#L418-L455)
+recopie successivement les états non nuls de chaque source. Si deux
+sources ont des états différents pour la même action, l'ordre compte.
+Le [menu du SDK](../examples/ui/menu.i) fusionne les maintiens puis remet
+le front du feu à NgActions. Un appui sur le feu pendant qu'Entrée reste
+maintenue peut valider une seconde page.
+
+**Régression reproduite sur ST émulé.** Dans le
+[test du sélecteur](../tests/menu_video.rb), le feu arrive deux trames
+après Entrée, avant son relâchement. Le sélecteur se refermait sans
+laisser choisir la scène. Coastal Radio ignore maintenant ce front
+quand la validation était déjà maintenue. L'impulsion isolée de feu
+d'une seule trame reste acceptée. NgActions et l'encodage NGR1 sont
+inchangés. Pour une seconde production, essayer aussi le cas inverse
+avec plusieurs boutons physiques et une action de tir répétable.
+
+### 5. Conserver les préférences et scores sans figer la mémoire du jeu
+
+[ACHIEVE](https://github.com/ReservoirGods/GODLIB/blob/ae600aae192f35c8fe8a7e8164ec0e4caaa7e6e9/ACHIEVE/ACH_MAIN.C#L145-L206)
+distingue version, identifiant de jeu, construction et compteur de
+sauvegarde. [Les tests REGISTRY](https://github.com/ReservoirGods/GODLIB/blob/ae600aae192f35c8fe8a7e8164ec0e4caaa7e6e9/REGISTRY/TEST/UT_REGIS.C#L145-L165)
+vérifient le nombre de notifications et la valeur reçue.
+
+**Prototype local à Coastal Radio.** Sauver uniquement les réglages
+validés et les trois couples valeur/scène de chaque classement. Stocker
+des clés de scène stables, distinctes des indices du manifeste. Alterner
+deux fichiers courts avec version, jeu, génération, longueur et CRC.
+Au chargement, choisir la dernière génération complète. Simuler une
+écriture interrompue, un autre jeu, un classement mal ordonné et un disque
+protégé. Un réglage saturé ne déclenche aucune écriture. Attendre une
+deuxième production avant de définir un format public.
+
+### 6. Montrer les erreurs de transparence aux graphistes
+
+[MASKMAKE](https://github.com/ReservoirGods/TOOLS.RG/blob/6e1830ae927741043240bedd46f8034092d8f396/MASKMAKE/MAIN.C#L75-L95)
+inverse le OU des quatre plans. Cette convention assimile le zéro à la
+transparence. Dans NGTool, l'indice zéro peut représenter un noir opaque.
+Le masque doit provenir de la transparence PNG explicite ou du masque
+NGA1. Une vue de diagnostic dans l'atlas pourrait juxtaposer la pose
+sur damier, son masque et les groupes opaques, mixtes ou vides par phase.
+Vérifier sur une ligne contenant côte à côte noir opaque et transparence,
+puis comparer les comptes au coût réel des trois chemins de dessin.
+
 ## Troisième lecture pendant NG_DMA
 
 Révisions identiques à celles de la deuxième lecture. Les constats sur

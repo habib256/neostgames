@@ -1,7 +1,7 @@
 Reception
     ifd RAID
     ifd CONTINENT
-    NgReceptionIkbd Touches,Paquet,Manche,FrontFeu,ClavierRaid
+    NgReceptionIkbd Touches,Paquet,Manche,FrontFeu,ClavierRaid,MancheZero
 
     ; Conserver les appuis indépendants même si le joueur mélange les
     ; deux dispositions. Le joystick et la boucle de jeu ne paient rien.
@@ -10,7 +10,54 @@ FusionTouche macro
     or.b \2(a0),d0
     move.b d0,\1(a0)
     endm
+; Lire les appuis dans leur ordre IKBD, même entre deux images.
+; Dans TR..., le A français ($10) ne doit pas valider le titre.
+CodeTitre dc.b $14,$13,$1e,$17,$31,$12,$13
+    even
 ClavierRaid
+    tst.b d0
+    bmi .normal
+    cmp.w #4,Bilan
+    beq .beffroi
+    cmp.w #3,Bilan
+    bne .normal
+    tst.w PlanDemo
+    bne.s .normal
+    tst.w Generique
+    bne.s .normal
+    cmp.b #$2a,d0
+    beq.s .normal
+    cmp.b #$36,d0
+    beq.s .normal
+    cmp.b #$3a,d0
+    beq.s .normal
+    move.l d1,-(sp)
+    move.w LettreTitre,d1
+    cmp.w #2,d1
+    bne.s .compare
+    cmp.b #$10,d0
+    bne.s .compare
+    addq.w #1,LettreTitre
+    move.l (sp)+,d1
+    rts
+.compare
+    cmp.b CodeTitre(pc,d1.w),d0
+    bne.s .erreur
+    addq.w #1,LettreTitre
+    cmp.w #7,LettreTitre
+    bne.s .suite
+    clr.w LettreTitre
+    move.w #1,Trainer
+    move.b #$80,FrontFeu
+    bra.s .suite
+.erreur
+    clr.w LettreTitre
+    cmp.b #$14,d0
+    bne.s .suite
+    addq.w #1,LettreTitre
+.suite
+    move.l (sp)+,d1
+.normal
     bclr #7,d0
     seq (a0,d0.w)
     lea TouchesPhysiques-Touches(a0),a0
@@ -22,7 +69,29 @@ ClavierRaid
     FusionTouche $4d,$26   ; droite, L
     FusionTouche $1d,$10   ; Ctrl, A en AZERTY ou Q en QWERTY/QWERTZ
     FusionTouche $32,$11   ; orage, Z ou W
+    or.b $39(a0),d0        ; Espace
+    move.b d0,$32(a0)
+    FusionTouche $2a,$36   ; les deux Maj protègent
     rts
+.beffroi
+    ; Au beffroi, mémoriser le front physique avant la fusion AZERTY.
+    cmp.w #4,CleRade
+    bne .normal
+    cmp.b #$1d,d0
+    beq.s .cloche
+    cmp.b #$10,d0
+    beq.s .cloche
+    cmp.b #$1c,d0
+    beq.s .cloche
+    cmp.b #$39,d0
+    bne .normal
+.cloche
+    lea TouchesPhysiques-Touches(a0),a0
+    tst.b (a0,d0.w)
+    lea Touches-TouchesPhysiques(a0),a0
+    bne .normal
+    st ToucheCloche
+    bra .normal
     else
     NgReceptionIkbd Touches,Paquet,Manche,FrontFeu
     endc
@@ -57,6 +126,12 @@ Commandes
     endc
     NgLisManche Manche,FrontFeu
 .lu
+    ifd CONTINENT
+    tst.w Exhibition
+    beq.s .reel
+    move.w GesteDemo,d6
+.reel
+    endc
     else
     NgLisManche Manche
     endc

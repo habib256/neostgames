@@ -9,10 +9,10 @@ module Pistes
   OBJETS={
     m: [' HIT FIRE ',:coffre,151,32,1],
     ouvert: [' EXTRA 1UP',:ouvert,151,32,1],
-    reserve: nil, # Emplacement 3 inutilisé, conserver les numéros des autres objets.
+    reserve: nil, # Index des variantes graphiques, jamais un objet de piste.
     c: ['DOWN RIGHT',:croc,102,49,1],
-    s: ['DOWN RIGHT',:stalactite,102,49,1],
-    t: ['JUMP RIGHT',:tonneau,151,32,2],
+    s: [' DODGE    ',:stalactite,28,26,1],
+    t: ['KICK/JUMP ',:tonneau,151,32,2],
     f: ['KICK/JUMP ',:flamme,157,26,2],
     g: ['KICK/JUMP ',:recif,163,20,1],
     o: [' GO RIGHT ',:bijou,153,16,2],
@@ -22,48 +22,61 @@ module Pistes
   PASSAGES=[
     # Marché des lanternes. Les premiers ouvrages sont isolés.
     ['o8 t10 m9 l9',        3,  0, -2, 64,  0,  0,  0, 0],
-    ['c8 o8 t12 t9 l9',    -3, 42,  3,  0,  0,  0,  1,94],
-    ['l9',        3,  0,  0,  0,  2, 49, -1,24],
-    ['t10 t9 l8 t11 o7',  -4, 76,  2, 28,  0,  0,  1, 0,:B],
-    ['t9',    4, 42, -3,  0, -3, 92,  1,18],
+    ['l8 o8 t12 t9 l9',    -3, 42,  3,  0,  0,  0,  1,94],
+    ['l9',        3,  0,  0,  0,  2,104, -1,56],
+    ['t10 t8 t8 l9 o7',  -4, 76,  2, 28,  0,  0,  1, 0,:B],
+    ['t9',    3, 60, -3,  0, -2,115,  1,65],
     # Chantier. Poulies, crochets et câbles de mise à l'eau.
     ['c9 o8 c8 m10',       -3,  0,  0,  0,  3,  0,  0, 0],
     ['t10 c9 t11 o7',   3, 72, -4, 26,  0,  0, -1, 0],
     ['o7',   -3, 20,  3,  0,  3, 84,  0, 0],
-    ['c8 c7 t11 o7 c9 t10 l8',     4,  0,  0,  0, -3, 70,  1,32,:B],
+    ['c8 c7 c7 l8',     4,  0,  0,  0, -3, 70,  1,32,:B],
     ['',-4, 66,  4, 10,  3,110, -1, 0],
     # Fonderie. Corps des fours, becs de coulée, coffres.
     ['f9 o9 m8 f10',        0,  0, -4, 56,  3,  0, -1, 8,:B],
-    ['f10 c8 t8 l10 f9 o8 f9',    4,  0,  3, 58,  0,  0, -1,26],
+    ['f8 f7 f7 c9 l9',    4,  0,  3, 58,  0,  0, -1,26],
     ['f8 o8',     -3, 12,  3,  0, -3, 85,  0, 0],
     ['l9',     4, 90, -4, 36,  0,  0,  1, 0,:B],
     ['f8 c9',   4,  0, -4, 50,  3, 80, -1,30,:B],
     # Grotte. Alterner les stalactites et les saillies au sol.
-    ['g9 s10 g9 o8',        0,  0,  4,  0, -4, 18,  0, 0],
-    ['s9 l9',     3, 24,  0,  0,  4, 72, -1, 0],
+    ['g9 s10 g9 o8',        0,  0,  4,  0, -3, 66,  0, 0],
+    ['s9 l9',     3, 24,  0,  0,  4,100, -1, 0],
     ['o8 g9 g8 l8 s9 g10 s8 o8',     -4,  0,  3, 55,  0,  0,  1,10,:B],
-    ['s8 s8 g9 m8 o8',      4, 70, -4,  0,  3, 25,  0, 0],
-    ['g9',  -4, 44,  4, 12, -3,100,  1, 0],
+    ['g8 m8',      4, 70, -4,  0,  3, 25,  0, 0],
+    ['g9',  -4, 69,  3, 12, -3,100,  1, 0],
     # Écluse. Coffre à quai et passages sous les crochets.
     ['m9 c8 o9',        4,  0, -3,  0,  0,  0, -1,76],
     ['t8',    -4,  0,  4, 80,  3, 25,  0, 0],
-    ['c10 l8 t9 g9 t10 o8',     3, 12,  0,  0, -4, 52, -1, 0,:B],
+    ['c9 t9 c9 t9 o8',     3, 12,  0,  0, -4, 52, -1, 0,:B],
     ['o8',    -4, 56,  4,  0,  3,110,  1,30],
     ['',  5, 85, -4,  0,  3, 35, -1,12,:B],
     # Levant. La dernière pièce précède le duel contre le capitaine.
-    ['l9 t10 o8 g9',       -4, 34,  0,  0,  4,  0, -1,76],
-    ['c10 l9',    4,  0,  4, 59,  0,  0, -1, 0,:B],
-    ['t10 f9 o8 l9 t11 c8 g9',    -4,  0,  3, 34, -4, 94,  1,16],
-    ['l8 g9 m8 f10 o8',     4, 72, -4, 20,  3,  0, -1,32,:B],
+    ['l9 t10 o8 g9',       -3, 66,  0,  0,  3,  0, -1,105],
+    ['f10 l9',    4,  0,  3, 88,  0,  0, -1, 0,:B],
+    ['t10 f9 l8 g9',    -3,  0,  3, 76, -2,126,  1,54],
+    ['l8 g9 m8 f10 o8 l9',     4, 72, -4, 20,  3,  0, -1,32,:B],
     ['', 5,  0,  0,  0,  0,  0,  0, 0]
   ].freeze
 
+  # Les installations de levage appartiennent au chantier, à la
+  # fonderie et à l’écluse. Le même trajet pilote le dessin et les chocs.
+  QUARTIERS_AVEC_PALANS=[2,3,5].freeze
+
   def self.parcours
     raise 'Expected six districts' unless PASSAGES.size==6*5
-    PASSAGES.each_slice(5) do |quartier|
+    PASSAGES.each_slice(5).with_index(1) do |quartier,numero|
+      if !QUARTIERS_AVEC_PALANS.include?(numero) && quartier.any?{|trajet,*_|trajet.include?('c')}
+        raise "Unexpected crane hook in district #{numero}"
+      end
+      quartier.each do |trajet,*_|
+        trajet.split.each do |etape|
+          autorises={ 's'=>[4], 'g'=>[4,6], 'f'=>[3,6] }[etape[0]]
+          raise "Unexpected #{etape} in district #{numero}" if autorises && !autorises.include?(numero)
+        end
+      end
       raise 'Expected one extra life per district' unless quartier.sum{|t,*_|t.count('m')}==1
     end
-    raise 'Too many floor traps' if PASSAGES.each_slice(5).any?{|q|q.sum{|t,*_|t.count('fg')}>10}
+    raise 'Too many persistent objects' if PASSAGES.each_slice(5).any?{|q|q.sum{|t,*_|t.split.size}>24}
     table=[]
     donnees=''.b
     PASSAGES.each do |texte,*postes|
@@ -176,16 +189,12 @@ module Pistes
     end
 
     def stalactite(_)
-      pointe(3,0,2,27,1)
-      pointe(12,0,2,31,1)
-      pointe(7,0,4,48,1)
-      fil(6,14,6,26,6)
-      # Les sept premières lignes se répètent jusqu'au plafond.
-      7.times do |j|
-        motif(0,j,'0234532235432130')
-        p(4,j,6) if j==2
-        p(9,j,4) if j==4
-      end
+      # Une pointe compacte et deux éclats courts sous le bandeau.
+      pointe(3,0,2,12,1)
+      pointe(12,0,2,15,1)
+      pointe(7,0,4,26,1)
+      motif(0,0,'0234532235432130','0365423465432520','0543234654323650')
+      fil(6,5,6,14,6)
     end
 
     def recif(_)
@@ -194,6 +203,56 @@ module Pistes
       pointe(8,19,3,20,-1)
       r(0,19,16,1,0)
       p(5,8,6)
+    end
+
+    # Au phare, trois blocs de grès éclatés, avec des arêtes au soleil.
+    def eboulis(_)
+      motif(0,0,
+        '.........0000...', '........06eed0..', '.......06edcb0..',
+        '......06eedcb0..', '......0eddbba0..', '.....06ddbcba0..',
+        '.....0edbcbba0..', '....00000bbba0..', '...06eedc0baa0..',
+        '..06eedcbc00000.', '..0eddccbb06ed0.', '.06ddbcbaa0edcb0',
+        '.0edbcba000dcbb0', '00dbbaa06ed0baa0', '06e00006edcc0000',
+        '0edbb0eddcbb06d0', '0dba0edccbaa0db0', '0ba00cbbbaa00ba0',
+        '0aa00aaaaaa00aa0', '0000000000000000')
+    end
+
+    # Vasque en bronze sur pied, deux poses du feu sur les mêmes braises.
+    def brasero(phase)
+      motif(2,0,*(phase.zero? ? %w[
+        ....d....... ....cd...... .....dc..... .....edc..d.
+        ..c.deedc.c. ..d.ce6edc.. .cd.de6ed.c. .dedee6e.dd.
+        .dede66edde. .eeee66eedd. ..eeeeeeee.. .dddddddddd.
+      ] : %w[
+        .......c.... ......dc.... ..d..cdc.... ..c..ded....
+        ...cdedc.c.. .d..ded..d.. .dced6edcd.. .edee6edde..
+        .dee66eeedc. .eede66eedc. ..eeeeeeee.. .dddddddddd.
+      ]))
+      motif(0,12,
+        '0000000000000000','06eeeddddddccb00','0dcbbbbbbbbbaa00',
+        '.0edbcddcbdcba0.','..0dcbddcbbba0..','...0cbbbbbaa0...',
+        '....00000000....','.....06edb0.....','.....0dcca0.....',
+        '.....0dcba0.....','....00ccba00....','...06eeedccb0...',
+        '..0edccbbbbaa0..','..000000000000..')
+    end
+
+    # Plaques émaillées sous la serrure, communes au coffre fermé et ouvert.
+    # Lanterne, ancre, enclume, cristal, clef et tour.
+    PLAQUES=[
+      %w[...dd... .deeeed. ..d..d.. .de66ed. .de66ed. .de66ed. ..d..d.. .deeeed. ...dd...],
+      %w[...66... ..6..6.. ...66... .666666. ...66... 6..66..6 66.66.66 .666666. ...66...],
+      %w[....cc.. ...dee.. dddddddd .eeeeeee ..dddd.. ...dc... ...dc... ..deed.. .deeeed.],
+      %w[...66... ..6556.. .655456. 65554446 .654443. .654443. ..6443.. ...63... ...6....],
+      %w[.ee..... e..e.... e..e.... .eee.... ...ee... ....ee.. .....eee ......e. ......ee],
+      %w[...e.... ..eee... .66e666. ...e.... ..eee... ...6.... ..6e6... ..6e6... .66666..]
+    ].freeze
+    def plaque(i)
+      bord=[13,5,12,4,14,13].fetch(i)
+      r(0,0,16,12,0)
+      r(1,1,14,10,bord)
+      r(2,1,12,9,1)
+      [1,14].each{|x|[1,9].each{|y|p(x,y,6)}}
+      motif(4,1,*PLAQUES.fetch(i))
     end
 
     def tonneau(phase)
@@ -277,7 +336,16 @@ module Pistes
       end
       [debut[dessin],y*160,h-1,phases>1 ? h*(h==32 ? 20 : 10) : 0].pack('n4')+texte
     end
-    File.binwrite('out/piece.dat',images.slice(debut.fetch(:piece),640))
+    # La pièce est déjà disponible dans le programme des champs.
+    raise 'Coin must end the bank' unless debut.fetch(:piece)+640==images.size
+    File.binwrite('out/piece.dat',images.slice!(debut.fetch(:piece),640))
+    table[9][0,2]=[0].pack('n')
+    index=[[:brasero,26,2],[:eboulis,20,1],[:plaque,12,6]].map do |dessin,h,n|
+      adresse=images.size
+      n.times{|i|Objet.new(h,dessin,i).export(StringIO.new(images,'ab'),true)}
+      adresse
+    end
+    table[2]=index.pack('n*').ljust(18,"\0")
     File.binwrite('out/obstacles.dat',table.join+images)
   end
 end

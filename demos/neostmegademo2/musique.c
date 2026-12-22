@@ -22,7 +22,8 @@ static void hauteur(U *p,int note,double detune){
     int v=lround(125000/(440*exp2((note-69+detune)/12.)));
     p[0]=v;p[1]=v>>8;
 }
-static const int dates[]={DATES};
+static const int montage[]={DATES};
+static const int original[]={0,1536,4608,6144,7680,9216,10752,12288,13824,15360,16896,18480,20016,21552,23088,24624,26160,28464,30000};
 // Les quatre familles de phrases se répondent par groupes de quatre mesures.
 // 0 tient la note, -1 la coupe, 1..6 désignent les degrés de l'accord.
 static int phrase(int scene,int mes,int k){
@@ -58,7 +59,8 @@ int main(int argc,char **argv){
     static const int arp[][8]={{0,1,2,1,3,2,1,2},{0,2,1,3,2,1,3,1},{3,2,1,0,2,1,0,1}};
     static const int ton[]={0,0,5,0,-2,3,0,5,7,3,0,5,0,-2,5,0,0,0};
     int s=0,age=0,mel=69,grave=38,tenue=0;
-    for(int t=0;t<30000;t+=6){
+    const int *dates=neon?original:montage;
+    for(int t=0;t<dates[FIN];t+=6){
         if(t==dates[s+1])s++;
         int u=t-dates[s],mes=u/96,k=u/6%16;
         int repos=s==VITRE||s==RETOUR||s==CALQUES||s==OMBRE;
@@ -121,7 +123,7 @@ int main(int argc,char **argv){
                 if(mes>=15){p[2]=p[3]=p[4]=0;if(mes==16&&k%4==0){p[1]=0x2a;p[3]=14-2*i;}}
                 if(u<1536 && !i)memcpy(clavier[1][u/6],p+2,3);
             }
-            if(s==RETOUR && u>1152)for(int j=2;j<=4;j++)p[j]=p[j]*(1536-u)/384;
+            if(s==RETOUR && u>dates[FIN]-dates[RETOUR]-384)for(int j=2;j<=4;j++)p[j]=p[j]*(dates[FIN]-t)/384;
             age++;tenue++;
         }
         for(int j=0;j<4;j++){int pos=code(j,blocs[j],j==3?36:12);putchar(pos>>8);putchar(pos&255);}

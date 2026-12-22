@@ -12,9 +12,15 @@ Armer
     subq.w #1,Fenetre
 .etat
     ifd RAID
-    ; Espace protège sans simuler un front de Feu en pleine attaque.
+    ; La touche de garde protège sans simuler un front de Feu en pleine attaque.
     ; Attendre la fin du geste et ne jamais armer le revers bref.
+    ifd CONTINENT
+    jsr EssaieMagie
+    bne .fin
+    tst.b $2a(a0)
+    else
     tst.b $39(a0)
+    endc
     beq.s .ordinaireEcu
     cmp.w #6,Action
     bne.s .attendEcu
@@ -34,10 +40,6 @@ Armer
     st d5
     jmp LeveEcu
 .ordinaireEcu
-    ifd CONTINENT
-    jsr EssaieMagie
-    bne .fin
-    endc
     ; Quatre tops vidéo, quelle que soit la vitesse de l'animation.
     ; Le premier top libre peut encore consommer le quatrième.
     tst.w DureeReserve
@@ -275,7 +277,9 @@ Armer
     bne .fin
     cmp.w #2,Etape
     ifd RAID
-    bhs LeveEcu
+    blo.s .armeLibre
+    jmp LeveEcu
+.armeLibre
     else
     bhs Sort
     endc
@@ -303,12 +307,28 @@ Armer
     ifd CONTINENT
     ; La magie et les frappes verticales ont déjà eu la priorité.
     tst.w ArriereRecent
-    bne GardeRapide
+    beq.s .devant
+    jmp GardeRapide
+.devant
     endc
     tst.b Solo
     beq.s .direction
     move.w d0,Sens
 .direction
+    ifd CONTINENT
+    ; Avant + Feu devant un fût engage le pied, même en pleine course.
+    cmp.w #6,ObjetPort
+    bne.s .estoc
+    tst.w RetourFut
+    bne.s .estoc
+    tst.w d0
+    bmi.s .estoc
+    move.w ObstacleX,d1
+    sub.w X,d1
+    cmp.w #64,d1
+    bls .bas
+.estoc
+    endc
     moveq #31,d1
     cmp.w Sens,d0
     bne .lance
@@ -344,7 +364,7 @@ Armer
     beq.s .hauteur
     ifd RAID
     ; Pousser après avoir armé au neutre déploie aussi l'écu vers l'avant.
-    bra LeveEcu
+    jmp LeveEcu
     else
     tst.b Solo
     bne Sort
@@ -482,6 +502,16 @@ Arme
     bls.s .pose
     endc
 .max
+    ifd CONTINENT
+    ; Fléchir sous le poids, puis redresser le bras au signal sonore.
+    cmp.w #32,d0
+    blo.s .leve
+    cmp.w #48,d0
+    bhs.s .leve
+    moveq #4,d0
+    bra.s .pose
+.leve
+    endc
     moveq #5,d0
 .pose
     add.w #336,d0

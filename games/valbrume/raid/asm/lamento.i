@@ -39,8 +39,27 @@ Lamento
     cmp.w #8,CleRade
     bne.s .pose
     ; Au large, ne laisser que le balancement grave, puis le silence.
+    ; La mélodie se dissout sur huit croches. La basse s'efface
+    ; ensuite pour laisser la dernière réponse entièrement seule.
+    move.w ReculEira,d0
+    lsr.w #4,d0
+    sub.b d0,d3
+    bcc.s .grave
     moveq #0,d3
+.grave
+    ; Effacer le grave sous chaque frappe du bracelet.
     subq.b #2,d4
+    ; Retarder le retour de la basse entre deux appels.
+    ; L'écho lumineux ne couvre que le début du son du bracelet.
+    cmp.w #26,SonActif
+    beq.s .seul
+    tst.w EchoPhare
+    beq.s .lointain
+.seul
+    moveq #0,d3
+    moveq #0,d4
+    bra.s .pose
+.lointain
     cmp.w #360,ReculEira
     blo.s .pose
     subq.b #2,d4

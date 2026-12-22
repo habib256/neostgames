@@ -5,11 +5,20 @@ NG_DMA_BYTES equ 10
 NgDmaReady equ EtatDma
 NgDmaSaved equ EtatDma+2
 
-; SR=$2700. Laisser intact un lecteur déjà actif.
-NgDmaOpen
+; Les références de la file cessent d'être valides dès l'arrêt.
+NgDmaDetachMix macro
     ifd NG_DMA_MIX
     clr.b NgMixActive
+    ifd NG_MIX_QUEUE
+    clr.l NgMixHead
+    clr.l NgMixTail
     endc
+    endc
+    endm
+
+; SR=$2700. Laisser intact un lecteur déjà actif.
+NgDmaOpen
+    NgDmaDetachMix
     clr.b NgDmaReady
     tst.b EtatExtensions+NG_RESTORE_STE
     beq.s .done
@@ -28,9 +37,7 @@ NgDmaOpen
     rts
 
 NgDmaClose
-    ifd NG_DMA_MIX
-    clr.b NgMixActive
-    endc
+    NgDmaDetachMix
     lea $ffff8901.w,a0
     clr.b (a0)
     move.l NgDmaSaved,d0
@@ -43,9 +50,7 @@ NgDmaClose
     rts
 
 NgDmaStop
-    ifd NG_DMA_MIX
-    clr.b NgMixActive
-    endc
+    NgDmaDetachMix
     tst.b NgDmaReady
     beq.s .done
     clr.b $ffff8901.w
@@ -101,13 +106,17 @@ NgDmaCheck
 .bad
     moveq #-1,d0
     rts
-NgDmaRates dc.w 6258,12517,25033,50066
+NG_DMA_HZ0 equ 6258
+NG_DMA_HZ1 equ 12517
+NG_DMA_HZ2 equ 25033
+NG_DMA_HZ3 equ 50066
+NgDmaRates dc.w NG_DMA_HZ0,NG_DMA_HZ1,NG_DMA_HZ2,NG_DMA_HZ3
 
 ; D3.B = 1 (unique) ou 3 (boucle). Arrêt avant reprogrammation.
 NgDmaStart
-    ifd NG_DMA_MIX
-    clr.b NgMixActive
-    endc
+    or.b #$80,d0
+NgDmaStartMode
+    NgDmaDetachMix
     tst.b NgDmaReady
     beq.s .off
     lea $ffff8901.w,a1
@@ -118,7 +127,6 @@ NgDmaStart
     movep.w d2,16(a1)
     swap d2
     move.b d2,14(a1)
-    or.b #$80,d0
     move.b d0,32(a1)
     move.b d3,(a1)
     moveq #1,d0

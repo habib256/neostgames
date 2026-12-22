@@ -90,8 +90,18 @@ DessineChoc
     bhi.s .dessin
     moveq #4,d0
 .dessin
-    adda.w (a1,d0.w),a1
     move.w TeinteChoc,d5
+    ifd CONTINENT
+    cmp.w #5,d5
+    bne.s .rayons
+    lea NuagesSol,a1
+    moveq #0,d0
+    cmp.w #3,DureeChoc
+    bhi.s .rayons
+    moveq #2,d0
+.rayons
+    endc
+    adda.w (a1,d0.w),a1
 .mot
     move.w (a1)+,d0
     bmi.s .fin
@@ -125,4 +135,6 @@ DessineChoc
     bra.s .mot
 .fin
     rts
+    ifnd CONTINENT
 Gerbe incbin "out/impacts.dat"
+    endc

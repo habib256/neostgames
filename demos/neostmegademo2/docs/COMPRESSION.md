@@ -1,6 +1,6 @@
 # Une disquette pour Megademo II
 
-Le menu permet de lancer séparément les 26 tableaux et Étincelle. Avec les nouveaux arrangements YM, les sept exécutables totalisent 2 240 000 octets. Le chargeur commun utilise **LZ4 Fastest pour six programmes et ZX0 pour Vibe**. Les flux occupent 423 861 octets. Le programme AUTO de 37 959 octets inclut les deux routines, les tables, la musique et l’illustration. La disquette de 720 Kio contient aussi les crédits et licences dans PACK68.TXT. Après allocation FAT, il reste **259 072 octets libres**.
+Le menu permet de lancer séparément 23 entrées de démonstration et Étincelle. Vibe regroupe les quatre formes. Les sept exécutables totalisent 2 669 029 octets. Le chargeur commun utilise **LZ4 Fastest pour six programmes et ZX0 pour Vibe**. Les flux occupent 551 781 octets. Le programme AUTO de 36 103 octets inclut les deux routines, les tables, la musique et l’illustration. La disquette de 720 Kio contient aussi les crédits et licences dans PACK68.TXT. Après allocation FAT, il reste **133 120 octets libres**.
 
 ## Mesures de référence avant les nouveaux arrangements YM
 

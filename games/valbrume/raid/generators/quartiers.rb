@@ -360,7 +360,7 @@ module Quartiers
       paires=data.string.unpack('n*').each_slice(4).flat_map do |a,b,c,d|
         15.downto(0).map{|k|a[k]+2*b[k]+4*c[k]+8*d[k]}
       end.each_slice(2).map{|a,b|16*a+b}.pack('C*')
-      code=RaidPack.compresse(paires,lazy:true)
+      code=RaidPack.compresse(paires,lazy:true,depth:256)
       raise 'Invalid district stream' unless RaidPack.verifie(code)==paires
       puts "Harbor #{nom} #{data.size} -> #{code.size} bytes"
       code

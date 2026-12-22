@@ -1,7 +1,39 @@
-; Une fois par top logique PAL. D0 modifié, ni Action ni les collisions
-; ne sont touchées. La garde et les commandes reprennent la priorité
-; dès la première trame. Un seul salut par période de repos.
+; Une fois par top logique. D0-D2/D4 libres au freinage, D0 au repos.
+; Passer par Limites avant le suivi de caméra. Les commandes gardent
+; la priorité dès la première trame. Un seul salut par période de repos.
 ReposNain
+    ifd CONTINENT
+    ; En grotte, les quatre premiers appuis de freinage glissent
+    ; encore. La moindre commande interrompt naturellement l'état 17.
+    cmp.w #17,Etat
+    bne.s .sol
+    cmp.w #4,Quartier
+    bne.s .sol
+    cmp.w #4,Temps
+    bhi.s .sol
+    move.w Sens,d0
+    jsr Limites
+.sol
+    ; Même poussière pour le premier appui, le freinage et la réception.
+    ; L'impact d'une arme reste prioritaire.
+    tst.w DureeChoc
+    bne.s .repos
+    cmp.b #7,Amorti
+    beq.s .nuage
+    cmp.w #1,Temps
+    bne.s .repos
+    cmp.w #17,Etat
+    beq.s .nuage
+    cmp.w #2,Etat
+    bne.s .repos
+.nuage
+    move.w X,ChocX
+    move.w #182,ChocY
+    move.w #5,TeinteChoc
+    jsr NoteChoc
+    move.w #5,DureeChoc
+.repos
+    endc
     tst.b Solo
     beq .annule
     move.w Etat,d0
@@ -15,11 +47,36 @@ ReposNain
     or.b Haut,d0
     or.b Bas,d0
     tst.w d0
-    bne.s .annule
+    bne .annule
     cmp.w #16,Pose
-    bhs.s .annule
+    bhs .annule
     move.w Inactif,d0
     addq.w #1,Inactif
+    ifd CONTINENT
+    ; Une fois, vérifier le fer. Après une bataille difficile, porter
+    ; la paume au front et remettre le casque à la place du petit coup.
+    cmp.w #64,d0
+    blo.s .normal
+    cmp.w #128,d0
+    bhs.s .normal
+    tst.w Integrite
+    bne.s .fer
+    tst.w AvanceRaid
+    beq.s .fer
+    sub.w #64,d0
+    bsr GesteVisiere
+    bra.s .pose
+.fer
+    cmp.w #88,d0
+    bhs.s .normal
+    sub.w #64,d0
+    lsr.w #2,d0
+    move.b .tap(pc,d0.w),d0
+    add.w #536,d0
+    bra.s .pose
+.tap dc.b 0,1,2,2,1,0
+.normal
+    endc
     cmp.w #200,d0
     blo.s .souffle
     sub.w #200,d0
@@ -45,6 +102,17 @@ ReposNain
 .annule
     clr.w Inactif
     rts
+
+    ifd CONTINENT
+; D0 = top 0..63. Raccourcir le salut autour du passage de la main
+; devant le casque. La tête se tourne avant le mouvement du bras.
+GesteVisiere
+    lsr.w #2,d0
+    move.b .main(pc,d0.w),d0
+    add.w #536,d0
+    rts
+.main dc.b 0,3,5,7,9,10,11,12,12,11,12,10,8,6,4,0
+    endc
 
 ; D5 = Feu. Absorber uniquement la direction qui sort le bouclier.
 ; Ensuite, chaque nouvelle direction horizontale impose le côté défendu.
@@ -76,7 +144,7 @@ ReversBref
     clr.w FenetreEcu
     clr.w Puissance
     moveq #31,d1
-    bsr Lance
+    jsr Lance
     ; Technique incrémente Temps pendant le top du relâchement.
     moveq #DelaiRevers,d0
     sub.w ReversPossible,d0
@@ -253,6 +321,8 @@ Intercepte
     ifd CONTINENT
     tst.w Lecon
     beq.s .ok
+    cmp.w #5,Lecon
+    bhi.s .ok
     st TemoinLecon
 .ok
     endc
