@@ -34,6 +34,8 @@ The idle demo lasts about six minutes and stays in the valley. Each of its sixte
 
 The ending now cuts the departing ship with six three-second close-ups, Bram then Eira, from sorrow to collapse to resolve. The goblin ship is a clinker-built longship sitting in the water. The credits add a GPL-3 copyright line and thanks, and state that AI was used in the making process. The six portraits need room: the first disk is formatted with 82 tracks (738 KB). It boots on the emulated ST and STE and has not been tried on a real drive yet.
 
+A picture and its palette now always arrive together, at launch included. The ending close-ups fade in from black and back, and the demo moves from one sequence to the next through a tile wipe. Hooks, icicles and high coins no longer leave a block of misplaced boats and water on the far layer behind them.
+
 Fixed in this candidate: a wrong sky band at the beacon during the demo, flickering credits after the tour, a captain's rank that leaked into a random rematch, and coins that carried over from one game to the next.
 
 ## RC29

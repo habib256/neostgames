@@ -13,6 +13,10 @@ Tempete dc.w 0
 ForceSort dc.w 0
 FinSort dc.w 0
 TeinteSort dc.l 0
+; Encres publiées avec la prochaine page présentée.
+TeintePrete dc.l 0
+TeinteSuivante dc.l 0
+NoirDepart dcb.w 16,0
 
 DeposeFlacon
     tst.w Distribue

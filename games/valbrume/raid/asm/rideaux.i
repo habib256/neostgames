@@ -3,13 +3,21 @@
 ; -1 prépare la première vue dans Dos, 1..500 réserve cette page au
 ; SDK. La page précédente est celle du Shifter après la bascule VBL.
 ArmeRideau
-    move.l Dos,a0
-    suba.l #32000,a0
-    tst.w Page
-    bne.s .pret
-    adda.l #96000,a0
-.pret
+    ; Trois ou quatre pages selon l'écran : partir de la page présentée.
+    move.l PagePubliee,a0
     move.l a0,PageRideau
+    ifd CONTINENT
+    ; Hors de la visite, les tables des rideaux et la quatrième page ont
+    ; pu être remplacées par les banques du combat : suivre l'ordre
+    ; développé une fois pour toutes au démarrage.
+    tst.w PlanDemo
+    bne.s .visite
+    move.l #OrdreJeu,OrdreCourant
+    move.w #1,EffetDemo
+    rts
+.visite
+    move.l #OrdreRideau,OrdreCourant
+    endc
     move.w PlanDemo,PlanEncres
     move.w IndexRideau,d0
     lea TablesRideau,a0
@@ -33,7 +41,11 @@ RideauVbl
     movem.l d0-d2/a0-a5,-(sp)
     move.l PageRideau,a0
     move.l Dos,a1
+    ifd CONTINENT
+    move.l OrdreCourant,a2
+    else
     lea OrdreRideau,a2
+    endc
     move.w EffetDemo,d0
     subq.w #1,d0
     moveq #12,d1

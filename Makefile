@@ -16,6 +16,7 @@ E = games/etincelle
 all: sdk demos games
 help:
 	@printf '%s\n' \
+	  'Play      make play-valbrume (released disk, no build)' \
 	  'Run       make run-valbrume-i | run-valbrume-ii | run-valbrume | run-etincelle | run-vibe' \
 	  'Forge     make run-forge | test-forge | bake-forge | run-kaykit | run-hybrid | hybrid-disk' \
 	  'Studio    make animations | run-animations | test-animations' \
@@ -90,8 +91,14 @@ test-valbrume-ii: valbrume-ii
 	ruby $(V2)/test.rb
 valbrume-i:
 	VALBRUME_I=1 sh $(V)/raid/build.sh
-run-valbrume-i:
-	VALBRUME_I=1 sh $(V)/raid/dev.sh
+# Le jeu démarre depuis AUTO, comme sur la disquette : le bureau GEM lui
+# prendrait la mémoire dont il a besoin.
+run-valbrume-i: valbrume-i
+	sh tools/run.sh $(V)/out/Continent.st
+# Jouer la disquette publiée, sans rien construire.
+.PHONY: play-valbrume
+play-valbrume:
+	sh tools/run.sh releases/Valbrume.st
 .PHONY: test-valbrume-story
 test-valbrume-story: valbrume-i
 	PROFILE_ONLY=1 ruby $(V)/raid/aventure.rb

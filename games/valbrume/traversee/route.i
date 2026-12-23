@@ -113,6 +113,7 @@ Brasero
     endc
 
     ifd CONTINENT
+EncresVal dc.w 0
 CielsVal incbin "out/ciels.pal"
     endc
 Ballade
@@ -170,13 +171,13 @@ Ballade
     tst.w Quartier
     beq.s .lune
     jsr CielQuartier
-    bra.s .jour
+    bra .jour
 .lune
     endc
     move.w #$246,$ffff8246.w
     move.w #$467,$ffff8248.w
     move.w #$677,$ffff824a.w
-    bra.s .jour
+    bra .jour
 .val
     ifd CONTINENT
     ; Les encres changent avec le rideau, pas dès le compte du plan :
@@ -206,6 +207,20 @@ Ballade
     blo.s .teinte
     addq.w #6,d0
 .teinte
+    ; Pendant la première moitié d'un rideau, l'ancienne vue occupe
+    ; encore le ciel : garder ses encres, puis passer aux nouvelles.
+    tst.w EffetDemo
+    beq.s .fraiches
+    bmi.s .gardees
+    cmp.w #250,EffetDemo
+    bhs.s .fraiches
+.gardees
+    move.w EncresVal(pc),d0
+    bra.s .posees
+.fraiches
+    lea EncresVal(pc),a1
+    move.w d0,(a1)
+.posees
     lea CielsVal(pc),a1
     move.w (a1,d0.w),$ffff8246.w
     move.l 2(a1,d0.w),$ffff8248.w

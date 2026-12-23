@@ -8,7 +8,8 @@ ENV.fetch('MACHINES','st ste').split.each do |machine|
     # La VBL qui livre le paquet IKBD peut décaler le premier appui
     # d’un top selon le TOS et le coût du dessin du premier bandeau.
     ecart=s.parcours(70,{8=>128,30=>0},%i[Puissance]).map{|f|f[:Puissance]}.max-22
-    raise 'Unexpected input latency' unless ecart.abs<=1
+    # Le démarrage développe aussi l'ordre des rideaux : deux tops au plus.
+    raise "Unexpected input latency #{ecart}" unless ecart.abs<=2
     {14=>2,22=>3,38=>4,47=>4,48=>8,66=>8}.each do |temps,degats|
       fin=8+temps-ecart
       a=s.parcours(125,{8=>128,fin=>0},%i[PV Charge Puissance SonActif])
