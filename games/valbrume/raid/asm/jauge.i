@@ -5,11 +5,11 @@ LueurCharge
     beq.s .charge
     tst.w PasScene
     bne.s .charge
-    jsr Pavillon
+    bsr Pavillon
 .charge
     cmp.w #10,Charge
     bhs.s .jauge
-    jmp Rafale
+    bra Rafale
 .jauge
     move.w X,d0
     sub.w #16,d0

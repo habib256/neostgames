@@ -10,6 +10,7 @@ ArmeRideau
     adda.l #96000,a0
 .pret
     move.l a0,PageRideau
+    move.w PlanDemo,PlanEncres
     move.w IndexRideau,d0
     lea TablesRideau,a0
     adda.w d0,a0

@@ -4,10 +4,13 @@ require_relative 'sonde'
 Dir.chdir(File.expand_path('..',__dir__))
 
 CHAMPS=%i[Panneau LigneMenu Epreuve Port Quartier Secteur PageArene FoesArene TirageArene MancheArene
-          Coeurs Couronne Capitaine Artificier Assauts PV PV2 PV3 PV4].freeze
+          CoupArene Coeurs Couronne Capitaine Artificier Assauts PV PV2 PV3 PV4].freeze
 HAUT,BAS,GAUCHE,DROITE,FEU=1,2,4,8,128
 # Feu au titre, puis la deuxième ligne du menu ouvre la page de l'arène.
 PAGE=[BAS,FEU].freeze
+# La page s'ouvre sur deux adversaires au hasard. Choisir le sabreur et le
+# lancier, puis revenir au lieu.
+PAIRE=[BAS,DROITE,BAS,DROITE,DROITE,HAUT,HAUT].freeze
 
 # Appuis espacés de 12 tops, menu ouvert avant le top 90.
 def appuis(touches,t=90)
@@ -28,14 +31,17 @@ end
 ENV.fetch('MACHINES','st ste').split.each do |machine|
   SondeValbrume.essai(machine) do |s|
     joue=lambda do |touches,suite=0,clavier={},&extra|
-      gestes,t=appuis(PAGE+touches)
+      gestes,t=appuis(PAGE+PAIRE+touches)
       gestes.merge!(extra.call(t)) if extra
       s.parcours(t+suite,gestes,CHAMPS,clavier:clavier.transform_keys{|k|k+t},maintien:5)
     end
     combat=->(etats){etats.find{|f|f[:Epreuve]==5 && f[:Panneau]==0 && f.values_at(:PV,:PV2,:PV3,:PV4).sum>0}}
     quais=[DROITE]*4
 
-    # La page s'ouvre sur les champs, un sabreur et un lancier.
+    # La page s'ouvre sur les champs et sur deux adversaires au hasard.
+    gestes,t=appuis(PAGE)
+    a=s.parcours(t,gestes,CHAMPS)
+    raise "Random default missing #{a.last}" unless a.last.values_at(:PageArene,:FoesArene)==[0xff01,0x0607]
     a=joue.call([])
     raise "Arena page missing #{a.last}" unless a.last.values_at(:Panneau,:LigneMenu,:PageArene,:FoesArene)==[1,0,0xff01,1]
     # Le roi et le capitaine se battent seuls. Deux tireurs ne partagent pas le poste.
@@ -59,6 +65,15 @@ ENV.fetch('MACHINES','st ste').split.each do |machine|
     raise 'No victory verdict' unless verdict
     raise 'Rematch did not start' unless a.drop(verdict).any?{|f|f[:Panneau]==0 && f[:MancheArene]==0x0100 && f[:PV2]==3}
     raise 'Arena kept reserves' unless a.all?{|f|f[:Panneau]!=2}
+
+    # Le bandeau nomme le coup qui touche, puis rend la manche.
+    noms=a.map{|f|f[:CoupArene]}
+    raise "Thrust and combo not named #{noms.uniq}" unless noms.include?(1) && noms.include?(2)
+    raise 'Move name never expires' unless noms.each_cons(2).any?{|u,v|u>0 && v==0}
+    {BAS|FEU=>5,HAUT|FEU=>4}.each do |geste,nom|
+      a=joue.call([BAS,BAS,GAUCHE,GAUCHE,GAUCHE,FEU],500){|t|marteau(t+40,440).transform_values{|v|v.zero? ? 0 : geste}}
+      raise "Move #{nom} not named #{a.map{|f|f[:CoupArene]}.uniq}" unless a.any?{|f|f[:CoupArene]==nom}
+    end
 
     # Lancier et artificier, vétéran et sabreur, vie doublée, forêt, roi et hasard.
     f=combat.call(joue.call([BAS,DROITE,BAS,DROITE,DROITE,DROITE,FEU],40))
@@ -108,6 +123,6 @@ ENV.fetch('MACHINES','st ste').split.each do |machine|
     raise "Valley arena not reloaded #{a.last}" unless a.drop(menu).any?{|f|
       f[:Port]==0 && f[:PageArene]==0xff01 && f[:Epreuve]==5 && f[:Panneau]==0 && f[:PV2]==3
     }
-    puts "#{machine}: arena places, pairs, life, random, rounds, verdict, rematch and reload OK"
+    puts "#{machine}: arena places, pairs, life, random, rounds, verdict, rematch, move names and reload OK"
   end
 end

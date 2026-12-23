@@ -85,7 +85,8 @@ Ramasse
     addq.w #1,Coeurs
     tst.w Difficulte
     beq.s .soin
-    addq.w #2,Coeurs
+    ; Deux points aux deux niveaux sans soin entre les vagues.
+    addq.w #1,Coeurs
     move.w Coeurs,d0
     cmp.w VieMaxBram,d0
     bls.s .soin
@@ -244,7 +245,7 @@ AfficheReserve
     cmp.w #$8000,d1
     beq .magie
     move.l Dos,a0
-    lea 16*160+48(a0),a0
+    lea 2*160+56(a0),a0
     lea Objets+320,a1
     moveq #11,d7
 .vie
@@ -258,21 +259,11 @@ AfficheReserve
     add.b #'0',d0
     move.b d0,.nombre+1
     lea .nombre(pc),a2
-    moveq #3,d7
-    jsr TexteVoyage
-    move.w Serment,d0
-    or.w Epreuve,d0
-    bne.s .magie
-    lea .sort(pc),a2
-    cmp.w #3,Mana
-    bne.s .nom
-    addq.l #4,a2
-.nom
-    moveq #3,d7
-    jsr TexteVoyage
+    moveq #1,d7
+    bsr TexteVoyage
 .magie
     move.l Dos,a0
-    lea 16*160+88(a0),a0
+    lea 2*160+72(a0),a0
     lea Objets+416,a1
     lea ReserveVue,a2
     adda.w Page,a2
@@ -284,8 +275,7 @@ AfficheReserve
     bra.s .trois
 .finReserve
     rts
-.nombre dc.b 'X0  '
-.sort dc.b 'MAG ','ODIN'
+.nombre dc.b 'X0'
 .trois
     moveq #2,d4
 .case
@@ -398,6 +388,9 @@ LanceTempete
     clr.w OrageDemande
     clr.w ArriereReserve
     move.w Mana,ForceSort
+    jsr ViseSort
+    moveq #13,d0
+    bsr NommeCoup
     move.w Mana,d0
     lsl.w #3,d0
     add.w #44,d0
@@ -486,24 +479,21 @@ FrappeTempete
     tst.w RoiVie
     beq.s .fin
     bsr ChocEnnemi
-    jmp BlesseRoi
+    bra BlesseRoi
 .foule
+    lea CiblesSort,a4
     moveq #3,d7
 .adversaire
-    tst.w VieG(a5)
+    cmp.w #SansCible,(a4)+
     beq.s .suite
-    cmp.w #5,ModeG(a5)
-    beq.s .suite
-    cmp.w #FuiteG,ModeG(a5)
-    beq.s .suite
-    movem.l d7/a5,-(sp)
+    movem.l d7/a4-a5,-(sp)
     bsr DistanceG
     bsr ChocEnnemi
     lea .puissance(pc),a0
     move.w ForceSort,d0
     move.b (a0,d0.w),d0
     bsr Degats
-    movem.l (sp)+,d7/a5
+    movem.l (sp)+,d7/a4-a5
 .suite
     lea TailleG(a5),a5
     dbra d7,.adversaire

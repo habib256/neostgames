@@ -10,9 +10,13 @@ end
 def affected_targets(paths, long: false)
   targets=paths.flat_map do |path|
     case path
+    when %r{^games/valbrume2/} then 'test-valbrume-ii'
+    when %r{^games/valbrume/(raid/generators/compagne\.rb$|mouvements/[^/]+\.rb$|animations/|salle/(banques|bond|coups|puissance|foulee|reprise|garde_nain|assaut|braise|exercices)\.rb$)}
+      %w[test-valbrume test-valbrume-ii]
     when %r{^games/valbrume/} then 'test-valbrume'
     when %r{^games/etincelle/} then %w[test-etincelle test-demos]
     when %r{^demos/} then 'test-demos'
+    when %r{^assets/valbrume/(nain|lettres)\.rb$} then %w[test-demos test-valbrume test-valbrume-ii]
     when %r{^assets/valbrume/} then %w[test-demos test-valbrume]
     when %r{^docs/}, /\.md$/ then []
     else 'test'

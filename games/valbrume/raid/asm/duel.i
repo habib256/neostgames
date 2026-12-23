@@ -235,9 +235,10 @@ HeurteArmure
     moveq #4,d1
     moveq #2,d0
     ifd CONTINENT
+    ; Pleine, la charge traverse la garde sans la faire tomber seule :
+    ; quatre segments sur six, comme les charges plus courtes.
     cmp.w #48,Puissance
     blo.s .garde
-    moveq #6,d1
     moveq #4,d0
 .garde
     endc
@@ -254,6 +255,10 @@ HeurteArmure
     move.w #8,Gel
     move.w #9,Eclat
     addq.w #4,d0
+    ; Huit points au plus : le roi garde ses trois séquences.
+    cmp.w #8,d0
+    bls.s .fin
+    moveq #8,d0
 .fin
     rts
 UseGarde
@@ -281,7 +286,7 @@ JaugeRoyale
     tst.w Bilan
     bne.s .fin
     move.l Dos,a0
-    lea 13*160+88(a0),a0
+    lea 29*160+88(a0),a0
     move.w GardeFer,d0
     lsl.w #2,d0
     lea .masques(pc),a1

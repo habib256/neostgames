@@ -78,7 +78,7 @@ PiegeNeuf
     jsr BlesseNain
     tst.w Coeurs
     bne ObjetManque
-    jmp PerdVie
+    bra PerdVie
 .garde
     bra GardeSuivant
 .brise
@@ -248,7 +248,7 @@ TestPieges
     clr.w 2(a3)
     move.l a3,-(sp)
     moveq #50,d0
-    jsr Renom
+    bsr Renom
     move.l (sp)+,a3
 .gain
     move.w (a3),ChocX
@@ -353,20 +353,47 @@ RetireAttache
     move.l Dos,a0
     adda.w d0,a0
     cmp.b #10,d5
-    beq.s .piece
+    beq .piece
     subq.b #4,d5
     cmp.b #1,d5
-    bhi.s .sol
+    bhi .sol
+    bsr .toits
+    ; La chaîne et la pointe de glace partent de la ligne 28, dans la
+    ; ligne de texte du bandeau : y remettre le noir et le filet violet,
+    ; puis le ciel à partir de la ligne 32.
     lea 28*160(a0),a0
-    lea Horizon+28*160,a1
+    rept 6
+    clr.l (a0)+
+    endr
+    lea 136(a0),a0
+    lea .filet(pc),a1
+    moveq #2,d2
+.rang
+    move.l (a1)+,d1
+    rept 3
+    move.l d1,(a0)+
+    clr.l (a0)+
+    endr
+    lea 136(a0),a0
+    dbra d2,.rang
+    lea Horizon+32*160,a1
     adda.w d0,a1
-    moveq #55,d7
-    bsr.s .lignes
+    moveq #51,d7
+    bsr .lignes
     lea Intact,a1
     ; La pointe mobile peut descendre jusqu’à la dernière dalle.
     moveq #98,d7
-    bra.s .copie
+    bra .copie
 .piece
+    bsr .toits
+    ; Sans fond mémorisé, faire repeindre la page entière.
+    tst.l VueFond
+    bpl.s .connu
+    move.w Page,d1
+    add.w d1,d1
+    lea Vues,a1
+    move.l #-1,(a1,d1.w)
+.connu
     lea 109*160(a0),a0
     lea Intact+25*160,a1
     moveq #15,d7
@@ -379,8 +406,27 @@ RetireAttache
     adda.w d0,a1
     bsr.s .lignes
     subq.w #2,d6
-    bne.s .suite
+    bne .suite
 .fin
+    rts
+; Encres 3, 2 puis 1 : les trois lignes du filet du bandeau.
+.filet dc.l $ffffffff,$0000ffff,$ffff0000
+; Le fond mémorisé date du dernier arrêt de la caméra. Si cette page
+; n'est pas à cette abscisse, les bateaux et le clapot recopiés derrière
+; un crochet, une pointe de glace ou une pièce haute ne sont pas à la
+; bonne phase : faire recomposer le plan lointain de la page.
+; Détruit D1-D3/A1.
+.toits
+    move.w Page,d1
+    move.w d1,d2
+    add.w d2,d2
+    lea Vues,a1
+    move.l (a1,d2.w),d3
+    cmp.l VueFond,d3
+    beq.s .juste
+    lea PositionToits,a1
+    move.w #-1,(a1,d1.w)
+.juste
     rts
 .lignes
     movem.l (a1),d1-d4/a3-a4
@@ -399,7 +445,7 @@ ActiveSol
     cmp.w #2,Vague
     bne.s .bris
     addq.w #1,Interactions
-    jsr PrimeAdresse
+    bsr PrimeAdresse
     bra.s .bris
 .gel
     cmp.w #4,Quartier

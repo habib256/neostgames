@@ -12,7 +12,7 @@ module Pistes
     reserve: nil, # Index des variantes graphiques, jamais un objet de piste.
     c: ['DOWN RIGHT',:croc,102,49,1],
     s: [' DODGE    ',:stalactite,28,26,1],
-    t: ['KICK/JUMP ',:tonneau,151,32,3],
+    t: ['KICK/JUMP ',:tonneau,151,32,1],
     f: ['KICK/JUMP ',:flamme,157,26,2],
     g: ['KICK/JUMP ',:recif,163,20,1],
     o: [' GO RIGHT ',:piece,153,16,4],
@@ -292,11 +292,10 @@ module Pistes
       motif(4,1,*PLAQUES.fetch(i))
     end
 
-    def tonneau(phase)
-      # Trois orientations par demi-tour, deux bondes opposées, éclairage fixe sur le métal.
-      angle=phase*Math::PI/3
-      cos=Math.cos(angle)
-      sin=Math.sin(angle)
+    def tonneau(_phase)
+      # Un seul dessin, sans orientation : fond du tonneau vu de face,
+      # cercle de fer et bois en anneaux, éclairage fixe. La bonde jaune
+      # qui tourne est tracée par le 68000 (BondesFut, raid/asm/piste.i).
       32.times do |y|
         32.times do |x|
           u=x-15.5
@@ -307,24 +306,15 @@ module Pistes
           when 225..256 then 0
           when 169...225 then u+v < -6 ? 6 : u+v<8 ? 4 : 2
           when 144...169 then 0
-          else
-            a=(u*cos+v*sin).abs.floor
-            [10,12,11,11,11,12][a%6]
+          when 49...144 then v<0 ? 12 : 11
+          when 36...49 then 10
+          else 11
           end
           p(x,y,c)
         end
       end
-      8.times do |i|
-        a=i*Math::PI/4+angle
-        p((15.5+14*Math.cos(a)).round,(15.5+14*Math.sin(a)).round,1)
-      end
-      [-7,7].each do |r|
-        x=(15.5+r*cos).round
-        y=(15.5+r*sin).round
-        disque(x,y,3,0)
-        disque(x,y,2,13)
-        p(x-1,y-1,6)
-      end
+      disque(15,15,2,0)
+      p(15,15,10)
     end
 
     def flamme(phase)

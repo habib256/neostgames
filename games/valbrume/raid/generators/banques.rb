@@ -112,7 +112,7 @@ raise 'Harbor props overflow' if objets.size>place
 archive('port','VBPA',blocs+[depart(:eira),objets.ljust(place,"\0")],'',nil)
 # Les quatorze blocs historiques restent autonomes. Le dénouement
 # est lu à la victoire. Les quartiers restent accessibles depuis la fin.
-File.open('out/PORT.PAK','ab'){|f|f.write(Phare.banque,File.binread('out/marees.dat'))}
+File.open('out/PORT.PAK','ab'){|f|f.write(Phare.banque,Phare.adieux,File.binread('out/marees.dat'))}
 def horizons(nom)
   data=File.binread("out/#{nom}.vue")
   [data[0,40960],data[40960,26624]]

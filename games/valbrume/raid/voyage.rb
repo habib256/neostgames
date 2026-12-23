@@ -100,10 +100,10 @@ def parcours(w)
   end
   # Départ par V. Laisser revenir le pont au tour suivant puis choisir
   # le port. Le voyage complet de Bram est testé par campagne_st.rb.
-  lance(a,'Continent',14000,'--joy-at','3600','80','--joy-at','3608','00',
+  lance(a,'Continent',14300,'--joy-at','3600','80','--joy-at','3608','00',
     '--key-hold','10','--scancode-at','4900','2f',
-    '--joy-at','12100','80','--joy-at','12112','00',
-    '--joy-at','12250','80','--joy-at','12260','00')
+    '--joy-at','12400','80','--joy-at','12412','00',
+    '--joy-at','12550','80','--joy-at','12560','00')
   controle_bandes(a)
   visite(a,4950,12050,[1,2,3,4,13,21,22,23,24,25,26])
   # Les deux lignes montent ensemble de 25 pixels par seconde.
@@ -122,7 +122,7 @@ def parcours(w)
     y
   end
   raise 'Frozen credits' unless (lignes.first-lignes.last).between?(49,51)
-  legende(rendu(a,12050),2,'FIRE / MAIN MENU')
+  legende(rendu(a,12350),2,'FIRE / MAIN MENU')
   puts 'Credits OK: Reservoir Gods, GODLIB, title'
   frises=[7150,7300,7450].map{|t|ControleQuais.demo(rendu(a,t))}
   %w[market yard forge grotto lock beacon].each_with_index do |nom,i|
@@ -130,14 +130,14 @@ def parcours(w)
     phases=[-100,0,100].map{|d|ControleQuais.quartier(rendu(a,t+d),nom,i)}
     raise "Frozen panorama #{nom}" unless phases.uniq.size==3
   end
-  legende(rendu(a,12150),68,'START GAME',48)
-  legende(rendu(a,12150),81,'5  HARBOR',48)
-  check_preview(rendu(a,12650),'quais.dat','attente','Valbrume harbor')
-  legende(rendu(a,12650),49,'VALBRUME HARBOR',96,centre:true)
+  legende(rendu(a,12450),74,'PLAY',48)
+  legende(rendu(a,12450),86,'HARBOR')
+  check_preview(rendu(a,12950),'quais.dat','attente','Valbrume harbor')
+  legende(rendu(a,12950),49,'VALBRUME HARBOR',96,centre:true)
   # Inclure la fin du sillage lorsque le mât et le pavillon ont disparu.
   # La taille comprimée influe sur la durée du chargement. Repérer le
   # bandeau tricolore du bateau avant de comparer les six images entières.
-  depart=(13200..13650).step(50).find do |t|
+  depart=(13500..13950).step(50).find do |t|
     rendu(a,t).byteslice(3*960,10*960).scan(/.../mn).uniq.size==3
   end
   raise 'Missing harbor scene' unless depart

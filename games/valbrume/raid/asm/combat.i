@@ -9,7 +9,7 @@ VieInitiale
     lea .vie(pc),a0
     move.w (a0,d0.w),VieMaxBram
     rts
-.vie dc.w 6,5,8
+.vie dc.w 6,5,4
 
 ; D0 = nombre de rencontres. Le roi et les défis restent hors du port.
 ; Z si la vague courante termine le lieu. Préserver les registres d'adresse.
@@ -90,6 +90,13 @@ Relance
     endc
     clr.w EffetDemo
     clr.w PlanDemo
+    ifd CONTINENT
+    ; Un appui bref peut échapper à AvanceDemo : rendre ici aussi les
+    ; dalles du val avant le menu. Sans effet hors de la visite.
+    move.w d2,-(sp)
+    jsr FinBalade
+    move.w (sp)+,d2
+    endc
     ifd LANCEUR
     ; À partir du premier combat, Intact redevient le fond de l'arène.
     ; Utiliser la page TOS invisible pour garder la prochaine étape.
@@ -109,14 +116,18 @@ Relance
     beq.s .continent
     clr.w AccueilIles
     cmp.w #Reprise,Epreuve
-    beq ReprendActe
+    bne.s .suiteActe1
+    jmp ReprendActe
+.suiteActe1
     cmp.w #Survie,Epreuve
     beq .joue
 .embarque
     jmp VersMer
 .continent
     cmp.w #Reprise,Epreuve
-    beq ReprendActe
+    bne.s .suiteActe2
+    jmp ReprendActe
+.suiteActe2
     btst #2,d2
     bne.s .mines
     tst.b Touches+$4b
@@ -148,14 +159,6 @@ Relance
     beq.s .terre
     jmp RejoueKraken
 .terre
-    ; En facile, reprendre au boss sans cumuler les points des essais.
-    cmp.w #Facile,Difficulte
-    bne.s .joue
-    tst.w Couronne
-    beq.s .joue
-    bsr NouvellePartie
-    move.w ScoreDuel,Points
-    bra EntreeRoi
 .joue
     move.w #13,Bruit
     bsr NouvellePartie
@@ -168,9 +171,11 @@ NouvellePartie
     ifnd CONTINENT
     bsr NettoieGardien
     else
-    jsr EffacePanneau
+    bsr EffacePanneau
     clr.w Flacon
     clr.w NbPieges
+    ; Ni pièce ni voleur de la partie précédente dans la suivante.
+    clr.w PieceLibre
     clr.w Tempete
     clr.w OrageDemande
     clr.w PrepareMagie
@@ -343,7 +348,7 @@ Renforts
     moveq #RegleUnique,d0
     jsr Regle
     beq.s .horsArene
-    jmp PlaceArene
+    bra PlaceArene
 .horsArene
     endc
     ifnd CONTINENT
@@ -415,6 +420,13 @@ Examine
     move.w (a5),GX
     move.w d2,Face
     move.w VieG(a5),VieCible
+    ifd CONTINENT
+    ; La jauge n'a que cinq gemmes. Au-delà, elle couvrirait le cartel.
+    cmp.w #5,VieCible
+    bls.s .cinq
+    move.w #5,VieCible
+.cinq
+    endc
     cmp.w #68,d1
     shi Solo
 .fin
@@ -488,9 +500,6 @@ Affrontement
 .sansFleche
     ifd CONTINENT
     bsr VolBombe
-    tst.w DefiPort
-    beq.s .temoin
-    jsr SurveilleDefi
 .temoin
     ; Attendre la fin de toutes les touches du top, y compris d'un sort.
     tst.l DernierTemoin
@@ -595,7 +604,7 @@ Affrontement
     moveq #RegleUnique,d0
     jsr Regle
     beq.s .lieu
-    jmp MancheGagnee
+    bra MancheGagnee
 .lieu
     ; Compter aussi la dernière vague avant le roi ou l'embarquement.
     tst.w Integrite
@@ -651,8 +660,9 @@ Affrontement
 .aide
     endc
     ; Aucune, une ou deux gemmes entre les vagues, sans dépasser le plafond de Bram.
-    cmp.w #Difficile,Difficulte
-    beq.s .aucun
+    ; Une gemme entre les vagues au premier niveau seulement.
+    tst.w Difficulte
+    bne.s .aucun
     moveq #RegleSansFin,d0
     jsr Regle
     beq.s .soins
@@ -672,7 +682,7 @@ Affrontement
     ifd CONTINENT
 .signal
 .marche
-    jsr DepartDroite
+    bsr DepartDroite
     beq .fin
     else
     move.w #1,AvanceRaid
@@ -1030,8 +1040,15 @@ Rival
 .arme
     cmp.w #22,d1
     bhs.s .pret
+    ; Acculé au bord, il ne peut plus reculer : il frappe.
+    move.w (a5),d0
     sub.w d2,(a5)
-    bra BorneG
+    bsr BorneG
+    cmp.w (a5),d0
+    bne.s .recule
+    bra.s .pret
+.recule
+    rts
 .pret
     ifd CONTINENT
     ; Les deux exercices de projection. Le premier gobelin hésite
@@ -1082,7 +1099,7 @@ Rival
     lsr.w #2,d0
     addq.w #4,d0
     move.w d0,PoseG(a5)
-    jsr EstLancier
+    bsr EstLancier
     beq.s .frappe
     cmp.w #8,TempsG(a5)
     blo .fin
@@ -1175,7 +1192,7 @@ BlesseNain
     move.w d2,Sens
     moveq #24,d1
     bra Lance
-Repits dc.w 42,30,65
+Repits dc.w 42,30,24
 RepliG
     addq.w #1,TempsG(a5)
     move.w TempsG(a5),d0
@@ -1232,6 +1249,7 @@ Blessure
     beq.s .confirme
     rts
 .confirme
+    bsr CoupPorte
     tst.w FoudrePrete
     beq.s .impact
     move.w #2,Serie
@@ -1278,6 +1296,18 @@ Degats
     clr.w TempsG(a5)
     move.w #2,ModeG(a5)
     move.w #12,PoseG(a5)
+    ifd CONTINENT
+    ; La seconde garde du capitaine tient au moins deux coups, le temps
+    ; que son artificier entre en jeu.
+    cmp.w #2,Capitaine
+    bne.s .entier
+    cmpa.l #Bande,a5
+    bne.s .entier
+    cmp.w #2,d0
+    bls.s .entier
+    moveq #2,d0
+.entier
+    endc
     sub.w d0,VieG(a5)
     ifd CONTINENT
     ble.s .mort
@@ -1298,8 +1328,8 @@ Degats
     move.w #3,ModeG(a5)
     clr.w PoseG(a5)
     ifd CONTINENT
-    jsr TemoinMort
-    jsr DeposeFlacon
+    bsr TemoinMort
+    bsr DeposeFlacon
     endc
 BorneG
     cmp.w #40,(a5)

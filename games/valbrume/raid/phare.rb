@@ -37,9 +37,9 @@ ENV.fetch('MACHINES','st ste').split.each do |machine|
       # À 60 Hz, deux appuis arrivent pendant le premier mouvement.
       if hz==60
         g={120=>128,260=>0,285=>128,290=>0,295=>128,300=>0,305=>128,310=>0,
-           610=>128,640=>0,1500=>128,1520=>0,1600=>128,1610=>0}
+           610=>128,640=>0,2580=>128,2600=>0,2680=>128,2690=>0}
       end
-      a=s.parcours(hz==50 ? 2700 : 1660,g,%i[Generique FilmMer CleRade Traversee CoupsPhare PasCloche ReculEira
+      a=s.parcours(hz==50 ? 3900 : 2740,g,%i[Generique FilmMer CleRade Traversee CoupsPhare PasCloche ReculEira
                             EchoPhare AppelEira SonActif SonPas Panneau Pose])
       raise 'Missing entrance' unless a.take(200).map{|f|f[:Pose]}.uniq.size>=16
       raise 'Wrong order' unless a.map{|f|f[:CleRade]}.uniq==[0,4,8,12]
@@ -51,13 +51,14 @@ ENV.fetch('MACHINES','st ste').split.each do |machine|
       end
       raise 'Missing chime' unless sons.count(25)==3 && sons.count(26)==12
       mer=a.select{|f|f[:CleRade]==8 && f[:ReculEira]<660}
-      raise 'Ship left early' unless mer.size.between?(13*hz,14*hz)
+      # Treize secondes de mer, plus six gros plans de trois secondes.
+      raise "Ship left early #{mer.size}" unless mer.size.between?(31*hz,32*hz)
       appels=mer.select{|f|f[:EchoPhare]>0}.map{|f|f[:AppelEira]}.uniq
       raise 'Missing echoes' unless appels==(1..12).to_a
       raise 'Missing pause' unless a.count{|f|f[:CleRade]==8 && f[:ReculEira]>=660}>=hz
-      raise 'Missing sequel or menu' unless a[1430][:FilmMer]==4 && a.last[:Panneau]==1
+      raise 'Missing sequel or menu' unless a[1430+18*hz][:FilmMer]==4 && a.last[:Panneau]==1
       credits=a.select{|f|f[:Generique]==2}
-      raise 'Missing credits' unless credits.size.between?(*(hz==50 ? [1091,1093] : [98,102]))
+      raise 'Missing credits' unless credits.size.between?(*(hz==50 ? [1391,1393] : [98,102]))
       raise 'Lost music' unless credits.all?{|f|f[:FilmMer]==4}
       puts "#{machine} #{hz} Hz: bell, four replies, ship for #{mer.size} VBL, end card, credits and menu OK"
     end

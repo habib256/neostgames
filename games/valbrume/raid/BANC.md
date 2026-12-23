@@ -131,12 +131,6 @@ Pendant une interception, le délai de l’éclaireur commande les 80 pixels du 
 
 La [capture du moulin](../../../docs/valbrume-rang-s.mp4) vient de NeoST en ST PAL. Le montage raccourcit l’attente après la pause et prolonge la dernière image du menu. Sur la sortie YM6 du jeu, le rang S fait entendre les périodes 239, 190, 159 et 119 sur la voix C. La dernière note décroît de 13 à 10 puis à 7. Ce relevé vérifie le déclenchement et l’enveloppe. Il reste à écouter l’équilibre avec la musique sur matériel réel.
 
-## École de combat
-
-Après compilation, `SCHOOL_ONLY=1 ruby raid/aventure.rb` joue les neuf leçons sur ST et STE à 50 Hz. Le test vérifie aussi deux échecs volontaires. Une frappe brève doit ramener les deux partenaires, et une bombe laissée au sol doit relancer le dernier exercice. Les réussites exigent une collision, puis une explosion renvoyée qui atteint l’artificier. Le score reste nul, les cinq cœurs et les trois reprises restent disponibles.
-
-Les dix-huit paires de lignes de [consignes](asm/lecons.i) occupent 1 440 octets. Sous GEMDOS, elles tiennent dans l’espace réservé après les calques du roi. L’assembleur en vérifie la limite et le retour depuis les quais recharge ce bloc. Sur disquette, le lanceur les conserve avec le code de l’école.
-
 ## Mesurer les performances
 
 Exemple pour étendre la recherche de limite sur 1040 ST

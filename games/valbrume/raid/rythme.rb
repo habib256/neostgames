@@ -4,48 +4,46 @@ require_relative 'sonde'
 require_relative 'route_i'
 Dir.chdir(File.expand_path('..',__dir__))
 
+# Démo jouée : seize séquences dans les quatre décors de la vallée, une
+# course puis trois vagues chacune, conduites par le pilote automatique.
+LIEUX_DEMO=[1,1,2,2,3,3,4,4,1,2,3,4,1,2,3,4].freeze
 def demo(s)
   hz=s.zone=='us' ? 60 : 50
-  a=s.parcours(180*hz+120,{},%i[PlanDemo RenvoiBombe Points Secteur Hauteur Etat SensFleche FlecheX X PV4 Coeurs Exhibition AttentePasse TraceVol Mode Mode2 PV2 Charge ForceSort Tempete Generique Record NiveauMax PieceLibre],
+  a=s.parcours(31000,{},%i[Exhibition PhaseDemo RenvoiBombe Secteur Hauteur Etat X Coeurs Mode Rebond ForceSort
+                           Tempete Generique Record NiveauMax PieceLibre CameraX Bilan],
                clavier:{55=>0x20},maintien:10)
-  debut=a.index{|f|f[:PlanDemo]==1}
+  debut=a.index{|f|f[:Exhibition]==1}
   fin=a.index{|f|f[:Generique]==1}
-  raise "Wrong demo length #{debut}..#{fin}" unless debut && fin && (fin-debut-180*hz).abs<=1
-  [1,215,390,620].each do |depart|
-    pause=a.select{|f|f[:Exhibition]==depart && f[:AttentePasse]>0}
-    # La copie des quais et la restauration du pont consomment des VBL
-    # avant le premier dessin. Vérifier le compteur et le temps visible.
-    puts "#{s.machine} #{hz} Hz: fight #{depart}, #{pause.size} lead-in frames"
-    raise "Wrong lead-in #{depart}" unless pause.size.between?(hz,hz*3/2+2)
-    raise "Bram moved early at #{depart}" unless pause.drop(3).all?{|f|f[:X]==160 && f[:Charge]==0}
+  raise "Wrong demo length #{debut}..#{fin}" unless debut && fin && (fin-debut).between?(14000,30000)
+  jeu=a[debut...fin]
+  suite=jeu.map{|f|f[:Exhibition]}.chunk(&:itself).map(&:first)
+  raise "Wrong demo sequence #{suite}" unless suite==(1..16).to_a
+  jeu.chunk{|f|f[:Exhibition]}.each do |n,trames|
+    course=trames.take_while{|f|f[:PhaseDemo]==0}
+    combat=trames.drop(course.size)
+    raise "Wrong place in sequence #{n}" unless trames.last[:Secteur]==LIEUX_DEMO[n-1]
+    # La course reprend l'écran titre : Bram à l'abscisse 109, un pixel
+    # de sol par top, puis les deux coureurs s'affolent et sortent.
+    raise "No run before fight #{n}" unless course.size.between?(370,400) &&
+      # La toute première trame peut encore porter la caméra du titre.
+      (course.last[:CameraX]-course[5][:CameraX])%73728>=340 &&
+      course.drop(5).all?{|f|f[:X]==109}
+    raise "No fight in sequence #{n}" unless combat.size>=200 && combat.all?{|f|f[:PhaseDemo]==1}
   end
-  vols=a.select{|f|f[:Exhibition]>0 && f[:TraceVol]>0}.map{|f|f[:TraceVol]/160}
-  raise "Unexpected flock altitude #{vols.minmax}" unless vols.minmax==[42,49]
-  # Une sonde peut tomber au milieu de la copie des quais.
-  sequence=a[debut...fin].filter_map do |f|
-    if f[:PlanDemo]>0
-      f[:PlanDemo]
-    elsif f[:Exhibition]>0
-      :fight
-    end
-  end.chunk(&:itself).map(&:first)
-  raise "Wrong demo sequence #{sequence}" unless sequence==
-    [1,2,:fight,3,4,13,:fight,21,22,23,:fight,24,25,26,:fight]
-  puts "#{s.machine} #{hz} Hz: eleven runs and four fights in #{fin-debut} frames OK"
-  raise 'Uppercut missing' unless a.any?{|f|f[:Mode]==10 && f[:PV2]==2}
-  raise 'Hammer missing' unless a.any?{|f|f[:Charge]>=48} && a.any?{|f|f[:Mode2]==12 && f[:Exhibition].between?(125,214)}
-  bois=a.select{|f|f[:Secteur]==2 && f[:Exhibition].between?(215,389)}
-  raise 'Arrow jump missing' unless bois.any?{|f|f[:Hauteur]>28 && f[:SensFleche]!=0 && (f[:X]-f[:FlecheX]).abs<5}
-  raise 'Dive missing' unless bois.any?{|f|f[:Etat]==30 && f[:Hauteur]>0} &&
-    bois.any?{|f|f[:PV4]==0 && f[:Coeurs]==6 && f[:Exhibition]>310}
-  raise 'Missing dive bonus' unless bois.any?{|f|f[:PV4]==0 && f[:Points]==1150}
-  bombe=a.select{|f|f[:Exhibition].between?(390,619)}
-  raise 'Bomb return missing' unless bombe.any?{|f|f[:RenvoiBombe]==1 && f[:Etat]==18} &&
-    bombe.any?{|f|f[:PV4]==0 && f[:Points]==650}
-  raise 'Demo took damage' if a.any?{|f|f[:Exhibition]>1 && f[:Coeurs]!=6}
-  raise 'Storm missing' unless a.any?{|f|f[:ForceSort]==3 && f[:Tempete]>0}
-  raise 'Demo affected profile' unless a.last.values_at(:Generique,:Record,:NiveauMax)==[1,0,1]
-  raise 'Stray coin in combat demo' if a.any?{|f|f[:Exhibition]>0 && f[:PieceLibre]!=0}
+  raise 'Bram fell during the demo' if jeu.any?{|f|f[:Coeurs]==0 || f[:Bilan]==2}
+  # Toutes les techniques de Bram doivent passer à l'écran.
+  {27=>'Neutral combo',29=>'Thrust',19=>'Uppercut',18=>'Low kick',20=>'Charged blow',
+   31=>'Backhand',6=>'Shield'}.each do |etat,nom|
+    raise "#{nom} missing" unless jeu.any?{|f|f[:Etat]==etat}
+  end
+  raise 'Dive missing' unless jeu.any?{|f|f[:Etat]==30 && f[:Hauteur]>=19}
+  raise 'Leap missing' unless jeu.any?{|f|f[:Rebond]!=0 && f[:Hauteur]>=12}
+  raise 'Enemy guard missing' unless jeu.any?{|f|f[:Mode]==7}
+  raise 'Bomb return missing' unless jeu.any?{|f|f[:RenvoiBombe]>0}
+  raise 'Storm missing' unless jeu.any?{|f|f[:ForceSort]==3 && f[:Tempete]>0}
+  raise 'Demo affected profile' unless a[fin].values_at(:Generique,:Record,:NiveauMax)==[1,0,1]
+  raise 'Stray coin in combat demo' if jeu.any?{|f|f[:PieceLibre]!=0}
+  puts "#{s.machine} #{hz} Hz: sixteen runs and fights in #{fin-debut} ticks, twelve techniques OK"
 end
 
 ENV.fetch('MACHINES','st ste').split.each do |machine|

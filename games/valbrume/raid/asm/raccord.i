@@ -12,7 +12,7 @@ SortDuLieu
     moveq #1,d0
 QuitteScene
     move.w d0,PasScene
-    jsr ClasseLieu
+    bsr ClasseLieu
     clr.w AvanceRaid
     clr.w PasDroite
     clr.w PieceLibre
@@ -65,13 +65,13 @@ PasDeScene
     cmp.w #4,PasScene
     bne.s .suivant
     clr.w PasScene
-    jmp LargueAmarres
+    bra LargueAmarres
 .suivant
     ; La patrouille se place par rapport au point d'arrivée de Bram.
     move.w #160,X
     tst.w Port
     beq.s .route
-    jsr PasseQuartier
+    bsr PasseQuartier
     bra.s .page
 .route
     addq.w #1,Secteur

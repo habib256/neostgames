@@ -45,10 +45,10 @@ def garde(s)
 end
 
 def titre(s)
-  # Haut depuis PLAY mène à QUIT, droite y choisit l'écran titre,
+  # Haut depuis PLAY mène à QUIT, déjà réglé sur l'écran titre,
   # puis maintenir Feu.
   # Revenir aussi du combat avec Échap et demander une nouvelle visite.
-  gestes=MENU.merge(112=>1,120=>0,136=>8,144=>0,170=>128,226=>0,
+  gestes=MENU.merge(112=>1,120=>0,170=>128,226=>0,
                     251=>128,257=>0,300=>128,306=>0,795=>4,802=>0,836=>128,844=>0)
   touches={400=>1,408=>129,460=>1,525=>129,712=>47,724=>175}
   a=s.parcours(896,gestes,ETAT+%i[TitreDemande VisiteUsee],clavier:touches)
@@ -241,10 +241,10 @@ end
 def tour(s)
   hz=s.zone=='us' ? 60 : 50
   fin=150*hz
-  sortie=fin+24*hz
+  sortie=fin+30*hz
   File.binwrite("#{s.dossier}/VALBRM1.SAV",SondeValbrume.profil(11,100,103625,butin:34800))
   gestes={sortie=>4,sortie+9=>0,sortie+135=>128,sortie+145=>0,sortie+215=>128,sortie+222=>0}
-  a=s.parcours(sortie+700,gestes,%i[Bilan PlanDemo Generique PasMerci Vague Quartier SeuilDemo VueVisite Port
+  a=s.parcours(sortie+1040,gestes,%i[Bilan PlanDemo Generique PasMerci Vague Quartier SeuilDemo VueVisite Port
     Panneau NiveauDepart NiveauMax PauseRecit ObjetPort RecordComplet Record],clavier:{30*hz-2=>0x2f,sortie+60=>0x2f},maintien:10)
   plans=a.take(sortie).chunk{|f|f[:PlanDemo]}.map{|i,z|[i,z.size]}
   ordre=[0,1,2,3,4,13,21,22,23,24,25,26,0]
@@ -258,8 +258,8 @@ def tour(s)
   fin_credits=a.index{|f|f[:Generique]==1}
   raise 'Missing credits' unless fin_credits
   fin_credits+=1 while a[fin_credits][:Generique]==1
-  raise 'Wrong credit distance' unless a[fin_credits][:PasMerci]==(546*hz/25.0).ceil*(300/hz)
-  raise 'Wrong credit duration' unless (fin_credits-plans.first.last-duree-546*hz/25.0).abs<=1
+  raise 'Wrong credit distance' unless a[fin_credits][:PasMerci]==(696*hz/25.0).ceil*(300/hz)
+  raise 'Wrong credit duration' unless (fin_credits-plans.first.last-duree-696*hz/25.0).abs<=1
   raise 'Bridge still cached' unless a[sortie+50].values_at(:VueVisite,:PlanDemo,:Bilan)==[0,0,3]
   raise 'V did not restart the tour' unless a[sortie+120][:PlanDemo]==1
   raise 'Fire did not reach menu' unless a[sortie+200][:Panneau]==1
@@ -274,12 +274,13 @@ def delai(s)
   a=s.parcours(n+175,{65=>8,79=>0,n+113=>4,n+122=>0,n+140=>128,n+146=>0},
                %i[PlanDemo Exhibition DelaiDemo SeuilDemo Panneau Bilan])
   raise 'Wrong demo delay' unless a[20][:SeuilDemo]==n
-  t=a.index{|r|r[:PlanDemo]==1}
+  # Après le délai, la démo jouée commence par sa première séquence.
+  t=a.index{|r|r[:Exhibition]==1}
   raise "Unexpected demo time #{t}" unless t && (t-79-n).abs<=3
-  raise 'Direction did not exit demo' unless a[n+132].values_at(:PlanDemo,:Exhibition,:Bilan)==[0,0,3]
-  raise 'Unexpected combat' unless a.all?{|f|f[:Exhibition]==0}
-  raise 'Demo return blocked the menu' unless a.last[:Panneau]==1
-  puts "#{s.machine} #{s.zone}: idle demo in #{n} ticks and return to title OK"
+  # Un geste du joueur ouvre le menu, Feu y lance la partie.
+  raise 'Direction did not exit demo' unless a[n+132].values_at(:PlanDemo,:Exhibition,:Panneau)==[0,0,1]
+  raise 'Demo return blocked the game' unless a.last.values_at(:Panneau,:Bilan)==[0,0]
+  puts "#{s.machine} #{s.zone}: idle demo in #{n} ticks, menu on input and play OK"
 end
 
 ENV.fetch('MACHINES','st ste').split.each do |machine|

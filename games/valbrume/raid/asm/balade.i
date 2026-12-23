@@ -70,16 +70,16 @@ OuvreBalade
     ; L'écriture avance donc un groupe derrière la lecture.
     lea CarteVisite+8,a1
     lea TableVisite,a4
-    jsr DecompacteSur
+    bsr DecompacteSur
     tst.l d0
     bne .erreur
     lea TableVisite,a2
-    jsr RemplitCouples
+    bsr RemplitCouples
     lea TableVisite,a2
     lea CarteVisite+8,a0
     lea CarteVisite,a1
     move.w #27600/8-1,d7
-    jsr PlanPort
+    bsr PlanPort
     move.l #CarteVisite+10880,SourceBateaux
     move.l #CarteVisite+10880+4608,SourceRade
     move.l #CarteVisite+19328,SourceGarde
@@ -140,7 +140,7 @@ VisitePort
     moveq #45,d7
     jsr PrepareCourte
     bsr AnticipeToits
-    jsr AttendPage
+    bsr AttendPage
     move.w PlanDemo,d0
     lea CielDemo,a2
     adda.w Page,a2

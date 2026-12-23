@@ -72,6 +72,9 @@ NuitMerci
 ; Trois pages pendant la visite, quatre après le phare. Ne pas emprunter
 ; la banque des panoramas. Les glyphes font huit pixels sur un seul plan.
 PeintMerci
+    ; Avec trois pages, celle-ci peut encore être balayée tant que la
+    ; précédente attend sa bascule. Attendre, comme la visite du port.
+    jsr AttendPage
     move.l Dos,a0
     moveq #0,d0
     moveq #0,d1
@@ -99,13 +102,13 @@ PeintMerci
     dbra d7,.etoile
     cmp.w #2,Generique
     bne.s .visite
-    jsr TitreBilan
+    bsr TitreBilan
     bra.s .cadre
 .visite
     lea 9*160+64(a0),a0
     lea .titre(pc),a2
     moveq #7,d7
-    jsr TexteVoyage
+    bsr TexteVoyage
 .cadre
     move.l Dos,a0
     lea 25*160+8(a0),a0
@@ -115,7 +118,7 @@ PeintMerci
     bsr .filet
     cmp.w #2,Generique
     bne.s .noms
-    jsr MontreBilan
+    bsr MontreBilan
 .noms
     moveq #0,d5
     move.w PasMerci,d5
@@ -162,6 +165,17 @@ PeintMerci
     add.w d2,d0
     move.l Dos,a0
     adda.w d0,a0
+    ; Une longueur impaire tombe entre deux colonnes : décaler alors
+    ; chaque lettre de quatre pixels pour que tout soit centré.
+    move.w d7,d4
+    and.w #1,d4
+    beq.s .pair
+rang set 0
+    rept 8
+    clr.b rang*160(a0)
+rang set rang+1
+    endr
+.pair
     subq.w #1,d7
 .lettre
     moveq #0,d0
@@ -170,11 +184,31 @@ PeintMerci
     lsl.w #3,d0
     lea AlphabetRaid,a1
     adda.w d0,a1
+    tst.w d4
+    bne.s .decale
 rang set 0
     rept 8
     move.b (a1)+,rang*160(a0)
 rang set rang+1
     endr
+    bra .avance
+.decale
+    lea 1(a0),a3
+    tst.w d2
+    beq.s .voisin
+    addq.l #6,a3
+.voisin
+rang set 0
+    rept 8
+    move.b (a1)+,d0
+    move.b d0,d1
+    lsr.b #4,d1
+    or.b d1,rang*160(a0)
+    lsl.b #4,d0
+    move.b d0,rang*160(a3)
+rang set rang+1
+    endr
+.avance
     addq.l #1,a0
     eori.w #1,d2
     bne.s .suite
@@ -211,6 +245,7 @@ rang set rang+1
 NomsMerci
     dc.b 0,0,9,'A GAME BY'
     dc.b 16,6,15,'ARNAUD VERHILLE'
+    dc.b 16,2,22,'COPYRIGHT 2026 - GPL-3'
     dc.b 38,0,14,'SPECIAL THANKS'
     dc.b 18,6,14,'RESERVOIR GODS'
     dc.b 16,2,10,'FOR GODLIB'
@@ -221,12 +256,17 @@ NomsMerci
     dc.b 34,0,23,'DEVELOPMENT AND TESTING'
     dc.b 16,2,28,'NEOST AND THE NEOSTGAMES SDK'
     dc.b 32,0,13,'ARTWORK TOOLS'
-    dc.b 16,2,15,'OPENAI IMAGEGEN'
     dc.b 16,2,11,'IMAGEMAGICK'
+    dc.b 34,0,11,'AI WAS USED'
+    dc.b 16,0,21,'IN THE MAKING PROCESS'
+    dc.b 34,0,11,'BUILD TOOLS'
+    dc.b 16,2,15,'RUBY AND MTOOLS'
+    dc.b 34,0,23,'TO THE MAKERS OF THE ST'
+    dc.b 16,6,27,'FOR A MACHINE WE STILL LOVE'
     dc.b 34,0,25,'TO THE ATARI ST COMMUNITY'
     dc.b 16,6,9,'THANK YOU'
     dc.b 38,2,10,'AND TO YOU'
     dc.b 16,6,21,'THANK YOU FOR PLAYING'
     dc.b -1
     even
-FinMerci equ 546
+FinMerci equ 696

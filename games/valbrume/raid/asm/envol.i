@@ -22,7 +22,7 @@ FinEnvol
     rts
 .perdu
     ifd CONTINENT
-    jmp BilanVie
+    bra BilanVie
     else
     move.w #11,Bruit
     clr.b FrontFeu

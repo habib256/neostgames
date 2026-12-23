@@ -23,14 +23,16 @@ VueRetour
 .champs
     moveq #1,d0
 .montre
-    jsr Lointain
+    bsr Lointain
     lea .val(pc),a2
-    jmp VueAttente
+    bra VueAttente
 .val dc.b ' VALBRUME VALE  '
 
 ; La queue de commande du lanceur reste vide. La zone 132..209 est
 ; réservée au relais privé, avant l'entête de RAID.PRG à l'octet 228.
 RetourVal
+    ; Le lanceur peut échouer à relire le programme : enregistrer avant.
+    bsr EcritProfil
     clr.w FinChargee
     move.l BaseEnfant,a0
     lea 132(a0),a0
@@ -56,6 +58,8 @@ RetourVal
     ; Quatre octets de plus, toujours avant l'entête du programme.
     move.w FoesArene,(a0)+
     move.w VieArene,(a0)
+    ; L'octet bas porte DerniereLigne, recalculé avant tout usage.
+    move.b SortieChoix,1(a0)
     move.w #$5642,-(sp)
     move.w #$4c,-(sp)
     trap #1
@@ -85,6 +89,7 @@ RecoitRetour
     dbra d0,.rangs
     move.w (a0)+,FoesArene
     move.w (a0),VieArene
+    move.b 1(a0),SortieChoix
     move.w #1,RetourDirect
     move.w Record,Meilleur
     bra.s RechargeVal
@@ -98,11 +103,11 @@ RecoitRetour
 RetourVal
     clr.w FinChargee
     lea .nom(pc),a0
-    jsr OuvrePort
+    bsr OuvrePort
     tst.l d0
     bpl.s .ouvert
     lea .autre(pc),a0
-    jsr OuvrePort
+    bsr OuvrePort
     tst.l d0
     bmi .fin
 .ouvert
@@ -166,7 +171,7 @@ RetourVal
     blo.s .raz
     move.w Meilleur,Record
     clr.w Transition
-    jmp LitVisite
+    bra LitVisite
     endc
     endc
     ifd DISQUETTE

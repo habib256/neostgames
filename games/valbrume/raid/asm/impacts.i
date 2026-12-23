@@ -35,6 +35,10 @@ ChocEcu
     move.w HauteurEcu,d1
     muls #12,d1
     sub.w d1,ChocY
+    ifd CONTINENT
+    moveq #6,d0
+    bsr NommeCoup
+    endc
     movem.l (sp)+,d0-d1
     move.w #6,TeinteChoc
 NoteChoc

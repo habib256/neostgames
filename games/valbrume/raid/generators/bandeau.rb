@@ -61,39 +61,22 @@ def rivet(t,x)
   t.p(x+1,6,14)
 end
 
-# Un point de vie occupe un groupe de seize pixels, plein ou vide.
-def coeur(plein)
+# Un point de vie occupe un groupe de seize pixels d'une barre continue,
+# plein ou vide. Les groupes se touchent : seule une fine encoche sombre
+# marque chaque point, pour que la barre reste lisible d'un coup d'œil.
+def segment(couleurs)
   t=plaque(16)
-  %w[
-    00bbb0000bbb00
-    0bdefb00bfffb0
-    bd6effbbfffffb
-    beeffffffffffb
-    bfffffffffffbb
-    0bfffffaaaaab0
-    00bfffaaaaab00
-    000bffaaabb000
-    0000bfaabb0000
-    00000bfbb00000
-    000000bb000000
-  ].each_with_index do |ligne,y|
-    ligne.chars.each_with_index do |c,x|
-      next if c=='0'
-      t.p(x+1,y+2,plein ? c.tr('bfa','acb').hex : (c=='b' ? 3 : 1))
-    end
-  end
+  t.r(0,3,16,9,0)
+  couleurs.each_with_index{|c,i|t.r(0,4+i,15,1,c)}
   t
 end
 
+def coeur(plein)
+  segment(plein ? [14,14,13,13,12,12,11] : [1,1,1,1,1,1,1])
+end
+
 def gemme(couleurs)
-  t=plaque(16)
-  couleurs.each_with_index do |c,i|
-    marge=[2,1,0,0,0,0,1,2][i]
-    t.r(1+marge,3+i,14-2*marge,1,c)
-  end
-  t.fil(2,6,4,4,couleurs[1])
-  t.p(5,4,couleurs[1])
-  t
+  segment(couleurs.take(7))
 end
 
 def bilan(msg,action)
@@ -107,13 +90,14 @@ def bilan(msg,action)
 end
 
 base=plaque(320)
-[NAIN,CIBLE].each_with_index do |portrait,i|
-  portrait.each_with_index do |s,y|
-    raise unless s.size==16
-    base.l[y][304*i,16]=s.chars.map{|c|c.to_i(16)}
-  end
+# Une seule barre : le portrait, six points de vie, puis une plaque nue
+# pour les reprises, les cristaux et le score, enfin cinq points pour
+# l'adversaire jusqu'au bord droit. L'insigne aux deux lames a disparu.
+NAIN.each_with_index do |s,y|
+  raise unless s.size==16
+  base.l[y][0,16]=s.chars.map{|c|c.to_i(16)}
 end
-vide=gemme([1,1,1,1,1,1,2,1])
+vide=gemme([1,1,1,1,1,1,1,1])
 repos=coeur(false)
 File.open('out/coeurs.dat','wb') do |f|
   3.times do |n|
@@ -126,16 +110,14 @@ File.open('out/coeurs.dat','wb') do |f|
     paire.export(f)
   end
 end
-((1..6).to_a+(14..18).to_a).each do |i|
+((1..6).to_a+(15..19).to_a).each do |i|
   (i<=6 ? repos : vide).l.each_with_index{|ligne,y|base.l[y][16*i,16]=ligne}
 end
 # Les trois groupes libérés accueillent le repère du récit. En duel,
 # à l'école ou en défi, garder la signature du héros.
 
-titre(base,115,'BRAM',OR)
-rivet(base,147)
-rivet(base,218)
-titre(base,161,'WAVE',ACIER)
+# Le mot BRAM et le mot WAVE ont été retirés du bandeau : la zone
+# centrale reste une plaque nue, que le jeu remplit selon le moment.
 FONT['5'] ||= [31,16,30,1,1,17,14]
 
 File.open('out/raid-hud.dat','wb') do |f|
@@ -187,8 +169,11 @@ File.open('out/port/raid-hud.dat','wb') do |f|
   bilan('VICTORY','FIRE TO LAND').export(f)
   # Les quais ne montrent jamais le panneau de départ de la vallée.
   f.seek(6016)
-  f.write(File.binread('out/droite.dat'),File.binread('out/repos.dat'),File.binread('out/coeurs.dat'))
+  # Les cœurs doubles de l'ancien mode facile ne servent plus : laisser
+  # des zéros jusqu'à la fin du bloc, que la compression réduit à rien.
+  f.write(File.binread('out/droite.dat'),File.binread('out/repos.dat'))
   raise 'Harbor HUD overflow' if f.pos>7296
+  f.write("\0"*(7296-f.pos))
   f.seek(7936)
   roi=plaque(64)
   titre(roi,14,'KRAKEN',OR)

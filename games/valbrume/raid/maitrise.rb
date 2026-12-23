@@ -40,7 +40,7 @@ ENV.fetch('MACHINES','st ste').split.each do |machine|
   # Charger chaque difficulté depuis un profil V5, puis vérifier le plafond
   # dans le jeu et au premier retour de KO.
   SondeValbrume.essai(machine) do |s|
-    [6,5,8].each_with_index do |coeurs,difficulte|
+    [6,5,4].each_with_index do |coeurs,difficulte|
       File.binwrite("#{s.dossier}/VALBRM1.SAV",SondeValbrume.profil(1,difficulte:difficulte,rangs:[]))
       a=s.parcours(1200,{29=>128,39=>0,89=>128,97=>0},%i[Difficulte VieMaxBram Coeurs Reprises Bilan])
       attendu=[difficulte,coeurs,coeurs]
@@ -58,7 +58,7 @@ ENV.fetch('MACHINES','st ste').split.each do |machine|
     coeurs=16.times.map{|y|vue.byteslice(y*960+16*3,96*3)}.join.scan(/.../mn)
     plein=File.binread('out/raid-hud.dat',128,2560)
     check_picture(coeurs,plein.bytes.each_slice(8).map{|ligne|ligne.pack('C*')*6}.join,'six hearts')
-    legende(vue,1,'3/5  UP FIRE',112)
+    legende(vue,17,'3/5  UP FIRE')
     a=s.parcours(140,{65=>129,71=>0},%i[Mode PV Mode2 PV2 Coeurs FoudrePrete Carambolages])
     raise 'No reaction to launch' unless a.any?{|f|f.values_at(:Mode,:PV,:Mode2)==[9,0,4]}
     raise 'Missing collision' unless a.last.values_at(:PV2,:Coeurs,:FoudrePrete,:Carambolages)==[2,6,1,1]

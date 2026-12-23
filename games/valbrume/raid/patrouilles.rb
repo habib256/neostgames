@@ -8,7 +8,9 @@ CHAMPS=%i[Bilan HorlogeJeu X Sens Action Hauteur HauteurEcu Coeurs Protection Re
   FenetreEcu DureeBond Rebond TeinteChoc TirsArcher SensFleche FlecheX FlecheY
   ChuteFleche PV Mode T Style A PV2 Mode2 T2 Style2 A2 PV3 Mode3 T3 Style3 A3
   PV4 Mode4 T4 A4 P4 Dir4 Points].freeze
-PARADES={18=>128,31=>132,39=>128,78=>129,84=>128,98=>129,111=>134,
+# Une seule hauteur placée au dernier instant par levée : la seconde
+# parade précise vient de la levée de l'écu, pas d'un Haut tapoté.
+PARADES={18=>128,31=>132,39=>128,78=>0,82=>128,85=>136,90=>128,98=>129,111=>134,
          119=>0,124=>132,129=>0}.freeze
 
 def menaces(r)
@@ -59,7 +61,9 @@ end
 def recul_arc(s)
   a=s.parcours(100,{40=>9,80=>8},CHAMPS+[:CameraX])
   recul=a[80..93]
-  raise 'Missing scrolling retreat' unless recul.map{|f|f[:A4]}.uniq==[226] &&
+  # La sonde peut lire l'abscisse au milieu du top : une lecture isolée
+  # à un pixel près ne compte pas.
+  raise 'Missing scrolling retreat' unless recul.map{|f|f[:A4]}.chunk(&:itself).all?{|x,n|x==226 || (n.size==1 && (x-226).abs==1)} &&
     recul.last[:CameraX]-recul.first[:CameraX]>=12
   phases=recul.map{|f|f[:P4]}.uniq
   raise "Frozen archer boots #{phases}" unless phases.size>=4 && phases.all?{|p|p.between?(12,19)}
@@ -110,21 +114,21 @@ def arc(s,gauche)
   raise 'Late takeoff dodged arrow' unless tard.last[:Coeurs]==5
   # La parade juste ne saute que sur décision du joueur.
   sens=gauche ? 4 : 8
-  bond=garde.merge(impact-10=>129,impact-4=>128,impact+3=>sens,
+  bond=garde.merge(impact-24=>129,impact-4=>128,impact+3=>sens,
                    impact+17=>128+sens,impact+24=>0)
   c=s.parcours(impact+62,bond,CHAMPS)
   raise 'Missing leap' unless c.any?{|r|r[:Rebond]!=0 && r[:Hauteur]>=12}
   raise 'Archer survived the hammer' unless c.last[:PV4]==0 && c.last[:Coeurs]==6
   raise 'Wrong archery equipment' if c.any?{|r|r[:PV4]>0 && r[:P4]>19}
   # Une impulsion dès le début du saut doit être retenue jusqu'à portée.
-  tot=garde.merge(impact-10=>129,impact-4=>128,impact+3=>sens,
+  tot=garde.merge(impact-24=>129,impact-4=>128,impact+3=>sens,
                   impact+8=>128+sens,impact+14=>0)
   d=s.parcours(impact+62,tot,CHAMPS+%i[PrimesVague])
   raise 'Lost early hammer' unless d.last.values_at(:PV4,:Coeurs,:PrimesVague)==[0,6,8]
   raise 'Different leap scores' unless d.last[:Points]==c.last[:Points]
   # Une seule VBL bouton levé. Si la manette livre les deux événements
   # ensemble, la riposte doit quand même décoller avant la frappe.
-  bref=garde.merge(impact-10=>129,impact-4=>128,impact+3=>sens,
+  bref=garde.merge(impact-24=>129,impact-4=>128,impact+3=>sens,
                    impact+4=>128+sens,impact+8=>0)
   e=s.parcours(impact+62,bref,CHAMPS+%i[PrimesVague])
   raise 'Lost one-tick release' unless e.last.values_at(:PV4,:Coeurs,:PrimesVague,:Points)==[0,6,8,c.last[:Points]]

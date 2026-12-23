@@ -104,12 +104,17 @@ def check_loading(prefix, machine, t)
   puts "#{machine}: opening artwork, fields and loading caption OK"
 end
 
-def check_text(image,x,y,text)
+# Les lignes du menu sont centrées : chercher le texte sur toute la
+# rangée. Le fond se lit dans la marge de la barre de sélection.
+def check_text(image,y,text)
   font=File.binread(File.join(__dir__,'../out/runes.fnt'))
-  bits=text.chars.map{|c|font.byteslice(8*(c.ord-32),8).bytes}.transpose
-  pixels=8.times.flat_map{|j|image[(y+2+j)*320+x,text.size*8]}
-  binary=pixels.map{|rgb|rgb==pixels.first ? '0' : '1'}.join
-  raise "Wrong caption #{text.inspect}" unless binary==bits.flatten.pack('C*').unpack1('B*')
+  attendu=text.chars.map{|c|font.byteslice(8*(c.ord-32),8).bytes}.transpose.map{|r|r.pack('C*').unpack1('B*')}
+  rangs=8.times.map do |j|
+    ligne=image[(y+2+j)*320,320]
+    ligne.map{|rgb|rgb==ligne[56] ? '0' : '1'}.join
+  end
+  trouve=(0..320-text.size*8).any?{|x|8.times.all?{|j|rangs[j][x,text.size*8]==attendu[j]}}
+  raise "Wrong caption #{text.inspect}" unless trouve
 end
 
 [['st',104,'uk',3600],['ste',162,'uk',4100],
@@ -139,6 +144,8 @@ end
            '--joy-at',(debut+690).to_s,'80','--joy-at',(debut+700).to_s,'00',
            '--scancode-at',(debut+920).to_s,'01',
            '--joy-at',(debut+1030).to_s,'01','--joy-at',(debut+1040).to_s,'00',
+           # QUIT rend le titre par défaut : choisir le bureau.
+           '--joy-at',(debut+1060).to_s,'08','--joy-at',(debut+1070).to_s,'00',
            '--joy-at',(debut+1120).to_s,'80','--joy-at',(debut+1130).to_s,'00',
            '--probe-every','1','--probe','vbl=70:4')
     raise log unless status.success? && !log.include?('halted') && log.include?("@ #{h} Hz")
@@ -152,14 +159,14 @@ end
     title=capture(prefix,t+200)
     check_picture(title[16*320,64*320],File.binread(File.join(__dir__,'../out/titre.dat')),'title')
     check_subtitle(title,16)
-    check_text(capture(prefix,t+300),48,74,'PLAY')
-    check_text(capture(prefix,t+400),48,98,'ARENA')
-    check_text(capture(prefix,t+500),176,98,'NORMAL')
-    check_text(capture(prefix,t+600),176,98,'HARD')
+    check_text(capture(prefix,t+300),74,'PLAY')
+    check_text(capture(prefix,t+400),98,'ARENA')
+    check_text(capture(prefix,t+500),98,'NORMAL')
+    check_text(capture(prefix,t+600),98,'HARD')
     game=capture(prefix,t+800)
-    check_text(capture(prefix,t+1000),48,74,'PLAY')
-    check_text(capture(prefix,t+1100),48,146,'QUIT')
-    check_text(capture(prefix,t+1100),176,146,'DESKTOP')
+    check_text(capture(prefix,t+1000),74,'PLAY')
+    check_text(capture(prefix,t+1100),146,'QUIT')
+    check_text(capture(prefix,t+1100),146,'DESKTOP')
     desktop=capture(prefix,t+1400)
     raise "#{machine}: missing prologue" unless prologue.uniq.size>=12
     raise "#{machine}: missing fields" unless title[84*320, 60*320].uniq.size>=12

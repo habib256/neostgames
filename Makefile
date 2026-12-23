@@ -6,6 +6,8 @@ export VASM NEOST_ROOT
 D1 = demos/neostmegademo
 D2 = demos/neostmegademo2
 V = games/valbrume
+V2 = games/valbrume2
+.PHONY: valbrume-ii run-valbrume-ii test-valbrume-ii
 E = games/etincelle
 .PHONY: all sdk c demos games megademo belier megademo2 scrolling etincelle valbrume prototypes run-valbrume run-etincelle test-sdk test-valbrume test-etincelle test-demos test test-long test-changed check bench release snapshot
 .PHONY: forge run-forge test-forge bake-forge kaykit run-kaykit hybrid run-hybrid hybrid-disk
@@ -14,14 +16,14 @@ E = games/etincelle
 all: sdk demos games
 help:
 	@printf '%s\n' \
-	  'Run       make run-valbrume-i | run-valbrume | run-etincelle | run-vibe' \
+	  'Run       make run-valbrume-i | run-valbrume-ii | run-valbrume | run-etincelle | run-vibe' \
 	  'Forge     make run-forge | test-forge | bake-forge | run-kaykit | run-hybrid | hybrid-disk' \
 	  'Studio    make animations | run-animations | test-animations' \
-	  'Games     make games | valbrume | valbrume-i | update-valbrume | etincelle | prototypes' \
+	  'Games     make games | valbrume | valbrume-i | valbrume-ii | update-valbrume | etincelle | prototypes' \
 	  'Demos     make demos | megademo | belier | megademo2 | scrolling | vibe' \
 	  'SDK       make sdk | c | test-sdk | bench | bench-poses' \
 	  'Check     make check (rebuild and compare with releases/ and local out/ references)' \
-	  'Tests     make test | test-long | test-changed | test-court | test-valbrume-i | test-valbrume-story | test-valbrume | test-valbrume-disk | test-etincelle | test-vibe | test-demos' \
+	  'Tests     make test | test-long | test-changed | test-court | test-valbrume-i | test-valbrume-ii | test-valbrume-story | test-valbrume | test-valbrume-disk | test-etincelle | test-vibe | test-demos' \
 	  'Package   make release (finished productions to releases/) | snapshot (development disks to out/tests/)'
 vibe:
 	sh demos/vibedemo/build.sh
@@ -34,7 +36,7 @@ sdk:
 c:
 	$(MAKE) -C sdk c
 demos: megademo belier megademo2 scrolling vibe
-games: valbrume etincelle
+games: valbrume valbrume-ii etincelle
 megademo:
 	sh $(D1)/build.sh
 belier:
@@ -80,6 +82,12 @@ run-animations: animations
 	@if command -v open >/dev/null; then open $(V)/out/Animations.html; else xdg-open $(V)/out/Animations.html; fi
 valbrume:
 	sh $(V)/raid/build.sh
+valbrume-ii:
+	sh $(V2)/build.sh
+run-valbrume-ii: valbrume-ii
+	sh tools/run.sh $(V2)/out/Beyond.st
+test-valbrume-ii: valbrume-ii
+	ruby $(V2)/test.rb
 valbrume-i:
 	VALBRUME_I=1 sh $(V)/raid/build.sh
 run-valbrume-i:
@@ -136,12 +144,12 @@ test-sdk:
 	$(MAKE) -C sdk test test-disk test-video
 # Les retouches locales priment. Ne remplacer la disquette de test
 # qu'après la validation des banques et le parcours des trois actes.
-update-valbrume: hybrid-disk migration prototypes test-valbrume test-valbrume-disk
+update-valbrume: hybrid-disk migration prototypes test-valbrume test-valbrume-disk test-valbrume-ii
 	CAMPAGNE=1 ruby $(V)/raid/epreuve.rb
 	mkdir -p out/tests
 	cp $(V)/out/Raid.st out/tests/.Valbrume.st.tmp
 	mv out/tests/.Valbrume.st.tmp out/tests/Valbrume.st
-	cp $(V)/out/Iles.st out/tests/.Valbrume-II.st.tmp
+	cp $(V2)/out/Beyond.st out/tests/.Valbrume-II.st.tmp
 	mv out/tests/.Valbrume-II.st.tmp out/tests/Valbrume-II.st
 test-valbrume-disk: valbrume
 	ruby $(V)/raid/disquette.rb
@@ -159,7 +167,7 @@ test-demos: demos test-vibe
 	ruby tools/disks.rb demos
 test-selection:
 	ruby tools/test_changed.rb
-test: test-selection test-sdk test-valbrume test-etincelle test-demos
+test: test-selection test-sdk test-valbrume test-valbrume-ii test-etincelle test-demos
 test-long: test test-valbrume-disk
 	MESURE=1 sh $(V)/raid/verify.sh
 	CAMPAGNE=1 ruby $(V)/raid/epreuve.rb
@@ -171,7 +179,7 @@ bench: valbrume
 	SHORT=1 SCENES=1 EXTRA=0 FRAMES=20 ruby $(V)/raid/banc.rb
 check: all
 	ruby tools/disks.rb check
-release: megademo
+release: megademo valbrume-i
 	ruby tools/disks.rb release
 snapshot: all
 	ruby tools/disks.rb snapshot

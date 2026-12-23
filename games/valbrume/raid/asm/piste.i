@@ -2,7 +2,7 @@
 ; bit de direction reste porté par la vie du poste dans le fichier, jamais
 ; dans la fiche active. Une entrée nulle n'arme aucune attaque.
 PistePort
-    clr.l DefiPort
+    clr.w AlertePort
     move.w Quartier,d0
     subq.w #1,d0
     mulu #5,d0
@@ -15,22 +15,15 @@ PistePort
     tst.w Rejoue
     beq.s .choix
     tst.w ObjetPort
-    beq ReformeEquipe
+    beq OuvrePatrouille
     bra.s .depart
 .choix
     clr.w CoffrePris
     clr.w Breche
-    ; Le même départ de 32 pixels vers la droite valide les deux chemins.
-    ; Courir sur la ligne d'arrivée appelle les renforts sans détour.
-    cmp.w #2,Etat
-    bne.s .depart
-    cmp.w #2,Vague
-    blo.s .depart
-    cmp.w #4,Vague
-    bls RouteDirecte
+    ; Un seul chemin sur la côte : la piste d'obstacles, puis la
+    ; patrouille. La course d'interception et ses escouades ont disparu.
 .depart
     clr.w Breche
-    clr.w CoursePort
     st Solo
     clr.w VieCible
     clr.l Scores
@@ -41,8 +34,17 @@ PistePort
     ; Zéro objet : même départ à droite, sans lire le poste suivant.
     beq OuvrePatrouille
     lea 10(a0),a0
-    jsr DepartPiste
+    bsr DepartPiste
 LitObstacle
+    ; La pièce libre partage l'abscisse de l'objet de piste. Encore en
+    ; jeu, elle reste sur le chemin comme une pièce haute ordinaire.
+    tst.w PieceLibre
+    beq.s .sansOr
+    move.l a0,-(sp)
+    move.w #10,ObjetPort
+    bsr GardeObjet
+    move.l (sp)+,a0
+.sansOr
     clr.l Scores
     clr.l Scores+4
     moveq #0,d0
@@ -59,31 +61,8 @@ LitObstacle
     clr.w TempsGlace
     move.w #28,GlaceY
     move.w d0,DistanceGlace
-    ; Le voleur court sur les 32 derniers pixels puis lâche la pièce.
-    ; La marche seule trouve donc encore la pièce au repère initial.
-    bsr PieceFinale
-    bne.s .eclat
-    cmp.w #1,Quartier
-    bne.s .eclat
-    sub.w #32,ObstacleX
-.eclat
     ; L'objet de la piste reprend l'abscisse de la pièce libre.
     clr.w PieceLibre
-    ; Une pièce née en vue s'annonce par un éclat à sa place. Plus
-    ; loin, elle entre avec le décor.
-    cmp.w #9,ObjetPort
-    blo.s .fin
-    cmp.w #320,ObstacleX
-    bhs.s .fin
-    move.w ObstacleX,ChocX
-    move.w #160,ChocY
-    cmp.w #9,ObjetPort
-    beq.s .sol
-    move.w #121,ChocY
-.sol
-    move.w #13,TeinteChoc
-    jmp NoteChoc
-.fin
     rts
 
 GardeSuivant
@@ -110,10 +89,10 @@ ObjetManque
     blo.s .sauve
     cmp.w #4,Vague
     bhi.s .sauve
-    jsr PrimeAdresse
+    bsr PrimeAdresse
 .sauve
     ; Une reprise en combat ne remet pas les pièces sur le chemin.
-    jsr BilanPiste
+    bsr BilanPiste
     move.l FaitLieu,SauveFait
     move.w Exploits,PrimesSauvees
     move.l ScoreComplet,ButinVague
@@ -137,6 +116,8 @@ OuvrePatrouille
     move.w #1,Capitaine
     move.w #43,Salut
     move.w #8,Bruit
+    ; Comme devant le roi, Bram aborde le capitaine avec toute sa vie.
+    move.w VieMaxBram,Coeurs
 .ordinaire
     move.l EquipePort,a0
     move.b 8(a0),Artificier+1
@@ -167,10 +148,8 @@ OuvrePatrouille
     clr.w Bande+TempsG
 .ordinaireFin
     bsr EffetBreche
-    jsr RecoitTonneau
-    jsr EffetDecor
-    tst.w CoursePort
-    bne.s .fin
+    bsr RecoitTonneau
+    bsr EffetDecor
     ; Au chantier, sortir indemne du train de crochets retarde
     ; le mousse. À l'écluse, le même exploit isole le tireur.
     tst.w Integrite
@@ -236,25 +215,6 @@ TraversePort
     beq.s .objet
     subq.w #1,ChronoQuai
 .objet
-    bsr PieceFinale
-    bne.s .avance
-    cmp.w #1,Quartier
-    bne.s .avance
-    cmp.w #FinPoursuite,AgeObjet
-    bhs.s .avance
-    btst #0,AgeObjet+1
-    beq.s .avance
-    addq.w #1,ObstacleX
-    cmp.w #FinPoursuite-1,AgeObjet
-    bne.s .avance
-    clr.l Scores
-    clr.l Scores+4
-    ; La pièce retombe à sa place dans un éclat.
-    bsr LacheVoleur
-    move.w ObstacleX,ChocX
-    move.w #160,ChocY
-    move.w #13,TeinteChoc
-    jsr NoteChoc
 .avance
     cmp.w #32767,AgeObjet
     beq.s .mesure
@@ -331,7 +291,7 @@ SuiteObstacle
     cmp.w #5,d0
     beq ChuteGlace
     cmp.w #13,d1
-    bgt.s .fin
+    bgt .fin
     cmp.w #-13,d1
     blt GardeSuivant
     cmp.w #6,d0
@@ -349,7 +309,7 @@ SuiteObstacle
     jsr BlesseNain
     tst.w Coeurs
     bne GardeManque
-    jmp PerdVie
+    bra PerdVie
 .ramassage
     cmp.w #-15,d1
     blt GardeManque
@@ -375,6 +335,8 @@ SuiteObstacle
     tst.w Integrite
     beq.s .piece
     move.w #1,FoudrePrete
+    ; C'est aussi l'exploit du marché, depuis la fin des interceptions.
+    move.w #1,FaitLieu
     bra.s .piece
 .double
     ; Au marché, attraper la pièce après les deux tonneaux
@@ -396,24 +358,17 @@ SuiteObstacle
     move.w #160,ChocY
     bsr PieceFinale
     bne.s .or
-    cmp.w #1,Quartier
-    bne.s .sprint
-    cmp.w #FinPoursuite,AgeObjet
-    bhs.s .or
-    bsr LacheVoleur
-    bra.s .gagne
-.sprint
     cmp.w #2,Etat
     bne.s .or
     tst.b Droite
     beq.s .or
 .gagne
     move.w #1,Echappee
-    jsr PrimeAdresse
+    bsr PrimeAdresse
 .or
     move.w #14,Bruit
     moveq #50,d0
-    jsr Renom
+    bsr Renom
     bra EclatPort
 
 ; Une seule récompense par coffre, même après un KO sur la piste.
@@ -432,9 +387,34 @@ VieCoffre
 Coffre
     cmp.w #2,d0
     bne.s .ferme
-    cmp.w #18,AgeObjet
+    ; Coffre ouvert : trois gerbes d'or jaillissent du couvercle, de
+    ; plus en plus haut, à gauche, à droite puis au centre.
+    move.w AgeObjet,d2
+    cmp.w #18,d2
     bhs GardeManque
+    ext.l d2
+    divu #5,d2
+    move.l d2,d3
+    swap d3
+    tst.w d3
+    bne.s .calme
+    tst.w d2
+    beq.s .calme
+    move.w d2,d3
+    mulu #12,d3
+    neg.w d3
+    add.w #169,d3
+    move.w d3,ChocY
+    add.w d2,d2
+    move.w .ecarts-2(pc,d2.w),d3
+    add.w ObstacleX,d3
+    move.w d3,ChocX
+    move.w #13,TeinteChoc
+    move.w #14,Bruit
+    jmp NoteChoc
+.calme
     rts
+.ecarts dc.w -8,8,0
 .ferme
     tst.w SurCoffre
     beq.s .approche
@@ -514,7 +494,8 @@ OuvreCoffre
     move.w #169,ChocY
     bsr VieCoffre
     ori.w #2,GestesVus
-    move.w #14,Bruit
+    ; Une fanfare brève et montante, propre au coffre.
+    move.w #37,Bruit
     move.w #3,Gel
     move.w #2,ObjetPort
     clr.w AgeObjet
@@ -543,7 +524,6 @@ FicheType
     rts
 ; Une pièce au bout d'un trajet à obstacles peut clore le passage.
 ; Exclure les pièces isolées et les objets intermédiaires. Z si éligible.
-FinPoursuite equ 64
 Echappee dc.w 0
 PieceFinale
     cmp.w #9,ObjetPort
@@ -566,32 +546,25 @@ GuidePiste
     bsr PieceFinale
     bne.s .normal
     lea .course(pc),a2
-    cmp.w #1,Quartier
-    bne.s .texte
-    lea .voleur(pc),a2
-    cmp.w #FinPoursuite,AgeObjet
-    blo.s .texte
-    bra.s .indique
+    bra.s .texte
 .course dc.b 'RUN PAST  '
-.voleur dc.b 'GET THIEF '
 .normal
-    cmp.w #Facile,Difficulte
-    beq.s .objet
     move.w GestesVus,d0
     move.w ObjetPort,d1
     btst d1,d0
     bne.s .discret
-    cmp.w #Difficile,Difficulte
-    beq.s .discret
+    ; Les consignes de piste ne s'affichent qu'au premier niveau.
+    tst.w Difficulte
+    bne.s .discret
 .objet
     cmp.w #5,ObjetPort
     bne.s .indique
     lea .haut(pc),a2
 .texte
     move.l Dos,a0
-    lea 1*160+72(a0),a0
+    lea 17*160+72(a0),a0
     moveq #9,d7
-    jsr TexteVoyage
+    bsr TexteVoyage
     bra.s .indique
 .haut dc.b ' UP FIRE  '
 .indique
@@ -599,20 +572,20 @@ GuidePiste
     bsr FicheObjet
     addq.l #8,a2
     move.l Dos,a0
-    lea 1*160+112(a0),a0
+    lea 17*160+112(a0),a0
     moveq #9,d7
-    jmp TexteVoyage
+    bra TexteVoyage
 .discret
     rts
-; Pièces libres des combats, dans la vallée comme sur la côte. Trois se
-; suivent par patrouille sans tireur, une seule à l'écran : la zone 7 est
-; alors libre, même si une fiole attend au sol. Chacune jaillit du sol à
-; l'aplomb de sa place puis reste ancrée au décor : le ciel n'appartient
-; pas au fond restauré par les zones. Elle survit à la patrouille tant
-; qu'elle demeure en vue et que le poste de tir est vide.
+; Pièces libres, dans la vallée comme sur la côte. Chaque rencontre en
+; pose une dès qu'elle commence, pour qu'elle soit à portée pendant le
+; combat et non après lui, puis deux autres à chaque prise. Chacune est posée hors champ, juste à droite de l'écran, à
+; hauteur de saut, et reste fixée au décor. Elle ne bouge jamais
+; d'elle-même : c'est la marche de Bram, par le défilement, qui la fait
+; entrer. Elle ne disparaît pas quand le combat reprend : seul un
+; adversaire qui passe dessus la ramasse.
 PieceLibre dc.w 0
-ChuteOr dc.w 0
-HauteurChute equ 44
+Convoitise dc.w 0
 PatrouillePiece
     jsr Patrouille
 SemePiece
@@ -621,45 +594,49 @@ SemePiece
     tst.w Exhibition
     bne.s .fin
     lea PieceLibre(pc),a0
-    tst.w Archer+VieG
-    bne.s .retire
     tst.w (a0)
     bne.s .fin
-    ; Dans les champs, laisser le couloir libre pour la charge.
-    tst.w Port
-    bne.s .place
-    cmp.w #1,Secteur
-    bne.s .place
-    cmp.w #3,Vague
-    beq.s .fin
-.place
-    moveq #62,d0
     moveq #1,d1
     bra.s LachePiece
-.retire
-    clr.w (a0)
 .fin
     rts
-; D0 = distance devant Bram, D1 = rang de la pièce. A0 = PieceLibre.
+; D1 = rang de la pièce. A0 = PieceLibre.
 LachePiece
-    add.w X,d0
-    move.w d0,ObstacleX
     move.w d1,(a0)
-    move.w #HauteurChute,ChuteOr-PieceLibre(a0)
+    move.w #336,ObstacleX
     rts
 
 PrendPiece
     lea PieceLibre(pc),a0
-    ; Sortie du champ, la pièce est perdue sans autre effet.
+    ; Sortie du champ par la gauche ou trop loin à droite, elle est perdue.
     move.w ObstacleX,d0
     add.w #16,d0
-    cmp.w #352,d0
-    bhi.s .perdue
-    tst.w ChuteOr-PieceLibre(a0)
-    beq.s .posee
-    subq.w #4,ChuteOr-PieceLibre(a0)
-    rts
-.posee
+    cmp.w #416,d0
+    bhi .perdue
+    ; Un adversaire qui s'attarde dessus une demi-seconde la prend pour
+    ; lui. Celui qui ne fait que passer, ou qui entre encore, la laisse.
+    lea Bande,a1
+    moveq #3,d1
+.rival
+    tst.w VieG(a1)
+    ble.s .autre
+    cmp.w #5,ModeG(a1)
+    beq.s .autre
+    move.w (a1),d0
+    sub.w ObstacleX,d0
+    addq.w #8,d0
+    cmp.w #16,d0
+    bhi.s .autre
+    addq.w #1,Convoitise-PieceLibre(a0)
+    cmp.w #25,Convoitise-PieceLibre(a0)
+    bhs.s .volee
+    bra.s .garde
+.autre
+    lea TailleG(a1),a1
+    dbra d1,.rival
+    clr.w Convoitise-PieceLibre(a0)
+.garde
+    ; À hauteur de saut : c'est son intérêt, faire sauter le joueur.
     cmp.w #19,Hauteur
     blo.s .fin
     move.w X,d0
@@ -671,98 +648,49 @@ PrendPiece
     addq.w #1,d1
     cmp.w #3,d1
     bhi.s .derniere
-    moveq #86,d0
-    bsr.s LachePiece
+    bsr LachePiece
     bra.s .prime
 .derniere
     clr.w (a0)
 .prime
     move.w #14,Bruit
     moveq #50,d0
-    jmp Renom
+    bra Renom
+.volee
+    move.w ObstacleX,ChocX
+    move.w #121,ChocY
+    move.w #13,TeinteChoc
+    move.w #6,Bruit
+    jsr NoteChoc
+    lea PieceLibre(pc),a0
 .perdue
     clr.w (a0)
 .fin
     rts
+; La pièce a sa propre empreinte par page, comme les objets de piste.
+; Elle partageait celle d'un acteur : une flèche, une bombe ou
+; l'éclaireur l'écrasait, et la pièce prise restait peinte.
 DessinePiece
-    lea FichePiece(pc),a2
-    moveq #109,d0
-    add.w ChuteOr(pc),d0
-    mulu #160,d0
-    move.w d0,2(a2)
-    moveq #10,d0
     move.w ObstacleX,d5
-    lea PiecesOr(pc),a1
-    moveq #0,d6
-    bra TraceObjet
-DessineObstacle
-    ; Le mousse n'est pas encore entré en combat. Son empreinte
-    ; est disponible pour le voleur, sans PV ni collision de mêlée.
-    bsr PieceFinale
-    bne.s .objet
-    cmp.w #1,Quartier
-    bne.s .objet
-    move.w AgeObjet,d0
-    cmp.w #FinPoursuite,d0
-    bhs.s .objet
-    move.w ObstacleX,d1
-    add.w #17,d1
-    bsr.s PeintVoleur
-    ; Il brandit la pièce au-dessus de sa tête pendant la poursuite.
-    moveq #10,d0
-    move.w ObstacleX,d5
-    add.w #17,d5
-    bra ObjetDuPort
-.objet
-    move.w ObjetPort,d0
-    move.w ObstacleX,d5
-    bra.s ObjetDuPort
-
-; Voleur du marché. D0 = âge en tops, D1 = abscisse. Il emprunte la
-; fiche du mousse, vide pendant le trajet et pendant cette patrouille.
-PeintVoleur
-    cmp.w #339,d1
+    move.w d5,d3
+    add.w #15,d3
+    cmp.w #350,d3
     bhi.s .fin
-    lea Eclaireur,a5
-    move.w d1,(a5)
-    move.w #1,DirG(a5)
-    move.w d0,d2
-    lsr.w #2,d2
-    and.w #3,d2
-    jmp CodeMarin
+    moveq #10,d0
+    move.w d5,-(sp)
+    bsr MarquePassage
+    move.w (sp)+,d5
+    moveq #10,d0
+    ; La table des objets n'est en mémoire qu'au port.
+    lea FichePiece(pc),a2
+    lea PiecesOr(pc),a1
+    bra TraceObjet
 .fin
     rts
-; Rattrapé ou à bout de souffle, il lâche la pièce et file vers la
-; droite, quatre pixels par top, jusqu'à sortir du champ.
-FuiteVoleur dc.w 0
-VoleurMonde dc.w 0
-LacheVoleur
-    lea FuiteVoleur(pc),a0
-    move.w ObstacleX,d0
-    add.w #17,d0
-    add.w Camera+2,d0
-    move.w d0,VoleurMonde-FuiteVoleur(a0)
-    move.w HorlogeJeu,d0
-    bne.s .depart
-    moveq #1,d0
-.depart
-    move.w d0,(a0)
-    rts
-DessineVoleur
-    lea FuiteVoleur(pc),a0
-    tst.w Eclaireur+VieG
-    bne.s .parti
-    move.w HorlogeJeu,d0
-    sub.w (a0),d0
-    move.w d0,d1
-    lsl.w #2,d1
-    add.w VoleurMonde-FuiteVoleur(a0),d1
-    sub.w Camera+2,d1
-    cmp.w #339,d1
-    bls.s PeintVoleur
-.parti
-    clr.w (a0)
-    rts
+DessineObstacle
+    move.w ObjetPort,d0
+    move.w ObstacleX,d5
+    bra ObjetDuPort
 ; D0 type, D5 centre. Aucun échange avec la fiche active pendant le dessin.
 ObjetDuPort
     move.w d5,d3
@@ -859,18 +787,18 @@ TraceObjet
 .autre
     cmp.w #6,d0
     bne.s .alterne
-    ; Un tour pour 96 pixels au sol. La caméra ne fait pas tourner
-    ; le tonneau. Le signe du déplacement inverse le sens au renvoi.
+    ; Un seul dessin, sans orientation. La bonde jaune tracée après lui
+    ; fait un tour pour 96 pixels au sol, en seize positions : c'est
+    ; elle qui montre que le tonneau roule, et dans quel sens.
     move.w d5,d3
     ext.l d3
     add.l Camera,d3
-    add.l #96,d3
-    divu #48,d3
+    add.l #96*4,d3
+    divu #96,d3
     swap d3
     and.l #$ffff,d3
-    lsr.w #4,d3
-    mulu #640,d3
-    adda.w d3,a1
+    divu #6,d3
+    move.w d3,AngleFut
     bra.s .pose
 .alterne
     btst #3,AgeObjet+1
@@ -899,31 +827,9 @@ TraceObjet
     moveq #8,d7
 .ancre
     subq.w #8,d5
-    tst.w d6
-    beq.s .zone
     cmp.w #31,d7
     bne.s .peint
     subq.w #8,d5
-    bra.s .peint
-.zone
-    ; Seule la pièce libre hors du port partage la zone du tireur.
-    move.w #288,d3
-    move.w d5,d0
-    bpl.s .bord
-    moveq #0,d0
-.bord
-    cmp.w d3,d0
-    ble.s .marque
-    move.w d3,d0
-.marque
-    and.w #-16,d0
-    lsr.w #1,d0
-    add.w d1,d0
-    move.w Page,d2
-    lsl.w #4,d2
-    lea Zones+4*7,a2
-    move.w d0,(a2,d2.w)
-    move.w #256+15,2(a2,d2.w)
 .peint
     move.l Dos,a0
     adda.w d1,a0
@@ -933,15 +839,66 @@ TraceObjet
     jmp PeintObjet
 .double
     movem.l a0-a1,-(sp)
+    move.w d5,-(sp)
     jsr PeintObjet
+    move.w (sp)+,d5
     movem.l (sp)+,a0-a1
     lea 320(a1),a1
     moveq #31,d7
     move.w d5,d0
     add.w #16,d0
-    jmp PeintObjet
+    move.l a0,-(sp)
+    move.w d5,-(sp)
+    jsr PeintObjet
+    move.w (sp)+,d5
+    move.l (sp)+,a0
+    ; La bonde du tonneau, trois pixels sur trois, encre 14, le jaune vif.
+    move.w AngleFut(pc),d0
+    bmi.s .fin
+    lea AngleFut(pc),a1
+    move.w #-1,(a1)
+    add.w d0,d0
+    lea BondesFut(pc,d0.w),a1
+    moveq #0,d1
+    move.b (a1)+,d1
+    add.w d5,d1
+    moveq #0,d2
+    move.b (a1),d2
+    mulu #160,d2
+    adda.w d2,a0
+    moveq #2,d3
+.rang
+    moveq #2,d4
+    move.w d1,d0
+.point
+    cmp.w #319,d0
+    bhi.s .hors
+    move.w d0,d2
+    lsr.w #4,d2
+    lsl.w #3,d2
+    lea (a0,d2.w),a2
+    moveq #15,d2
+    and.w d0,d2
+    eor.w #15,d2
+    moveq #0,d6
+    bset d2,d6
+    or.w d6,2(a2)
+    or.w d6,4(a2)
+    or.w d6,6(a2)
+    not.w d6
+    and.w d6,(a2)
+.hors
+    addq.w #1,d0
+    dbra d4,.point
+    lea 160(a0),a0
+    dbra d3,.rang
 .fin
     rts
+AngleFut dc.w -1
+; Seize positions de la bonde, à neuf pixels du centre du tonneau.
+BondesFut
+    dc.b 23,15, 23,18, 21,21, 18,23, 15,23, 11,23, 8,21, 6,18
+    dc.b 5,15, 6,11, 8,8, 11,6, 14,5, 18,6, 21,8, 23,11
 
 PistesPort
     incbin "out/pistes.dat"

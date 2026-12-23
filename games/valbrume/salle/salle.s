@@ -813,10 +813,6 @@ Affiche
     beq.s .sansPiece
     jsr DessinePiece
 .sansPiece
-    tst.w FuiteVoleur
-    beq.s .sansVoleur
-    jsr DessineVoleur
-.sansVoleur
     endc
     bsr DessineHorde
     lea Ancien,a3
@@ -928,8 +924,7 @@ Affiche
     bsr DessineChoc
     bsr Statut
     ifd CONTINENT
-    move.w DefiPort,d0
-    or.w ChronoQuai,d0
+    tst.w ChronoQuai
     beq.s .repos
     jsr DelaiEscorte
 .repos
@@ -947,7 +942,7 @@ Affiche
 .points
     bsr Palmares
     jsr CartelDefi
-    bsr PoseArc
+    jsr PoseArc
     ifd CONTINENT
     tst.w Bilan
     bne.s .finAffiche

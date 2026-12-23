@@ -4,7 +4,8 @@ require 'fileutils'
 require 'digest'
 Dir.chdir(File.expand_path('..',__dir__))
 def contenu(disque)
-  raise "Wrong geometry: #{disque}" unless File.size(disque)==720*1024
+  # Valbrume I occupe 82 pistes, les autres disquettes 80.
+  raise "Wrong geometry: #{disque}" unless [80,82].any?{|pistes|File.size(disque)==pistes*2*9*512}
   liste,rc=Open3.capture2('mdir','-i',disque,'-b','-s','::')
   raise disque unless rc.success?
   noms=liste.lines.map(&:strip).reject{|s|s.end_with?('/')}.sort
@@ -19,15 +20,15 @@ mode=ARGV.fetch(0)
 raise 'Expected demos, release, snapshot or check' unless %w[demos release snapshot check].include?(mode)
 # releases ne contient que les productions terminées. Les autres disquettes
 # vont dans out/tests et les candidates numérotées dans out/rc, hors de Git.
-RELEASES=%w[Megademo]
+RELEASES=%w[Megademo Valbrume]
 {
  'VibeDemo'=>'demos/vibedemo/out/VibeDemo.st',
  'Megademo'=>'demos/neostmegademo/out/NeoST Megademo.st',
  'IronDawn'=>'demos/neostmegademo-belier/out/NeoST - Iron Dawn.st',
  'MegademoII'=>'demos/neostmegademo2/out/NeoST Megademo II.st',
  'Scrolling'=>'demos/neostmegademo2/out/Scrolling.st',
- 'Valbrume'=>'games/valbrume/out/Raid.st',
- 'Valbrume-II'=>'games/valbrume/out/Iles.st',
+ 'Valbrume'=>'games/valbrume/out/Continent.st',
+ 'Valbrume-II'=>'games/valbrume2/out/Beyond.st',
  'Etincelle'=>'games/etincelle/out/Etincelle.st'
 }.each do |nom,image|
   publiee=RELEASES.include?(nom)
@@ -35,11 +36,7 @@ RELEASES=%w[Megademo]
   next if mode=='demos' && image.start_with?('games/')
   next if mode=='release' && !publiee
   next if mode=='snapshot' && publiee
-  # Valbrume se compare à sa dernière candidate, pas à l'instantané de test.
-  cible=if publiee then "releases/#{nom}.st"
-        elsif mode=='check' && nom=='Valbrume' then 'out/rc/Valbrume-RC29.st'
-        else "out/tests/#{nom}.st"
-        end
+  cible=publiee ? "releases/#{nom}.st" : "out/tests/#{nom}.st"
   copie=%w[release snapshot].include?(mode)
   actuel=contenu(image)
   if !publiee && !copie && !File.file?(cible)

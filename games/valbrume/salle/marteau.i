@@ -147,6 +147,16 @@ Armer
     move.w #-48,VitesseY
 .elan
     move.w #32,Puissance
+    ifd CONTINENT
+    ; Le plongeon tire sa force de la chute. Un sautillement de quelques
+    ; pixels ne donne qu'un coup ordinaire, sauf sur le bond du contre.
+    tst.w Rebond
+    bmi.s .force
+    cmp.w #19,Hauteur
+    bhs.s .force
+    clr.w Puissance
+.force
+    endc
     clr.b Touche
     clr.w Fenetre
     rts

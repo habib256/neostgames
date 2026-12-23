@@ -34,6 +34,11 @@ FichesArene
 PlaceArene
     lea VeteranArene(pc),a1
     clr.w (a1)
+    ; Une revanche tirée au hasard ne passe pas par le menu : le chef
+    ; du match précédent ne doit pas laisser son rang au suivant.
+    clr.w Capitaine
+    clr.w Salut
+    clr.l CoupArene-VeteranArene(a1)
     move.w HorlogeJeu,DebutArene-VeteranArene(a1)
     lea TirageArene(pc),a2
     moveq #-1,d6
@@ -42,7 +47,7 @@ PlaceArene
     moveq #1,d6
     moveq #44,d5
     bsr.s .pose
-    jmp Cible
+    bra Cible
 .pose
     moveq #0,d0
     move.b (a2)+,d0
@@ -100,7 +105,7 @@ PlaceArene
 .veteran
     addq.w #1,(a1)
 .entre
-    jmp PlaceEntree
+    bra PlaceEntree
 .fin
     rts
 
@@ -147,8 +152,11 @@ OuvreMatch
     lea GraineArene(pc),a0
     move.w (a0),d0
     mulu #25173,d0
-    add.w HorlogeJeu,d0
-    add.w #13849,d0
+    ; Un incrément impair donne la période entière de 65536 : la
+    ; boucle de tirage finit toujours par sortir une paire permise.
+    move.w SignalVbl,d1
+    or.w #1,d1
+    add.w d1,d0
     move.w d0,(a0)
     lsr.w #4,d0
     and.l #$fff,d0
@@ -164,6 +172,11 @@ MancheGagnee
 MancheePerdue
     moveq #1,d1
 FinManche
+    ; La démo enchaîne ses séquences sans manche ni verdict.
+    tst.w Exhibition
+    beq.s .arene
+    jmp SuiteDemo
+.arene
     lea MancheArene(pc),a0
     move.w HorlogeJeu,d0
     sub.w DebutArene(pc),d0
@@ -172,10 +185,16 @@ FinManche
     cmp.b #2,1(a0,d1.w)
     beq.s .verdict
     addq.b #1,(a0)
-    jmp NouvellePartie
+    ; Ni marteau ni foudre gardés d'une manche à l'autre.
+    clr.w Mana
+    clr.w FoudrePrete
+    bra NouvellePartie
 .verdict
     tst.w d1
     bne.s .panneau
+    ; Un match contre des adversaires à un point ne marque pas de temps.
+    cmp.b #2,VieArene
+    beq.s .panneau
     ; Garder le meilleur temps de la paire, plafonné à 255 secondes.
     bsr.s SecondesArene
     bsr.s CaseArene
@@ -192,12 +211,17 @@ FinManche
     move.w #2,Bilan
     move.w #3,Panneau
     move.w #50,DelaiFin
-    jmp AttendRelache
-; D0 = durée du match en secondes PAL, 255 au plus.
+    bra AttendRelache
+; D0 = durée du match en secondes, 255 au plus. Détruit D4.
 SecondesArene
     moveq #0,d0
     move.w TempsArene(pc),d0
-    divu #50,d0
+    moveq #50,d4
+    cmp.w #30*60,SeuilDemo
+    bne.s .pal
+    moveq #60,d4
+.pal
+    divu d4,d0
     cmp.w #255,d0
     bls.s .fin
     move.w #255,d0
@@ -248,7 +272,7 @@ FicheArene
 .ligne
     move.l a4,a0
     moveq #23,d7
-    jsr TexteVoyage
+    bsr TexteVoyage
     lea 26*160(a4),a4
     dbra d4,.ligne
     rts
@@ -290,10 +314,10 @@ PaireArene
     move.b 1(a2),d0
     cmp.w #PersonneArene,d0
     bhs.s .oui
-    cmp.w #PersonneArene,d4
-    beq.s .oui
     cmp.w #5,d0
     beq.s .non
+    cmp.w #PersonneArene,d4
+    beq.s .oui
     cmp.w #5,d4
     beq.s .non
     move.b (a1,d0.w),d0
@@ -366,8 +390,13 @@ ValeurArene
 .suite
     cmp.w #3,d4
     bne.s .nom
+    ; Vie 0 normale, 1 doublée, 2 réduite : NORMAL, HARD puis EASY
+    ; dans l'ordre des libellés de difficulté.
     moveq #7,d0
     add.b VieArene(pc),d0
+    cmp.w #9,d0
+    bne.s .texte
+    moveq #6,d0
     bra.s .texte
 .nom
     lea NomsArene(pc),a2
@@ -411,13 +440,132 @@ NomsArene
     even
 ; Le bandeau annonce la manche à la place du nom du lieu.
 NomManche
-    lea .texte(pc),a2
+    ; En démo, le cartel nomme la technique montrée.
+    tst.w Exhibition
+    beq.s .manche
+    jsr FicheDemo
+    moveq #0,d0
+    move.b 4(a0),d0
+    addq.w #1,d0
+    bsr NomDeRang
+    bra.s EcritCentre
+.manche
+    lea TexteManche(pc),a2
     move.b MancheArene(pc),d0
     add.b #'0',d0
     move.b d0,7(a2)
+    bsr NomDuCoup
+EcritCentre
     move.l Dos,a0
-    lea 1*160+72(a0),a0
+    lea 17*160+72(a0),a0
     moveq #9,d7
-    jmp TexteVoyage
-.texte dc.b ' ROUND 1  '
+    bra TexteVoyage
+TexteManche dc.b ' ROUND 1  '
+    even
+; Le capitaine garde son cartouche. Un coup réussi le remplace un
+; instant, jamais la consigne qui dit comment ouvrir sa seconde garde.
+NomChef
+    lea .chef(pc),a2
+    cmp.w #1,Capitaine
+    beq.s .nom
+    lea 10(a2),a2
+    cmp.w #RondacheG,Bande+ModeG
+    bne.s .nom
+    lea 10(a2),a2
+    cmp.w #SabreBas,Bande+PoseG
+    beq.s EcritCentre
+    lea 10(a2),a2
+    bra.s EcritCentre
+.nom
+    bsr NomDuCoup
+    bra.s EcritCentre
+.chef dc.b 'CAPTAIN 1 ','CAPTAIN 2 ','UP FIRE   ','DOWN FIRE '
+
+; Nom du dernier coup réussi en arène. CoupArene : 0, ou rang du nom
+; dans NomsCoups à partir de 1. DelaiCoup compte les tops restants.
+; Palmares ajoute CoupArene à la clé du ruban de chaque page.
+CoupArene dc.w 0
+DelaiCoup dc.w 0
+DureeCoup equ 60
+; A2 = texte par défaut, remplacé par le nom du coup. Détruit D0.
+NomDuCoup
+    move.w CoupArene(pc),d0
+    beq.s FinNom
+NomDeRang
+    mulu #10,d0
+    lea NomsCoups-10(pc),a2
+    adda.w d0,a2
+FinNom
+    rts
+; D0 = rang du nom. Sans effet hors de l'arène. En démo, NomManche garde
+; son cartel. Tous les registres sont conservés.
+NommeCoup
+    cmp.w #Arene,Epreuve
+    bne.s .fin
+    move.w d0,CoupArene
+    move.w #DureeCoup,DelaiCoup
+.fin
+    rts
+; Le marteau touche A5, avant que le choc ne change son mode.
+; Tous les registres sont conservés.
+CoupPorte
+    move.w d0,-(sp)
+    moveq #2,d0
+    cmp.w #4,Etat
+    beq.s .nomme
+    move.w Etat,d0
+    sub.w #18,d0
+    cmp.w #13,d0
+    bhi.s .fin
+    move.b .noms(pc,d0.w),d0
+    beq.s .fin
+    cmp.w #5,d0
+    bne.s .vol
+    ; Le pied sous une garde levée la brise.
+    cmp.w #RondacheG,ModeG(a5)
+    bne.s .nomme
+    moveq #8,d0
+.vol
+    cmp.w #3,d0
+    bne.s .nomme
+    tst.w RiposteArc
+    beq.s .nomme
+    moveq #11,d0
+.nomme
+    bsr.s NommeCoup
+.fin
+    move.w (sp)+,d0
+    rts
+; États 18 à 31 du marteau.
+.noms dc.b 5,4,7,0,0,14,0,0,0,1,1,1,3,12
+; Une fois par top : effacer le nom à la fin de son délai. Détruit A0.
+AgeCoup
+    lea DelaiCoup(pc),a0
+    tst.w (a0)
+    beq.s .fin
+    subq.w #1,(a0)
+    bne.s .fin
+    clr.w -(a0)
+.fin
+    rts
+; Appelé par Palmares quand cette page doit changer de ruban ou de nom.
+; Détruit D1/D6-D7/A0-A3.
+MontreCoup
+    cmp.w #Arene,Epreuve
+    bne.s .fin
+    move.l d0,-(sp)
+    pea .rendu(pc)
+    tst.w Capitaine
+    bne NomChef
+    bra NomManche
+.rendu
+    move.l (sp)+,d0
+.fin
+    rts
+; Les treize premiers noms servent aussi aux fiches de la démo.
+; Résidents : l'arène de la côte les montre après l'arrivée des quais.
+NomsCoups
+    dc.b '  THRUST  ','  COMBO   ','JUMP SMASH',' UPPERCUT ',' LOW KICK '
+    dc.b '  SHIELD  ','  CHARGE  ','KICK GUARD',' COUNTER  ','KICK BOMB '
+    dc.b '   LEAP   ',' BACKHAND ','  STORM   ',' SHOULDER '
     even
