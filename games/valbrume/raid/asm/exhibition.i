@@ -60,6 +60,8 @@ LanceSequence
     clr.w Mana
     clr.w FoudrePrete
     jsr NouvellePartie
+    ; Un rideau de pavés mène du combat précédent à la nouvelle course.
+    move.w #-1,EffetDemo
     clr.l SourceCourse
     clr.l MilieuxManquants
     clr.w LigneCourse

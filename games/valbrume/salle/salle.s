@@ -118,7 +118,7 @@ Demarre
     move.b d0,Ports
     bsr Panorama
     ifd RAID
-    bsr FabriquePont
+    jsr FabriquePont
     ifd CONTINENT
     tst.w FinChargee
     beq.s .normal
@@ -219,7 +219,27 @@ SuiteDepart
     dbra d1,.copie
     dbra d2,.page
     endc
+    ifd RAID
+    ifd CONTINENT
+    movem.l d0-d6/a0-a3,-(sp)
+    lea TablesRideau,a0
+    lea OrdreJeu,a1
+    jsr NgWipeExpand
+    movem.l (sp)+,d0-d6/a0-a3
+    endc
+    endc
+    ifd LANCEUR
+    ifd CONTINENT
+    ; L'image de chargement du lanceur est encore à l'écran : passer au
+    ; noir, les encres du jeu viendront avec sa première page.
+    NgPalette NoirDepart
+    move.l #Palette,TeinteSort
+    else
     NgPalette Palette
+    endc
+    else
+    NgPalette Palette
+    endc
     move.l #Vertical,$70.w
     ifd RAID
 NG_IKBD_ETAT equ 1
@@ -374,6 +394,20 @@ FinPas
     else
     bne.s .attend
     endc
+    ifd CONTINENT
+    ; Les encres demandées pendant ce tour appartiennent à la page qui
+    ; vient d'être dessinée : la VBL les posera en la présentant, jamais
+    ; sur l'image précédente.
+    move.l TeinteSort,d1
+    beq.s .memesEncres
+    move.l d1,TeintePrete
+    clr.l TeinteSort
+.memesEncres
+    endc
+    ifd RAID
+    ; La page présentée sert de départ au prochain rideau.
+    move.l Dos,PagePubliee
+    endc
     move.w d0,EnAttente
     else
     clr.b Pret
@@ -426,6 +460,16 @@ Vertical
     ifd RAID
     addq.w #1,SignalVbl
     move.w VoileSuivante,VoileVisible
+    ifd CONTINENT
+    tst.l TeinteSuivante
+    beq.s .memesEncres
+    movem.l d0-d7/a0,-(sp)
+    move.l TeinteSuivante,a0
+    clr.l TeinteSuivante
+    NgPalette (a0)
+    movem.l (sp)+,d0-d7/a0
+.memesEncres
+    endc
     endc
     ifd ROUTE
     tst.w EnAttente
@@ -439,18 +483,16 @@ Vertical
     endc
     clr.w EnAttente
     movem.l (sp)+,d0/a0
-.musique
     ifd RAID
     ifd CONTINENT
-    tst.l TeinteSort
-    beq.s .sansSort
-    movem.l d0-d7/a0,-(sp)
-    move.l TeinteSort,a0
-    clr.l TeinteSort
-    NgPalette (a0)
-    movem.l (sp)+,d0-d7/a0
-.sansSort
+    ; L'adresse écrite ici n'est balayée qu'à la trame suivante : les
+    ; encres de cette page attendent donc la prochaine VBL, comme la voile.
+    move.l TeintePrete,TeinteSuivante
+    clr.l TeintePrete
     endc
+    endc
+.musique
+    ifd RAID
     tst.w EffetDemo
     ble.s .son
     jsr RideauVbl

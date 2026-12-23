@@ -17,6 +17,7 @@ Partir de la racine. `make help` liste les cibles, `make` construit les sept dis
 | --- | --- |
 | Construire un jeu | `make valbrume` ou `make etincelle` |
 | Jouer dans NeoST | `make run-valbrume`, `make run-etincelle`, `make run-vibe` |
+| Jouer la disquette publiée de Valbrume I, sans construire | `make play-valbrume` |
 | Tester selon les fichiers modifiés | `make test-changed`, avec `BASE=HEAD~1` ou `LONG=1` au besoin |
 | Suite courte, puis longue | `make test`, `make test-long` |
 | Tester le démarrage de Valbrume depuis une copie de la disquette sur ST et STE émulés | `make test-valbrume-disk` |

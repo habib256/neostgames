@@ -159,6 +159,12 @@ La fin coupe l’éloignement du navire par six gros plans de trois secondes : B
 
 La disquette du premier épisode passe à 82 pistes, soit 738 Kio, pour loger ces visages (`NEOST_TRACKS=82` dans sdk/tools/disque.sh). Elle a démarré sur ST et STE émulés. Elle reste à essayer sur une machine physique.
 
+Les encres demandées par le jeu (`TeinteSort`) ne sont plus posées tout de suite : la boucle les attache à la page qu'elle vient de dessiner (`TeintePrete`) et la VBL les pose à la trame où cette page est balayée (`TeinteSuivante`). Une image n'apparaît donc jamais dans les couleurs de la précédente. Au lancement depuis la disquette, le jeu passe au noir tant que sa première page n'est pas présentée.
+
+Les gros plans de la fin montent du noir et y retournent en huit niveaux, deux tops par niveau. Entre deux séquences de la démo, un rideau de pavés de 0,8 s mène au nouveau décor. Hors de la visite, ce rideau suit `OrdreJeu`, un ordre de 500 pavés développé au démarrage : les tables de la visite et la quatrième page sont alors occupées par les banques du combat. Le ciel garde ses encres jusqu'à la moitié du rideau (`EncresVal`). Le départ d'une partie garde une coupe franche : derrière un rideau, la scène avancerait sans être dessinée et le combat s'en trouverait changé.
+
+Derrière un crochet, une pointe de glace ou une pièce haute, `RetireAttache` fait recomposer le plan lointain de la page quand le fond mémorisé n'est pas à son abscisse (`.toits`). Il remet aussi le noir et le filet du bandeau sur les lignes 28 à 31.
+
 Le générique porte le copyright GPL-3, la mention de l’usage de l’IA et centre toutes ses lignes au pixel près : une ligne de longueur impaire est décalée de quatre pixels. QUIT enregistre le profil avant de rendre le titre comme avant de rendre le bureau.
 
 ## Règles des épreuves

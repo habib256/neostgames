@@ -24,7 +24,14 @@ A beat 'em up with eleven locations and 47 encounters, an arena, hammer magic an
 
 **[Download Valbrume.st](releases/Valbrume.st)** · [Guide](games/valbrume/README.md) · [Controls](games/valbrume/SERMENTS.md) · [Combat mechanics](games/valbrume/RAID.md)
 
-Boot a **writable copy** in drive A on a color ST or STE with 1 MiB. The game saves your progress on the disk. The image is 755,712 bytes, 82 tracks instead of the usual 80, so the copy needs a drive and a disk that reach track 81. It has been tested on emulated ST and STE, not yet on physical hardware.
+**Play it now:** with [NeoST](https://github.com/habib256/neost) built next to this repository and a TOS 1.04 ROM in its `roms` folder, run this from the repository root. It boots a temporary copy of the released disk, so the tracked image is never modified.
+
+```sh
+export NEOST_ROOT="$(cd ../neost && pwd)"
+make play-valbrume
+```
+
+In any other emulator, or on a real machine, boot a **writable copy** in drive A on a color ST or STE with 1 MiB. The game saves your progress on the disk. The image is 755,712 bytes, 82 tracks instead of the usual 80, so the copy needs a drive and a disk that reach track 81. It has been tested on emulated ST and STE, not yet on physical hardware.
 
 ## In development
 

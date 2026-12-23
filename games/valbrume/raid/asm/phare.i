@@ -251,11 +251,53 @@ SignalEira
     lea GrosPlanTemps(pc),a0
     tst.w (a0)
     beq.s .navire
-    ; Trois secondes de gros plan, puis la mer reprend sa teinte.
+    ; Trois secondes de gros plan : le visage monte du noir, y retourne,
+    ; puis la mer reprend sa teinte.
     addq.w #1,SursisPhare-GrosPlanTemps(a0)
     subq.w #1,(a0)
-    bne .fin
+    bne.s .fonduVisage
     move.l #SoirPhare,TeinteSort
+    rts
+; Huit niveaux d'encre, deux tops par niveau, à l'entrée comme à la
+; sortie. A0 = GrosPlanTemps. Détruit D0-D3/D6-D7/A1-A2.
+.fonduVisage
+    move.w (a0),d0
+    move.w #150,d1
+    sub.w d0,d1
+    cmp.w d0,d1
+    bls.s .fvCote
+    move.w d0,d1
+.fvCote
+    lsr.w #1,d1
+    cmp.w #7,d1
+    bls.s .fvNiveau
+    moveq #7,d1
+.fvNiveau
+    cmp.w NiveauFondu-GrosPlanTemps(a0),d1
+    beq.s .fvFin
+    move.w d1,NiveauFondu-GrosPlanTemps(a0)
+    move.l TeinteVisage-GrosPlanTemps(a0),a1
+    lea TeinteFondu(pc),a2
+    moveq #15,d7
+.fvEncre
+    move.w (a1)+,d0
+    moveq #0,d3
+    moveq #2,d6
+.fvComposante
+    move.w d0,d2
+    and.w #7,d2
+    mulu d1,d2
+    addq.w #3,d2
+    divu #7,d2
+    lsr.w #4,d3
+    lsl.w #8,d2
+    or.w d2,d3
+    lsr.w #4,d0
+    dbra d6,.fvComposante
+    move.w d3,(a2)+
+    dbra d7,.fvEncre
+    move.l #TeinteFondu,TeinteSort
+.fvFin
     rts
 .navire
     move.w d0,ReculEira
@@ -271,7 +313,10 @@ SignalEira
     lsl.w #4,d1
     lea TeintesAdieux(pc),a1
     adda.w d1,a1
-    move.l a1,TeinteSort
+    move.l a1,TeinteVisage-GrosPlanTemps(a0)
+    ; Le visage est d'abord présenté tout noir.
+    move.w #-1,NiveauFondu-GrosPlanTemps(a0)
+    move.l #NoirPhare,TeinteSort
     rts
 .suite
     tst.w EchoPhare
@@ -357,6 +402,9 @@ FinSeule
 GrosPlanTemps dc.w 0
 NumeroPlan dc.w 0
 SursisPhare dc.w 0
+NiveauFondu dc.w 0
+TeinteVisage dc.l 0
+TeinteFondu dcb.w 16,0
 ; Recul du navire, en tops, où chaque gros plan coupe.
 SeuilsFin dc.w 60,150,240,330,420,510
     include "out/adieux.i"

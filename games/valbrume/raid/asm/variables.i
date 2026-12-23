@@ -76,7 +76,13 @@ TableDouble ds.w 256
 ; Plan dont le ciel est à l'écran : il suit le rideau, pas le compte.
 PlanEncres ds.w 1
 EffetDemo ds.w 1
+PagePubliee ds.l 1
 PageRideau ds.l 1
+    ifd CONTINENT
+; Ordre des pavés des rideaux du jeu, hors de la visite.
+OrdreCourant ds.l 1
+OrdreJeu ds.w 500
+    endc
     ifnd CONTINENT
 OrdreRideau ds.w 500
     endc
