@@ -110,23 +110,63 @@ def depart(scene=:bram)
       row.each_with_index{|c,x|t.p(x+76,y+42,encres.fetch(c)) if c>=0}
     end
   end
-  15.times do |j|
-    x=6+j
-    w=129-j*2
-    t.r(x,81+j,w,1,[0,13,12,11,10,1,12,11,11,10,1,11,10,1,0][j])
-  end
-  8.times do |i|
-    x=27+i*13
-    t.disque(x,88,4,0);t.disque(x,88,3,12);t.disque(x,88,2,2);t.p(x-1,87,14)
-  end
-  [10,132].each do |x|
-    s=x==10 ? -1 : 1
-    6.times{|i|t.fil(x-s*16,82+i,x+s*5,69+i,10+i%4)}
-    t.disque(x+s*4,71,5,10);t.disque(x+s*4,71,4,13);t.disque(x+s*4,71,2,11)
-  end
-  44.times do |i|
-    x=(i*37)%136
-    t.r(x,96+i%5,[3,6,8][i%3],1,[3,4,5,6][i%4])
+  if scene==:eira
+    # Drakkar des gobelins, d'après la nef de la seconde aventure : coque à
+    # clins relevée aux deux bouts, volute de poupe, dragon de proue. La
+    # carène plonge sous une ligne d'écume au lieu de poser sur l'eau.
+    haut=->(x){81-(18*((x-72).abs/68.0)**5).round}
+    bas=->(x){96-(13*((x-72)/68.0)**4).round}
+    clins=[14,13,12,11,1,12,11,10,1,11,10,10,1,10,10,1]
+    (4..140).each do |x|
+      h=haut[x];f=bas[x]
+      t.p(x,h-1,0)
+      (h..f).each{|y|t.p(x,y,y==f ? 0 : clins.fetch(y-h,10))}
+    end
+    8.times do |i|
+      x=27+i*13;y=haut[x]+6
+      t.disque(x,y,4,0);t.disque(x,y,3,12);t.disque(x,y,2,2);t.p(x-1,y-1,14)
+    end
+    # Poupe en volute.
+    [[5,61],[4,56],[5,51],[8,47]].each{|x,y|t.disque(x,y,3,0)}
+    [[5,61],[4,56],[5,51],[8,47]].each{|x,y|t.disque(x,y,2,11);t.p(x-1,y,12)}
+    t.disque(11,47,4,0);t.disque(11,47,3,13);t.disque(11,47,1,10)
+    # Cou et tête du dragon, gueule vers le large.
+    cou=[[139,64],[140,60],[140,56]]
+    cou.each{|x,y|t.disque(x,y,4,0)}
+    cou.each{|x,y|t.disque(x,y,3,15);t.p(x-1,y,13);t.p(x+2,y+1,10)}
+    t.disque(140,52,5,0);t.r(140,49,6,7,0)
+    t.disque(140,52,4,15);t.r(140,50,5,3,15);t.r(141,54,4,1,13)
+    t.p(141,50,14);t.p(142,50,0);t.r(141,53,5,1,0);t.p(144,54,6)
+    [[137,48,134,44],[139,47,138,43]].each{|a,b,c,d|t.fil(a,b,c,d,0);t.fil(a+1,b,c+1,d,13)}
+    # Ligne de flottaison : crête blanche, eau, puis la mer du décor.
+    146.times do |x|
+      y=91+(1.6*Math.sin(x*0.33)).round
+      next unless x.between?(2,143)
+      [6,5,4,9,9].each_with_index{|c,i|t.p(x,y+i,i==0 && x%5==3 ? 5 : c)}
+      (y+5..103).each{|v|t.l[v][x]=-1}
+    end
+    [0,1,144,145].each{|x|(88..103).each{|v|t.l[v][x]=-1}}
+    # Vague d'étrave et sillage.
+    [[133,89,3],[138,87,2],[127,91,2],[9,90,2],[3,91,1]].each{|x,y,r|t.disque(x,y,r,5);t.disque(x,y-1,r-1,6) if r>1}
+  else
+    15.times do |j|
+      x=6+j
+      w=129-j*2
+      t.r(x,81+j,w,1,[0,13,12,11,10,1,12,11,11,10,1,11,10,1,0][j])
+    end
+    8.times do |i|
+      x=27+i*13
+      t.disque(x,88,4,0);t.disque(x,88,3,12);t.disque(x,88,2,2);t.p(x-1,87,14)
+    end
+    [10,132].each do |x|
+      s=x==10 ? -1 : 1
+      6.times{|i|t.fil(x-s*16,82+i,x+s*5,69+i,10+i%4)}
+      t.disque(x+s*4,71,5,10);t.disque(x+s*4,71,4,13);t.disque(x+s*4,71,2,11)
+    end
+    44.times do |i|
+      x=(i*37)%136
+      t.r(x,96+i%5,[3,6,8][i%3],1,[3,4,5,6][i%4])
+    end
   end
   # PhaseCoque décale l'image de 0 à 14 pixels sans reboucler.
   raise 'Clipped ship' if t.l.any?{|row|row.drop(146).any?{|c|c>=0}}

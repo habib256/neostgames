@@ -31,8 +31,8 @@ Dir.mktmpdir('valbrume-story-') do |dir|
   puts "st: ship ticks #{depart}, #{cadence} fps"
   raise 'Slow departure' if cadence<30
   legende(rendu(images,fin-100),185,'FIRE OR ESC FOR MENU')
-  legende(rendu(images,fin+100),68,'START GAME',48)
-  legende(rendu(images,fin+100),81,'11 BEACON',48)
+  legende(rendu(images,fin+100),74,'PLAY',48)
+  legende(rendu(images,fin+100),74,'11 BEACON',48)
   profil,etat=Open3.capture2('mtype','-i',disque,'::VALBRM1.SAV',binmode:true)
   raise 'Missing profile after full disk playthrough' unless etat.success?
   # Le profil distingue le record final du butin acquis à la mort du roi.

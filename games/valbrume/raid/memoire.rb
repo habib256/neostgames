@@ -12,12 +12,17 @@ ASM=[ENV['VASM'],'../../tools/bin/vasmm68k_mot'].compact.find{|a|File.executable
 BASE=%w[-DROUTE=1 -DRAID=1 -DCONTINENT=1 -m68000 -Ftos -nosym -no-opt].freeze
 # Texte + données + BSS, en octets, sur une machine PAL de 1 Mo.
 PLAFONDS={
-  # Programme des essais, lancé par GEMDOS depuis le bureau (TOS 1.04 et
-  # 1.62). Démarre à 940 590, refuse à 940 718 : garder le dernier succès.
-  essais: {options: [], plafond: 940_590, reserve: 256},
-  # Programme de la disquette, déployé par le lanceur depuis AUTO.
-  # Plafond mesuré de la même façon, avec le lanceur résident.
-  disquette: {options: %w[-DDISQUETTE=1 -DLANCEUR=1], plafond: ENV.fetch('PLAFOND_DISQUETTE','0').to_i, reserve: 1024}
+  # Programme des essais. raid/sonde.rb le lance par raid/amorce.s depuis
+  # le dossier AUTO, avant le bureau, comme la disquette du jeu. Mesure
+  # du 23 décembre 2026 à 940 576 octets : 31 014 octets de pile sur TOS
+  # 1.04 et 30 946 sur TOS 1.62. Le plafond garde 4 096 octets de pile.
+  # Lancé depuis le bureau GEM, le même programme s'arrêtait à 940 590.
+  essais: {options: [], plafond: 967_426, reserve: 2048},
+  # Programme de la disquette, déployé par le lanceur depuis AUTO. Sa
+  # pile part du haut de la TPA, juste après le BSS. Mesure du 23 décembre
+  # 2026 à 957 526 octets : 11 672 octets de pile sur TOS 1.04 et 11 604
+  # sur TOS 1.62. Le plafond garde 4 096 octets de pile sur le pire cas.
+  disquette: {options: %w[-DDISQUETTE=1 -DLANCEUR=1], plafond: ENV.fetch('PLAFOND_DISQUETTE','965034').to_i, reserve: 2048}
 }.freeze
 # Deux profils alternés d'une grappe chacun, plus la marge de fin de volume.
 GRAPPES_LIBRES=4

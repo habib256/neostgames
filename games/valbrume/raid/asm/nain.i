@@ -12,7 +12,7 @@ ReposNain
     cmp.w #4,Temps
     bhi.s .sol
     move.w Sens,d0
-    jsr Limites
+    bsr Limites
 .sol
     ; Même poussière pour le premier appui, le freinage et la réception.
     ; L'impact d'une arme reste prioritaire.
@@ -30,7 +30,7 @@ ReposNain
     move.w X,ChocX
     move.w #182,ChocY
     move.w #5,TeinteChoc
-    jsr NoteChoc
+    bsr NoteChoc
     move.w #5,DureeChoc
 .repos
     endc
@@ -169,8 +169,21 @@ EntreEcu
     move.w #6,Etat
     clr.w Temps
     clr.w DureeBond
-    move.w #PrecisionEcu,FenetreEcu
+    sf HauteurJouee
+    bsr.s ArmeEcu
     bra.s LitEcu
+HauteurJouee dc.b 0,0
+; La fenêtre de parade précise suit la difficulté, comme le contre :
+; six tops en Normal, quatre en Hard, neuf en Easy. Détruit D0.
+ArmeEcu
+    move.l a0,-(sp)
+    lea FenetresParade,a0
+    adda.w Difficulte,a0
+    moveq #0,d0
+    move.b (a0),d0
+    move.w d0,FenetreEcu
+    move.l (sp)+,a0
+    rts
 MaintienEcu
     tst.w FenetreEcu
     beq.s LitEcu
@@ -226,6 +239,10 @@ LitEcu
     beq.s .direction
     subq.w #1,DureeBond
 .direction
+    tst.b HauteurJouee
+    beq.s .libre
+    subq.b #1,HauteurJouee
+.libre
     move.w MancheAvant,d0
     cmp.w DirectionEcu,d0
     beq.s .hauteur
@@ -234,7 +251,7 @@ LitEcu
     cmp.w Sens,d0
     beq.s .hauteur
     move.w d0,Sens
-    move.w #PrecisionEcu,FenetreEcu
+    bsr ArmeEcu
 .hauteur
     move.b Bas,d0
     sub.b Haut,d0
@@ -242,7 +259,12 @@ LitEcu
     cmp.w HauteurEcu,d0
     beq.s .fin
     move.w d0,HauteurEcu
-    move.w #PrecisionEcu,FenetreEcu
+    ; Placer la hauteur au dernier instant donne la parade parfaite,
+    ; au plus une fois tous les 18 tops : tapoter ne la garde pas ouverte.
+    tst.b HauteurJouee
+    bne.s .fin
+    move.b #18,HauteurJouee
+    bsr ArmeEcu
 .fin
     rts
 
@@ -328,7 +350,7 @@ RateEcu
     rts
 ; L'écu levé face à l'attaquant arrête aussi un coup porté à une autre
 ; hauteur. La fenêtre de précision est perdue, donc ni contre, ni bond,
-; ni foudre, et l'école ne valide pas la leçon. D2 = sens de l'attaque.
+; ni foudre. D2 = sens de l'attaque.
 EcuLarge
     cmp.w #6,Action
     bne.s RateEcu

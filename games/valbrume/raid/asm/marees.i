@@ -16,7 +16,7 @@ LitQuartiers
     ; Le lot du phare ne sera lu qu'après le dernier combat.
     move.w #1,-(sp)
     move.w FichierPort,-(sp)
-    move.l #TaillePhare,-(sp)
+    move.l #TaillePhare+TailleAdieux,-(sp)
     move.w #$42,-(sp)
     trap #1
     lea 10(sp),sp
@@ -31,11 +31,11 @@ LitQuartiers
 ; Les 3 pages et le tampon de lecture sont alors à la disposition du TOS.
 LitVisite
     lea NomPort,a0
-    jsr OuvrePort
+    bsr OuvrePort
     tst.l d0
     bpl.s .ouvert
     lea RacinePort,a0
-    jsr OuvrePort
+    bsr OuvrePort
     tst.l d0
     bmi.s .fin
 .ouvert
@@ -52,13 +52,13 @@ LitVisite
     bsr.s ChargeQuartiers
 .ferme
     move.l d0,-(sp)
-    jsr FermePort
+    bsr FermePort
     move.l (sp)+,d0
 .fin
     rts
 ChargeQuartiers
     move.l #LectureMarees,d5
-    jsr LitPort
+    bsr LitPort
     bne.s .erreur
     lea Ecran,a0
     moveq #0,d1
@@ -165,7 +165,7 @@ InstalleQuartier
     move.w (a2),d0
     lea Arches,a1
     lea FinVuePort,a4
-    jsr DecompacteSur
+    bsr DecompacteSur
     tst.l d0
     bne .invalide
     bsr CouplesPort
@@ -187,7 +187,7 @@ InstalleQuartier
     move.w #1632/8-1,d7
     bsr PlanPort
     jsr DecaleDecor
-    jsr FabriquePont
+    bsr FabriquePont
     jsr EffacePanneau
     move.l #-1,VueFond
     move.l #36864,Camera

@@ -323,7 +323,7 @@ PenseArcher
 .fin
     rts
 
-RechargeArc dc.w 108,88,148
+RechargeArc dc.w 108,88,76
 
 VolFleche
     move.w SensFleche,d2

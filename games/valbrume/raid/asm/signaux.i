@@ -18,7 +18,7 @@ SignalLocal
     cmp.w #4,Breche
     beq Cristaux
 .fer
-    jmp VentRaid
+    bra VentRaid
 .fin
     rts
 InstantBreche dc.w 0
@@ -120,40 +120,5 @@ Embleme
     dbra d6,.mot
     lea 144(a0),a0
     dbra d7,.ligne
-.fin
-    rts
-
-; Utiliser le cache du tireur libre pendant la marche. Le guetteur
-; tient le détonateur avant que le coffre ne soit brisé. Aucune vie
-; fictive, aucune recherche de cible. Une seule entrée de restauration.
-GuetteurFour
-    cmp.w #3,Quartier
-    bne.s .fin
-    cmp.w #1,Vague
-    bne.s .fin
-    cmp.w #1,ObjetPort
-    bne.s .fuite
-    cmp.w #260,ObstacleX
-    bgt.s .fin
-    move.w #274,d0
-    bra.s .pose
-.fuite
-    cmp.w #3,Breche
-    bne.s .fin
-    move.w HorlogeJeu,d0
-    sub.w InstantBreche,d0
-    cmp.w #32,d0
-    bhs.s .fin
-    add.w d0,d0
-    add.w #274,d0
-.pose
-    lea Archer,a5
-    move.w (a5),-(sp)
-    move.l DirG(a5),-(sp)
-    move.w d0,(a5)
-    move.l #$ffff0024,DirG(a5)
-    jsr PeintTireur
-    move.l (sp)+,Archer+DirG
-    move.w (sp)+,Archer
 .fin
     rts

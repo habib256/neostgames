@@ -10,6 +10,16 @@ Suivi
     beq.s .suivi
     jmp AreneRoi
 .suivi
+    ifd CONTINENT
+    ; La course de la démo reprend l'écran titre : Bram y garde sa place
+    ; à gauche et le sol avance seul. Ne pas le recentrer.
+    tst.w Exhibition
+    beq.s .centre
+    tst.w PhaseDemo
+    bne.s .centre
+    rts
+.centre
+    endc
     endc
     move.w X,d0
     sub.w #189,d0
@@ -169,14 +179,16 @@ Ballade
     bra.s .jour
 .val
     ifd CONTINENT
-    move.w PlanDemo,d0
+    ; Les encres changent avec le rideau, pas dès le compte du plan :
+    ; l'ancienne vue reste à l'écran pendant la lecture de la suivante.
+    move.w PlanEncres,d0
     sub.w #20,d0
     ble.s .sansPort
     jsr EncresPort
     bra.s .jour
 .sansPort
     endc
-    cmp.w #13,PlanDemo
+    cmp.w #13,PlanEncres
     bne.s .vallee
     move.w #$712,$ffff825e.w
     bra.s .bleu

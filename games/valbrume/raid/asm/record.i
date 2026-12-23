@@ -326,7 +326,7 @@ ProfilB dc.b 'VALBRM2.SAV',0
 Profil dc.l 'VBRM'
     dc.w 1,20
     dc.l 0
-    dc.w Normal,0
+    dc.w DifficulteDepart,0
     dcb.b 10,0
     dc.w 1,0,0,0
     ifd CONTINENT

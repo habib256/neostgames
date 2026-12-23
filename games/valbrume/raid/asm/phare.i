@@ -1,4 +1,5 @@
     include "out/phare.i"
+VisagesMotifs equ Cloches+2*8960
 FinChargee dc.w 0
 PasCloche dc.w 0
 AppuisPhare dc.w 0
@@ -9,15 +10,15 @@ ToucheCloche dc.b 0
 LitPhare
     move.w #2,-(sp)
     move.w FichierPort,-(sp)
-    move.l #-LectureMarees-TaillePhare,-(sp)
+    move.l #-LectureMarees-TailleAdieux-TaillePhare,-(sp)
     move.w #$42,-(sp)
     trap #1
     lea 10(sp),sp
     tst.l d0
-    bmi.s .erreur
+    bmi .erreur
     move.l #TaillePhare,d5
     bsr LitPort
-    bne.s .erreur
+    bne .erreur
     lea Ecran,a0
     lea Horde,a1
     moveq #0,d1
@@ -31,6 +32,22 @@ LitPhare
     bne.s .somme
     cmp.l #SommePhare,d1
     bne.s .erreur
+    ; Les six visages des adieux suivent le lot. Quatre vont après les
+    ; cloches balancées, deux après le lot lui-même.
+    move.l #TailleAdieux,d5
+    bsr LitPort
+    bne.s .erreur
+    lea Ecran,a0
+    lea VisagesMotifs,a1
+    move.w #4*TailleVisage/4-1,d0
+.quatre
+    move.l (a0)+,(a1)+
+    dbra d0,.quatre
+    lea Horde+TaillePhare,a1
+    move.w #2*TailleVisage/4-1,d0
+.deux
+    move.l (a0)+,(a1)+
+    dbra d0,.deux
     bsr FermePort
     moveq #16,d0
     lea Motifs,a1
@@ -62,7 +79,7 @@ OuvrePlan
     adda.l d1,a0
     moveq #0,d0
     move.w (a2),d0
-    jmp DecompacteSur
+    bra DecompacteSur
 
 DebutPhare
     ; NgAligneEcran vient de replacer Dos sur la première page.
@@ -93,6 +110,10 @@ DebutPhare
     move.w #4,Bilan
     move.w #2,FilmMer
     move.l #SoirPhare,TeinteSort
+    lea GrosPlanTemps(pc),a0
+    clr.l (a0)+
+    clr.w (a0)
+    bsr ConstruitDouble
     moveq #0,d0
 PlanPhare
     clr.b ToucheCloche
@@ -215,6 +236,7 @@ SignalEira
 .large
     ; Treize secondes en PAL comme en NTSC. Une seule décision par top
     ; de 20 ms, même quand deux VBL consécutives affichent le même top.
+    ; Le temps des six gros plans ne compte pas : le navire les attend.
     moveq #0,d0
     move.w Traversee,d0
     cmp.w #1800,SeuilDemo
@@ -222,9 +244,36 @@ SignalEira
     mulu #5,d0
     divu #6,d0
 .pal
+    ; Le sursis se compte en tops, après la mise à l'échelle NTSC.
+    sub.w SursisPhare(pc),d0
     cmp.w ReculEira,d0
     beq .fin
+    lea GrosPlanTemps(pc),a0
+    tst.w (a0)
+    beq.s .navire
+    ; Trois secondes de gros plan, puis la mer reprend sa teinte.
+    addq.w #1,SursisPhare-GrosPlanTemps(a0)
+    subq.w #1,(a0)
+    bne .fin
+    move.l #SoirPhare,TeinteSort
+    rts
+.navire
     move.w d0,ReculEira
+    move.w NumeroPlan-GrosPlanTemps(a0),d1
+    cmp.w #6,d1
+    bhs.s .suite
+    add.w d1,d1
+    lea SeuilsFin(pc),a1
+    cmp.w (a1,d1.w),d0
+    blo.s .suite
+    addq.w #1,NumeroPlan-GrosPlanTemps(a0)
+    move.w #150,(a0)
+    lsl.w #4,d1
+    lea TeintesAdieux(pc),a1
+    adda.w d1,a1
+    move.l a1,TeinteSort
+    rts
+.suite
     tst.w EchoPhare
     beq.s .appel
     subq.w #1,EchoPhare
@@ -278,7 +327,7 @@ SignalEira
     beq .fin
     tst.b d1
     bne .fin
-    jmp MerciFin
+    bra MerciFin
 
 NuitPhare
     dc.w $000,$001,$113,$235,$436,$655,$666,$002
@@ -301,8 +350,82 @@ FinSeule
     lea 94*160+40(a0),a0
     lea .titre(pc),a2
     moveq #19,d7
-    jmp TexteVoyage
+    bra TexteVoyage
 .titre dc.b '      THE END       '
+
+; Gros plans de la fin. Temps restant, numéro du prochain, tops suspendus.
+GrosPlanTemps dc.w 0
+NumeroPlan dc.w 0
+SursisPhare dc.w 0
+; Recul du navire, en tops, où chaque gros plan coupe.
+SeuilsFin dc.w 60,150,240,330,420,510
+    include "out/adieux.i"
+; Six phrases de vingt lettres, dans l'ordre des gros plans.
+PhrasesFin
+    dc.b 'EIRA...  COME BACK  '
+    dc.b ' BRAM...  FAREWELL  '
+    dc.b ' I WAS TOO SLOW...  '
+    dc.b ' SO FAR FROM HOME...'
+    dc.b 'I WILL FIND YOU EIRA'
+    dc.b ' I WILL HOLD ON BRAM'
+    even
+; Table d'élargissement : chaque bit d'un octet devient deux bits d'un mot.
+ConstruitDouble
+    lea TableDouble,a0
+    moveq #0,d0
+.octet
+    move.w d0,d1
+    moveq #0,d2
+    moveq #7,d3
+.bit
+    add.w d2,d2
+    add.w d2,d2
+    add.b d1,d1
+    bcc.s .zero
+    addq.w #3,d2
+.zero
+    dbra d3,.bit
+    move.w d2,(a0)+
+    addq.b #1,d0
+    bne.s .octet
+    rts
+; A1 = visage de 80 pixels de large. Le montre seul, doublé, au centre
+; d'une page noire : 160 sur 140 à partir de la ligne 22.
+; Détruit D0-D1/D5-D7/A0-A2.
+GrosPlan
+    move.l Dos,a0
+    move.w #7999,d7
+.noir
+    clr.l (a0)+
+    dbra d7,.noir
+    move.l Dos,a0
+    lea 22*160+40(a0),a0
+    lea TableDouble,a2
+    moveq #HauteurVisage-1,d7
+.ligne
+    moveq #4,d6
+.groupe
+    moveq #3,d5
+.plan
+    moveq #0,d0
+    move.b (a1)+,d0
+    add.w d0,d0
+    move.w (a2,d0.w),d1
+    move.w d1,(a0)
+    move.w d1,160(a0)
+    moveq #0,d0
+    move.b (a1)+,d0
+    add.w d0,d0
+    move.w (a2,d0.w),d1
+    move.w d1,8(a0)
+    move.w d1,168(a0)
+    addq.l #2,a0
+    dbra d5,.plan
+    addq.l #8,a0
+    dbra d6,.groupe
+    lea 320-80(a0),a0
+    dbra d7,.ligne
+    rts
 
 DessinePhare
     cmp.w #8,CleRade
@@ -326,7 +449,33 @@ DessinePhare
     rts
 .large
     cmp.w #8,CleRade
+    bne .rive
+    ; Six gros plans coupent l'éloignement du navire : Bram puis Eira,
+    ; trois fois. La peine, l'effondrement, puis le sursaut de Bram et
+    ; le courage d'Eira. Chacun a son image, ses encres et sa phrase.
+    tst.w GrosPlanTemps
     beq NefEira
+    move.w NumeroPlan(pc),d4
+    subq.w #1,d4
+    move.w d4,d0
+    mulu #TailleVisage,d0
+    lea VisagesMotifs,a1
+    cmp.w #4,d4
+    blo.s .visage
+    lea Horde+TaillePhare-4*TailleVisage,a1
+.visage
+    adda.l d0,a1
+    move.w d4,-(sp)
+    bsr GrosPlan
+    move.w (sp)+,d4
+    mulu #20,d4
+    lea PhrasesFin(pc),a2
+    adda.w d4,a2
+    move.l Dos,a0
+    lea 176*160+40(a0),a0
+    moveq #19,d7
+    jmp TexteVoyage
+.rive
     tst.w CleRade
     bne.s .interieur
     move.w Traversee,d0
@@ -351,7 +500,7 @@ DessinePhare
     adda.w d0,a2
     move.l Dos,a0
     moveq #39,d7
-    jsr TexteVoyage
+    bsr TexteVoyage
     move.l Dos,a0
     lea 49*160+56(a0),a0
     lea Bronze,a1
@@ -466,10 +615,11 @@ NefEira
 .cache
     moveq #0,d0
     move.w ReculEira,d0
-    divu #14,d0
-    cmp.w #42,d0
+    ; La mer commence à la ligne 125 : la flottaison s'arrête à 130.
+    divu #16,d0
+    cmp.w #34,d0
     bls.s .eau
-    moveq #42,d0
+    moveq #34,d0
 .eau
     neg.w d0
     add.w #164,d0
@@ -556,7 +706,7 @@ NefEira
     lea .reponse(pc),a2
     move.l Dos,a0
     moveq #39,d7
-    jmp TexteVoyage
+    bra TexteVoyage
 .fin
     rts
 .reponse dc.b '          BRAM   I HEAR YOU             '

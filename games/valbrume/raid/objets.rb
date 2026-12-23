@@ -9,21 +9,46 @@ ENV.fetch('MACHINES','st ste').split.each do |machine|
     raise 'Wrong red potion' unless a.any?{|f|f[:PriseFlacon]==9 && f[:Coeurs]==5} &&
       a.last.values_at(:Coeurs,:Flacon)==[6,0]
   end
+  # Une pièce prise pendant qu'une flèche vole ne laisse aucune copie :
+  # les quatre pages montrent ensuite le même décor à sa place.
+  SondeValbrume.essai(machine,'uk',42) do |s|
+    saut={10=>1,16=>0}
+    a=s.parcours(84,saut,%i[PieceLibre])
+    raise 'Coin not taken in flight' unless a.last[:PieceLibre]==2
+    s.execute('--gemdos-ro','--frames',(s.origine+84).to_s,
+              *saut.flat_map{|t,v|['--joy-at',(s.origine+t).to_s,'%02x'%v]},
+              '--shot-from',(s.origine+68).to_s,'--shot-every','1',"#{s.dossier}/piece")
+    vues=Dir["#{s.dossier}/piece*"].sort.map do |f|
+      image=File.binread(f)
+      entete=image[/\AP6\s+\d+\s+\d+\s+255\s/]
+      largeur=entete.split[1].to_i
+      (109..124).map{|y|image.byteslice(entete.size+((y+38)*largeur+48+176)*3,34*3)}
+    end
+    raise 'Ghost coin left on a page' unless vues.size>=16 && vues.uniq.size==1
+  end
   SondeValbrume.essai(machine) do |s|
     depart={29=>128,39=>0,89=>128,97=>0}
-    champs=%i[X Etat Hauteur Coeurs Mana Points Reprises PieceLibre ObjetPort ObstacleX ChuteOr CameraX
+    champs=%i[X Etat Hauteur Coeurs Mana Points Reprises PieceLibre ObjetPort ObstacleX CameraX
               SurCoffre SonActif Quartier]
-    piece=s.parcours(165,depart.merge(132=>9,158=>0),champs)
+    # La pièce est posée hors champ, à droite, dès le début de la
+    # rencontre. Marcher la fait entrer avec le décor, la
+    # deuxième rencontre ne l'efface pas, un saut la prend.
+    estocs=[110,126,142,158,174,190,206].flat_map{|t|[[t,136],[t+3,0]]}.to_h
+    piece=s.parcours(412,depart.merge(estocs).merge(260=>8,381=>9,397=>8),champs+%i[PV Vague])
     or_libre=piece.select{|f|f[:PieceLibre]==1}
-    # La pièce jaillit du sol à sa place, puis ne bouge plus dans le décor.
-    raise 'Coin did not rise from the ground' unless or_libre.first[:ChuteOr]>=40 &&
-      or_libre.each_cons(2).all?{|u,v|v[:ChuteOr]<=u[:ChuteOr]} && or_libre.any?{|f|f[:ChuteOr]==0}
-    raise 'Coin slid over the ground' unless or_libre.map{|f|(f[:CameraX]+f[:ObstacleX])%65536}.uniq.size==1
-    raise 'Wrong coin reward' unless piece.last.values_at(:PieceLibre,:Points,:Mana,:Coeurs)==[2,50,0,6]
-    suite=s.parcours(234,depart.merge(132=>9,158=>0,201=>9,229=>0),champs)
-    # Trois pièces se suivent : la troisième attend après la deuxième.
-    raise 'Second coin missing' unless suite.any?{|f|f[:PieceLibre]==2} &&
-      suite.last.values_at(:PieceLibre,:Points,:Mana,:Coeurs)==[3,100,0,6]
+    raise 'Coin not sown off screen at the start of the fight' unless or_libre.first[:ObstacleX]==336 && or_libre.first[:PV]>0
+    # La sonde peut lire la mémoire entre la mise à jour de la pièce et
+    # celle de la caméra : tolérer deux trames décalées de quelques pixels.
+    ancres=or_libre.map{|f|(f[:CameraX]+f[:ObstacleX])%65536}
+    ancre=ancres.tally.max_by(&:last).first
+    ecarts=ancres.reject{|v|v==ancre}
+    raise "Coin moved by itself #{ecarts}" unless ecarts.size<=2 && ecarts.all?{|v|(v-ancre).abs<=5}
+    raise 'Coin never scrolled into view' unless or_libre.any?{|f|f[:ObstacleX]<300}
+    raise 'Coin vanished when the next fight began' unless or_libre.any?{|f|f[:Vague]==2 && f[:PV]>0}
+    raise 'Coin taken without a jump' if or_libre.last[:Hauteur]<19 && piece.last[:PieceLibre]==2 &&
+      piece[piece.index(or_libre.last)+1][:Hauteur]<19
+    raise 'Wrong coin reward' unless piece.last.values_at(:PieceLibre,:Points,:Mana)==[2,1000,0]
+    raise 'Second coin born on screen' unless piece.find{|f|f[:PieceLibre]==2}[:ObstacleX]>=320
     coup=s.parcours(175,depart.merge(130=>1,143=>129,151=>0),champs)
     raise 'Silent dive' unless coup.any?{|f|f[:Hauteur]>0 && f[:Etat]==30 && f[:SonActif]==23}
     File.binwrite("#{s.dossier}/VALBRM1.SAV",SondeValbrume.profil(6,23,96250,butin:33200))

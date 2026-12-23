@@ -91,7 +91,7 @@ ImageChapitre
     move.l Dos,a0
     ifd CONTINENT
     move.l a2,-(sp)
-    jsr ButActuel
+    bsr ButActuel
     lea 14*160+40(a0),a0
     moveq #19,d7
     bsr TexteVoyage

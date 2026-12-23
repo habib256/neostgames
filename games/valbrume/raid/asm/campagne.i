@@ -6,7 +6,7 @@ DisqueInitial
     ifd CONTINENT
     ifnd DISQUETTE
     ifnd BENCH
-    jmp LitVisite
+    bra LitVisite
     endc
     endc
     endc
@@ -25,7 +25,7 @@ Embarque
     move.w Points,Butin
     move.w Record,Meilleur
     ifd LANCEUR
-    jsr PaletteAttente
+    bsr PaletteAttente
     else
     lea Sentier(pc),a0
     cmp.w #4,Transition
@@ -165,7 +165,7 @@ Embarque
     ifd CONTINENT
     cmp.w #1,Transition
     bne.s .ferme
-    jsr LitQuartiers
+    bsr LitQuartiers
     bne .invalide
 .ferme
     endc
@@ -217,7 +217,7 @@ Embarque
     ifd CONTINENT
     cmp.w #4,Transition
     bne.s .sansVisite
-    jsr LitVisite
+    bsr LitVisite
     tst.l d0
     bmi .erreur
 .sansVisite
@@ -285,7 +285,14 @@ Meilleur dc.w 0
 Normal equ 0
 Difficile equ 1
 Facile equ 2
-Difficulte dc.w Normal
+; Les trois codes gardent leur place dans le profil. Le premier, ancien
+; Normal, s'affiche EASY. Le second, ancien Hard, s'affiche NORMAL et
+; devient le réglage de départ. Le troisième est le nouveau HARD. Les
+; essais rejoués assemblent avec DifficulteDepart=0.
+    ifnd DifficulteDepart
+DifficulteDepart equ Difficile
+    endc
+Difficulte dc.w DifficulteDepart
 ; Le second acte remplace exactement les zones du premier.
 Destinations
     dc.l Horizon,Village,Village,Village+8448,Berges,Berges+3328,PontBrut,Horde

@@ -27,7 +27,7 @@ Rafale
     bne .fin
     tst.w Couronne
     bne .fin
-    jmp SignalLocal
+    bra SignalLocal
 .fin
     rts
 VentRaid

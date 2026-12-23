@@ -12,7 +12,7 @@
 .pont
     move.l PontManquant,d1
     beq.s Boucle
-    jsr AnticipePont
+    bsr AnticipePont
     bra.s Boucle
 TickRaid
     addq.w #1,HorlogeJeu
@@ -20,7 +20,7 @@ TickRaid
     ifd CONTINENT
     tst.w Panneau
     beq.s .echap
-    jsr PiloteMenu
+    bsr PiloteMenu
     tst.w Transition
     bne Fin
     tst.w SortieMenu
@@ -40,16 +40,12 @@ TickRaid
     tst.w Exhibition
     beq FinPas
     ; Le clavier et la manette restent actifs pendant la présentation.
-    tst.w AttentePasse
-    beq.s .manuel
-    subq.w #1,AttentePasse
-    bra FinPas
 .manuel
     tst.b Touches+1
     beq.s .bilan
     cmp.w #3,Bilan
     beq.s .bilan
-    jsr OuvreMenu
+    bsr OuvreMenu
     bra FinPas
 .bilan
     cmp.w #3,PasScene
@@ -126,7 +122,7 @@ TickRaid
     ifd CONTINENT
     tst.w Tempete
     beq.s .choc
-    jsr TourTempete
+    bsr TourTempete
     bra FinPas
 .choc
     endc

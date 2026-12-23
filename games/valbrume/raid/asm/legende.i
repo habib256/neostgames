@@ -4,7 +4,7 @@ Accueil
     bsr AvanceDemo
     ifd CONTINENT
     tst.w Exhibition
-    bne .immobile
+    bne TitreFige
     endc
     ifnd CONTINENT
     bsr ChoixTitre
@@ -35,7 +35,7 @@ Accueil
     addq.w #1,Intro
 .defile
     tst.w EffetDemo
-    bgt.s .immobile
+    bgt.s TitreFige
     ; Aligner le bord du nain (X-29) sur un mot du Shifter pour
     ; emprunter le dessin direct pendant tout le générique.
     move.w #109,X
@@ -43,12 +43,13 @@ Accueil
     ; La minuterie de la démo, elle, suit tous les tops PAL.
     move.w HorlogeJeu,d0
     cmp.w SignalVbl,d0
-    bne.s .immobile
+    bne.s TitreFige
     addq.l #1,Camera
     cmp.l #73728,Camera
-    blo.s .pas
+    blo.s PoseTitre
     clr.l Camera
-.pas
+; La foulée du titre, reprise par la course de la démo. Détruit D0.
+PoseTitre
     ; Deux pixels par pose. Les phases paires commencent à 32,
     ; les impaires à 256. Suivre la distance même en sautant un rendu.
     move.w Camera+2,d0
@@ -62,7 +63,7 @@ Accueil
     add.w #256,d0
 .montre
     move.w d0,Pose
-.immobile
+TitreFige
     rts
 
 ; Le blason occupe les lignes 16 à 79. Le premier paysage de chaque
@@ -274,26 +275,29 @@ Palmares
     cmp.w (a1),d0
     beq.s .ruban
     move.w d0,(a1)
+    ifd CONTINENT
+    ; Six chiffres nus dans la barre, entre les cristaux et l'adversaire.
+    move.l Dos,a0
+    lea 552(a0),a0
+    move.l ScoreComplet,d0
+    bsr ChiffresPoints
+    else
     lea Arcade,a1
     move.l Dos,a0
     lea 2560(a0),a0
-    ifd CONTINENT
-    move.l ScoreComplet,d0
-    endc
     bsr AffichePoints
     lea AncienRuban,a1
     adda.w Page,a1
     move.w #-1,(a1)
+    endc
 .ruban
     lea AncienRuban,a1
     adda.w Page,a1
     move.w Ruban,d0
     ifd CONTINENT
-    ; La lame en travers donne déjà le signal hors de l'école.
+    ; La lame en travers donne déjà le signal.
     cmp.w #11,d0
     bne.s .conseil
-    cmp.w #Facile,Difficulte
-    beq.s .conseil
     moveq #0,d0
 .conseil
     ; Revenir tout seul au score en rangeant le bouclier. Ces appels
@@ -319,11 +323,39 @@ Palmares
     beq.s .compare
     moveq #12,d0
 .compare
+    ; L'octet haut porte le nom du coup montré au centre en arène.
+    move.w CoupArene,d1
+    lsl.w #8,d1
+    or.w d1,d0
     endc
     cmp.w (a1),d0
     beq.s .fin
     move.w d0,(a1)
+    ifd CONTINENT
+    bsr MontreCoup
+    and.w #255,d0
+    endc
     move.l Dos,a0
+    ifd CONTINENT
+    ; Le ruban occupe la gauche de la ligne de texte. Sans ruban, la
+    ; place reste vide : le record ne s'affiche plus en jeu.
+    lea 2560(a0),a0
+    tst.w d0
+    bne.s .plaque
+    moveq #11,d7
+.vide
+    rept 12
+    clr.l (a0)+
+    endr
+    lea 112(a0),a0
+    dbra d7,.vide
+    rts
+.plaque
+    mulu #576,d0
+    lea Arcade+656,a1
+    adda.w d0,a1
+    bra Plaquette
+    else
     lea 2672(a0),a0
     tst.w d0
     beq.s .record
@@ -333,12 +365,9 @@ Palmares
     bra Plaquette
 .record
     lea Arcade+576,a1
-    ifd CONTINENT
-    move.l RecordComplet,d0
-    else
     move.w Record,d0
-    endc
     bra.s AffichePoints
+    endc
 .fin
     rts
 AffichePoints
@@ -350,11 +379,14 @@ AffichePoints
     move.l a0,-(sp)
     bsr Plaquette
     move.l (sp)+,a0
-    lea 201(a0),a0
     ifd CONTINENT
     move.l (sp)+,d0
+; Les six chiffres seuls, sans plaquette. A0 = base, D0 = valeur.
+ChiffresPoints
+    lea 201(a0),a0
     moveq #5,d6
     else
+    lea 201(a0),a0
     moveq #0,d0
     move.w (sp)+,d0
     moveq #4,d6
@@ -460,6 +492,10 @@ Renom
 .borne
     move.l d0,ScoreComplet
     tst.w Exhibition
+    bne.s .fin
+    ; L'arène est un entraînement : elle ne touche pas au record, même
+    ; quand le roi y livre son duel sous l'épreuve DefiRois.
+    tst.b PageArene
     bne.s .fin
     cmp.l RecordComplet,d0
     bls.s .fin
@@ -587,6 +623,7 @@ ImpactRaid
 
 Rythme
     ifd CONTINENT
+    bsr AgeCoup
     tst.w PrevoitG
     beq.s .serie
     subq.w #1,PrevoitG
@@ -636,7 +673,7 @@ GardeEclair
 .fin
     rts
 
-FenetresParade dc.b 6,4,9,0
+FenetresParade dc.b 6,4,3,0
 PareLame
     bsr ChocEcu
     bsr EchoParade
@@ -653,8 +690,20 @@ PareLame
     move.w #22,PointY
     move.w #2,Serie
     move.w #45,DureeSerie
+    ifd CONTINENT
+    moveq #9,d0
+    bsr NommeCoup
+    ; Une seule prime par adversaire et par vague, comme l'adresse.
+    move.l a5,d0
+    sub.l #Bande,d0
+    lsr.w #4,d0
+    bset d0,PrimesVague
+    bne.s .payee
+    endc
     move.w #250,d0
     bra Renom
+.payee
+    rts
 
 ; Panneau de 288 par 40, entre les scores et le cimier du Gardien.
 ; Les banques remplacent le portrait et le texte avec le bandeau.

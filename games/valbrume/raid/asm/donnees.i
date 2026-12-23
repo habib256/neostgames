@@ -48,7 +48,59 @@ FinRoi
 Bandeau incbin "out/raid-hud.dat",0,6016
 InviteDroite incbin "out/droite.dat"
 InviteRepos incbin "out/repos.dat"
-CoeursDoubles incbin "out/coeurs.dat"
+; Les cœurs doubles de l'ancien mode facile ont laissé la place aux
+; tables de la démo. Les quais recouvrent ce bloc : la démo ne joue
+; que dans la vallée.
+; Lieu et vie (16 pour la vie doublée), premier adversaire, second,
+; techniques, nom montré. Adversaires dans l'ordre de l'arène : sabreur,
+; lancier, vétéran, archer, artificier. Seize séquences de trois vagues,
+; chacune pour une technique de Bram, de la plus simple à l'orage.
+SequencesDemo
+    dc.b 1,0,PersonneArene,0,0
+    dc.b 1,0,0,CEnchaine|(1<<TSerie),1
+    dc.b 2,3,0,1<<TSaut,2
+    dc.b 2,1,0,CRemontant,3
+    dc.b 3,0,0,CPied,4
+    dc.b 3,1,3,0,5
+    dc.b 4,1,0,1<<TCharge,6
+    dc.b 4,2,PersonneArene,0,7
+    dc.b 1,2,0,1<<TContre,8
+    dc.b 2,4,0,0,9
+    dc.b 3,3,0,0,10
+    dc.b 4,0,0,1<<TRevers,11
+    dc.b 1+16,0,0,CEnchaine|(1<<TSerie),1
+    dc.b 2+16,2,4,1<<TSerie,7
+    dc.b 3+16,2,3,(1<<TSerie)|(1<<TOrage),12
+    dc.b 4+16,0,0,(1<<TCharge)|(1<<TSerie)|(1<<TOrage),12
+; Rencontres du récit dans la vallée. Les quais recouvrent ce bloc, où
+; ces tables ne servent pas.
+; Campagne uniquement. Trois sabres et un tireur par ligne au maximum.
+; Chaque triplet donne la vie signée (+ depuis la gauche), le retard
+; en tops et l'index dans EnchaineG. Les deux derniers octets sont les
+; masques de charge et de feinte. Zéro vie laisse le poste vacant.
+Escarmouches
+    ; Bois. Une flèche seule, puis l'arc couvert. Après la première
+    ; bombe, les deux embusqués tentent une feinte sans tireur.
+    dc.b  0,0,0,   0,0,0,   0,0,0,  -1, 0,0, 0,0
+    dc.b  0,0,0,  -3,152,4,  0,0,0,   1, 0,0, 0,0
+    dc.b -3,0,3,  -3,40,1,  0,0,0,  -1,62,0, 2,0
+    dc.b  3,0,1,  -3,52,2,  0,0,0,   0, 0,0, 1,1
+    dc.b -4,0,3,   3,85,1,  0,0,0,  -1,32,0, 1,0
+    ; Ponts. Deux charges séparées, une mèche roulante, une tenaille
+    ; à trois sans projectile, puis les deux menaces ensemble.
+    dc.b -2,0,0,   2,132,1,  0,0,0,   0, 0,0, 3,0
+    dc.b  3,0,3,  -2,64,5,  0,0,0,  -1,86,0, 0,0
+    dc.b -3,0,2,   2,28,1, -2,76,0,  0, 0,0, 5,2
+    dc.b  3,12,5, -4,0,3,   2,84,4, -1,46,0, 1,2
+    dc.b -4,0,4,   3,42,2, -2,98,5,  1,68,0, 3,1
+    ; Ville. Duel contre le garde de la porte, deux assauts de poudre
+    ; de sens opposés, archer sous escorte, puis garde royale.
+    dc.b -6,0,2,   0,0,0,   0,0,0,   0, 0,0, 0,0
+    dc.b  3,0,4,  -2,64,6,  0,0,0,   1,22,0, 0,0
+    dc.b -3,0,5,  -3,40,3,  2,22,3, -1,62,0, 2,0
+    dc.b  4,56,1,  0,0,0,   0,0,0,  -1, 0,0, 1,1
+    dc.b -5,0,5,   4,18,3,  2,40,5, -1,22,0, 3,1
+    even
     dcb.b 7296-(*-Bandeau),0
     incbin "out/raid-hud.dat",7296
     else
@@ -61,7 +113,7 @@ RoiCompact equ 1
     ifd RoiCompact
     include "raid/asm/calque.i"
     ; Effets du roi et, en GEMDOS, consignes dans le bourrage des calques.
-    ; RetourVal recharge ce bloc avant toute leçon au retour des quais.
+    ; RetourVal recharge ce bloc au retour des quais.
 BraiseRoi incbin "out/onde.dat"
 FerVolant incbin "out/hache.dat"
     ; Les rideaux de la visite ne servent plus après le roi.

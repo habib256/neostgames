@@ -198,7 +198,7 @@ Prologue
     ifd LANCEUR
     lea Intact,a1
     lea NomChamps,a2
-    jsr VueAttente
+    bsr VueAttente
     endc
     rts
 CopieListe

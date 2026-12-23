@@ -1,0 +1,23 @@
+# Fjord, open sea, coast, mountain pass and dwarven mines
+
+The eight source images are original artwork generated for Valbrume II with OpenAI ImageGen. They stay in the repository so the game can be built offline with ImageMagick 7. Only the indexed ST data goes on the disk.
+
+## Art briefs
+
+- [The fjord](fjord.png) frames an open stretch of sea between a castle with a waterfall and a lighthouse. Sunset falls on the mountains. The quiet upper sky leaves space for the title and the lantern aligns with its animated halo.
+- [Bram facing the storm](furie.png) shows the first strike from the deck. [The storm sky](large.png) frames the sailing level. The game draws lightning, rain, spray and the moving swells at runtime. See the [two art briefs](origins.md).
+- [Coral Cove](crique.png) shows a tropical lagoon at sunset, a distant city in the clouds, palms, a waterfall and a dwarven king carved into a headland. The second composition moves the king lower on the cliff, keeping his face visible between the pier and the high gate.
+- [Platforms](passerelles.png) is a transparent sheet of grass and rock shelves, a timber pier, carved lintels, a log raft, a ladder, a torchlit archway and foliage. Each was designed in side view with room for a level walking surface.
+- [The pass](col.png) shows an empty foreground ledge above a valley and a winding road leading to a mountain stronghold. The setting sun, cloud banks and carved profile continue the view from the cove.
+- [Coast](littoral.png) is a three-by-three sheet of side views with an open foreground for the platforms. The journey passes a stone arch, a shipwreck, jungle waterfalls, a whale skeleton, windmills and a skull-shaped cliff. The lighthouse, aurora and mountain gate mark the last stretch.
+- [Dwarven mines](souterrains.png) sets ten chambers in two columns and five rows. Torchlight and the glow of quartz, magma and mushrooms distinguish the mine entrance, winch, flooded city, stone kings, forge, dragon bones and throne.
+
+## Conversion
+
+[The landscape converter](../paysage.rb) crops each panel before filtering, then maps the colours to a dedicated sixteen-ink palette. It applies a light ordered pattern in the fjord, cove and pass. The original black ink stays available for the foreground. [The cove generator](../crique.rb) crops the individual platform pieces. It reserves dark inks for the foreground, draws the shore, rigging and wooden supports, and positions the layers from the [collision layout](../plage.rb). The boat comes from the same model used at sea. Bram and the moving creatures are drawn separately at runtime.
+
+The chest and iron gate are drawn in indexed colours. Their closed versions are part of the background. The game draws the open lid after a hit and raises the bars once the third shell has been collected.
+
+In Coral Cove, the camera reveals 173 rows of the 261-row landscape. The surf, falling water, fire bowls and distant mine lights use small animated patches. Keep their positions aligned with the copies in [plage.i](../plage.i) when changing a source illustration.
+
+[The campaign generator](../campagne.rb) samples each new panorama at 320 × 173, removes isolated background speckles and adds platforms, supports, ladders, chests and doors from [the room plans](../etapes.rb). The renderer animates water reflections, drifting particles and crystal highlights at eight locations per room. It restores those areas from the background before drawing interactive objects. The final scene uses the companion sprite from the [original Valbrume generator](../../valbrume/raid/generators/compagne.rb).

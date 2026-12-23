@@ -69,7 +69,7 @@ TempsMer
     ifd CONTINENT
     cmp.w #5,PasScene
     bne.s .direct
-    jsr EntreScene
+    bsr EntreScene
 .direct
     endc
     clr.w Traversee
@@ -229,7 +229,7 @@ PeintRade
     cmp.w CleRade,d4
     beq.s .copie
     move.w d4,CleRade
-    jsr PeintPignons
+    bsr PeintPignons
     move.l a0,-(sp)
     lea -32*160(a0),a1
     lea CacheRade,a0

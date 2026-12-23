@@ -31,7 +31,7 @@
     endc
     endc
     ifeq BENCH-38
-    ; Reprendre les vrais champs juste avant les deux leçons.
+    ; Reprendre les vrais champs.
     move.w #2,Vague
     bsr Renforts
     endc
@@ -53,6 +53,22 @@
     clr.l Bande+ModeG
     move.w #100,Bande+TempsG
     clr.w Assauts
+    endc
+    ifeq BENCH-42
+    ; Bram sous une pièce, une flèche en vol au ras du sol.
+    move.w #196,X
+    move.w #1,PieceLibre
+    move.w #200,ObstacleX
+    move.w #40,Bande
+    move.w #3,Bande+VieG
+    clr.l Bande+ModeG
+    move.w #200,Bande+TempsG
+    clr.w Archer+VieG
+    clr.w Eclaireur+VieG
+    clr.w Bande+TailleG+VieG
+    move.w #1,SensFleche
+    move.w #60,FlecheX
+    move.w #182,FlecheY
     endc
     ifeq BENCH-37
     ; Une flamme entre le premier adversaire et Bram.

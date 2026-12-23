@@ -2,7 +2,7 @@
 
 Games, demos and a development kit for the Atari ST and STE. The primary target is a 1 MiB colour PAL machine with a stock Motorola 68000.
 
-**One production is released: [NeoST Megademo](#released).** Everything else, Valbrume included, is [in development](#in-development) and must be built from source.
+**Two productions are released: [NeoST Megademo and Valbrume](#released).** Everything else is [in development](#in-development) and must be built from source.
 
 ## Released
 
@@ -16,20 +16,30 @@ A demo lasting 10 minutes and 20 seconds, on one 720 KiB disk.
 
 Boot a **copy** of the disk in drive A on a colour PAL ST or STE with 1 MiB. Leave the disk in the drive while the demo runs.
 
+### Valbrume · The Goblin Raid
+
+[![The six harbor districts of Valbrume in combat](docs/valbrume-port-release.png)](games/valbrume/README.md)
+
+A beat 'em up with eleven locations and 47 encounters, an arena, hammer magic and a playable demo of its moves, on one disk.
+
+**[Download Valbrume.st](releases/Valbrume.st)** · [Guide](games/valbrume/README.md) · [Controls](games/valbrume/SERMENTS.md) · [Combat mechanics](games/valbrume/RAID.md)
+
+Boot a **writable copy** in drive A on a color ST or STE with 1 MiB. The game saves your progress on the disk. The image is 755,712 bytes, 82 tracks instead of the usual 80, so the copy needs a drive and a disk that reach track 81. It has been tested on emulated ST and STE, not yet on physical hardware.
+
 ## In development
 
 You can build and run these productions, but they may change or break at any time. No disk is offered for download.
 
 | Production | Type | Status | Build | Disk |
 | --- | --- | --- | --- | --- |
-| [Valbrume · The Goblin Raid](games/valbrume/README.md) | Game | Release candidate, latest local RC29 | `make valbrume-i` | `games/valbrume/out/Continent.st` |
+| [Valbrume II · Beyond the Seas](games/valbrume2/README.md) | Game | Sea crossing, ten coastal stages and ten dwarven mine chambers | `make valbrume-ii` | `games/valbrume2/out/Beyond.st` |
 | [Étincelle](games/etincelle/README.md) | Game | In development | `make etincelle` | `games/etincelle/out/Etincelle.st` |
 | [NeoST Megademo II](demos/neostmegademo2/README.md) | Demo | In development | `make megademo2` | `demos/neostmegademo2/out/NeoST Megademo II.st` |
 | [Scrolling](demos/neostmegademo2/SCROLLING.md) | Demo | In development | `make scrolling` | `demos/neostmegademo2/out/Scrolling.st` |
 | [Iron Dawn](demos/neostmegademo-belier/LISEZMOI.md) | Demo, alternate art for the first Megademo | In development | `make belier` | `demos/neostmegademo-belier/out/NeoST - Iron Dawn.st` |
 | [Vibe](demos/vibedemo/README.md) | Demo | In development | `make vibe` | `demos/vibedemo/out/VibeDemo.st` |
 
-`make valbrume` also builds the second Valbrume disk, `Iles.st`. See the [controls](games/valbrume/SERMENTS.md) and [combat mechanics](games/valbrume/RAID.md).
+`make valbrume` keeps the original campaign and its `Iles.st` disk available for regression tests. Beyond the Seas builds independently. See the [controls](games/valbrume/SERMENTS.md) and [combat mechanics](games/valbrume/RAID.md).
 
 The [SDK](sdk/README.md) has its own [version and compatibility notes](sdk/docs/VERSION.md). You can copy its directory into a separate project. It needs no emulator source, game data or ROM to build.
 
@@ -42,9 +52,9 @@ The [SDK](sdk/README.md) has its own [version and compatibility notes](sdk/docs/
 | `out/tests/` | Test disks of productions in development | No |
 | `out/` inside each project | Build output | No |
 
-- `make release` rebuilds NeoST Megademo and updates `releases/`.
+- `make release` rebuilds NeoST Megademo and Valbrume and updates `releases/`.
 - `make snapshot` rebuilds everything and copies the development disks to `out/tests/`.
-- `make check` rebuilds everything and compares the files on each disk with its reference, ignoring volume IDs and timestamps. A difference in a released disk is an error. For development disks, a difference or a missing local reference is only reported. Valbrume is compared with `out/rc/Valbrume-RC29.st`.
+- `make check` rebuilds everything and compares the files on each disk with its reference, ignoring volume IDs and timestamps. A difference in a released disk is an error. For development disks, a difference or a missing local reference is only reported.
 
 To release another production, add its name to `RELEASES` in [tools/disks.rb](tools/disks.rb), extend the `release` target in the [Makefile](Makefile) and move its entry to [Released](#released).
 
@@ -55,7 +65,8 @@ Every build uses GNU Make and Motorola-syntax VASM. Set `VASM` to an absolute ex
 | To build | Also install |
 | --- | --- |
 | Étincelle | Ruby, mtools |
-| Valbrume | Ruby, mtools, Node.js 20 |
+| Valbrume I | Ruby, mtools, Node.js 20 |
+| Valbrume II | Ruby, host C compiler, mtools, Node.js 20, ImageMagick 7 |
 | All demos | Ruby, mtools, Python 3 with Pillow, host C and C++17 compilers, m68k-elf GCC and binutils, LZ4 (library and CLI), ImageMagick 7, patch |
 | Megademo II | The demo tools above and [Pack68](sdk/tools/pack68/UTILISATION.md) |
 
@@ -67,10 +78,11 @@ See the [toolchain notes](demos/neostmegademo/README.md) for the VASM revision. 
 
 | Command | Purpose |
 | --- | --- |
-| `make run-valbrume-i`, `make run-valbrume`, `make run-etincelle`, `make run-vibe` | Build and play in NeoST |
+| `make run-valbrume-i`, `make run-valbrume-ii`, `make run-valbrume`, `make run-etincelle`, `make run-vibe` | Build and play in NeoST |
 | `make test-changed` | Test what your local changes affect. Add `BASE=HEAD~1` to include the last commit |
 | `make test`, `make test-long` | Short and full test suites |
 | `make test-valbrume-i` | Test The Goblin Raid |
+| `make test-valbrume-ii` | Test Beyond the Seas on emulated ST and STE |
 | `make test-valbrume-disk` | Boot the rebuilt Valbrume disk on emulated ST and STE |
 | `make -C sdk test` | Test the SDK without an emulator |
 | `make bench` | Run the benchmarks |

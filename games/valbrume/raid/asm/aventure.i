@@ -20,7 +20,8 @@ ModeMenu dc.w 0
 ; adversaires. Ces deux mots suivent le relais du lanceur.
 PageArene dc.b 0
 LieuArene dc.b 1
-FoesArene dc.b 0,1
+; Par défaut les deux adversaires sont tirés au sort.
+FoesArene dc.b PersonneArene,HasardArene
 ; Page des réglages affichée, puis choix de QUIT : zéro pour le bureau.
 PageOptions dc.b 0
 SortieChoix dc.b 0
@@ -69,9 +70,8 @@ EffacePanneau
 OuvreMenu
     clr.w LettreTitre
     clr.w PasScene
-    clr.l DefiPort
+    clr.w AlertePort
     clr.w ChronoQuai
-    clr.w CoursePort
     clr.w Salut
     clr.w Breche
     clr.w Capitaine
@@ -100,7 +100,7 @@ OuvreMenu
 BilanVie
     cmp.w #Arene,Epreuve
     bne.s .recit
-    jmp MancheePerdue
+    bra MancheePerdue
 .recit
     clr.w Envol
     move.l #Palette,TeinteSort
@@ -181,9 +181,14 @@ PiloteMenu
 .menu
     tst.w d0
     beq .fin
+    bsr PageCourante
     btst #6,d0
-    bne RetourTitre
-    jsr PageCourante
+    beq.s .choisit
+    ; Esc referme la page ouverte et ne rejoint le titre que de l'accueil.
+    tst.w d5
+    bne .derniere
+    bra RetourTitre
+.choisit
     move.w LigneMenu,d1
     moveq #1,d2
     btst #0,d0
@@ -222,8 +227,12 @@ PiloteMenu
     clr.b PageOptions-PageArene(a0)
     bra.s .haut
 .quitte
+    ; Par défaut QUIT rend l'écran titre. Le bureau se choisit.
+    ; Enregistrer ici : qui revient au titre éteint souvent la machine
+    ; sans jamais repasser par le bureau.
+    jsr EcritProfil
     tst.b SortieChoix
-    bne RetourTitre
+    beq RetourTitre
     move.w #1,SortieMenu
     rts
 .monte
@@ -316,7 +325,7 @@ LanceChoix
     ; Arène : un match en deux manches gagnantes, sans reprise.
     ; Le roi garde son duel dans la vallée.
     clr.w Reprises
-    jsr OuvreMatch
+    bsr OuvreMatch
     move.w d0,Epreuve
     moveq #0,d0
     move.b LieuArene(pc),d0
@@ -357,7 +366,7 @@ LanceChoix
 .quais
     bsr NouvellePartie
     moveq #1,d0
-    jmp FilmPort
+    bra FilmPort
 .quartier
     jsr ReprendQuartier
     bne OuvreMenu
@@ -379,7 +388,7 @@ LanceChoix
     move.l #$fefeffff,PontManquant
     st Verrou
     moveq #RegleDuel,d0
-    jsr Regle
+    bsr Regle
     bne EntreeRoi
     rts
 
@@ -410,7 +419,7 @@ RetourTitre
     move.l SourceCourse,d0
     or.l PontManquant,d0
     beq.s .pret
-    jsr ReprendRive
+    bsr ReprendRive
     bra.s .pret
     endc
 .relit
@@ -450,7 +459,7 @@ RetourTitre
 GagneNiveau
     tst.w Epreuve
     bne.s .fin
-    jsr LongueurLieu
+    bsr LongueurLieu
     bne.s .fin
     tst.w Port
     beq.s .terre

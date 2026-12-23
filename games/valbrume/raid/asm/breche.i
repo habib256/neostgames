@@ -61,9 +61,9 @@ OffreBreche
     lea .air(pc),a2
 .texte
     move.l Dos,a0
-    lea 1*160+72(a0),a0
+    lea 17*160+72(a0),a0
     moveq #9,d7
-    jmp TexteVoyage
+    bra TexteVoyage
 .fin
     rts
 .force dc.b 'HOLD FIRE '

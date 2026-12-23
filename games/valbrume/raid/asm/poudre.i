@@ -91,7 +91,7 @@ PenseArtificier
     cmp.w (a0,d3.w),d0
     blo.s .repos
     bra.s .annule
-.recharge dc.w 150,128,178
+.recharge dc.w 150,128,112
 .proche
     cmp.w #38,d1
     bhs.s .annule
@@ -123,7 +123,7 @@ LanceBombe
     ; Les deux ancres suivent le défilement, jamais les pas de Bram.
     move.w X,CibleBombe
     rts
-.meches dc.w 80,64,96
+.meches dc.w 80,64,56
 
 ; N'avancer qu'en temps de combat. Le souffle a sept dessins de trois
 ; tops. Seul le passage de la mèche à zéro inflige des dégâts.
@@ -171,7 +171,7 @@ VolBombe
     ; Garder les quatre voyants de la mèche entièrement lisibles.
     move.w #155,ChocY
     move.w #6,TeinteChoc
-    jsr NoteChoc
+    bsr NoteChoc
 .pied
     cmp.w #18,Etat
     bne.s .temps
@@ -250,6 +250,8 @@ RenvoieBombe
     move.w #1,RouleBombe
     clr.w AgeBombe
     move.w #16,Bruit
+    moveq #10,d0
+    bsr NommeCoup
 .fin
     rts
 

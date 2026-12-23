@@ -139,6 +139,13 @@ PauseRaid
     clr.l Scores+4
     clr.b FrontFeu
 .etat
+    ifd CONTINENT
+    ; La pause ne compte pas dans le temps de la manche.
+    tst.w Suspendu
+    beq.s .court
+    addq.w #1,DebutArene
+.court
+    endc
     tst.w Suspendu
     rts
 
@@ -146,7 +153,7 @@ PanneauPause
     ifd CONTINENT
     tst.w Epreuve
     bne.s .simple
-    jmp PauseLieu
+    bra PauseLieu
 .simple
     endc
     move.l Dos,a0
@@ -164,7 +171,9 @@ ForgeCharge
     bne.s .fin
     cmp.w #10,Charge
     blo.s .fin
-    cmp.w #48,Charge
+    ; Jusqu'à 32 seulement : la pleine charge vient en 37 tops, plus
+    ; longue que la préparation d'un coup lourd.
+    cmp.w #32,Charge
     bhs.s .fin
     addq.w #1,Charge
 .fin
@@ -237,10 +246,7 @@ RelaisDuel
     cmp.w #DefiRois,Epreuve
     bne.s .fin
     move.w Coeurs,d0
-    cmp.w #Difficile,Difficulte
-    beq.s .garde
-    addq.w #2,d0
-    cmp.w #Facile,Difficulte
+    tst.w Difficulte
     bne.s .garde
     addq.w #2,d0
 .garde
@@ -328,7 +334,7 @@ Tenaille
     move.b (a0)+,TempsG+1(a5)
     tst.w TourSurvie
     beq.s .suite
-    move.w #5,d0
+    move.w #7,d0
     sub.w VieG(a5),d0
     cmp.w TourSurvie,d0
     bls.s .dur
@@ -518,7 +524,7 @@ CartelDefi
     ifd CONTINENT
     move.b 1(a2),5(a2)
     addq.l #5,a2
-    lea 16*160+72(a0),a0
+    lea 17*160+48(a0),a0
     moveq #3,d7
     else
     lea 16*160+48(a0),a0

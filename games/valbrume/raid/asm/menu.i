@@ -17,16 +17,16 @@ DessineMenu
     beq.s .ciel
     cmp.w #4,d0
     bhi.s .ciel
-    jsr Lointain
+    bsr Lointain
     lea 38*160(a1),a1
 .ciel
     move.l Dos,a0
     moveq #59,d7
     suba.l a6,a6
-    jsr CopieRoute
+    bsr CopieRoute
     lea Portraits,a1
     move.l Dos,a0
-    jsr Portrait
+    bsr Portrait
     lea Portraits+3840,a1
     cmp.w #3,Panneau
     bne.s .droite
@@ -34,13 +34,13 @@ DessineMenu
 .droite
     move.l Dos,a0
     lea 128(a0),a0
-    jsr Portrait
+    bsr Portrait
     move.l Dos,a0
     lea 60*160(a0),a0
-    jsr BordRecit
+    bsr BordRecit
     move.l Dos,a0
     lea 174*160(a0),a0
-    jsr BordRecit
+    bsr BordRecit
     bsr Fronton
     cmp.w #1,Panneau
     bne FicheBilan
@@ -58,27 +58,37 @@ DessineMenu
     lea 74*160+24(a4),a4
     moveq #0,d4
 .ligne
-    move.l a4,a0
-    moveq #13,d7
-    jsr TexteVoyage
+    ; Chaque ligne est composée puis centrée dans la barre : libellé,
+    ; deux espaces, valeur entre flèches si elle se règle.
+    lea TamponMenu(pc),a3
+    move.l a2,a1
+    bsr CopieChamp
+    lea 14(a2),a2
     move.l a2,-(sp)
     bsr ValeurMenu
-    lea 64(a4),a0
-    moveq #13,d7
-    jsr TexteVoyage
-    ; Une flèche de chaque côté des valeurs qui se règlent.
-    lea ReglagesMenu(pc),a0
-    move.b (a0,d5.w),d0
-    btst d4,d0
-    beq.s .fixe
-    lea Fleches(pc),a2
-    lea 56(a4),a0
-    moveq #0,d7
-    jsr TexteVoyage
-    lea 105(a4),a0
-    moveq #0,d7
-    jsr TexteVoyage
-.fixe
+    move.l a2,a1
+    move.w d5,d0
+    or.w d4,d0
+    bne.s .meme
+    ; À l'accueil, le niveau occupe sa propre ligne, sous PLAY.
+    move.l a1,-(sp)
+    bsr MontreLigne
+    move.l (sp)+,a1
+    lea 12*160(a4),a4
+    lea TamponMenu(pc),a3
+    bsr AjouteValeur
+    bsr MontreLigne
+    lea -12*160(a4),a4
+    bra.s .ecrite
+.meme
+    cmp.b #' ',(a1)
+    beq.s .seule
+    move.b #' ',(a3)+
+    move.b #' ',(a3)+
+    bsr AjouteValeur
+.seule
+    bsr MontreLigne
+.ecrite
     move.l (sp)+,a2
     cmp.w LigneMenu,d4
     bne.s .suivante
@@ -109,9 +119,15 @@ DessineMenu
     cmp.b DerniereLigne,d4
     bls .ligne
     ; Une seule aide. Sur PLAY en récit, le rang du niveau la remplace.
+    ; Sur ARENA, dire que c'est l'endroit où essayer les coups.
     lea AideMenu(pc),a2
-    move.w d5,d0
-    or.w LigneMenu,d0
+    tst.w d5
+    bne.s .texte
+    move.w LigneMenu,d0
+    cmp.w #1,d0
+    bne.s .rang
+    lea AideArene(pc),a2
+.rang
     or.w ModeMenu,d0
     bne.s .texte
     jsr AideRang
@@ -119,7 +135,63 @@ DessineMenu
     move.l Dos,a0
     lea 183*160+8(a0),a0
     moveq #35,d7
-    jmp TexteVoyage
+    bra TexteVoyage
+
+; A1 = champ de 14 lettres, copié sans ses espaces de fin vers (A3)+.
+; Détruit D0/A0.
+CopieChamp
+    lea 14(a1),a0
+    moveq #13,d0
+.fin
+    cmp.b #' ',-(a0)
+    dbne d0,.fin
+    bmi.s .vide
+.lettre
+    move.b (a1)+,(a3)+
+    dbra d0,.lettre
+.vide
+    rts
+; A1 = valeur. Flèches de part et d'autre si la ligne D4 de la page D5
+; se règle. Détruit D0-D2/A0.
+AjouteValeur
+    lea ReglagesMenu(pc),a0
+    move.b (a0,d5.w),d0
+    btst d4,d0
+    sne d2
+    beq.s .valeur
+    move.b #'<',(a3)+
+    move.b #' ',(a3)+
+.valeur
+    bsr.s CopieChamp
+    tst.b d2
+    beq.s .fin
+    move.b #' ',(a3)+
+    move.b #'>',(a3)+
+.fin
+    rts
+; Écrit le tampon, centré sur les 28 colonnes de la barre qui commence
+; en A4. Longueur et colonne paires, comme le veut TexteVoyage.
+MontreLigne
+    lea TamponMenu(pc),a2
+    move.l a3,d7
+    sub.l a2,d7
+    beq.s .fin
+    btst #0,d7
+    beq.s .paire
+    move.b #' ',(a3)+
+    addq.w #1,d7
+.paire
+    moveq #28,d0
+    sub.w d7,d0
+    lsr.w #1,d0
+    and.w #-2,d0
+    lsl.w #2,d0
+    lea (a4,d0.w),a0
+    subq.w #1,d7
+    bra TexteVoyage
+.fin
+    rts
+TamponMenu dcb.b 30,0
 
 ; D5 = page affichée : 0 accueil, 1 arène, 2 réglages. Préserve D0.
 PageCourante
@@ -144,11 +216,11 @@ ValeurMenu
     bne.s .reglable
     tst.w d5
     bne.s .valeur
-    ; QUIT rend le bureau ou, au choix, l'écran titre.
-    moveq #20,d0
+    ; QUIT rend l'écran titre ou, au choix, le bureau.
+    moveq #17,d0
     move.b SortieChoix(pc),d1
     beq.s .valeur
-    moveq #19,d0
+    moveq #18,d0
     bra.s .valeur
 .reglable
     cmp.w #1,d5
@@ -162,17 +234,17 @@ ValeurMenu
     tst.w ModeMenu
     beq.s .valeur
 .mode
-    moveq #10,d0
+    moveq #9,d0
     add.w ModeMenu,d0
     bra.s .valeur
 .options
     tst.w d4
     beq.s .mode
-    moveq #7,d0
+    moveq #6,d0
     add.w Difficulte,d0
     cmp.w #1,d4
     beq.s .valeur
-    moveq #14,d0
+    moveq #13,d0
     add.w Serment,d0
 .valeur
     mulu #14,d0
@@ -184,19 +256,19 @@ FicheBilan
     ifd CONTINENT
     cmp.w #Arene,Epreuve
     bne.s .recit
-    jmp FicheArene
+    bra FicheArene
 .recit
     endc
     lea Arcade,a1
     move.l Dos,a0
     lea 80*160+24(a0),a0
     move.l ScoreComplet,d0
-    jsr AffichePoints
+    bsr AffichePoints
     lea Arcade+576,a1
     move.l Dos,a0
     lea 80*160+88(a0),a0
     move.l RecordComplet,d0
-    jsr AffichePoints
+    bsr AffichePoints
     move.w Secteur,d0
     tst.w Port
     beq.s .lieu
@@ -210,7 +282,7 @@ FicheBilan
     move.l Dos,a0
     lea 107*160+40(a0),a0
     moveq #13,d7
-    jsr TexteVoyage
+    bsr TexteVoyage
     lea .vague(pc),a2
     move.w Vague,d0
     add.b #'0',d0
@@ -222,7 +294,7 @@ FicheBilan
     move.l Dos,a0
     lea 107*160+88(a0),a0
     moveq #7,d7
-    jsr TexteVoyage
+    bsr TexteVoyage
     lea MessageFin(pc),a2
     cmp.w #3,Panneau
     beq.s .affiche
@@ -234,11 +306,11 @@ FicheBilan
     move.l Dos,a0
     lea 137*160+32(a0),a0
     moveq #23,d7
-    jsr TexteVoyage
+    bsr TexteVoyage
     move.l Dos,a0
     lea 183*160+32(a0),a0
     moveq #23,d7
-    jmp TexteVoyage
+    bra TexteVoyage
 .vague dc.b 'WAVE 1  '
 .roi dc.b 'THE KING'
 
@@ -328,7 +400,6 @@ NomsMenu
     dc.b 'BACK          '
 ; Un bit par ligne réglable, une page par octet.
 ReglagesMenu dc.b %1001,%1111,%0111
-Fleches dc.b '<>'
     even
 ; Garder contigus les libellés existants des difficultés et des défis.
 IndexNiveau
@@ -344,10 +415,9 @@ ValeursMenu
     dc.b '3  BRIDGES    '
     dc.b '4  CITY       '
     dc.b '5  HARBOR     '
-    dc.b 'CHALLENGE     '
+    dc.b 'EASY          '
     dc.b 'NORMAL        '
     dc.b 'HARD          '
-    dc.b 'EASY          '
     dc.b 'STORY         '
     dc.b 'SIEGE         '
     dc.b 'KING DUEL     '
@@ -356,8 +426,7 @@ ValeursMenu
     dc.b 'EMBER         '
     dc.b 'STORM         '
     dc.b 'STONE         '
-    dc.b 'CHOOSE FOES   '
-    dc.b 'TITLE SCREEN  '
+    dc.b 'TITLE         '
     dc.b 'DESKTOP       '
 EscalesMenu
     dc.b '6  MARKET     '
@@ -368,6 +437,8 @@ EscalesMenu
     dc.b '11 BEACON     '
 AideMenu
     dc.b ' UP DOWN / LEFT RIGHT / FIRE TO GO  '
+AideArene
+    dc.b '           TRY YOUR MOVES           '
 MessageFin
     dc.b '    THE RAID IS OVER    '
     dc.b '  BACK TO THE MAIN MENU '

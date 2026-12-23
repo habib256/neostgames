@@ -6,7 +6,7 @@ JoueBruit
     beq.s .lecture
     clr.w Bruit
     ifd CONTINENT
-    cmp.w #36,d0
+    cmp.w #37,d0
     else
     cmp.w #21,d0
     endc
@@ -84,7 +84,7 @@ JoueBruit
 PrioriteSon
     dc.b 0,1,1,3,4,2,4,5,6,4,7,7,5,7,2,3,4,7,1,7,3,7
     ifd CONTINENT
-    dc.b 6,2,7,7,7,7,5,5,5,6,6,6,6,4,7
+    dc.b 6,2,7,7,7,7,5,5,5,6,6,6,6,4,7,7
     endc
     even
 IndexSon
@@ -102,6 +102,7 @@ IndexSon
     dc.w SonRune1-IndexSon,SonRune2-IndexSon,SonRune3-IndexSon
     dc.w SonRangC-IndexSon,SonRangB-IndexSon,SonRangA-IndexSon,SonRangS-IndexSon
     dc.w SonSol-IndexSon,SonRetour-IndexSon
+    dc.w SonCoffre-IndexSon
     endc
 
 ; Une ligne par top. Période tonale (zéro pour bruit seul),
@@ -114,6 +115,15 @@ NoteRaid macro
     endm
 
     ifd CONTINENT
+; Coffre ouvert : quatre notes qui montent, la dernière tenue.
+SonCoffre
+    NoteRaid 159,0,13,2
+    NoteRaid 119,0,13,2
+    NoteRaid 95,0,13,2
+    NoteRaid 79,0,14,5
+    NoteRaid 79,0,10,3
+    NoteRaid 79,0,6,3
+    dc.w -1
 ; Un degré de plus à chaque rang. La basse et le bruit restent à la musique.
 SonRangS
     NoteRaid 239,0,12,4

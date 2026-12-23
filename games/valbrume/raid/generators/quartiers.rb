@@ -162,26 +162,71 @@ module Quartiers
       self
     end
 
-    # Peu de valeurs claires derrière les corps. Les éclats s'espacent
-    # au premier plan pour laisser lire les préparations des ennemis.
+    # Une seule nappe en perspective, partagée par la frise lointaine et
+    # l'eau proche. P est la profondeur, zéro au pied du décor. Au loin,
+    # des rides fines et serrées. Vers le quai, des houles plus longues,
+    # plus espacées et plus sombres, qui laissent lire les combattants.
     def eclats(y,h)
-      c=[[1,2,3,11,12],[1,2,3,3,4],[1,10,11,4,5],
-         [1,2,3,4,5],[1,2,3,3,4],[1,3,11,12,13]][@n-1]
+      loin=h==16 ? 0 : 16
+      ombre,fond,ride,crete=[[0,7,1,3],[0,7,1,3],[0,1,10,11],
+                             [0,7,2,4],[0,7,2,3],[0,7,2,11]][@n-1]
+      lueur=[[11,12,13],[2,3,5],[11,12,14],[3,4,5],[2,3,4],[12,13,14]][@n-1]
       h.times do |j|
-        a=y+j
-        if @n==3
-          r(0,a,w,1,j<10 ? 10 : 1)
-        elsif @n==4
-          r(0,a,w,1,j<14 ? 7 : 0)
-        end
-        (w/29).times do
-          r(@rng.rand(w),a,@rng.rand(4..18),1,c[@rng.rand(j<9 ? 4 : 2)])
-        end
-        next if j>25 || (j%3==2 && j>7)
-        x=[41,89,80,54,18,53][@n-1]+@rng.rand(-10..10)
-        r(x,a,@rng.rand(5..18),1,c[j<9 ? 4 : 3])
+        prof=loin+j
+        r(0,y+j,w,1,fond)
+        # Clarté rasante au loin, eau profonde au ras du quai.
+        teinte=prof<9 ? ride : ombre
+        pas=prof<3 ? 2 : prof<9 ? 4 : prof<38 ? 0 : prof<48 ? 4 : 2
+        (0...w).step(pas){|x|p(x+(prof.even? ? 0 : pas/2),y+j,teinte)} if pas>0
       end
+      prof=1.0
+      rang=0
+      while prof<62
+        force=prof/62
+        if prof>=loin-3 && prof<loin+h+3
+          houle(y+prof-loin,y,h,force,rang,ombre,force<0.55 ? crete : ride,ride)
+        end
+        prof+=2.7+force*8
+        rang+=1
+      end
+      reflet(y,h,loin,lueur)
+      # Liseré d'écume contre les coques et les pilotis.
+      (0...w).step(16){|x|r(x+x/16%2*3,y,9,1,crete)} if loin.zero?
       self
+    end
+
+    # Une crête sinueuse. Le creux sombre passe juste dessous. Le motif
+    # revient tous les 64 pixels : la banque des six quartiers est pleine.
+    def houle(base,haut,h,force,rang,ombre,crete,ride)
+      n=[4,3,2,1][(force*3.99).floor]
+      a=0.4+1.9*force
+      w.times do |x|
+        t=2*Math::PI*(x%64)/64
+        v=Math.sin(t*n+rang*2.3)+0.5*Math.sin(t*(n+1)+rang*1.1)
+        q=(base+a*v).round
+        next unless q.between?(haut,haut+h-1)
+        # La crête s'efface dans les creux et ne trace jamais de barre.
+        next if v>0.75
+        r(x,q+1,1,1,ombre) if q+1<haut+h && force>0.12
+        p(x,q,v<-0.35 ? crete : ride)
+      end
+    end
+
+    # Colonne de lumière brisée, plus large et plus rare en approchant.
+    def reflet(y,h,loin,tons)
+      centres=[[41],[89],[24,104],[54],[18,82],[53]][@n-1]
+      (0...w).step(128) do |bloc|
+        centres.each do |centre|
+          h.times do |j|
+            prof=loin+j
+            next if prof>44 || (prof>8 && prof%3==2) || (prof>26 && prof.odd?)
+            demi=4+prof/6+(2*Math.sin(prof*1.9)).round
+            x=bloc+centre+([prof/6.0,3].min*Math.sin(prof*2.1)).round
+            r(x-demi,y+j,2*demi,1,tons[0])
+            r(x-demi/2,y+j,demi,1,tons[prof<14 ? 2 : 1]) if prof<30
+          end
+        end
+      end
     end
 
     def flot

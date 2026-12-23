@@ -23,6 +23,19 @@ FuiteTitre
 DessineHorde
     cmp.w #3,Bilan
     beq FuiteTitre
+    ifd CONTINENT
+    ; La course de la démo commence comme l'écran titre : même place et
+    ; même foulée pour Bram, mêmes coureurs désarmés devant lui.
+    tst.w Exhibition
+    beq.s .jeu
+    tst.w PhaseDemo
+    bne.s .jeu
+    move.w #109,X
+    bsr PoseTitre
+    cmp.w #PaniqueDemo,TempsDemo
+    blo FuiteTitre
+.jeu
+    endc
     tst.w AccueilIles
     beq.s .course
     rts
@@ -46,13 +59,7 @@ DessineHorde
     lea Eclaireur,a5
     bsr.s PeintG
     tst.w Archer+VieG
-    ifd CONTINENT
     bne PeintArcher
-    jmp GuetteurFour
-    else
-    beq.s .fin
-    bra PeintArcher
-    endc
 .fin
     rts
 PeintG
@@ -439,10 +446,6 @@ Statut
     eor.w d3,d0
     cmp.w #$100,d0
     bhs.s .transition
-    ifd CONTINENT
-    cmp.w #Facile,Difficulte
-    beq .complet
-    endc
     bra ActualiseVie
 .transition
     ; Pendant la course, la flèche recouvre les cinq gemmes de droite.
@@ -457,8 +460,8 @@ Statut
     tst.w Couronne
     bne .complet
     move.l Dos,a0
-    lea 112(a0),a0
-    lea Bandeau+112,a1
+    lea 120(a0),a0
+    lea Bandeau+120,a1
     moveq #15,d7
 .efface
     movem.l (a1),d0-d6/a2-a4
@@ -473,40 +476,57 @@ Statut
     moveq #15,d7
     suba.l a6,a6
     bsr CopieRoute
+    ifd CONTINENT
+    ; Une seule barre. La ligne du dessous n'a pas de cadre : elle ne
+    ; porte que les textes du moment. La vider, puis faire redessiner
+    ; le score, les reprises, les cristaux et le ruban de cette page.
+    move.l Dos,a0
+    lea 16*160(a0),a0
+    move.w #16*40-1,d7
+.noir
+    clr.l (a0)+
+    dbra d7,.noir
+    ; Le même filet violet que sous la barre ferme la ligne de texte :
+    ; encres 3, 2 puis 1 sur ses trois dernières lignes.
+    lea -3*160(a0),a0
+    lea .filet(pc),a1
+    moveq #2,d6
+.rang
+    move.l (a1)+,d0
+    moveq #19,d7
+.trait
+    move.l d0,(a0)+
+    addq.l #4,a0
+    dbra d7,.trait
+    dbra d6,.rang
+    moveq #-1,d0
+    lea AncienScore,a0
+    adda.w Page,a0
+    move.w d0,(a0)
+    lea AncienRuban,a0
+    adda.w Page,a0
+    move.w d0,(a0)
+    lea ReserveVue,a0
+    adda.w Page,a0
+    move.w #$7fff,(a0)
+    endc
     move.l Dos,a0
     addq.l #8,a0
     ifd CONTINENT
-    cmp.w #Facile,Difficulte
-    bne.s .simple
-    ; Deux petits cœurs par groupe, pour garder le compteur à sa place.
-    move.w Coeurs,d6
-    moveq #3,d5
-.paire
-    moveq #2,d0
-    cmp.w d0,d6
-    bge.s .plein
-    move.w d6,d0
-.plein
-    sub.w d0,d6
-    lsl.w #7,d0
-    lea CoeursDoubles,a1
-    adda.w d0,a1
-    bsr Gemme
-    addq.l #8,a0
-    dbra d5,.paire
-    rept 2
-    lea InviteDroite+360,a1
-    bsr Gemme
-    addq.l #8,a0
-    endr
-    bra .ennemi
-.simple
-    cmp.w #Difficile,Difficulte
-    bne.s .normale
+    ; Six socles dans le bandeau. Couvrir le sixième au deuxième niveau
+    ; (cinq points), le cinquième aussi au troisième (quatre points).
+    tst.w Difficulte
+    beq.s .normale
     lea 40(a0),a0
     lea InviteDroite+360,a1
     bsr Gemme
     lea -40(a0),a0
+    cmp.w #Facile,Difficulte
+    bne.s .normale
+    lea 32(a0),a0
+    lea InviteDroite+360,a1
+    bsr Gemme
+    lea -32(a0),a0
 .normale
     endc
     move.w Coeurs,d6
@@ -519,7 +539,7 @@ Statut
     bne.s .heros
 .ennemi
     move.l Dos,a0
-    lea 144(a0),a0
+    lea 152(a0),a0
     move.w VieCible,d6
     beq.s .chiffre
 .vert
@@ -541,19 +561,19 @@ Statut
     lea .etapes(pc),a2
     add.b #'1',d0
     move.b d0,(a2)
-    jsr LongueurLieu
+    bsr LongueurLieu
     add.b #'0',d0
     move.b d0,2(a2)
     move.l Dos,a0
-    lea 1*160+56(a0),a0
+    lea 17*160+56(a0),a0
     moveq #3,d7
-    jsr TexteVoyage
+    bsr TexteVoyage
     bra.s .centre
 .etapes dc.b '1/5 '
 .centre
     endc
     move.l Dos,a0
-    lea 96(a0),a0
+    lea 16*160+96(a0),a0
     tst.w Couronne
     beq.s .vague
     lea Bandeau+7936,a1
@@ -568,24 +588,9 @@ Statut
     ifd CONTINENT
     tst.w Capitaine
     beq.s .numero
-    lea .chef(pc),a2
-    cmp.w #1,Capitaine
-    beq.s .nom
-    add.w #10,a2
-    cmp.w #RondacheG,Bande+ModeG
-    bne.s .nom
-    add.w #10,a2
-    cmp.w #SabreBas,Bande+PoseG
-    beq.s .nom
-    add.w #10,a2
-.nom
-    move.l Dos,a0
-    lea 1*160+72(a0),a0
-    moveq #9,d7
-    bra TexteVoyage
-.chef dc.b 'CAPTAIN 1 ','CAPTAIN 2 ','UP FIRE   ','DOWN FIRE '
+    jmp NomChef
 .numero
-    tst.l DefiPort
+    tst.w AlertePort
     beq.s .ordinaire
     tst.w AvanceRaid
     bne.s .ordinaire
@@ -595,7 +600,7 @@ Statut
     beq.s .lieu
     cmp.w #Arene,Epreuve
     bne.s .numeroCourt
-    jsr NomManche
+    bsr NomManche
     bra.s .obstacle
 .lieu
     jsr NomDuLieu
@@ -622,20 +627,13 @@ Statut
     bne.s .invite
     ; Relâcher la direction pour allumer les chevrons.
     lea InviteRepos,a1
-    lea 3*160+112(a0),a0
+    lea 3*160+120(a0),a0
     moveq #8,d7
     bra .fleche
 .invite
-    tst.w Quartier
-    beq.s .marche
-    jsr LongueurLieu
-    beq.s .marche
-    cmp.w #4,Vague
-    bhs.s .marche
-    jmp ChoixPassage
 .marche
     lea InviteDroite,a1
-    lea 3*160+112(a0),a0
+    lea 3*160+120(a0),a0
     moveq #8,d7
     else
     lea Bandeau+7296,a1
@@ -659,7 +657,7 @@ Statut
     tst.w Epreuve
     beq.s .raid
     move.l Dos,a0
-    lea 2*160+40(a0),a0
+    lea 18*160+40(a0),a0
     lea .bravo(pc),a2
     moveq #19,d7
     bra TexteVoyage
@@ -675,7 +673,7 @@ Statut
     lea 1280(a1),a1
 .message
     move.l Dos,a0
-    lea 40(a0),a0
+    lea 16*160+40(a0),a0
     moveq #15,d7
 .ligne
     rept 20
@@ -685,6 +683,7 @@ Statut
     dbra d7,.ligne
 .fin
     rts
+.filet dc.l $ffffffff,$0000ffff,$ffff0000
 Gemme
     move.l a0,a2
     moveq #15,d7
@@ -708,7 +707,7 @@ ActualiseVie
     and.w #15,d4
     move.w VieCible,d5
     lea Bandeau+2688,a3
-    move.w #144,d1
+    move.w #152,d1
     moveq #-8,d2
 .serie
     cmp.w d5,d4

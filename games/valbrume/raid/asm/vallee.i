@@ -5,7 +5,7 @@ PatrouilleVallee
     add.w Vague,d0
     subq.w #1,d0
     mulu #14,d0
-    lea Escarmouches(pc),a0
+    lea Escarmouches,a0
     adda.w d0,a0
     ; Le type détermine aussi la pose du tireur pendant son entrée.
     move.l a0,-(sp)

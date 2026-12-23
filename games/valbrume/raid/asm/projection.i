@@ -3,7 +3,7 @@
 ; Un coup plein accélère le vol horizontal des cibles légères.
 ; Les adversaires lourds restent au sol et le roi conserve sa parade.
 Enclume
-    jsr ProjetteG
+    bsr ProjetteG
     tst.w Couronne
     bne.s .fin
     cmp.w #17,Bruit
@@ -121,7 +121,7 @@ AvanceVolG
     beq.s .avance
     jsr ChocEnnemi
     sub.w #14,ChocY
-    jsr PrimeAdresse
+    bsr PrimeAdresse
     moveq #2,d0
     jsr CompteTouche
     move.w #ChuteG,ModeG(a5)
@@ -189,7 +189,7 @@ AvanceVolG
     jsr ChocEnnemi
     move.w #179,ChocY
     move.w #5,Gel
-    jmp PrimeAdresse
+    bra PrimeAdresse
 .rempart
     ; En bout de course, un corps lancé à pleine force rebondit
     ; vers le centre. Passé en chute, il ne frappe plus personne.
@@ -260,7 +260,7 @@ AvanceVolG
     move.l a0,a5
     jsr ChocEnnemi
     addq.w #1,Carambolages
-    jsr PrimeAdresse
+    bsr PrimeAdresse
     ; Dans les champs, une collision à la troisième
     ; rencontre arme le prochain coup.
     tst.w Port
@@ -296,7 +296,7 @@ AvanceVolG
     bhs.s .termine
     cmp.w #2,VieG(a5)
     bhi.s .termine
-    jsr EstLancier
+    bsr EstLancier
     bne.s .termine
 .lance
     move.w #RelaisG,ModeG(a5)

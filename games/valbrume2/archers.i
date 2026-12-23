@@ -1,0 +1,232 @@
+; Un seul tireur par salle. Positions et vitesses au seizième de pixel.
+; Réutiliser la mêlée, le rebond et les temps de retrait des patrouilles.
+; La flèche déjà partie continue même si le tireur est neutralisé.
+Guette
+    lea Archer,a2
+    bsr Patrouille
+    bsr AvanceTrait
+    tst.w 10(a2)
+    beq.s .veille
+    clr.w Tension
+    rts
+.veille
+    tst.w Recharge
+    beq.s .pret
+    subq.w #1,Recharge
+    rts
+.pret
+    tst.w Tension
+    bne.s .bande
+    bsr OrienteArc
+    ; Ne pas viser un autre étage, un joueur encore sur l'échelle
+    ; ou trop près pour avoir le temps d'esquiver.
+    tst.w Sol
+    beq.s .fin
+    tst.w Protection
+    bne.s .fin
+    tst.w FlecheX
+    bne.s .fin
+    cmp.w #48*16,d0
+    blo.s .fin
+    move.w BramY,d0
+    sub.w 8(a2),d0
+    add.w #14*16,d0
+    cmp.w #28*16,d0
+    bhi.s .fin
+    move.w #360,Note
+    move.w #5,Duree
+.bande
+    ; Visée verrouillée dès le début du geste. L'encoche brille
+    ; pendant les dix dernières trames avant le lâcher.
+    addq.w #1,Tension
+    cmp.w #46,Tension
+    beq.s .tire
+    cmp.w #64,Tension
+    blo.s .fin
+    clr.w Tension
+    move.w #48,Recharge
+.fin
+    rts
+.tire
+    moveq #-44,d0
+    move.w #-18*16,d1
+    tst.w SensArc
+    beq.s .lache
+    neg.w d0
+    neg.w d1
+.lache
+    move.w d0,VitesseTrait
+    add.w (a2),d1
+    move.w d1,FlecheX
+    move.w 8(a2),d0
+    sub.w #24*16,d0
+    move.w d0,FlecheY
+    move.w #106,Note
+    move.w #7,Duree
+    rts
+
+; D0 = distance à Bram en valeur absolue. Zéro pour le profil gauche.
+OrienteArc
+    clr.w SensArc
+    move.w Archer,d0
+    sub.w BramX,d0
+    bpl.s .fin
+    neg.w d0
+    move.w #1,SensArc
+.fin
+    rts
+
+; Le trait part de l'arc à 24 pixels au-dessus des planches. Sur 256
+; pixels de portée, il s'élève encore de 8 pixels avant de redescendre.
+; Le dessin et le test de contact partagent la même ordonnée Q12.4.
+; A2 pointe sur l'archer. La parade doit faire face au projectile.
+AvanceTrait
+    move.w FlecheX,d0
+    beq .fin
+    add.w VitesseTrait,d0
+    cmp.w #8*16,d0
+    blo .sort
+    cmp.w #311*16,d0
+    bhi .sort
+    move.w d0,FlecheX
+    move.w d0,d1
+    sub.w (a2),d1
+    bpl.s .distance
+    neg.w d1
+.distance
+    lsr.w #4,d1
+    sub.w #18,d1
+    cmp.w #256,d1
+    bhi .sort
+    move.w #256,d2
+    sub.w d1,d2
+    mulu d1,d2
+    lsr.w #7,d2
+    neg.w d2
+    add.w 8(a2),d2
+    sub.w #24*16,d2
+    move.w d2,FlecheY
+    tst.w Protection
+    bne.s .fin
+    sub.w BramX,d0
+    add.w #15*16,d0
+    cmp.w #30*16,d0
+    bhi.s .fin
+    move.w BramY,d0
+    sub.w FlecheY,d0
+    sub.w #7*16,d0
+    cmp.w #30*16,d0
+    bhi.s .fin
+    tst.w Accroupi
+    bne.s .fin
+    clr.w FlecheX
+    tst.w Garde
+    beq Blesse
+    move.w Regard,d0
+    cmp.w SensArc,d0
+    bne Blesse
+    move.w #71,Note
+    move.w #10,Duree
+.fin
+    rts
+.sort
+    clr.w FlecheX
+    rts
+
+; Déplier une fois le profil droit au chargement. A0 et A1 parcourent
+; deux banques contiguës, un masque et quatre plans par motif.
+MiroirArc
+    lea Vallee+BaseArc+TableArc,a0
+    lea ProfilArc(a0),a1
+    lea Miroir,a2
+    moveq #0,d0
+    move.w #ProfilArc/2-1,d7
+.mot
+    move.b (a0)+,d0
+    move.b (a2,d0.w),d1
+    move.b (a0)+,d0
+    move.b (a2,d0.w),(a1)+
+    move.b d1,(a1)+
+    dbra d7,.mot
+    rts
+
+; Cadres de 64 x 48, pivot (32,44) comme Bram. A1 parcourt les quatre
+; indices des lignes 2..44. A3 précède le premier motif de dix octets.
+ColonneArc macro
+    move.w (a1)+,d0
+    beq.s .vide\@
+    lea (a3,d0.w),a2
+    lea \1(a0),a4
+    move.w (a2)+,d0
+    swap d0
+    move.w -2(a2),d0
+    rept 2
+    move.l (a4),d1
+    and.l d0,d1
+    or.l (a2)+,d1
+    move.l d1,(a4)+
+    endr
+.vide\@
+    endm
+
+DessineArcher
+    tst.w Archer+10
+    bne .trait
+    move.w Tension,d0
+    lsr.w #1,d0
+    lea CycleArc(pc),a0
+    move.b (a0,d0.w),d0
+    mulu #43*8,d0
+    lea Vallee+BaseArc,a1
+    lea TableArc-10(a1),a3
+    adda.w d0,a1
+    move.w Archer+8,d0
+    lsr.w #4,d0
+    sub.w #42,d0
+    mulu #160,d0
+    move.w Archer,d1
+    lsr.w #5,d1
+    sub.w #16,d1
+    add.w d1,d0
+    lea (a6,d0.w),a0
+    bset #15,d0
+    move.l Efface,a2
+    move.w d0,(a2)+
+    move.l a2,Efface
+    moveq #42,d7
+    tst.w SensArc
+    bne .droite
+.ligne
+    ColonneArc 0
+    ColonneArc 8
+    ColonneArc 16
+    ColonneArc 24
+    lea 160(a0),a0
+    dbra d7,.ligne
+    bra .trait
+.droite
+    lea ProfilArc(a3),a3
+.retour
+    ColonneArc 24
+    ColonneArc 16
+    ColonneArc 8
+    ColonneArc 0
+    lea 160(a0),a0
+    dbra d7,.retour
+.trait
+    move.w FlecheX,d0
+    beq.s .fin
+    lsr.w #4,d0
+    move.w FlecheY,d1
+    lsr.w #4,d1
+    subq.w #5,d1
+    lea Traits,a1
+    tst.w VitesseTrait
+    bmi PetitActeur
+    lea 120(a1),a1
+    bra PetitActeur
+.fin
+    rts
+
+CycleArc dc.b 0,1,1,1,2,2,2,3,3,3,4,4,4,5,5,5
+         dc.b 5,5,6,6,6,6,6,7,7,7,8,8,8,9,9,9

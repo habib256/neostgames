@@ -10,7 +10,7 @@ SansBlessure
     move.w #5,Ruban
     move.w #54,DelaiRuban
     move.w #500,d0
-    jmp Renom
+    bra Renom
 
 ; D0 et D2 restent les dégâts et le sens si le coup passe. Le vétéran
 ; peut couvrir un seul coup de face. Varier la hauteur, charger ou passer
@@ -120,6 +120,18 @@ PareVeteran
 ObserveBram
     cmpa.l #Bande,a5
     bne .fin
+    ; Au-delà du premier niveau, le premier sabre de chaque rencontre
+    ; sait parer, sur la côte comme dans la vallée. Le capitaine garde
+    ; sa propre seconde garde.
+    tst.w Difficulte
+    beq.s .lieux
+    ; Ni le lancier, qui n'a pas de rondache, ni la seconde garde.
+    btst #0,Assauts
+    bne .fin
+    cmp.w #2,Capitaine
+    bne.s .commun
+    rts
+.lieux
     tst.w Port
     beq.s .terre
     cmp.w #1,Capitaine
@@ -149,16 +161,18 @@ ObserveBram
     cmp.w #5,Vague
     bne.s .fin
 .commun
-    cmp.w #Facile,Difficulte
-    beq.s .fin
     move.w PrevoitG,d0
     clr.w PrevoitG
+    ; Les trois estocs comptent, celui de l'avant compris.
     move.w Etat,d1
     sub.w #27,d1
-    cmp.w #1,d1
+    cmp.w #2,d1
     bhi.s .fin
     tst.w d0
     bne.s LeveRondache
+    ; Au troisième niveau, la garde monte dès le premier estoc.
+    cmp.w #Facile,Difficulte
+    beq.s LeveRondache
     move.w #50,PrevoitG
     ; Le capitaine retient un estoc plus longtemps que les gardes.
     tst.w Port
@@ -291,7 +305,7 @@ PrimeAdresse
     addq.w #1,Exploits
     move.w d0,-(sp)
     move.w #400,d0
-    jsr Renom
+    bsr Renom
     move.w (sp)+,d0
     move.w #10,Ruban
     move.w #46,DelaiRuban

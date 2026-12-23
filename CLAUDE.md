@@ -23,7 +23,7 @@ Partir de la racine. `make help` liste les cibles, `make` construit les sept dis
 | Comparer les disquettes reconstruites à releases et aux références locales de out | `make check` |
 | Retouches d'animation | `make test-animations`, `make test-forge`, `make migration` |
 
-releases ne contient que la dernière version des productions terminées, aujourd'hui NeoST Megademo. Les candidates numérotées vont dans out/rc et les disquettes de développement dans out/tests, hors de Git. Pour publier une autre production, l'ajouter à RELEASES dans tools/disks.rb et au tableau du README.
+releases ne contient que la dernière version des productions terminées, aujourd'hui NeoST Megademo et Valbrume I. Les candidates numérotées vont dans out/rc et les disquettes de développement dans out/tests, hors de Git. Pour publier une autre production, l'ajouter à RELEASES dans tools/disks.rb et au tableau du README.
 
 `make release` remplace l'image suivie dans releases. La réserver à une mise à jour voulue. `make snapshot` et `make update-valbrume` n'écrivent que dans out/tests.
 

@@ -26,7 +26,16 @@ class SondeValbrume
     listing="#{w}/raid.lst"
     asm=ENV.fetch('VASM','../../tools/bin/vasmm68k_mot')
     asm='vasmm68k_mot' unless File.executable?(asm)
-    options=%w[-DROUTE=1 -DRAID=1 -DCONTINENT=1 -m68000 -Ftos -nosym -no-opt]
+    # Lancer le programme depuis AUTO, avant le bureau, comme le fait la
+    # disquette du jeu. Le bureau GEM occupe environ 28 Ko : lancé après
+    # lui, le programme d'essai butait sur un plafond que la vraie
+    # disquette ne connaît pas.
+    amorce="#{w}/AMORCE.PRG"
+    system(asm,'-m68000','-Ftos','-nosym','-no-opt','-o',amorce,'raid/amorce.s',out:File::NULL,exception:true)
+    system('mmd','-i',disque,'::AUTO',exception:true)
+    system('mcopy','-i',disque,amorce,'::AUTO/',exception:true)
+    # Les parcours rejoués sont calés sur le premier niveau de difficulté.
+    options=%w[-DROUTE=1 -DRAID=1 -DCONTINENT=1 -DDifficulteDepart=0 -m68000 -Ftos -nosym -no-opt]
     options<<"-DBENCH=#{banc}" if banc
     options.concat(%w[-DDISQUETTE=1 -DLANCEUR=1]) if disquette
     system(asm,*options,'-L',listing,'-o',programme,'salle/salle.s',out:File::NULL,exception:true)
@@ -52,10 +61,10 @@ class SondeValbrume
     rom=machine=='st' ? '104' : '162'
     @cmd=["#{root}/build/neost-headless","#{root}/roms/tos#{rom}#{zone}.img",
           '--machine',machine,'--quartz','auto','--mem','1m','--disk',disque,
-          '--disk-ro','--gemdos',dossier,'--auto','RAID.PRG']
+          '--disk-ro','--gemdos',dossier]
     # Le réveil du disque GEMDOS et l'installation de la VBL changent
     # avec le TOS. Exprimer les gestes en tops depuis cette installation.
-    t=machine=='st' ? 350 : 1020
+    t=machine=='st' ? 650 : 1320
     t+=500 if banc==19 || banc==29 || (22..27).cover?(banc) || (32..36).cover?(banc) # Les deux lectures du dénouement précèdent la VBL.
     demarrage=['--gemdos-ro']
     if disquette

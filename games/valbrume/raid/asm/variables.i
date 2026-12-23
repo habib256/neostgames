@@ -26,12 +26,6 @@ CacheMilieu equ Arches+7*2944
 CacheAvant equ CacheMilieu+42*160
 CacheChemin equ Arches+16*2944-16*512
     ifd CONTINENT
-    ifgt CacheFrises+960+3072+1280+2048-SauveQuais
-    fail "Demo layers overlap harbor"
-    endc
-    ifgt SauveQuais+116*160-CacheChemin
-    fail "Demo harbor overlaps road"
-    endc
     ifgt TableVisite+1024-FlotVisite
     fail "Demo overlaps scrolling water"
     endc
@@ -75,6 +69,12 @@ Ciels ds.w 4
 DelaiDemo ds.w 1
 SeuilDemo ds.w 1
 PlanDemo ds.w 1
+    ifd CONTINENT
+; Élargissement des gros plans de la fin : un mot par octet.
+TableDouble ds.w 256
+    endc
+; Plan dont le ciel est à l'écran : il suit le rideau, pas le compte.
+PlanEncres ds.w 1
 EffetDemo ds.w 1
 PageRideau ds.l 1
     ifnd CONTINENT

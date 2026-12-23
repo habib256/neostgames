@@ -8,28 +8,26 @@ DelaiRenfortPhare equ 96
 CoupsPhare dc.w 0
 EchoPhare dc.w 0
 
-ChoixPassage
-    move.w Vague,d0
-    subq.w #1,d0
-    jsr SortiePort
-    subq.w #2,d0
-    mulu #22,d0
-    lea .choix(pc),a2
-    adda.w d0,a2
-    move.l Dos,a0
-    lea 1*160+72(a0),a0
-    moveq #21,d7
-    jmp TexteVoyage
-.choix dc.b 'WALK LOOT  RUN DUEL  >'
-       dc.b 'WALK LOOT  RUN BOMB  >'
-       dc.b 'WALK LOOT  RUN BOW   >'
 
 ; Au phare, le capitaine combat seul jusqu'à mi-vie. Son second arrive
 ; sur le flanc opposé à Bram. Un orage compte aussi comme un impact.
 SecondeGarde
     ; D'abord seul, puis quatre gemmes sous la couverture de l’artificier.
-    move.w #4,VieG(a5)
-    jsr LeveRondache
+    moveq #4,d0
+    ifd CONTINENT
+    ; Dans l'arène, le réglage de vie vaut aussi pour sa seconde garde.
+    cmp.w #Arene,Epreuve
+    bne.s .vie
+    tst.b VieArene
+    beq.s .vie
+    moveq #8,d0
+    cmp.b #1,VieArene
+    beq.s .vie
+    moveq #1,d0
+.vie
+    endc
+    move.w d0,VieG(a5)
+    bsr LeveRondache
     move.w #2,Capitaine
     ; Il ferme la ligne du dernier coup. Sa garde ordonne le renfort.
     ; Laisser au joueur le temps de voir le sabre avant de riposter.
@@ -79,10 +77,10 @@ NomDuLieu
     cmp.w #2,d1
     bhi.s .lieu
     mulu #10,d1
-    lea .ecole(pc),a2
+    lea .champs(pc),a2
     adda.w d1,a2
     bra.s .texte
-.ecole dc.b 'PARRY HIGH',' UP FIRE  ','HOLD FIRE '
+.champs dc.b 'PARRY HIGH',' UP FIRE  ','HOLD FIRE '
 .lieu
     subq.w #1,d0
     cmp.w #10,d0
@@ -92,9 +90,9 @@ NomDuLieu
     adda.w d0,a2
 .texte
     move.l Dos,a0
-    lea 1*160+72(a0),a0
+    lea 17*160+72(a0),a0
     moveq #9,d7
-    jmp TexteVoyage
+    bra TexteVoyage
 .fin
     rts
 .lieux dc.b '  FIELDS  ','  FOREST  ',' BRIDGES  ','   CITY   ','  DOCKS   '

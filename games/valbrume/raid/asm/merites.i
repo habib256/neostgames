@@ -53,7 +53,7 @@ TitreBilan
     lea .titre(pc),a2
     lea 9*160+24(a0),a0
     moveq #27,d7
-    jmp TexteVoyage
+    bra TexteVoyage
 .titre dc.b ' RAID CLEAR    SCORE  '
 ScoreBilan dc.b '000000'
 
@@ -69,7 +69,7 @@ MontreBilan
     move.l Dos,a0
     lea 186*160+8(a0),a0
     moveq #35,d7
-    jmp TexteVoyage
+    bra TexteVoyage
 
 ButActuel
     move.w Secteur,d2
@@ -208,8 +208,6 @@ BilanPiste
 
 ; Appliquer une fois par formation, y compris au retour d'un KO.
 EffetDecor
-    tst.w CoursePort
-    bne .fin
     tst.w Breche
     bne .fin
     move.w Quartier,d0

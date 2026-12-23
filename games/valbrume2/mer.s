@@ -1,0 +1,785 @@
+    include "../../sdk/asm/common/ikbd.i"
+    include "../../sdk/asm/common/ym.i"
+    include "../../sdk/asm/common/pal.i"
+    section text
+    include "../../sdk/asm/common/systeme.i"
+
+Rayon equ 22
+Planage equ 832              ; 3,25 pixels par pas, au-delà de l'allure normale
+Troncon equ 3072             ; mêmes unités de route aux deux échelles
+Grain equ Troncon            ; éclair de passage au large
+RetourCote equ 2*Troncon
+Accalmie equ RetourCote-1024
+Etendue equ 3*Troncon
+Approche equ Etendue-320
+    include "out/large.i"
+    include "out/archers.i"
+BaseArc equ 187*160+16*(24+32)
+TableArc equ 10*43*4*2
+
+Demarre
+    NgEntreePAL Sortie
+    NgSauveMix Mix,Ports
+    bsr YmMuet
+    move.b #7,$ffff8800.w
+    move.b Ports,d0
+    or.b #$1c,d0            ; A pas de Bram, B choc de la coque, C pluie et ressac
+    move.b d0,$ffff8802.w
+    NgAligneEcran Pixels,Dos
+    move.l d0,a0
+    add.l #32000,d0
+    move.l d0,Face
+    moveq #1,d2
+.page
+    ; Le titre occupe les seize premières lignes. Peint reconstruit tout
+    ; le reste avant la première présentation de chacune des deux pages.
+    lea Decor+122*160,a1
+    move.w #16*40-1,d1
+.copie
+    move.l (a1)+,(a0)+
+    dbra d1,.copie
+    lea 184*160(a0),a0
+    dbra d2,.page
+    bsr RechargeEau
+    clr.w Trames
+    move.w #Rayon*256,Demi
+    move.w #Rayon*256,AncienDemi
+    move.w #20,Pluie
+    move.w #-1,Tableau
+    NgPalette Palette
+    move.l #Vertical,$70.w
+NG_IKBD_ETAT equ 1
+NG_IKBD_COMPACT equ 1
+    NgBrancheIkbd Vecteur,Masque,Reception
+Boucle
+    tst.b Touches+1
+    beq.s .relache
+    tst.b Echap
+    bne.s .action
+    st Echap
+    tst.w Etat
+    beq Fin
+    bsr Accueil
+    bra.s .action
+.relache
+    clr.b Echap
+.action
+    tst.w Suite
+    bne.s .charge
+    tst.w DepartCrique
+    bne.s .accoste
+    tst.w Etat
+    beq.s .chapitre
+    cmp.w #3,Etat
+    beq.s .chapitre
+    cmp.w #5,Etat
+    blo.s .normal
+.chapitre
+    tst.b Touches+$03
+    bne.s .accoste
+    tst.b Touches+$04
+    beq.s .normal
+    move.w #10,Suite
+.charge
+    bsr ChargeEtape
+    cmp.w #4,Etat
+    bne.s .plage
+    bsr PrepareSalle
+    bra.s .plage
+.normal
+    cmp.w #4,Etat
+    bhs.s .plage
+    cmp.w #2,Etat
+    bne.s .mer
+    move.w Temps,d0
+    sub.w Arrivee,d0
+    cmp.w #60,d0
+    blo.s .mer
+.accoste
+    bsr Debarque
+.plage
+    bsr PasPlage
+    bsr PasPlage
+    tst.w Etat
+    beq.s .retour
+    bsr DessinePlage
+    bra.s .montre
+.retour
+    ; Accueil a été demandé depuis le col.
+    subq.w #2,Temps
+.mer
+    bsr ChangementDePlan
+    tst.w d0
+    bne.s .montre
+    bsr Pas
+    bsr Pas
+    cmp.w #2,PlanMer
+    bne.s .proche
+    bsr DessineLarge
+    bra.s .montre
+.proche
+    bsr Peint
+.montre
+    bsr Presente
+    bra Boucle
+
+Presente
+    ; La pluie refroidit la lumière du large. Appliquer la palette
+    ; entière pendant le retour vertical pour éviter une coupure.
+    move.l EncresTerre,a0
+    cmp.w #4,Etat
+    bhs.s .palette
+    lea Teintes,a0
+    cmp.w #1,PlanMer
+    beq.s .palette
+    lea CielBlanc(pc),a0
+    cmp.w #7,Eclair
+    bhs.s .palette
+    lea CielBleu(pc),a0
+    tst.w Eclair
+    bne.s .palette
+    cmp.w #2,PlanMer
+    bne.s .fjord
+    lea Teintes+32,a0
+    cmp.l #(Accalmie+352)*256,Distance
+    blo.s .palette
+    lea 32(a0),a0
+    cmp.l #(RetourCote-352)*256,Distance
+    blo.s .palette
+    lea 32(a0),a0
+    bra.s .palette
+.fjord
+    move.w Pluie,d0
+    lsr.w #3,d0
+    lsl.w #5,d0
+    lea Palette,a0
+    adda.w d0,a0
+.palette
+    ; La base est verrouillée à la VBL. Armer la page terminée AVANT
+    ; la deuxième VBL évite d'attendre un balayage de plus. Si une petite
+    ; scène finit dès la première trame, laisser passer celle-ci d'abord.
+    move.w #$2700,sr
+    tst.w Trames
+    bne.s .prete
+.intermediaire
+    stop #$2300
+    move.w #$2700,sr
+    tst.w Trames
+    beq.s .intermediaire
+.prete
+    move.l a0,Couleurs
+    move.l Dos,d0
+    NgAfficheEcran
+    ; Aucune rotation des pages tant que la VBL n'a pas appliqué
+    ; la palette correspondante. Une IRQ clavier ne suffit pas.
+.attend
+    stop #$2300
+    move.w #$2700,sr
+    tst.l Couleurs
+    bne.s .attend
+    clr.w Trames
+    move.l Dos,d0
+    move.l Face,Dos
+    move.l d0,Face
+    move.w #$2300,sr
+    rts
+Vertical
+    addq.w #1,Trames
+    bsr Echantillonne
+    tst.l Couleurs
+    beq.s .fin
+    movem.l d0-d7/a0,-(sp)
+    move.l Couleurs,a0
+    NgPalette (a0)
+    clr.l Couleurs
+    movem.l (sp)+,d0-d7/a0
+.fin
+    rte
+
+Fin
+    move.w #$2700,sr
+    NgDebrancheIkbd Vecteur,Masque
+    NgRendMix Mix
+    NgSortiePAL
+Sortie
+    rts
+
+Reception
+    NgReceptionIkbd Touches,Paquet,Manche,Appui
+
+; Le 68000 exécute deux pas avant chaque dessin. À la VBL intermédiaire,
+; garder l'état du port 1 pour le premier pas. Le second relit le port.
+; Le bit 6 est libre sur le joystick. Il distingue le neutre de l'absence
+; de lecture (menu, démo, changement de banque). Préserve D6.
+Echantillonne
+    cmp.w #1,Trames
+    bne.s .fin
+    clr.b DemiManche
+    cmp.w #4,Etat
+    beq.s .prend
+    cmp.w #1,Etat
+    bne.s .fin
+    cmp.w #1,PlanMer
+    beq.s .fin
+.prend
+    move.l d6,-(sp)
+    NgLisManche Manche,Appui
+    bset #6,d6
+    move.b d6,DemiManche
+    move.l (sp)+,d6
+.fin
+    rts
+
+; D6.B = port 1, feu compris. Aucune réutilisation au pas suivant.
+LisManche
+    move.b DemiManche,d6
+    beq.s .direct
+    clr.b DemiManche
+    bclr #6,d6
+    rts
+.direct
+    NgLisManche Manche,Appui
+    rts
+
+; Au mouillage le vent fait déjà travailler la coque. Feu largue
+; l'amarre. La proue enfournée perd de la vitesse dans les embruns.
+Commandes
+    bsr LisManche
+    move.b d6,d0
+    or.b Touches+$39,d0
+    or.b Touches+$1c,d0
+    or.b Touches+$10,d0
+    or.b Touches+$1d,d0
+    and.b #$80,d0
+    move.b Feu,d1
+    move.b d0,Feu
+    cmp.w #1,Etat
+    beq .route
+    cmp.w #3,Etat
+    beq .demo
+    tst.w Etat
+    bne .neutre
+    ; Un seul déplacement par appui, même en tenant le manche incliné.
+    moveq #0,d2
+    btst #2,d6
+    bne.s .gauche
+    tst.b Touches+$4b
+    beq.s .droiteMenu
+.gauche
+    subq.w #1,d2
+.droiteMenu
+    btst #3,d6
+    bne.s .droiteChoix
+    tst.b Touches+$4d
+    beq.s .axe
+.droiteChoix
+    addq.w #1,d2
+.axe
+    tst.w d2
+    beq.s .patiente
+    clr.w Attente
+    cmp.w AxeMenu,d2
+    beq.s .valide
+    move.w d2,AxeMenu
+    add.w Choix,d2
+    cmp.w #2,d2
+    bhi.s .valide
+    move.w d2,Choix
+    bra.s .valide
+.patiente
+    clr.w AxeMenu
+    addq.w #1,Attente
+    cmp.w #600,Attente
+    bhs.s .lanceDemo
+.valide
+    tst.b d0
+    beq .neutre
+    tst.b d1
+    bne .neutre
+    tst.w Choix
+    beq.s .lance
+    cmp.w #1,Choix
+    bne.s .lanceDemo
+    ; Finir la paire de pas en mer avant de changer de rendu.
+    st DepartCrique
+    bra .neutre
+.lanceDemo
+    bsr NouvelleMer
+    move.w #3,Etat
+    clr.w Choix
+    clr.w Chrono
+    bra.s .pilote
+.demo
+    tst.b d0
+    beq.s .pilote
+    tst.b d1
+    beq.s .lance
+.pilote
+    cmp.l #(Etendue-192)*256,Distance
+    bhs Accueil
+    moveq #-1,d0
+    ; Après la prise de vitesse, la démo borde la voile comme le joueur.
+    cmp.w #140,Chrono
+    blo.s .route
+    bset #0,d6
+    bra.s .route
+.lance
+    tst.w EauEcrasee
+    beq.s .net
+    movem.l d0/d6,-(sp)
+    bsr RetourNef
+    movem.l (sp)+,d0/d6
+.net
+    bsr NouvelleMer
+    move.w #1,Etat
+    clr.w Chrono
+.route
+    addq.w #1,Chrono
+    move.w #192,d2
+    tst.b d0
+    beq.s .glisse
+    move.w #768,d2
+.glisse
+    ; Une impulsion haut + feu au joystick borde la voile. Tant que
+    ; le bouton reste enfoncé, le manche est libre pour l'assiette
+    ; et le piqué. Au clavier les deux touches restent indépendantes.
+    tst.b d6
+    bpl.s .largue
+    btst #0,d6
+    beq.s .vol
+    move.w #1,VoileTenue
+    bra.s .vol
+.largue
+    clr.w VoileTenue
+.vol
+    ; En vol, bas réduit la portance. Avec feu, convertir la chute
+    ; en vitesse. Le même geste à quai ou sur l'eau n'a aucun effet.
+    clr.w Plongee
+    cmp.w #4,Vol
+    blo.s .bond
+    btst #1,d6
+    bne.s .pique
+    tst.b Touches+$50
+    beq.s .bond
+.pique
+    st Plongee
+    tst.b d0
+    beq.s .etrave
+    move.w #1408,d2
+    bra.s .etrave
+.bond
+    ; Haut et feu ouvrent la voile pour franchir le creux d'un bond.
+    ; Rabattre la voile assez tôt pour l'approche du ponton.
+    tst.b d0
+    beq.s .etrave
+    cmp.l #Approche*256,Distance
+    bhs.s .etrave
+    tst.w VoileTenue
+    bne.s .voile
+    btst #0,d6
+    bne.s .voile
+    tst.b Touches+$48
+    beq.s .etrave
+.voile
+    move.w #1152,d2
+.etrave
+    tst.w Survent
+    beq.s .nez
+    subq.w #1,Survent
+    tst.b d0
+    beq.s .nez
+    add.w #160,d2
+.nez
+    bsr Glisse
+    moveq #0,d1
+    move.w Allure,d1
+    add.l d1,Distance
+    ; Chaque plan se termine exactement à sa borne, même si la dernière
+    ; enjambée la dépasse. Garder l'allure pendant le changement de caméra.
+    move.l #Grain*256,d2
+    tst.w PlanMer
+    beq.s .borne
+    move.l #RetourCote*256,d2
+    cmp.w #2,PlanMer
+    beq.s .borne
+    move.l #Etendue*256,d2
+.borne
+    cmp.l Distance,d2
+    bhi.s .navigation
+    move.l d2,Distance
+    cmp.w #3,PlanMer
+    bne.s .navigation
+    move.w #2,Etat
+    move.w Temps,Arrivee
+    clr.w Allure
+    bra.s .neutre
+.navigation
+    cmp.w #3,Etat
+    bne.s .manuel
+    cmp.w #Planage,Allure
+    bhs.s .neutre
+    ; En vol, viser l'horizontale. L'écart à la mer ne donne plus
+    ; d'indication d'assiette quand toute la coque a quitté la vague.
+    move.w Pente,d2
+    tst.w Vol
+    bne.s .piloteVol
+    move.w Proue,d2
+    sub.w EauAvant,d2
+.piloteVol
+    asr.w #6,d2
+    cmp.w #16,d2
+    bgt.s .autoPoupe
+    cmp.w #-16,d2
+    bge.s .poids
+    moveq #-16,d2
+    bra.s .poids
+.autoPoupe
+    moveq #16,d2
+    bra.s .poids
+.neutre
+    moveq #0,d2
+    bra.s .poids
+.manuel
+    moveq #0,d2
+    btst #2,d6
+    bne.s .arriere
+    tst.b Touches+$4b
+    beq.s .droite
+.arriere
+    moveq #16,d2
+.droite
+    btst #3,d6
+    bne.s .avant
+    tst.b Touches+$4d
+    beq.s .barre
+.avant
+    moveq #-16,d2
+.barre
+    ; À pleine barre en huit pas. Au lâcher ou en contre-braquage,
+    ; revenir au milieu en quatre pas au plus, sans dépasser le neutre.
+    move.w Assiette,d1
+    beq.s .pousse
+    tst.w d2
+    beq.s .recentre
+    move.w d1,d0
+    eor.w d2,d0
+    bpl.s .pousse
+.recentre
+    tst.w d1
+    bmi.s .remonte
+    subq.w #4,d1
+    bpl.s .note
+    bra.s .centre
+.remonte
+    addq.w #4,d1
+    ble.s .note
+.centre
+    moveq #0,d1
+    bra.s .note
+.pousse
+    sub.w d1,d2
+    cmp.w #2,d2
+    ble.s .inverse
+    moveq #2,d2
+.inverse
+    cmp.w #-2,d2
+    bge.s .ajuste
+    moveq #-2,d2
+.ajuste
+    add.w d2,d1
+.note
+    move.w d1,Assiette
+    rts
+.poids
+    sub.w Assiette,d2
+    beq.s .retour
+    bmi.s .baisse
+    addq.w #1,Assiette
+    rts
+.baisse
+    subq.w #1,Assiette
+.retour
+    rts
+
+Accueil
+    cmp.w #4,Etat
+    blo.s .verifie
+    ; Le même appui qui ferme le col ne doit pas valider le menu.
+    st Feu
+    move.w #2,RetourPlage
+.verifie
+    tst.w EauEcrasee
+    beq.s .mer
+    bsr RetourNef
+.mer
+    bsr NouvelleMer
+    clr.w Etat
+    clr.w DepartCrique
+    clr.w Etape
+    clr.w Suite
+    clr.w AxeMenu
+    clr.w Choix
+    clr.w Attente
+    clr.w Chrono
+    clr.w Allure
+    rts
+
+    include "flottaison.i"
+    include "large.i"
+    include "chenal.i"
+    include "grain.i"
+    include "dessin.i"
+    include "signal.i"
+    include "plage.i"
+    include "bram.i"
+    include "gestes.i"
+    include "campagne.i"
+    include "archers.i"
+    section data
+    include "out/cartes.i"
+Atlas   incbin "out/cartes.bin"
+Paires  incbin "out/paires.bin"
+Mine    incbin "out/mines.bin"
+Coeurs  incbin "out/coeurs.bin"
+Guetteurs incbin "out/archers.bin"
+Traits  incbin "out/fleches.bin"
+Palette incbin "out/palette.bin"
+Gouttes incbin "out/pluie.bin"
+Filets  incbin "out/filets.bin"
+Houle   incbin "out/houle.bin"
+Caps    incbin "out/cretes.bin"
+Levres  incbin "out/levres.bin"
+CoteMer incbin "out/cote.bin"
+Ocean   incbin "out/ocean.bin"
+Decor   incbin "out/decor.bin"
+Teintes incbin "out/teintes.bin"
+Furie   incbin "out/furie.bin"
+CielDense incbin "out/large.bin"
+Vagues  incbin "out/vagues.bin"
+Mousse  incbin "out/mousse.bin"
+ObjetsMer incbin "out/chenal.bin"
+Piliers incbin "out/balises.bin"
+Roches  incbin "out/roches.bin"
+Foudre  incbin "out/foudre.bin"
+Avis    incbin "out/avis.bin"
+EauDense incbin "out/eau.bin"
+Quai    incbin "out/quai.bin"
+Ombres incbin "out/ombre.bin"
+Ressac incbin "out/ressac.bin"
+Angles incbin "out/angles.bin"
+Impact incbin "out/gerbe.bin"
+Feux    incbin "out/feu.bin"
+Chiffres incbin "out/temps.bin"
+Nef     incbin "out/nef.bin"
+Rivage  incbin "out/rivage.bin"
+Crique  incbin "out/crique.dense"
+Pinces  incbin "out/pinces.bin"
+Carapace incbin "out/crabe.bin"
+Cascade incbin "out/cascade.bin"
+Bord    incbin "out/bord.bin"
+Vasques incbin "out/braseros.bin"
+Terrain incbin "out/terrain.bin"
+Cadre   incbin "out/cadre.bin"
+Conseils incbin "out/aide.bin"
+Coffres incbin "out/coffres.bin"
+Herse   incbin "out/herse.bin"
+NomsGestes incbin "out/gestes.bin"
+Petites incbin "out/petites.bin"
+Images  incbin "out/bram.bin"
+Lignes  incbin "out/lignes.bin"
+Motifs  incbin "out/motifs.bin"
+Masques incbin "out/masques.bin"
+    even
+Endroit
+octet set 0
+    rept 256
+    dc.b octet
+octet set octet+1
+    endr
+Miroir  incbin "out/miroir.bin"
+Nacres  incbin "out/coquilles.bin"
+Icones incbin "out/butin.bin"
+Etincelles incbin "out/etincelles.bin"
+
+    section bss
+EtatSysteme ds.b NG_SYSTEM_BYTES
+Vecteur ds.l 1
+Masque ds.b 1
+Mix ds.b 1
+Ports ds.b 1
+Paquet ds.b 1
+Manche ds.b 1
+Appui ds.b 1
+DemiManche ds.b 1
+Touches ds.b 128
+Feu ds.b 1
+Echap ds.b 1
+    even
+Trames ds.w 1
+Temps ds.w 1
+Couleurs ds.l 1
+Dos ds.l 1
+Face ds.l 1
+Pluie ds.w 1
+Vent ds.w 1
+ToucheR ds.b 1
+Sec ds.b 1
+Cretes ds.w 21
+Bandeau ds.l 1
+VueMer ds.l 1
+Tableau ds.w 1
+Reste ds.w 1
+Etat ds.w 1             ; 0 menu, 1 jeu, 2 quai, 3 démo, 4 à pied, 5 col, 6 fin
+Choix ds.w 1
+AxeMenu ds.w 1
+DepartCrique ds.w 1
+Attente ds.w 1
+Courant ds.l 1
+PageCiel ds.w 1
+Traces ds.l 1
+Ciels ds.b 2*512
+DebutMer
+PlanMer ds.w 1              ; 0 phare, 1 illustration, 2 large, 3 île
+PauseMer ds.w 1
+Ampleur ds.w 1
+AppuiMer ds.w 1
+Accord ds.w 1
+Voilure ds.w 1
+VoileTenue ds.w 1
+Immersion ds.w 1
+Calage ds.w 1
+Distance ds.l 1
+Onde ds.w 1
+Survent ds.w 1
+Pieces ds.w 1
+Parfaits ds.w 1
+Surfs ds.w 1
+Serie ds.w 1
+ProchainSurf ds.w 1
+Plongee ds.w 1
+DepartVol ds.w 1
+BarreVol ds.w 1              ; gestes de ce vol, bits 1 et 3 du manche
+Conseil ds.w 1               ; 0 libre, 2 piqué, 8 vers l'avant
+Bris ds.w 1
+Heurts ds.w 1
+Eclair ds.w 1
+Tonnerre ds.w 1
+Orages ds.w 1
+MessageMer ds.w 1
+DureeMer ds.w 1
+Timbre ds.w 1
+SonMer ds.w 1
+Reflet ds.w 1
+Scintille ds.w 1
+Balises ds.w 2*5            ; type, borne, x, y, contact pour le bois et la roche
+Prises ds.b 64
+FinMer
+Chrono ds.w 1
+Arrivee ds.w 1
+Allure ds.w 1
+Assiette ds.w 1
+Phase ds.w 1
+RetourMer ds.w 1
+Ecume ds.w 1
+Demi ds.w 1
+AncienDemi ds.w 1
+Poupe ds.w 2
+EauArriere ds.w 1
+Proue ds.w 2
+EauAvant ds.w 1
+Hauteur ds.w 1
+AncienY ds.w 1
+EauMilieu ds.w 1
+Pente ds.w 1
+PenteVue ds.w 1
+Quille ds.w 1
+Vol ds.w 1
+Gerbe ds.w 1
+Choc ds.w 1
+Crete ds.w 1
+RetourPlage ds.w 1
+Escaliers ds.l 1
+Tresors ds.l 1
+Etape ds.w 1
+Suite ds.w 1
+EncresTerre ds.l 1
+Solides ds.l 1
+PorteX ds.w 1
+PorteY ds.w 1
+CoffreX ds.w 1
+CoffreY ds.w 1
+PlaceCoffre ds.w 1
+PlaceGrille ds.w 1
+EauEcrasee ds.w 1
+Vallee
+Clapot ds.b 12800
+Menu ds.b 8480
+Cap ds.b 6720
+Embruns ds.b 4000+Supplement
+    ifgt BaseArc+TableArc+2*ProfilArc-32000-Supplement
+    ds.b BaseArc+TableArc+2*ProfilArc-32000-Supplement
+    endc
+TempsPlage ds.w 1
+BramX ds.w 1
+BramY ds.w 1
+RaccordX ds.w 1
+Elan ds.w 1
+Chute ds.w 1
+Sol ds.w 1
+Echelle ds.l 1
+SauveX ds.w 1
+SauveY ds.w 1
+Regard ds.w 1
+MarchePas ds.w 1
+BordSaut ds.w 1
+Demande ds.w 1
+Protection ds.w 1
+Blessures ds.w 1
+Accoste ds.w 1
+Butin ds.w 1
+CoffreOuvert ds.w 1
+Levee ds.w 1
+Crabes ds.w 12
+Archer ds.w 6                ; même fiche que Patrouille, vitesse nulle
+SensArc ds.w 1
+Tension ds.w 1
+Recharge ds.w 1
+FlecheX ds.w 1
+FlecheY ds.w 1
+VitesseTrait ds.w 1
+Note ds.w 1
+Duree ds.w 1
+FinPlage ds.w 1
+Camera ds.w 1
+Pose ds.w 1
+LectureBram ds.l 1
+DepartBram ds.w 1
+PasBloc ds.w 1
+LignesBram ds.w 1
+Direction ds.w 1
+Front ds.w 1
+Course ds.w 1
+Freinage ds.w 1
+DoublePas ds.w 1
+DernierPas ds.w 1
+Accroupi ds.w 1
+Amorti ds.w 1
+Repos ds.w 1
+Charge ds.w 1
+Puissance ds.w 1
+Tintement ds.w 1
+Garde ds.w 1
+Geste ds.w 1
+TempsGeste ds.w 1
+FinGeste ds.w 1
+ChoixGeste ds.w 1
+Catalogue ds.w 1
+Combat ds.w 1
+SautArme ds.w 1
+RestaureAide ds.w 1
+PagePlage ds.w 1
+Efface ds.l 1
+CopieFond ds.w 1
+; Caméra, Bram, trois trésors, deux patrouilles, archer, flèche, fin.
+Empreintes ds.w 2*10
+Pixels ds.b 64256

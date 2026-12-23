@@ -102,6 +102,53 @@ class Phare < Toile
     end
     poses.flatten.pack('n*')+f.string
   end
+  # Six visages pour les adieux : Bram puis Eira, de la peine au sursaut.
+  # Chaque image a ses seize encres. L'encre 0 reste le noir du cadre et
+  # l'encre 14 celle des lettres. Les planches viennent d'ImageGen.
+  LARGEUR_ADIEU=80
+  HAUTEUR_ADIEU=70
+  CADRES_ADIEU={'bram'=>[[40,20,640],[60,60,620],[20,0,700]],'eira'=>[[60,120,600],[90,150,560],[80,110,600]]}.freeze
+  def self.adieux
+    w=LARGEUR_ADIEU
+    h=HAUTEUR_ADIEU
+    teintes=[]
+    images=3.times.flat_map do |temps|
+      %w[bram eira].map do |nom|
+        x,y,l=CADRES_ADIEU.fetch(nom)[temps]
+        cadre="#{l}x#{[l*h/w,724-y].min}+#{temps*724+x}+#{y}"
+        brut=IO.popen(['magick',"raid/art/adieux-#{nom}.png",'-crop',cadre,'+repage','-filter','Box','-resize',"#{w}x#{h}!",
+          '-posterize','8','+dither','-colors','14','-posterize','8','-depth','8','rgb:-'],'rb',&:read)
+        raise 'Invalid farewell artwork' unless $?.success? && brut.size==w*h*3
+        pixels=brut.bytes.each_slice(3).map{|rgb|rgb.map{|v|(v*7+127)/255}}
+        encres=pixels.tally.sort_by{|c,n|[c.sum,-n]}.map(&:first)
+        raise "Too many inks in farewell #{nom} #{temps}: #{encres.size}" if encres.size>14
+        rang=encres.each_with_index.to_h{|c,i|[c,i<13 ? i+1 : 15]}
+        palette=Array.new(16,0)
+        rang.each{|c,i|palette[i]=c[0]<<8|c[1]<<4|c[2]}
+        palette[14]=temps==2 ? 0x775 : 0x667
+        teintes << palette
+        t=Toile.new(w,h)
+        pixels.each_with_index{|c,i|t.p(i%w,i/w,rang[c])}
+        s=StringIO.new(''.b)
+        t.export(s)
+        raise 'Invalid farewell size' unless s.string.size==w*h/2
+        s.string
+      end
+    end
+    data=images.join
+    data << "\0"*(-data.size%512)
+    File.write('out/adieux.i',"TailleAdieux equ #{data.size}\nTailleVisage equ #{w*h/2}\nHauteurVisage equ #{h}\nTeintesAdieux\n"+
+      teintes.map{|p|'    dc.w '+p.map{|v|format('$%03x',v)}.join(',')}.join("\n")+"\n")
+    # Quatre visages après les cloches balancées, deux après le lot du phare.
+    raise 'Farewell exceeds actor memory' if 4*w*h/2+fuite.size+cloche_taille+2*8960>File.size('out/horde.blc')
+    data
+  end
+  def self.cloche_taille
+    bronze=StringIO.new(''.b)
+    cloche.export(bronze,true)
+    bronze.string.size
+  end
+
   def self.banque
     cale=fuite
     bronze=StringIO.new(''.b)
@@ -113,7 +160,7 @@ class Phare < Toile
     data=index.flatten.pack('n*')+parts.join
     data << "\0"*(-data.size%512)
     puts "Bell and ship: #{parts.last.size}, total #{data.size}"
-    raise 'Finale exceeds actor memory' if data.size>File.size('out/horde.dat') || sprites.size+2*8960>File.size('out/horde.blc')
+    raise 'Finale exceeds actor memory' if data.size+2*LARGEUR_ADIEU*HAUTEUR_ADIEU/2>File.size('out/horde.dat') || sprites.size+2*8960>File.size('out/horde.blc')
     somme=data.each_byte.reduce(0){|s,b|(((s<<1)|(s>>31))+b)&0xffffffff}
     File.write('out/phare.i',"TaillePhare equ #{data.size}\nSommePhare equ $#{somme.to_s(16)}\nTailleFuite equ #{sprites.size}\nBronze equ Motifs+#{cale.size}\nCloches equ Motifs+TailleFuite\n")
     data

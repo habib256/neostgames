@@ -101,8 +101,9 @@ def parades(s)
   # Partir après le lâcher. Le sol, la cible et la bombe défilent ensemble.
   d=s.parcours(216,{113=>8,117=>0,121=>8,148=>0,149=>128,153=>0,164=>128,169=>0},POUDRE)
   en_vol=d.select{|f|f[:MecheBombe]>0}
+  # Ignorer une lecture isolée, saisie entre les deux mises à jour du top.
   raise 'Shot changed with camera' unless en_vol.last[:CameraX]-en_vol.first[:CameraX]>=28 &&
-    en_vol.map{|f|(f[:CibleBombe]+f[:CameraX])&65535}.uniq.size==1
+    en_vol.map{|f|(f[:CibleBombe]+f[:CameraX])&65535}.chunk(&:itself).select{|_,n|n.size>1}.map(&:first).uniq.size==1
   raise 'Dead thrower cancelled bomb' unless en_vol.last[:PV4]==0 && d.any?{|f|f[:SouffleBombe]>0}
   raise 'Homing bomb' unless d.last[:Coeurs]==6
   raise 'Wave ended too soon' if d.any?{|f|f[:AvanceRaid]>0 && f[:MecheBombe]+f[:SouffleBombe]>0}
@@ -197,4 +198,4 @@ end
 SondeValbrume.essai('st','uk',11){|s|temoins(s)}
 SondeValbrume.essai('st','uk',12){|s|pont(s)}
 SondeValbrume.essai('st','uk',13){|s|duree(s,64)}
-SondeValbrume.essai('st','uk',14){|s|duree(s,96)}
+SondeValbrume.essai('st','uk',14){|s|duree(s,56)}

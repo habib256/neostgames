@@ -261,6 +261,9 @@ ArmeG
     moveq #2,d0
     bra.s .normal
 .cycle
+    ; L'arène reste à la vague 1 : y garder le coup lourd de la campagne.
+    cmp.w #Arene,Epreuve
+    beq.s .normal
     cmp.w #3,Vague
     bhs.s .normal
     moveq #0,d0
@@ -455,7 +458,10 @@ EscrimeG
     tst.b Bas
     beq.s .dommage
     tst.w Action
-    beq PareLame
+    bne.s .dommage
+    ; Le contre ne dévie pas une lame venue de dos.
+    cmp.w Sens,d2
+    bne PareLame
 .dommage
     cmp.w #2,d3
     bne BlesseNain

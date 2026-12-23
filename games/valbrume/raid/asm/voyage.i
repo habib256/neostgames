@@ -96,6 +96,11 @@ CielEtape
     lea InfoPage,a1
     adda.w Page,a1
     clr.w (a1)
+    ; Le ciel repeint recouvre la ligne de texte du bandeau : la faire
+    ; redessiner sur cette page, y compris pendant un orage.
+    lea Scores,a1
+    adda.w Page,a1
+    clr.w (a1)
     endc
     move.w Paysage,d0
     move.l #-1,AncienScore
@@ -300,33 +305,7 @@ FondEtape
     lea -6*160(a0),a0
     lea Paysages,a1
     adda.w (sp)+,a1
-    ifd CONTINENT
-    ; Pendant les trois premières passes, garder les quartiers comprimés
-    ; dans Village et Berges. Une seule phase de chaque bande suffit.
-    tst.w Exhibition
-    beq.s .phases
-    lea PhaseMilieu,a4
-    lea CacheFrises,a5
-    move.l Camera,d0
-    lsr.l #2,d0
-    moveq #5,d7
-    bsr MasqueLong
-    move.l Camera,d0
-    lsr.l #2,d0
-    moveq #23,d7
-    bsr BandeLongue
-    lea -8*160(a0),a0
-    move.l Camera,d0
-    lsr.l #1,d0
-    moveq #7,d7
-    bsr MasqueLong
-    move.l Camera,d0
-    lsr.l #1,d0
-    moveq #15,d7
-    bsr BandeLongue
-    bra .sol
-.phases
-    endc
+    ; La démo joue maintenant dans les mêmes conditions qu'une partie.
     cmpa.l SourceCourse,a1
     beq.s .rapide
     clr.l PontManquant
@@ -473,7 +452,6 @@ AvanceDemo
     ifd CONTINENT
     tst.b Touches+$2f
     beq.s .clavier
-    clr.b DemoComplete
     bra .depart
 .clavier
     endc
@@ -485,7 +463,8 @@ AvanceDemo
     bhi FinTopDemo
 .jeu
     ifd CONTINENT
-    st DemoComplete
+    ; D ou trente secondes sans geste : la démo jouée, sans la visite.
+    jmp DebutDemo
     endc
 .depart
     ifd CONTINENT
@@ -517,27 +496,6 @@ ReprendDemo
     clr.l TexteDemo
     clr.l TexteDemo+4
     ifd CONTINENT
-    tst.b DemoComplete
-    beq.s .visite
-    ; 817 tops de combat et quatre attentes de 1,5 s. Deux courses de 15 s,
-    ; puis neuf étapes dont la dernière absorbe les deux tops restants.
-    move.w #750,d0
-    move.w #709,d1
-    cmp.w #1800,SeuilDemo
-    bne.s .premieres
-    move.w #900,d0
-    move.w #869,d1
-.premieres
-    cmp.w #2,PlanDemo
-    bhi.s .suite
-    move.w d0,d1
-    bra.s .delai
-.suite
-    cmp.w #26,PlanDemo
-    bne.s .delai
-    addq.w #2,d1
-    bra.s .delai
-.visite
     ; Dix rendez-vous de 545 tops suivis de 550. En NTSC, 654 puis
     ; 660. Les rideaux et la préparation font partie des deux minutes.
     moveq #1,d0
@@ -565,23 +523,6 @@ TourBalade
     subq.w #1,DelaiDemo
     bne.s FinTopDemo
     ifd CONTINENT
-    tst.b DemoComplete
-    beq.s .seule
-    move.w PlanDemo,d0
-    cmp.w #2,d0
-    beq.s .combat
-    cmp.w #13,d0
-    beq.s .combat
-    cmp.w #23,d0
-    beq.s .combat
-    cmp.w #26,d0
-    bne.s .suivant
-.combat
-    move.w d0,-(sp)
-    bsr QuitteBalade
-    move.w (sp)+,d0
-    jmp MontreCombat
-.seule
     cmp.w #26,PlanDemo
     bne.s .suivant
     bsr QuitteBalade
@@ -615,8 +556,9 @@ QuitteBalade
     tst.w PlanDemo
     beq FinTopDemo
     clr.w PlanDemo
+    clr.w PlanEncres
     ifd CONTINENT
-    jsr FinBalade
+    bsr FinBalade
     endc
     clr.l CielDemo
     clr.l CielDemo+4
@@ -647,11 +589,11 @@ TourDemo
     cmp.w #3,d0
     bne.s .terre
 .port
-    jmp VisitePort
+    bra VisitePort
 .terre
     tst.w VueVisite
     beq.s .val
-    jsr FinBalade
+    bsr FinBalade
     move.w PlanDemo,d0
 .val
     endc

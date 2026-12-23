@@ -52,7 +52,7 @@ NomAttente
     cmpa.l #NomChamps,a2
     beq.s .pair
     move.l a0,-(sp)
-    jsr TexteVoyage
+    bsr TexteVoyage
     move.l (sp)+,a0
     lea 2*160(a0),a0
     moveq #7,d7
@@ -74,7 +74,7 @@ NomAttente
     rts
 .pair
     endc
-    jmp TexteVoyage
+    bra TexteVoyage
 
 ProchaineVue
     ifd ILES

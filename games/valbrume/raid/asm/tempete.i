@@ -31,16 +31,13 @@ DessineTempete
     cmp.w #2,ForceSort
     blo FerTournant
     bhi.s .odin
-    ; Deux points d'impact centrés de part et d'autre du héros.
-    move.w X,d6
-    cmp.w #80,d6
-    bhs.s .centre
-    moveq #80,d6
-.centre
+    bsr OndeSol
+    ; Un marteau par côté, sur l'adversaire visé s'il y en a un.
+    move.w AxesSort(pc),d6
+    bsr.s .axe
+    move.w AxesSort+2(pc),d6
+.axe
     lsr.w #4,d6
-    subq.w #4,d6
-    bsr.s ChuteFer
-    addq.w #8,d6
     bra.s ChuteFer
 .odin
     moveq #4,d6
@@ -182,7 +179,7 @@ FerTournant
     move.w Tempete,d4
     cmp.w #24,d4
     blo.s .arrive
-    bsr RayonsFer
+    bsr TraitsFer
     moveq #16,d4
 .arrive
     move.w d4,d0
@@ -191,9 +188,9 @@ FerTournant
     lsl.w #7,d0
     lea RotationFer,a1
     adda.w d0,a1
-    cmp.w #15,d4
+    cmp.w #9,d4
     bls.s .place
-    moveq #15,d4
+    moveq #9,d4
 .place
     mulu #640,d4
     move.l Dos,a0
@@ -219,73 +216,179 @@ FerTournant
     dbra d7,.ligne
     rts
 
-; Trois branches réfléchies dans les quatre quadrants. L'onde s'étend
-; en cinq temps, puis la phase de la dentelure change à chaque image.
-RayonsFer
-    move.l Dos,a4
-    lea 104*160+80(a4),a4
-    lea OndeFer(pc),a5
-    move.w Tempete,d7
-    sub.w #23,d7
-    mulu #14,d7
-    cmp.w #70,d7
-    bls.s .debut
-    moveq #70,d7
-.debut
-    moveq #10,d6
-.branche
-    move.w Tempete,d0
-    lsl.w #2,d0
-    add.w d6,d0
-    and.w #31,d0
-    moveq #0,d5
-    move.b (a5,d0.w),d5
-    move.w d6,d0
-    add.w d5,d0
-    move.w d6,d1
-    bsr.s .points
-    move.w d5,d0
-    move.w d6,d1
-    bsr.s .points
-    move.w d6,d0
-    add.w d0,d0
-    move.w d5,d1
-    bsr.s .points
-    addq.w #1,d6
-    cmp.w d7,d6
-    bls.s .branche
+; Un trait de foudre du fer jusqu'à chaque cible, puis un de chaque
+; côté de Bram. Une cible reçoit ainsi deux brins qui se croisent.
+TraitsFer
+    lea CiblesSort(pc),a5
+    moveq #5,d7
+.suite
+    move.w (a5)+,d2
+    cmp.w #SansCible,d2
+    beq.s .vide
+    move.w d7,-(sp)
+    move.w #160,d0
+    moveq #92,d1
+    move.w #166,d3
+    bsr.s TraitFoudre
+    move.w (sp)+,d7
+.vide
+    dbra d7,.suite
     rts
-.points
-    mulu #160,d1
+
+; Après l'impact, des gerbes de foudre quittent les deux marteaux au
+; ras du sol, de moins en moins hautes.
+OndeSol
+    move.w Tempete,d4
+    sub.w #24,d4
+    bmi.s .fin
+    cmp.w #20,d4
+    bhs.s .fin
+    lsl.w #2,d4
+    add.w #28,d4
+    lea AxesSort(pc),a5
+    moveq #1,d7
+.fer
+    bsr.s .cote
+    neg.w d4
+    bsr.s .cote
+    neg.w d4
+    addq.l #2,a5
+    dbra d7,.fer
+.fin
+    rts
+.cote
+    movem.w d4/d7,-(sp)
+    moveq #2,d7
+.gerbe
+    move.w (a5),d0
+    add.w d4,d0
+    cmp.w #303,d0
+    bhi.s .hors
+    movem.w d4/d7,-(sp)
     move.w d0,d2
-    and.w #15,d2
-    lsr.w #1,d0
-    and.w #$fff8,d0
-    move.w #$e000,d3
-    lsr.w d2,d3
-    moveq #7,d4
-    lsl.w d2,d4
-    lea (a4,d0.w),a0
-    neg.w d0
-    lea -8(a4,d0.w),a1
-    move.w d3,d0
-    not.w d0
-    move.w d4,d2
-    not.w d2
-    rept 2
-    and.w d0,6(a0,d1.w)
-    and.w d0,(a0,d1.w)
-    and.w d2,6(a1,d1.w)
-    and.w d2,(a1,d1.w)
-    or.w d3,2(a0,d1.w)
-    or.w d3,4(a0,d1.w)
-    or.w d4,2(a1,d1.w)
-    or.w d4,4(a1,d1.w)
+    move.w d7,d1
+    mulu #11,d1
     neg.w d1
-    endr
+    add.w #164,d1
+    move.w #176,d3
+    bsr.s TraitFoudre
+    movem.w (sp)+,d4/d7
+.hors
+    ; Les gerbes suivantes traînent entre le front et le marteau.
+    asr.w #1,d4
+    dbra d7,.gerbe
+    movem.w (sp)+,d4/d7
     rts
-OndeFer dc.b 0,1,2,3,2,1,0,1,2,3,4,5,6,5,4,3
-        dc.b 2,1,0,1,2,3,4,3,2,3,4,5,4,3,2,1
+
+; D0/D1 = départ, D2/D3 = arrivée plus bas que le départ. Âme blanche
+; de trois pixels, gaine azur de sept. A5 est préservé, D0-D7/A0-A2 non.
+TraitFoudre
+    sub.w d1,d3
+    move.w Tempete,d6
+    lsr.w #1,d6
+    add.w d7,d6
+    mulu #11,d6
+    mulu #160,d1
+    move.l Dos,a0
+    adda.w d1,a0
+    move.w d6,d1
+    sub.w d0,d2
+    ext.l d2
+    asl.l #7,d2
+    divs d3,d2
+    lsl.w #7,d0
+    lea Zigzag(pc),a1
+.rang
+    add.w d2,d0
+    addq.w #1,d1
+    moveq #31,d4
+    and.w d1,d4
+    move.b (a1,d4.w),d4
+    ext.w d4
+    move.w d0,d5
+    lsr.w #7,d5
+    add.w d5,d4
+    cmp.w #303,d4
+    bhi.s .hors
+    move.w d4,d5
+    lsr.w #4,d5
+    lsl.w #3,d5
+    lea (a0,d5.w),a2
+    and.w #15,d4
+    move.l #$fe000000,d5
+    lsr.l d4,d5
+    move.l #$38000000,d6
+    lsr.l d4,d6
+    rept 2
+    swap d5
+    swap d6
+    or.w d5,(a2)
+    eor.w d6,(a2)+
+    move.w d5,d7
+    not.w d7
+    and.w d7,(a2)
+    or.w d6,(a2)+
+    or.w d5,(a2)+
+    and.w d7,(a2)+
+    endr
+.hors
+    lea 160(a0),a0
+    dbra d3,.rang
+    rts
+Zigzag dc.b -3,-1,1,3,2,0,-2,-4,-6,-5,-3,-1,0,-2,-5,-7
+       dc.b -9,-8,-6,-4,-2,0,2,1,-1,-4,-6,-8,-7,-5,-4,-3
+
+; Abscisses relevées au lancement. Le monde reste ensuite suspendu, les
+; dégâts et le dessin parlent donc des mêmes adversaires.
+SansCible equ $8000
+CiblesSort ds.w 4
+AxesSort ds.w 2
+ViseSort
+    lea CiblesSort(pc),a0
+    lea AxesSort(pc),a1
+    move.w X,d2
+    move.w d2,d0
+    sub.w #64,d0
+    bsr.s .borne
+    move.w d0,(a1)
+    move.w d2,d0
+    add.w #64,d0
+    bsr.s .borne
+    move.w d0,2(a1)
+    lea Bande,a2
+    moveq #3,d1
+.suite
+    move.w #SansCible,(a0)+
+    move.w (a2),d0
+    ; Le roi occupe lui aussi la première fiche.
+    tst.w VieG(a2)
+    beq.s .autre
+    cmp.w #5,ModeG(a2)
+    beq.s .autre
+    cmp.w #FuiteG,ModeG(a2)
+    beq.s .autre
+    bsr.s .borne
+    move.w d0,-2(a0)
+    cmp.w d2,d0
+    slt d3
+    ext.w d3
+    addq.w #1,d3
+    add.w d3,d3
+    move.w d0,(a1,d3.w)
+.autre
+    lea TailleG(a2),a2
+    dbra d1,.suite
+    rts
+.borne
+    cmp.w #24,d0
+    bge.s .gauche
+    moveq #24,d0
+.gauche
+    cmp.w #280,d0
+    ble.s .droite
+    move.w #280,d0
+.droite
+    rts
 
 ; D6 = axe de la foudre en groupes de 16. D4-D6 sont préservés.
 ; Une âme blanche et une gaine azur sur chaque plan du Shifter.

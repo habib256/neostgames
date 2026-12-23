@@ -17,6 +17,15 @@ SondeValbrume.essai(machine,disquette:disque) do |s|
   chiffres=3.times.map{|i| :"Chiffres#{i}"}
   noms+=%i[TotalFaits Medailles NombreFaits ScoreComplet Points]
   copie=s.disque_prive if disque
+  if copie
+    # Le parcours est calé sur le premier niveau de difficulté, que la
+    # disquette ne propose plus par défaut : le poser dans un profil neuf.
+    # Le jeu alterne les copies : il écrira donc VALBRM1.SAV, contrôlé plus bas.
+    Dir.mktmpdir do |w|
+      File.binwrite("#{w}/p.sav",SondeValbrume.profil(1,difficulte:0))
+      system('mcopy','-o','-i',copie,"#{w}/p.sav",'::VALBRM2.SAV',exception:true)
+    end
+  end
   souvenir=nil
   s.serveur(noms+paires+bilan+chiffres) do |io|
     cmd=lambda do |line|
