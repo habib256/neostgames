@@ -48,7 +48,7 @@ Only the shipyard, foundry and lock have crane hooks. Look for an extra high coi
 
 ## RC26
 
-In the development build after RC29, **Arena** replaces Combat School in the menu. It opens a page where you choose **Vale** or **Harbor**, then a first and a second foe, and press Fire to fight. The vale offers the swordsman, lancer, veteran, archer, bomber and Goblin King. The harbor offers the sailor, crab, cabin boy, archer, bomber and captain. Only one shooter fits in a fight, and the king and the captain fight alone. Pick **Nobody** as second foe for a duel. A win or a knockout returns to the arena page. Switching place reads the disk. **Main Menu** goes back.
+In the development build after RC29, the menu has three short pages. The home page offers **Play**, **Arena**, **Options** and **Quit**. Left and right on Play pick the stage. **Options** holds the mode, the difficulty and the rune. Arrows mark the lines you can set, and an amber bar shows the cursor. **Arena** replaces Combat School. It opens a page where you choose one of the eleven places, a first and a second foe and their life, then press Fire. From the fields to the city you meet the swordsman, lancer, veteran, archer, bomber and Goblin King. From the quays to the beacon you meet the sailor, crab, cabin boy, archer, bomber and captain. Only one shooter fits in a fight, and the king and the captain fight alone. Pick **Nobody** as second foe for a duel, or **Random** to let the game draw. **Foe Life** doubles their life or cuts it to one point. A match is won in two rounds, shown as **ROUND 1** to **ROUND 3**. The verdict gives the rounds, the match time and the best time for that pair. Fire starts a rematch and Esc returns to the page. Moving between the valley and the coast reads the disk.
 
 ![Stage rank, forest fight, foundry shortcut and the captain’s salute](../../docs/valbrume-exploits.png)
 
@@ -68,7 +68,7 @@ When you run to intercept a sentry, the gold line under the instruction tracks t
 
 The second cave patrol offers a choice before the two falling icicles in the third. Dive on the ice to weaken the patrol or go for the extra life in the chest. At the foundry, watch the bomber disappear in the steam when you force the chest. At the lighthouse, the captain salutes before fighting. Watch the blade when his scarf lifts.
 
-Type **TRAINER** at the title in either case to open the menu with all eleven stages selectable under **Level**. This lasts until quit and disables profile writes for the session.
+Type **TRAINER** at the title in either case to open the menu with all eleven stages selectable on **Play**. This lasts until quit and disables profile writes for the session.
 
 Press **D** at the title to see four fights. In the fields, watch the rising strike and the charged follow-up. In the forest, Bram jumps over an arrow and dives at the archer. He then waits for a bomb to bounce and kicks it back at the thrower. On the bridges, he summons Odin.
 
@@ -76,7 +76,7 @@ A full charge can send a light enemy into a second one. If the second enemy is l
 
 In the third field encounter a collision primes lightning. At the city gate, break the guard to get the same effect. In the market, collect the high coin after the triple barrel run without taking damage to carry lightning into the fight. At the lighthouse, a clean fourth crossing also arms lightning for the patrol before the captain. He remembers repeated thrusts longer than a guard. Watch his blade when he calls for help and attack the opposite height.
 
-Coins enter from the right edge. The demo and the ending now lead into scrolling credits, including special thanks to Reservoir Gods for GODLIB. Press Fire to skip the credits.
+In the development build after RC29, coins no longer slide in from the right edge. During a fight a coin springs up from the ground at its spot, stays fixed to the scenery and is followed by two more, in the vale and in the harbor alike. On harbor routes a coin born in view flashes once. The market thief holds the coin above his head and runs off to the right once caught or out of breath. The demo and the ending now lead into scrolling credits, including special thanks to Reservoir Gods for GODLIB. Press Fire to skip the credits.
 
 Each heart represents two health points on Easy and one otherwise. The gold heart counts retries. Crossed swords mark the target’s health. Each blue potion lights one hammer with a higher chime. All three shimmer when Odin is ready.
 
@@ -116,7 +116,7 @@ Hold **Shift** to guard. On a joystick, hold **Fire** at neutral, then push forw
 
 Bram starts with eight health points on Easy, six on Normal or five on Hard, plus three retries. In Story mode, the counter beside the hearts shows the current step in the area, out of three, four or five. Each retry restores the score and magic from the start of the wave or duel. Stop over a potion and hold **Down or K** alone for 0.2 seconds at 50 Hz. Moving or attacking interrupts the pickup. A red potion restores one heart on Normal and up to three on Easy or Hard. Only the first encounter in each area drops a blue potion, worth one magic charge. Red potions drop in the second and fourth encounters. Store up to three, then press **Space** or **Storm** or tap **Down** followed by **Back + Fire** to summon the storm. **Down + Fire** together still kicks. With one charge the spinning hammer fires lightning in all directions. Two bring a hammer down on either side of Bram. With three, Odin strikes with three hammers and charges the next melee hit.
 
-During play, press **Esc** to return to the main menu. In the menu, choose **Title Screen** or press **Esc** again to return to the title. From the harbor, the game reloads the valley and keeps the selected level and settings. Choose **Quit** to save changes and exit to TOS. Keep the disk writable and let the game finish writing before closing the emulator. It alternates between `VALBRM1.SAV` and `VALBRM2.SAV` and reads earlier profiles.
+During play, press **Esc** to return to the main menu. In the menu, set **Quit** to **Title Screen** with left or right and press Fire, or press **Esc** again to return to the title. From the harbor, the game reloads the valley and keeps the selected level and settings. Choose **Quit** to save changes and exit to TOS. Keep the disk writable and let the game finish writing before closing the emulator. It alternates between `VALBRM1.SAV` and `VALBRM2.SAV` and reads earlier profiles.
 
 ## Build and test
 

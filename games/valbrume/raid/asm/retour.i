@@ -12,8 +12,6 @@ VueRetour
     tst.w TitreDemande
     bne.s .champs
     move.w NiveauDepart,d0
-    tst.w Lecon
-    bne.s .champs
     tst.w Epreuve
     bne.s .ville
     cmp.w #3,d0
@@ -30,7 +28,7 @@ VueRetour
     jmp VueAttente
 .val dc.b ' VALBRUME VALE  '
 
-; La queue de commande du lanceur reste vide. La zone 132..207 est
+; La queue de commande du lanceur reste vide. La zone 132..209 est
 ; réservée au relais privé, avant l'entête de RAID.PRG à l'octet 228.
 RetourVal
     clr.w FinChargee
@@ -55,8 +53,9 @@ RetourVal
 .rangs
     move.b (a1)+,(a0)+
     dbra d0,.rangs
-    ; Deux octets de plus, toujours avant l'entête du programme.
-    move.w FoesArene,(a0)
+    ; Quatre octets de plus, toujours avant l'entête du programme.
+    move.w FoesArene,(a0)+
+    move.w VieArene,(a0)
     move.w #$5642,-(sp)
     move.w #$4c,-(sp)
     trap #1
@@ -84,7 +83,8 @@ RecoitRetour
 .rangs
     move.b (a0)+,(a1)+
     dbra d0,.rangs
-    move.w (a0),FoesArene
+    move.w (a0)+,FoesArene
+    move.w (a0),VieArene
     move.w #1,RetourDirect
     move.w Record,Meilleur
     bra.s RechargeVal

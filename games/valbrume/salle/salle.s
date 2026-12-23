@@ -139,7 +139,17 @@ Demarre
     tst.w Port
     beq.s .initialise
     tst.w Epreuve
+    beq.s .recit
+    ; L'arène installe le quartier choisi dès la lecture de la côte.
+    cmp.w #Arene,Epreuve
     bne.s .initialise
+    moveq #0,d0
+    move.b LieuArene,d0
+    subq.w #6,d0
+    bmi.s .initialise
+    jsr InstalleQuartier
+    bra.s .initialise
+.recit
     cmp.w #5,NiveauDepart
     bls.s .initialise
     jsr ReprendQuartier
@@ -773,7 +783,7 @@ Affiche
     ifd CONTINENT
     jsr RetireAttache
     endc
-    bsr RetireArc
+    jsr RetireArc
     bsr PrepareFond
     ifd CONTINENT
     tst.w PasScene
@@ -803,6 +813,10 @@ Affiche
     beq.s .sansPiece
     jsr DessinePiece
 .sansPiece
+    tst.w FuiteVoleur
+    beq.s .sansVoleur
+    jsr DessineVoleur
+.sansVoleur
     endc
     bsr DessineHorde
     lea Ancien,a3
@@ -1049,7 +1063,6 @@ Retour
     include "raid/asm/chapitre.i"
     include "raid/asm/rideaux.i"
     ifd CONTINENT
-    include "raid/asm/ecole.i"
     include "raid/asm/maitrise.i"
     include "raid/asm/projection.i"
     include "raid/asm/retour.i"

@@ -59,15 +59,30 @@ LitObstacle
     clr.w TempsGlace
     move.w #28,GlaceY
     move.w d0,DistanceGlace
-    cmp.w #10,ObjetPort
-    beq PlacePiece
     ; Le voleur court sur les 32 derniers pixels puis lâche la pièce.
     ; La marche seule trouve donc encore la pièce au repère initial.
     bsr PieceFinale
-    bne.s .fin
+    bne.s .eclat
     cmp.w #1,Quartier
-    bne.s .fin
+    bne.s .eclat
     sub.w #32,ObstacleX
+.eclat
+    ; L'objet de la piste reprend l'abscisse de la pièce libre.
+    clr.w PieceLibre
+    ; Une pièce née en vue s'annonce par un éclat à sa place. Plus
+    ; loin, elle entre avec le décor.
+    cmp.w #9,ObjetPort
+    blo.s .fin
+    cmp.w #320,ObstacleX
+    bhs.s .fin
+    move.w ObstacleX,ChocX
+    move.w #160,ChocY
+    cmp.w #9,ObjetPort
+    beq.s .sol
+    move.w #121,ChocY
+.sol
+    move.w #13,TeinteChoc
+    jmp NoteChoc
 .fin
     rts
 
@@ -186,6 +201,7 @@ OuvrePatrouille
 .fin
     clr.l Scores
     clr.l Scores+4
+    bsr SemePiece
     jmp Cible
 
 ; D0 et D1 : position proposée et position actuelle. D2 libre. Une
@@ -220,10 +236,6 @@ TraversePort
     beq.s .objet
     subq.w #1,ChronoQuai
 .objet
-    cmp.w #10,ObjetPort
-    bne.s .age
-    bsr GlissePiece
-.age
     bsr PieceFinale
     bne.s .avance
     cmp.w #1,Quartier
@@ -237,6 +249,12 @@ TraversePort
     bne.s .avance
     clr.l Scores
     clr.l Scores+4
+    ; La pièce retombe à sa place dans un éclat.
+    bsr LacheVoleur
+    move.w ObstacleX,ChocX
+    move.w #160,ChocY
+    move.w #13,TeinteChoc
+    jsr NoteChoc
 .avance
     cmp.w #32767,AgeObjet
     beq.s .mesure
@@ -382,6 +400,7 @@ SuiteObstacle
     bne.s .sprint
     cmp.w #FinPoursuite,AgeObjet
     bhs.s .or
+    bsr LacheVoleur
     bra.s .gagne
 .sprint
     cmp.w #2,Etat
@@ -585,59 +604,62 @@ GuidePiste
     jmp TexteVoyage
 .discret
     rts
-; Deux pièces successives par patrouille éligible, une seule à l’écran.
-; La zone 7 est alors libre, même si une fiole attend au sol.
+; Pièces libres des combats, dans la vallée comme sur la côte. Trois se
+; suivent par patrouille sans tireur, une seule à l'écran : la zone 7 est
+; alors libre, même si une fiole attend au sol. Chacune jaillit du sol à
+; l'aplomb de sa place puis reste ancrée au décor : le ciel n'appartient
+; pas au fond restauré par les zones. Elle survit à la patrouille tant
+; qu'elle demeure en vue et que le poste de tir est vide.
 PieceLibre dc.w 0
+ChuteOr dc.w 0
+HauteurChute equ 44
 PatrouillePiece
     jsr Patrouille
+SemePiece
     tst.w Epreuve
     bne.s .fin
     tst.w Exhibition
     bne.s .fin
+    lea PieceLibre(pc),a0
     tst.w Archer+VieG
+    bne.s .retire
+    tst.w (a0)
     bne.s .fin
-    cmp.w #2,Vague
-    beq.s .place
-    cmp.w #1,Vague
-    beq.s .place
+    ; Dans les champs, laisser le couloir libre pour la charge.
+    tst.w Port
+    bne.s .place
     cmp.w #1,Secteur
-    beq.s .fin               ; laisser le couloir libre pour la charge
-    cmp.w #4,Vague
-    bne.s .fin
+    bne.s .place
+    cmp.w #3,Vague
+    beq.s .fin
 .place
-    move.w X,ObstacleX
-    add.w #62,ObstacleX
-    move.w #1,PieceLibre
-    bra.s PlacePiece
+    moveq #62,d0
+    moveq #1,d1
+    bra.s LachePiece
+.retire
+    clr.w (a0)
 .fin
+    rts
+; D0 = distance devant Bram, D1 = rang de la pièce. A0 = PieceLibre.
+LachePiece
+    add.w X,d0
+    move.w d0,ObstacleX
+    move.w d1,(a0)
+    move.w #HauteurChute,ChuteOr-PieceLibre(a0)
     rts
 
-; La caméra translate déjà ObstacleX. Conserver seulement la distance
-; à parcourir jusqu'à l'emplacement prévu, même si Bram se retourne.
-ApprocheOr dc.w 0
-PlacePiece
-    clr.w ApprocheOr
-    move.w #328,d0
-    sub.w ObstacleX,d0
-    ble.s .fin
-    move.w d0,ApprocheOr
-    move.w #328,ObstacleX
-.fin
-    rts
-GlissePiece
-    tst.w ApprocheOr
-    beq.s .fin
-    cmp.w #12,ApprocheOr
-    bls.s .lent
-    subq.w #1,ObstacleX
-    subq.w #1,ApprocheOr
-.lent
-    subq.w #1,ObstacleX
-    subq.w #1,ApprocheOr
-.fin
-    rts
 PrendPiece
-    bsr.s GlissePiece
+    lea PieceLibre(pc),a0
+    ; Sortie du champ, la pièce est perdue sans autre effet.
+    move.w ObstacleX,d0
+    add.w #16,d0
+    cmp.w #352,d0
+    bhi.s .perdue
+    tst.w ChuteOr-PieceLibre(a0)
+    beq.s .posee
+    subq.w #4,ChuteOr-PieceLibre(a0)
+    rts
+.posee
     cmp.w #19,Hauteur
     blo.s .fin
     move.w X,d0
@@ -645,23 +667,29 @@ PrendPiece
     add.w #15,d0
     cmp.w #30,d0
     bhi.s .fin
-    cmp.w #1,PieceLibre
-    bne.s .derniere
-    addq.w #1,PieceLibre
-    move.w X,ObstacleX
-    add.w #86,ObstacleX
-    bsr PlacePiece
+    move.w (a0),d1
+    addq.w #1,d1
+    cmp.w #3,d1
+    bhi.s .derniere
+    moveq #86,d0
+    bsr.s LachePiece
     bra.s .prime
 .derniere
-    clr.w PieceLibre
+    clr.w (a0)
 .prime
     move.w #14,Bruit
     moveq #50,d0
     jmp Renom
+.perdue
+    clr.w (a0)
 .fin
     rts
 DessinePiece
     lea FichePiece(pc),a2
+    moveq #109,d0
+    add.w ChuteOr(pc),d0
+    mulu #160,d0
+    move.w d0,2(a2)
     moveq #10,d0
     move.w ObstacleX,d5
     lea PiecesOr(pc),a1
@@ -679,18 +707,62 @@ DessineObstacle
     bhs.s .objet
     move.w ObstacleX,d1
     add.w #17,d1
+    bsr.s PeintVoleur
+    ; Il brandit la pièce au-dessus de sa tête pendant la poursuite.
+    moveq #10,d0
+    move.w ObstacleX,d5
+    add.w #17,d5
+    bra ObjetDuPort
+.objet
+    move.w ObjetPort,d0
+    move.w ObstacleX,d5
+    bra.s ObjetDuPort
+
+; Voleur du marché. D0 = âge en tops, D1 = abscisse. Il emprunte la
+; fiche du mousse, vide pendant le trajet et pendant cette patrouille.
+PeintVoleur
     cmp.w #339,d1
-    bhi.s .objet
+    bhi.s .fin
     lea Eclaireur,a5
     move.w d1,(a5)
     move.w #1,DirG(a5)
     move.w d0,d2
-    lsr.w #3,d2
+    lsr.w #2,d2
     and.w #3,d2
-    jsr CodeMarin
-.objet
-    move.w ObjetPort,d0
-    move.w ObstacleX,d5
+    jmp CodeMarin
+.fin
+    rts
+; Rattrapé ou à bout de souffle, il lâche la pièce et file vers la
+; droite, quatre pixels par top, jusqu'à sortir du champ.
+FuiteVoleur dc.w 0
+VoleurMonde dc.w 0
+LacheVoleur
+    lea FuiteVoleur(pc),a0
+    move.w ObstacleX,d0
+    add.w #17,d0
+    add.w Camera+2,d0
+    move.w d0,VoleurMonde-FuiteVoleur(a0)
+    move.w HorlogeJeu,d0
+    bne.s .depart
+    moveq #1,d0
+.depart
+    move.w d0,(a0)
+    rts
+DessineVoleur
+    lea FuiteVoleur(pc),a0
+    tst.w Eclaireur+VieG
+    bne.s .parti
+    move.w HorlogeJeu,d0
+    sub.w (a0),d0
+    move.w d0,d1
+    lsl.w #2,d1
+    add.w VoleurMonde-FuiteVoleur(a0),d1
+    sub.w Camera+2,d1
+    cmp.w #339,d1
+    bls.s PeintVoleur
+.parti
+    clr.w (a0)
+    rts
 ; D0 type, D5 centre. Aucun échange avec la fiche active pendant le dessin.
 ObjetDuPort
     move.w d5,d3

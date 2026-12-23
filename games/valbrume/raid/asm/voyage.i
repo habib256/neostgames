@@ -3,7 +3,11 @@
 ChoisitEtape
     moveq #0,d0
     tst.w Epreuve
+    beq.s .recit
+    ; L'arène montre le lieu choisi, comme le récit.
+    cmp.w #Arene,Epreuve
     bne.s .choix
+.recit
     move.w Port,d1
     mulu #5,d1
     add.w Secteur,d1

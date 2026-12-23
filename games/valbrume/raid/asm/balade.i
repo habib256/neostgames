@@ -170,6 +170,10 @@ VisitePort
     move.w d4,(a2)
     tst.w d0
     bmi.s .premieres
+    ; Tant qu'une page attend son ciel, la carte doit le garder intact.
+    ; Composer la frise sur la page elle-même, comme à l'ouverture.
+    cmp.w #3,PagesVisite
+    blo.s .premieres
     cmp.w PhaseToits,d4
     beq.s .copie
     bsr PrepareToits

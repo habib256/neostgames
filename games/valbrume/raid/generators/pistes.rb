@@ -166,7 +166,6 @@ module Pistes
       [6,24].each do |x|
         r(x,1,2,11,3)
         r(x,2,1,9,5)
-        [3,8].each{|y|p(x,y,6)}
       end
       # Le bandeau du corps garde la position de la plaque du quartier.
       r(0,12,32,4,0)
@@ -178,14 +177,14 @@ module Pistes
         r(x,13-h,1,h,12)
         r(x,13-h,1,[h-1,2].min,13)
         p(x,12-h,0)
-        p(x,14-h,11) if x.odd?
       end
-      [[5,9],[9,7],[14,5],[19,6],[23,8],[11,10],[18,10]].each do |x,y|
+      # Trois pièces et pas de rivets : un dessin plus chargé coûtait un
+      # secteur à PORT.PAK, donc une grappe de la disquette. raid/memoire.rb
+      # refuse la construction si la marge disparaît.
+      [[9,8],[15,5],[21,7]].each do |x,y|
         motif(x,y,'.ddd.','de6dc','.cbc.')
       end
       motif(9,2,'.e.','e6e','.e.')
-      p(21,3,6)
-      p(26,6,14)
     end
 
     def piece(phase)

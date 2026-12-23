@@ -15,8 +15,6 @@ FinSort dc.w 0
 TeinteSort dc.l 0
 
 DeposeFlacon
-    tst.w Lecon
-    bne.s .fin
     tst.w Distribue
     bne.s .fin
     move.w #1,Distribue
@@ -475,10 +473,6 @@ TourTempete
     clr.b FrontFeu
     st Feu
     move.w #18,Protection
-    cmp.w #6,Lecon
-    bne.s .reserve
-    st TemoinLecon
-    rts
 .reserve
     cmp.w #3,ForceSort
     bne.s .attend

@@ -46,7 +46,8 @@ end
       code=[0x14,0x13,a,0x17,0x31,0x12,0x13]
       touches=code.each_with_index.to_h{|v,i|[40+i*9,v]}
       touches.merge!(30=>0x2a,103=>0xaa) if a==0x1e
-      gestes={125=>2,131=>0}
+      # Le niveau se règle sur PLAY, première ligne du menu.
+      gestes={}
       11.times{|i|gestes.merge!(150+i*16=>8,156+i*16=>0)}
       gestes.merge!(330=>4,336=>0,360=>128,366=>0)
       etats=s.parcours(710,gestes,champs,clavier:touches,maintien:5)

@@ -97,20 +97,72 @@ Au titre, **Feu**, **Ctrl** ou **Entrée** ouvre le menu. Haut et bas déplacent
 Un top PAL dure 20 ms. Les soins respectent le maximum de chaque difficulté. En Easy, chaque cœur du bandeau regroupe deux points de vie.
 Une partie commence avec trois reprises en plus de la jauge courante. Une reprise restaure le score et les cristaux de l'entrée dans la vague ou dans le duel. L'épuisement des reprises suivi d'un nouveau KO déclenche le panneau **Game Over** puis le menu. Un bouton resté enfoncé ne valide pas le choix suivant.
 
+## Menu
+
+Trois pages de quatre lignes, même gabarit et même pilote (`PageCourante`, raid/asm/menu.i).
+
+| Page | Lignes |
+| --- | --- |
+| Accueil | Play (gauche et droite : niveau), Arena, Options, Quit (gauche et droite : bureau ou écran titre) |
+| Options | Mode, Difficulty, Rune, Back |
+| Arena | Place, First Foe, Second Foe, Back |
+
+Feu lance la partie sur Play, ouvre une page sur Arena et Options, et vaut la droite sur un réglage. Une flèche de chaque côté signale les valeurs qui se règlent (`ReglagesMenu`). La ligne active porte une barre ambre, encre 12, avec des lettres sombres. Une seule aide occupe le bas de page. Sur Play en mode Story, le meilleur rang du niveau la remplace. Changer de niveau ramène le mode à Story. Les paragraphes plus anciens de ce guide disent encore Level, Start Game et Title Screen.
+
+## Règles des épreuves
+
+`ReglesEpreuve` (raid/asm/serments.i) porte un octet de drapeaux par épreuve et `Regle` les interroge. Les règles propres au récit se lisent toujours par `Epreuve` nul.
+
+| Épreuve | Tenaille | Sans fin | Rencontre unique | Duel du roi |
+| --- | --- | --- | --- | --- |
+| Récit (0) | | | | |
+| Siège (1) | oui | | | |
+| Duel des rois (2) | | | | oui |
+| Survie (3) | oui | oui | | |
+| Arène (5) | | | oui | |
+
+Le chronomètre du siège, le ciel et la pluie comparent encore le numéro de l’épreuve : leurs registres libres n’ont pas été vérifiés.
+
 ## Arène
 
-Dans le menu, **Arena** occupe la ligne de l’ancienne école de combat, dont les neuf leçons ne sont plus embarquées. Feu ouvre une page de six lignes : le lieu, les deux adversaires, la difficulté, la rune et le retour au menu. Feu sur l’une des trois premières lance une seule rencontre sans reprise. La victoire ou le KO rouvre cette page. Le code **TRAINER** garde son rôle : les onze niveaux sous **Level**.
+**Arena** remplace l’ancienne école de combat, dont les neuf leçons ne sont plus embarquées. Sa page compte cinq lignes.
 
-| Lieu | Adversaires |
+| Ligne | Choix |
 | --- | --- |
-| Vale | sabreur, lancier, vétéran, archer, artificier, Roi gobelin |
-| Harbor | marin, crabe, mousse, archer, artificier, capitaine |
+| Place | les onze lieux, des champs au phare. À partir des quais, l’équipage de la côte remplace les gobelins |
+| First Foe | six adversaires du côté choisi, ou **Random** |
+| Second Foe | les mêmes, **Nobody** pour un duel, ou **Random** |
+| Foe Life | Normal, Hard (vie doublée) ou Easy (un seul point) |
+| Back | retour à l’accueil |
 
-Le moteur garde ses quatre postes. Le poste de tir n’accueille qu’un arc ou un tonnelet. Sur les quais, chaque espèce a son poste. Le menu saute donc les paires impossibles. Le roi garde son duel et le capitaine sa seconde garde : ils entrent seuls. **Nobody** laisse le second poste vide. Le premier adversaire entre à droite, le second à gauche 44 tops plus tard.
+| Côté | Adversaires |
+| --- | --- |
+| Vallée | sabreur, lancier, vétéran, archer, artificier, Roi gobelin |
+| Côte | marin, crabe, mousse, archer, artificier, capitaine |
 
-`PageArene`, `LieuArene` et `FoesArene` gardent la page affichée, le lieu et les deux choix. Le relais du lanceur les transporte : le premier mot à la place de `Lecon`, le second aux octets 206 et 207, avant l’entête du programme. L’épreuve `Arene` vaut 5. Le code est dans raid/asm/arene.i, l’essai dans raid/arene.rb.
+Le moteur garde ses quatre postes. Le poste de tir n’accueille qu’un arc ou un tonnelet, et sur la côte chaque espèce a son poste : le menu saute les paires impossibles. Le roi et le capitaine entrent seuls. Le premier adversaire entre à droite, le second à gauche 44 tops plus tard. `OuvreMatch` tire au sort les choix **Random** parmi les paires possibles, à chaque match.
 
-Lancé depuis le bureau GEM avec 1 Mo, le programme de développement ne disposait plus que d’environ 400 octets. Les trois raccords du second acte, jamais affichés sur ce disque, ne sont plus embarqués, et l’école est retirée. Le bourrage de la banque du roi n’est pas libre : la visite s’en sert, et y loger des tables a déréglé le ciel du phare pendant la démo. raid/memoire.rb mesure les marges.
+Un match se joue en deux manches gagnantes, sans reprise. Le bandeau affiche `ROUND 1` à `ROUND 3`. Bram retrouve toute sa vie à chaque manche. Le verdict donne **VICTORY** ou **DEFEAT**, les manches, la durée du match et le meilleur temps de la paire. Feu relance le match, Échap rend la page. Le roi de la vallée garde son duel unique et son propre écran de fin.
+
+`PageArene`, `LieuArene`, `FoesArene` et `VieArene` gardent la page affichée, le lieu, les deux choix et la vie. Le relais du lanceur les transporte, le premier mot à la place de l’ancien `Lecon`, les deux suivants aux octets 206 à 209, avant l’entête du programme. Il ne transporte pas `MeilleursArene` : sur disquette, quitter la côte pour la vallée efface les meilleurs temps. L’épreuve `Arene` vaut 5. Le code est dans raid/asm/arene.i, l’essai dans raid/arene.rb.
+
+Sur la côte, l’arène installe le quartier choisi par `InstalleQuartier`. Revenir aux quais depuis un quartier relit la banque. Dans la vallée, `DepartVague` donne le lieu à `Secteur` et `ChoisitEtape` montre son décor comme en récit.
+
+Lancé depuis le bureau GEM avec 1 Mo, le programme de développement ne disposait plus que d’environ 400 octets à la RC29. Les trois raccords du second acte, jamais affichés sur ce disque, ne sont plus embarqués, et l’école est retirée. Le bourrage de la banque du roi n’est pas libre : la visite s’en sert, et y loger des tables a déréglé le ciel du phare pendant la démo. raid/memoire.rb mesure les marges à chaque construction et l’arrête si la mémoire ou les quatre grappes libres de la disquette sont dépassées.
+
+## Pièces
+
+Trois chemins mènent au même gain de 50 points.
+
+| Pièce | Naissance | Ancrage |
+| --- | --- | --- |
+| Libre, pendant un combat | `SemePiece`, à 62 pixels devant Bram, puis deux autres à 86 pixels de chaque prise | Jaillit du sol en onze tops (`ChuteOr`), puis suit la caméra par `ObstacleX` |
+| De piste, sur la côte | `LitObstacle`, à la distance écrite dans raid/generators/pistes.rb | Fixe. Un éclat la signale si elle naît dans le champ |
+| Manquée | `GardeObjet` la verse dans `Pieges` | Fixe jusqu’à la sortie du quartier |
+
+La pièce libre occupe la zone 7, celle du tireur : aucune ne naît quand un arc ou un tonnelet est en poste, et celle qui attendait est retirée. Elle ne jaillit pas du ciel, que les zones ne savent pas restaurer. Elle survit au changement de patrouille et ne disparaît qu’en sortant du champ ou en changeant de lieu. La troisième rencontre des champs n’en reçoit pas, pour laisser le couloir à la charge. Plus aucune pièce ne glisse sur le sol.
+
+Au marché, le voleur porte la pièce à la hauteur des pièces hautes pendant les 64 tops de la poursuite. Rattrapé ou non, il la lâche et sort par la droite à quatre pixels par top (`LacheVoleur`, `DessineVoleur`). Il emprunte la fiche du mousse, vide à cette patrouille.
 
 ## Jouer
 

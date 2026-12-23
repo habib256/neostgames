@@ -15,3 +15,5 @@ if [ "${VALBRUME_I:-0}" != 1 ]; then
   ruby raid/generators/monstres.rb
 fi
 ./raid/assemble.sh
+# Arrêter la construction si la mémoire de 1 Mo ou la disquette débordent.
+if [ "${VALBRUME_I:-0}" = 1 ]; then ruby raid/memoire.rb; fi

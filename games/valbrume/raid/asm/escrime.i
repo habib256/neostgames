@@ -82,6 +82,7 @@ PatrouilleQuai
     bsr.s .entre
     lea Archer,a5
     bsr.s .entre
+    jsr SemePiece
     bra Cible
 .entre
     moveq #0,d0
@@ -437,7 +438,6 @@ EscrimeG
     ; charge la riposte même si les fioles ont déjà servi.
     move.w Port,d0
     or.w Epreuve,d0
-    or.w Lecon,d0
     bne.s .pareFin
     cmp.w #1,Secteur
     bne.s .pareFin
@@ -496,8 +496,6 @@ EscrimeG
     bset #0,Feintes
     rts
 .terreFerme
-    tst.w Lecon
-    bne.s .fin
     jsr EstLancier
     beq.s .leger
     ; Une charge esquivée laisse le lancier exposé à la riposte.

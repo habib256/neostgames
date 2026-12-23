@@ -44,152 +44,75 @@ DessineMenu
     bsr Fronton
     cmp.w #1,Panneau
     bne FicheBilan
+    ; Trois pages : accueil et réglages de quatre lignes, arène de cinq.
+    bsr PageCourante
     lea NomsMenu(pc),a2
-    tst.b PageArene
+    tst.w d5
     beq.s .noms
-    lea LignesArene(pc),a2
+    lea 4*14(a2),a2
+    cmp.w #2,d5
+    beq.s .noms
+    lea 4*14(a2),a2
 .noms
     move.l Dos,a4
-    lea 68*160+24(a4),a4
+    lea 74*160+24(a4),a4
     moveq #0,d4
 .ligne
-    ; L'arène a six libellés propres, puis la fin de la liste ordinaire.
-    cmp.w #6,d4
-    bne.s .nom
-    lea NomsMenu+6*14(pc),a2
-.nom
     move.l a4,a0
     moveq #13,d7
     jsr TexteVoyage
     move.l a2,-(sp)
-    moveq #0,d0
-    lea ValeursMenu(pc),a2
-    tst.b PageArene
-    beq.s .recit
-    cmp.w #2,d4
-    bhi.s .reglages
-    bsr ValeurArene
-    bra.s .valeur
-.reglages
-    cmp.w #5,d4
-    bne.s .regle
-    lea RetourArene(pc),a2
-    bra.s .valeur
-.regle
-    cmp.w #3,d4
-    bne.s .difficulte
-    moveq #7,d0
-    add.w Difficulte,d0
-    bra.s .valeur
-.recit
-    tst.w d4
-    bne.s .options
-    tst.w Trainer
-    beq.s .valeur
-    lea NomTrainer(pc),a2
-    bra.s .valeur
-.options
-    cmp.w #1,d4
-    bne.s .difficulte
-    move.w NiveauDepart,d0
-    tst.w ModeMenu
-    beq.s .niveau
-    moveq #6,d0
-    bra.s .valeur
-.niveau
-    bsr IndexNiveau
-    bra.s .valeur
-.difficulte
-    moveq #7,d0
-    add.w Difficulte,d0
-    cmp.w #2,d4
-    beq.s .valeur
-    moveq #10,d0
-    add.w ModeMenu,d0
-    cmp.w #3,d4
-    beq.s .valeur
-    moveq #14,d0
-    add.w Serment,d0
-    cmp.w #4,d4
-    beq.s .valeur
-    moveq #13,d0
-    add.w d4,d0
-.valeur
-    mulu #14,d0
-    adda.w d0,a2
+    bsr ValeurMenu
     lea 64(a4),a0
     moveq #13,d7
     jsr TexteVoyage
+    ; Une flèche de chaque côté des valeurs qui se règlent.
+    lea ReglagesMenu(pc),a0
+    move.b (a0,d5.w),d0
+    btst d4,d0
+    beq.s .fixe
+    lea Fleches(pc),a2
+    lea 56(a4),a0
+    moveq #0,d7
+    jsr TexteVoyage
+    lea 105(a4),a0
+    moveq #0,d7
+    jsr TexteVoyage
+.fixe
     move.l (sp)+,a2
     cmp.w LigneMenu,d4
     bne.s .suivante
-    ; Soulignement en relief et deux pointes de lance symétriques.
-    lea -8(a4),a0
-    lea Curseurs(pc),a1
-    moveq #11,d7
-.fleche
-    move.w (a1)+,d1
-    move.w (a1)+,d2
-    move.w d1,(a0)
-    move.w d1,4(a0)
-    move.w d1,6(a0)
-    move.w d2,120(a0)
-    move.w d2,124(a0)
-    move.w d2,126(a0)
-    lea 8(a0),a3
+    ; Barre pleine sous la ligne active : fond ambre (encre 12) et
+    ; lettres sombres (encre 0), dans les tons des deux filets.
+    lea -160(a4),a3
+    moveq #13,d7
+.barre
     moveq #13,d6
+    move.l a3,a0
 .fond
-    move.w 2(a3),d0
+    move.w 2(a0),d0
     not.w d0
-    move.w d0,(a3)
-    lea 8(a3),a3
+    clr.l (a0)+
+    move.w d0,(a0)+
+    move.w d0,(a0)+
     dbra d6,.fond
-    lea 160(a0),a0
-    dbra d7,.fleche
+    lea 160(a3),a3
+    dbra d7,.barre
 .suivante
-    lea 13*160(a4),a4
+    ; Cinq lignes se serrent un peu plus que quatre.
+    lea 24*160(a4),a4
+    cmp.w #1,d5
+    bne.s .pas
+    lea -5*160(a4),a4
+.pas
     addq.w #1,d4
-    cmp.w #LigneQuitter+1,d4
-    blo .ligne
-    lea AidesMenu(pc),a2
-    move.w LigneMenu,d0
-    tst.b PageArene
-    beq.s .ordinaire
-    cmp.w #5,d0
-    beq.s .texte
-    cmp.w #3,d0
-    bhi.s .suite
-    beq.s .reglage
-    lea AideArene(pc),a2
-    bra.s .texte
-.reglage
-    moveq #2,d0
-    bra.s .aide
-.ordinaire
-    tst.w d0
-    bne.s .actions
-    bra.s .texte
-.actions
-    cmp.w #1,d0
-    bne.s .suite
-    tst.w Trainer
-    bne.s .suite
-    cmp.w #1,NiveauMax
-    bne.s .suite
-    moveq #LigneQuitter+1,d0
-.suite
-    cmp.w #LigneQuitter,d0
-    bne.s .aide
-    tst.w Trainer
-    beq.s .aide
-    lea QuitteTrainer(pc),a2
-    bra.s .texte
-.aide
-    mulu #36,d0
-    adda.w d0,a2
-    cmp.w #1,LigneMenu
-    bne.s .texte
-    tst.w ModeMenu
+    cmp.b DerniereLigne,d4
+    bls .ligne
+    ; Une seule aide. Sur PLAY en récit, le rang du niveau la remplace.
+    lea AideMenu(pc),a2
+    move.w d5,d0
+    or.w LigneMenu,d0
+    or.w ModeMenu,d0
     bne.s .texte
     jsr AideRang
 .texte
@@ -198,7 +121,72 @@ DessineMenu
     moveq #35,d7
     jmp TexteVoyage
 
+; D5 = page affichée : 0 accueil, 1 arène, 2 réglages. Préserve D0.
+PageCourante
+    moveq #1,d5
+    move.b #4,DerniereLigne
+    tst.b PageArene
+    bne.s .fin
+    move.b #3,DerniereLigne
+    moveq #2,d5
+    tst.b PageOptions
+    bne.s .fin
+    moveq #0,d5
+.fin
+    rts
+
+; D5 = page, D4 = ligne. Sortie A2 = valeur de 14 lettres.
+; Détruit D0-D1/A0.
+ValeurMenu
+    lea ValeursMenu(pc),a2
+    moveq #0,d0
+    cmp.b DerniereLigne,d4
+    bne.s .reglable
+    tst.w d5
+    bne.s .valeur
+    ; QUIT rend le bureau ou, au choix, l'écran titre.
+    moveq #20,d0
+    move.b SortieChoix(pc),d1
+    beq.s .valeur
+    moveq #19,d0
+    bra.s .valeur
+.reglable
+    cmp.w #1,d5
+    beq ValeurArene
+    bhi.s .options
+    tst.w d4
+    bne.s .valeur
+    ; PLAY montre le niveau du récit, ou le défi choisi dans les réglages.
+    move.w NiveauDepart,d0
+    bsr IndexNiveau
+    tst.w ModeMenu
+    beq.s .valeur
+.mode
+    moveq #10,d0
+    add.w ModeMenu,d0
+    bra.s .valeur
+.options
+    tst.w d4
+    beq.s .mode
+    moveq #7,d0
+    add.w Difficulte,d0
+    cmp.w #1,d4
+    beq.s .valeur
+    moveq #14,d0
+    add.w Serment,d0
+.valeur
+    mulu #14,d0
+    adda.w d0,a2
+    rts
+
+
 FicheBilan
+    ifd CONTINENT
+    cmp.w #Arene,Epreuve
+    bne.s .recit
+    jmp FicheArene
+.recit
+    endc
     lea Arcade,a1
     move.l Dos,a0
     lea 80*160+24(a0),a0
@@ -276,6 +264,15 @@ Fronton
     dbra d7,.verre
     move.w Panneau,d0
     subq.w #1,d0
+    ; Une victoire d'arène invite à recommencer plutôt qu'à finir.
+    cmp.w #Arene,Epreuve
+    bne.s .titre
+    cmp.b #2,MancheArene+1
+    bne.s .titre
+    cmp.w #2,d0
+    bne.s .titre
+    moveq #1,d0
+.titre
     mulu #504,d0
     lea TitresMenu,a1
     adda.w d0,a1
@@ -315,17 +312,24 @@ Fronton
     dbra d7,.ligne
     rts
 Biseau dc.b 6,6,14,14,14,14,13,13,12,11,15,14,14,13,13,13,12,12,13,14,11,0
-Curseurs dc.w 0,0,$600,$60,$700,$e0,$780,$1e0,$7fc0,$3fe,$7fe0,$7fe
-    dc.w $7fc0,$3fe,$780,$1e0,$700,$e0,$600,$60,0,0,0,0
 NomsMenu
-    dc.b 'START GAME    '
-    dc.b 'LEVEL         '
-    dc.b 'DIFFICULTY    '
-    dc.b 'MODE          '
-    dc.b 'RUNE          '
+    dc.b 'PLAY          '
     dc.b 'ARENA         '
-    dc.b 'TITLE SCREEN  '
+    dc.b 'OPTIONS       '
     dc.b 'QUIT          '
+    dc.b 'MODE          '
+    dc.b 'DIFFICULTY    '
+    dc.b 'RUNE          '
+    dc.b 'BACK          '
+    dc.b 'PLACE         '
+    dc.b 'FIRST FOE     '
+    dc.b 'SECOND FOE    '
+    dc.b 'FOE LIFE      '
+    dc.b 'BACK          '
+; Un bit par ligne réglable, une page par octet.
+ReglagesMenu dc.b %1001,%1111,%0111
+Fleches dc.b '<>'
+    even
 ; Garder contigus les libellés existants des difficultés et des défis.
 IndexNiveau
     cmp.w #5,d0
@@ -333,9 +337,8 @@ IndexNiveau
     add.w #(EscalesMenu-ValeursMenu)/14-6,d0
 .fin
     rts
-NomTrainer dc.b 'TRAINER       '
 ValeursMenu
-    dc.b 'GOBLIN RAID   '
+    dc.b '              '
     dc.b '1  FIELDS     '
     dc.b '2  FOREST     '
     dc.b '3  BRIDGES    '
@@ -354,7 +357,7 @@ ValeursMenu
     dc.b 'STORM         '
     dc.b 'STONE         '
     dc.b 'CHOOSE FOES   '
-    dc.b 'ESC           '
+    dc.b 'TITLE SCREEN  '
     dc.b 'DESKTOP       '
 EscalesMenu
     dc.b '6  MARKET     '
@@ -363,17 +366,8 @@ EscalesMenu
     dc.b '9  GROTTO     '
     dc.b '10 LOCK       '
     dc.b '11 BEACON     '
-QuitteTrainer dc.b '     FIRE / QUIT WITHOUT SAVING     '
-AidesMenu
-    dc.b '  UP DOWN / SELECT    FIRE / PLAY   '
-    dc.b '   LEFT RIGHT / LEVEL   FIRE / PLAY '
-    dc.b '    LEFT RIGHT / SET DIFFICULTY     '
-    dc.b '   LEFT RIGHT / CHOOSE GAME MODE    '
-    dc.b '   LEFT RIGHT / CHOOSE YOUR RUNE    '
-    dc.b '   FIRE / PICK TWO FOES AND FIGHT   '
-    dc.b '    FIRE OR ESC / BACK TO TITLE     '
-    dc.b '   FIRE / SAVE AND QUIT TO TOS      '
-    dc.b '  WIN FIVE WAVES TO OPEN THE FOREST '
+AideMenu
+    dc.b ' UP DOWN / LEFT RIGHT / FIRE TO GO  '
 MessageFin
     dc.b '    THE RAID IS OVER    '
     dc.b '  BACK TO THE MAIN MENU '
