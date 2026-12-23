@@ -41,7 +41,6 @@ MontreCombat
     clr.w LettreTitre
     clr.w Rejoue
     clr.w Epreuve
-    clr.w Lecon
     clr.w FoudrePrete
     move.w #1,Exhibition
     jsr NouvellePartie

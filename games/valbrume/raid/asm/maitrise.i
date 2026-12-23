@@ -88,8 +88,6 @@ PareVeteran
 .pare
     tst.w Port
     bne.s .choc
-    cmp.w #LeconGarde,Lecon
-    beq.s .choc
     ; La rondache dévie le troisième estoc. Le vétéran riposte
     ; avec un lourd lisible et respecte les créneaux de ses alliés.
     move.w #1,ModeG(a5)
@@ -183,8 +181,6 @@ LeveRondache
 AttendVeteran
     tst.w Port
     bne.s AvanceGarde
-    cmp.w #LeconGarde,Lecon
-    beq.s .fin
     addq.w #1,TempsG(a5)
     cmp.w #42,TempsG(a5)
     blo.s .fin
@@ -225,17 +221,6 @@ AvanceGarde
 ; garde. La première rupture reste payée après une interruption.
 ; A5 est encore la cible d'origine. Conserver D0 (dégâts) et D2 (sens).
 PrimeTechnique
-    cmp.w #LeconGarde,Lecon
-    bne.s .normal
-    ; Le contact doit réellement avoir contourné la rondache. Un coup
-    ; avant l'arrivée du partenaire recommence l'exercice.
-    cmp.w #RondacheG,ModeG(a5)
-    bne .fin
-    st TemoinLecon
-    rts
-.normal
-    tst.w Lecon
-    bne .fin
     tst.w Couronne
     bne .fin
     cmpa.l #Archer,a5

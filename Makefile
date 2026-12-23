@@ -21,7 +21,7 @@ help:
 	  'Demos     make demos | megademo | belier | megademo2 | scrolling | vibe' \
 	  'SDK       make sdk | c | test-sdk | bench | bench-poses' \
 	  'Check     make check (rebuild and compare with releases/ and local out/ references)' \
-	  'Tests     make test | test-long | test-changed | test-valbrume-i | test-valbrume-story | test-valbrume | test-valbrume-disk | test-etincelle | test-vibe | test-demos' \
+	  'Tests     make test | test-long | test-changed | test-court | test-valbrume-i | test-valbrume-story | test-valbrume | test-valbrume-disk | test-etincelle | test-vibe | test-demos' \
 	  'Package   make release (finished productions to releases/) | snapshot (development disks to out/tests/)'
 vibe:
 	sh demos/vibedemo/build.sh
@@ -113,6 +113,15 @@ test-valbrume-i: valbrume-i
 	VALBRUME_I=1 ruby $(V)/raid/voyage.rb
 	MACHINE=st ruby $(V)/raid/traversee_test.rb $(V)/out/Continent.st
 	MACHINE=ste ruby $(V)/raid/traversee_test.rb $(V)/out/Continent.st
+.PHONY: test-court
+# Suite courte pour le travail courant, sur ST seulement : budget mémoire
+# (dans la construction), arène, objets, patrouilles et disquette. La
+# suite longue reste requise avant une candidate ou un envoi sur main.
+test-court: valbrume-i
+	MACHINES=st ruby $(V)/raid/arene.rb
+	MACHINES=st ruby $(V)/raid/objets.rb
+	MACHINES=st ruby $(V)/raid/patrouilles.rb
+	VALBRUME_I=1 ruby $(V)/raid/disquette.rb
 etincelle:
 	sh $(E)/build.sh
 prototypes:

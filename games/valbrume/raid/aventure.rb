@@ -6,7 +6,7 @@ Dir.chdir(File.expand_path('..',__dir__))
 
 ETAT=%i[Bilan Panneau Reprises Coeurs Envol Vague Secteur NiveauMax NiveauDepart
         Port PauseRecit Points Record Mana ManaVague Flacon FlaconX Tempete ForceSort
-        PV PV2 PV4 Action Lecon HauteurEcu TirsArcher ChuteFleche PlanDemo SeuilDemo
+        PV PV2 PV4 Action HauteurEcu TirsArcher ChuteFleche PlanDemo SeuilDemo
         Difficulte LigneMenu ModeMenu Serment Couronne RoiVie Epreuve].freeze
 MENU={75=>128,81=>0}.freeze
 DEPART=MENU.merge(133=>128,139=>0).freeze
@@ -45,13 +45,14 @@ def garde(s)
 end
 
 def titre(s)
-  # Deux pressions vers le haut depuis Start, puis maintenir Feu.
+  # Haut depuis PLAY mène à QUIT, droite y choisit l'écran titre,
+  # puis maintenir Feu.
   # Revenir aussi du combat avec Échap et demander une nouvelle visite.
-  gestes=MENU.merge(112=>1,120=>0,136=>1,144=>0,170=>128,226=>0,
+  gestes=MENU.merge(112=>1,120=>0,136=>8,144=>0,170=>128,226=>0,
                     251=>128,257=>0,300=>128,306=>0,795=>4,802=>0,836=>128,844=>0)
   touches={400=>1,408=>129,460=>1,525=>129,712=>47,724=>175}
   a=s.parcours(896,gestes,ETAT+%i[TitreDemande VisiteUsee],clavier:touches)
-  raise 'Missing title row' unless a[160].values_at(:Panneau,:LigneMenu)==[1,6]
+  raise 'Missing title row' unless a[160].values_at(:Panneau,:LigneMenu)==[1,3]
   raise 'Held fire left the title' unless a[215].values_at(:Bilan,:Panneau,:VisiteUsee)==[3,0,0]
   raise 'Cannot restart after title' unless a[365].values_at(:Bilan,:Secteur,:Coeurs)==[0,1,6]
   raise 'Menu unavailable in combat' unless a[442][:Panneau]==1

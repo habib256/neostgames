@@ -319,11 +319,6 @@ Intercepte
     move.w #4,Bruit
     bsr ChocEcu
     ifd CONTINENT
-    tst.w Lecon
-    beq.s .ok
-    cmp.w #5,Lecon
-    bhi.s .ok
-    st TemoinLecon
 .ok
     endc
     cmp.w d2,d2

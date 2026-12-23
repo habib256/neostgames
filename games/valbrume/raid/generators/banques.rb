@@ -82,7 +82,7 @@ def archive(rep,signature,blocs,table,pieces,dossier: "out")
     f.rewind
     f.write(index.ljust(512,"\0"))
     f.seek(0,IO::SEEK_END)
-    puts "#{rep} #{blocs.sum(&:size)} -> #{f.pos} bytes"
+    puts "#{rep} #{blocs.sum(&:size)} -> #{f.pos} bytes, #{lot+reste} before sector padding"
   end
 end
 

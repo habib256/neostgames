@@ -17,12 +17,6 @@ Enclume
     rts
 
 ProjetteG
-    tst.w Lecon
-    beq.s .jeu
-    cmp.w #LeconChoc,Lecon
-    bne .normal
-    cmp.w #20,Etat
-    bne .normal
 .jeu
     tst.w Couronne
     bne .normal
@@ -53,7 +47,6 @@ ProjetteG
     bne.s .lance
     move.w Port,d1
     or.w Epreuve,d1
-    or.w Lecon,d1
     bne.s .lance
     cmp.w #19,Etat
     bne.s .lance
@@ -70,7 +63,6 @@ ProjetteG
     bne.s .fin
     move.w Port,d0
     or.w Epreuve,d0
-    or.w Lecon,d0
     bne.s .fin
     cmpa.l #Bande,a5
     bne.s .fin
@@ -175,8 +167,6 @@ AvanceVolG
     cmp.w #3,Secteur
     bne.s .rempart
     tst.w Epreuve
-    bne.s .rempart
-    tst.w Lecon
     bne.s .rempart
     ; Le remontant porte plus loin ici. Depuis le bord de la
     ; caméra, on peut précipiter une cible vivante sans pleine charge.

@@ -533,7 +533,6 @@ Statut
     ; La progression reste lisible même si une consigne masque le lieu.
     ; La redessiner aussi à l’arrivée des renforts après la flèche.
     move.w Epreuve,d0
-    or.w Lecon,d0
     bne.s .centre
     move.w Vague,d0
     subq.w #1,d0
@@ -593,9 +592,12 @@ Statut
     jmp ConsignePort
 .ordinaire
     tst.w Epreuve
+    beq.s .lieu
+    cmp.w #Arene,Epreuve
     bne.s .numeroCourt
-    tst.w Lecon
-    bne.s .numeroCourt
+    jsr NomManche
+    bra.s .obstacle
+.lieu
     jsr NomDuLieu
     bra.s .obstacle
 .numeroCourt

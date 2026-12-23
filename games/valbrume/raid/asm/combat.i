@@ -183,8 +183,6 @@ NouvellePartie
     clr.w ArriereReserve
     clr.w ReversPossible
     clr.w RiposteArc
-    clr.w TemoinLecon
-    clr.w AttenteLecon
     endc
     clr.l TracesTir
     clr.l TracesTir+4
@@ -301,10 +299,10 @@ Renforts
     tst.w Vague
     bne.s .memePiste
     clr.w NbPieges
+    clr.w PieceLibre
 .memePiste
     jsr DebutExploit
     clr.w SurCoffre
-    clr.w PieceLibre
     clr.w PrevoitG
     clr.w PrimesVague
     clr.w GardeBrisee
@@ -342,8 +340,9 @@ Renforts
     clr.w TirMine
     clr.w TirsArcher
     ifd CONTINENT
-    cmp.w #Arene,Epreuve
-    bne.s .horsArene
+    moveq #RegleUnique,d0
+    jsr Regle
+    beq.s .horsArene
     jmp PlaceArene
 .horsArene
     endc
@@ -351,11 +350,9 @@ Renforts
     cmp.w #2,Port
     beq ReleveMine
     endc
-    cmp.w #Siege,Epreuve
-    beq.s .tenaille
-    cmp.w #Survie,Epreuve
-    bne.s .normale
-.tenaille
+    moveq #RegleTenaille,d0
+    jsr Regle
+    beq.s .normale
     jmp Tenaille
 .normale
     tst.w Port
@@ -594,10 +591,11 @@ Affrontement
     bhi .fin
     clr.w Repit
     ifd CONTINENT
-    ; L'arène ne compte qu'une rencontre, puis rend le choix au joueur.
-    cmp.w #Arene,Epreuve
-    bne.s .lieu
-    jmp OuvreMenu
+    ; L'arène compte la manche, puis enchaîne ou rend son verdict.
+    moveq #RegleUnique,d0
+    jsr Regle
+    beq.s .lieu
+    jmp MancheGagnee
 .lieu
     ; Compter aussi la dernière vague avant le roi ou l'embarquement.
     tst.w Integrite
@@ -610,8 +608,9 @@ Affrontement
     cmp.w #5,Vague
     blo.s .avance
     endc
-    cmp.w #Survie,Epreuve
-    beq.s .avance
+    moveq #RegleSansFin,d0
+    jsr Regle
+    bne.s .avance
     cmp.w #1,Port
     bne.s .dansLesTerres
     ifd CONTINENT
@@ -654,8 +653,9 @@ Affrontement
     ; Aucune, une ou deux gemmes entre les vagues, sans dépasser le plafond de Bram.
     cmp.w #Difficile,Difficulte
     beq.s .aucun
-    cmp.w #Survie,Epreuve
-    bne.s .soins
+    moveq #RegleSansFin,d0
+    jsr Regle
+    beq.s .soins
     cmp.w #5,Vague
     bne.s .aucun
 .soins
@@ -696,8 +696,9 @@ Affrontement
     cmp.w #5,Vague
     endc
     bne Renforts
-    cmp.w #Survie,Epreuve
-    bne.s .campagne
+    moveq #RegleSansFin,d0
+    jsr Regle
+    beq.s .campagne
     jmp FinTour
 .campagne
     ifd CONTINENT
@@ -1141,12 +1142,6 @@ Rival
     bra RepliG
 BlesseNain
     ifd CONTINENT
-    tst.w Lecon
-    beq.s .joue
-    move.w #16,Protection
-    move.w #6,Bruit
-    bra ChocBram
-.joue
     ; Un soin ultérieur, même complet, ne rend pas la vague parfaite.
     clr.w Integrite
     endc
@@ -1256,14 +1251,6 @@ Blessure
     bne.s CompteTouche
     jmp ProjetteG
 CompteTouche
-    tst.w Lecon
-    beq.s .points
-    cmp.w #1,Lecon
-    bne.s .exercice
-    st TemoinLecon
-.exercice
-    moveq #1,d0
-    bra.s Degats
 .points
     ; Après la série et son éventuel éclair, payer les dégâts réels.
     ; Le roi conserve le barème de série. Les sorts et les bombes

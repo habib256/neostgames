@@ -15,13 +15,18 @@ RecordComplet dc.w 0
 Record dc.w 0
 ButinVague dc.w 0
 ScoreVague dc.w 0
-Lecon dc.w 0
 ModeMenu dc.w 0
-; Arène : page du menu affichée, lieu (0 vallée, sinon quais), puis les
-; deux adversaires. Ces deux mots suivent le relais du lanceur.
+; Arène : page du menu affichée, lieu de 1 à 11, puis les deux
+; adversaires. Ces deux mots suivent le relais du lanceur.
 PageArene dc.b 0
-LieuArene dc.b 0
+LieuArene dc.b 1
 FoesArene dc.b 0,1
+; Page des réglages affichée, puis choix de QUIT : zéro pour le bureau.
+PageOptions dc.b 0
+SortieChoix dc.b 0
+; Vie des adversaires de l'arène, puis dernière ligne de la page affichée.
+VieArene dc.b 0
+DerniereLigne dc.b 3
 Panneau dc.w 0                ; 1 menu, 2 reprise, 3 fin de partie
 ARepeindre dc.w 0
 LigneMenu dc.w 0
@@ -29,8 +34,6 @@ DernierManche dc.w 0
 SortieMenu dc.w 0
 TitreDemande dc.w 0           ; 1 titre après les quais, 2 visite après le jeu
 VisiteUsee dc.w 0             ; la quatrième page a servi au combat
-LigneTitre equ 6
-LigneQuitter equ 7
 DelaiFin dc.w 0
 Rejoue dc.w 0
 AncienSecteur dc.w 0
@@ -84,7 +87,6 @@ OuvreMenu
     clr.w Tempete
     move.l #Palette,TeinteSort
     clr.w Flacon
-    clr.w Lecon
     clr.w Rejoue
     clr.w Transition
     clr.w LigneMenu
@@ -96,6 +98,10 @@ OuvreMenu
     bra.s AttendRelache
 
 BilanVie
+    cmp.w #Arene,Epreuve
+    bne.s .recit
+    jmp MancheePerdue
+.recit
     clr.w Envol
     move.l #Palette,TeinteSort
     move.w #11,Bruit
@@ -144,6 +150,18 @@ PiloteMenu
     beq.s .menu
     btst #6,d0
     bne OuvreMenu
+    ; Le verdict de l'arène attend une seconde, puis Feu relance le match.
+    cmp.w #Arene,Epreuve
+    bne.s .bilanVie
+    tst.w DelaiFin
+    beq.s .pret
+    subq.w #1,DelaiFin
+    rts
+.pret
+    btst #7,d0
+    bne LanceChoix
+    rts
+.bilanVie
     subq.w #1,DelaiFin
     beq.s .suivant
     btst #7,d0
@@ -165,6 +183,7 @@ PiloteMenu
     beq .fin
     btst #6,d0
     bne RetourTitre
+    jsr PageCourante
     move.w LigneMenu,d1
     moveq #1,d2
     btst #0,d0
@@ -173,59 +192,70 @@ PiloteMenu
     bne.s .descend
     btst #7,d0
     beq.s .option
+    cmp.b DerniereLigne+0(pc),d1
+    beq.s .derniere
+    tst.w d5
+    beq.s .accueil
+    ; Feu lance l'arène, ou règle comme la droite.
+    cmp.w #1,d5
+    beq LanceChoix
+    bra.s .droite
+.accueil
     tst.w d1
     beq LanceChoix
-    cmp.w #1,d1
-    beq LanceChoix
-    cmp.w #2,d1
-    bne.s .ecole
-    tst.b PageArene
-    bne LanceChoix
-.ecole
-    cmp.w #5,d1
-    bne.s .titre
-    ; La sixième ligne ouvre la page de l'arène ou revient au menu.
     lea PageArene(pc),a0
-    not.b (a0)
+    cmp.w #1,d1
+    beq.s .ouvre
+    lea PageOptions(pc),a0
+.ouvre
+    st (a0)
+.haut
     lea LigneMenu(pc),a0
     clr.w (a0)
     bra .son
-.titre
-    cmp.w #LigneTitre,d1
-    beq RetourTitre
-    cmp.w #LigneQuitter,d1
-    bne.s .option
+.derniere
+    tst.w d5
+    beq.s .quitte
+    ; BACK referme la page.
+    lea PageArene(pc),a0
+    clr.b (a0)
+    clr.b PageOptions-PageArene(a0)
+    bra.s .haut
+.quitte
+    tst.b SortieChoix
+    bne RetourTitre
     move.w #1,SortieMenu
     rts
 .monte
     moveq #-1,d2
 .descend
     lea LigneMenu(pc),a0
-    moveq #LigneQuitter,d3
-    bra .boucle
+    moveq #0,d3
+    move.b DerniereLigne(pc),d3
+    bra.s .boucle
 .option
     btst #2,d0
     beq.s .droite
     moveq #-1,d2
 .droite
     and.w #$8c,d0
-    beq .fin
-    ; Sur la page de l'arène, trois lignes composent la rencontre,
-    ; puis viennent la difficulté et la rune.
-    tst.b PageArene
-    beq.s .campagne
-    cmp.w #2,d1
+    beq.s .fin
+    cmp.b DerniereLigne+0(pc),d1
+    bne.s .regle
+    ; QUIT choisit entre le bureau et l'écran titre.
+    tst.w d5
+    bne.s .fin
+    not.b SortieChoix
+    bra.s .son
+.regle
+    cmp.w #1,d5
     bhi.s .reglages
+    bne.s .niveau
     bsr ChoixArene
     bra.s .son
-.reglages
-    cmp.w #3,d1
-    bne.s .suite
-    moveq #2,d1
-    bra.s .suite
-.campagne
-    cmp.w #1,d1
-    bhi.s .suite
+.niveau
+    tst.w d1
+    bne.s .fin
     ; Changer de chapitre sélectionne toujours la campagne.
     clr.w ModeMenu
     lea NiveauDepart(pc),a0
@@ -239,17 +269,15 @@ PiloteMenu
     bsr.s .cycle
     addq.w #1,(a0)
     bra.s .son
-.suite
-    lea Difficulte,a0
-    moveq #Facile,d3
-    cmp.w #2,d1
-    beq.s .boucle
+.reglages
     lea ModeMenu(pc),a0
     moveq #Survie,d3
-    cmp.w #3,d1
+    tst.w d1
     beq.s .boucle
-    cmp.w #4,d1
-    bne.s .fin
+    lea Difficulte,a0
+    moveq #Facile,d3
+    cmp.w #1,d1
+    beq.s .boucle
     lea Serment,a0
     moveq #RunePierre,d3
 .boucle
@@ -285,26 +313,27 @@ LanceChoix
     clr.w Rejoue
     tst.b PageArene
     beq.s .mode
-    ; Arène : une rencontre sans reprise, le KO ramène au menu.
+    ; Arène : un match en deux manches gagnantes, sans reprise.
     ; Le roi garde son duel dans la vallée.
     clr.w Reprises
-    moveq #Arene,d0
-    tst.b LieuArene
-    bne.s .cote
-    cmp.b #5,FoesArene
-    bne.s .pose
-    moveq #DefiRois,d0
-.pose
+    jsr OuvreMatch
     move.w d0,Epreuve
-    bra.s .terre
-.cote
-    move.w d0,Epreuve
+    moveq #0,d0
+    move.b LieuArene(pc),d0
+    subq.w #5,d0
+    blo .terre
     tst.w Port
     beq.s .relit
     tst.w FinChargee
     bne.s .relit
-    tst.w Quartier
-    bne.s .relit
+    ; Zéro pour les quais, puis un quartier par numéro. Revenir aux
+    ; quais depuis un quartier demande de relire la côte.
+    cmp.w Quartier,d0
+    beq NouvellePartie
+    subq.w #1,d0
+    bmi.s .relit
+    jsr InstalleQuartier
+    bne OuvreMenu
     bra NouvellePartie
 .mode
     tst.w Epreuve
@@ -349,8 +378,9 @@ LanceChoix
     clr.w LigneCourse
     move.l #$fefeffff,PontManquant
     st Verrou
-    cmp.w #DefiRois,Epreuve
-    beq EntreeRoi
+    moveq #RegleDuel,d0
+    jsr Regle
+    bne EntreeRoi
     rts
 
 ; Après la lecture du val, distinguer la demande explicite de titre
@@ -390,6 +420,7 @@ RetourTitre
 .pret
     clr.w Epreuve
     clr.b PageArene
+    clr.b PageOptions
     bsr FabriquePont
     bsr NouvellePartie
     ; Recouvrir toute la zone du menu dès le premier balayage.
@@ -483,15 +514,20 @@ DepartVague
     subq.w #1,Vague
     rts
 .depart
-    tst.w Lecon
-    bne.s .fin
     tst.w Port
     bne.s .fin
+    move.w NiveauDepart,d0
     tst.w Epreuve
+    beq.s .lieu
+    cmp.w #Arene,Epreuve
     bne.s .fin
-    cmp.w #5,NiveauDepart
+    ; L'arène prend le décor du lieu choisi.
+    moveq #0,d0
+    move.b LieuArene(pc),d0
+.lieu
+    cmp.w #5,d0
     bhs.s .fin
-    move.w NiveauDepart,Secteur
+    move.w d0,Secteur
 .fin
     rts
 

@@ -11,20 +11,19 @@ ENV.fetch('MACHINES','st ste').split.each do |machine|
   end
   SondeValbrume.essai(machine) do |s|
     depart={29=>128,39=>0,89=>128,97=>0}
-    champs=%i[X Etat Hauteur Coeurs Mana Points Reprises PieceLibre ObjetPort ObstacleX ApprocheOr CameraX
+    champs=%i[X Etat Hauteur Coeurs Mana Points Reprises PieceLibre ObjetPort ObstacleX ChuteOr CameraX
               SurCoffre SonActif Quartier]
     piece=s.parcours(165,depart.merge(132=>9,158=>0),champs)
     or_libre=piece.select{|f|f[:PieceLibre]==1}
-    raise 'Coin did not enter from the right' unless or_libre.first[:ObstacleX]>=320 &&
-      or_libre.any?{|f|f[:ObstacleX].between?(312,319)} &&
-      or_libre.any?{|f|f[:ApprocheOr]==0 && f[:ObstacleX]<230}
-    raise 'Coin changed its destination' unless or_libre.all? do |f|
-      (f[:CameraX]+f[:ObstacleX]-f[:ApprocheOr]-36864-222).abs<=3
-    end
+    # La pièce jaillit du sol à sa place, puis ne bouge plus dans le décor.
+    raise 'Coin did not rise from the ground' unless or_libre.first[:ChuteOr]>=40 &&
+      or_libre.each_cons(2).all?{|u,v|v[:ChuteOr]<=u[:ChuteOr]} && or_libre.any?{|f|f[:ChuteOr]==0}
+    raise 'Coin slid over the ground' unless or_libre.map{|f|(f[:CameraX]+f[:ObstacleX])%65536}.uniq.size==1
     raise 'Wrong coin reward' unless piece.last.values_at(:PieceLibre,:Points,:Mana,:Coeurs)==[2,50,0,6]
     suite=s.parcours(234,depart.merge(132=>9,158=>0,201=>9,229=>0),champs)
+    # Trois pièces se suivent : la troisième attend après la deuxième.
     raise 'Second coin missing' unless suite.any?{|f|f[:PieceLibre]==2} &&
-      suite.last.values_at(:PieceLibre,:Points,:Mana,:Coeurs)==[0,100,0,6]
+      suite.last.values_at(:PieceLibre,:Points,:Mana,:Coeurs)==[3,100,0,6]
     coup=s.parcours(175,depart.merge(130=>1,143=>129,151=>0),champs)
     raise 'Silent dive' unless coup.any?{|f|f[:Hauteur]>0 && f[:Etat]==30 && f[:SonActif]==23}
     File.binwrite("#{s.dossier}/VALBRM1.SAV",SondeValbrume.profil(6,23,96250,butin:33200))

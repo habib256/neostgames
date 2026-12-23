@@ -218,11 +218,6 @@ PenseArcher
     ifd CONTINENT
     tst.w Artificier
     bne PenseArtificier
-    ; À l'école, laisser le temps de lire la consigne de riposte.
-    cmp.w #5,Lecon
-    bne.s .distance
-    tst.w TemoinLecon
-    bne .immobile
 .distance
     endc
     cmp.w #54,d1
@@ -352,8 +347,6 @@ VolFleche
     ; Prime au franchissement de l'axe du joueur, une fois par vague.
     tst.w d1
     bgt .bord
-    tst.w Lecon
-    bne .bord
     bset #4,PrimesVague+1
     bne .bord
     jsr PrimeAdresse

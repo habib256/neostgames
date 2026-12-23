@@ -9,6 +9,23 @@ RuneFeu equ 1
 RuneOrage equ 2
 RunePierre equ 3
 Epreuve dc.w RaidClassique
+; Ce que chaque épreuve change au déroulement, un octet de drapeaux par
+; numéro : récit, siège, duel, survie, reprise, arène. Le récit n'en
+; porte aucun, et ses propres règles se lisent encore par Epreuve nul.
+RegleTenaille equ 0         ; rencontres de Tenaille, à la place des patrouilles
+RegleSansFin equ 1          ; tours enchaînés, soins au cinquième combat seulement
+RegleUnique equ 2           ; une rencontre choisie, puis retour au menu
+RegleDuel equ 3             ; entrée directe chez le roi
+ReglesEpreuve
+    dc.b 0,1<<RegleTenaille,1<<RegleDuel
+    dc.b 1<<RegleTenaille|1<<RegleSansFin,0,1<<RegleUnique
+; D0 = numéro de règle. Z si l'épreuve en cours ne la porte pas.
+; Détruit A0.
+Regle
+    lea ReglesEpreuve(pc),a0
+    adda.w Epreuve,a0
+    btst d0,(a0)
+    rts
 Serment dc.w 0
 ReserveDuel dc.w 0
 Raccourci dc.w 0
@@ -128,8 +145,6 @@ PauseRaid
 PanneauPause
     ifd CONTINENT
     tst.w Epreuve
-    bne.s .simple
-    tst.w Lecon
     bne.s .simple
     jmp PauseLieu
 .simple
@@ -443,8 +458,15 @@ CartelDefi
     move.w TotalVagues,d0
     bra.s .valeur
 .boss
+    ifd CONTINENT
     cmp.w #Arene,d1
-    beq.s .valeur
+    bne.s .duel
+    ; L'arène affiche la manche en cours.
+    moveq #0,d0
+    move.b MancheArene,d0
+    bra.s .valeur
+.duel
+    endc
     cmp.w #DefiRois,d1
     bne.s .chrono
     move.w Port,d0

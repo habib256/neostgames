@@ -292,8 +292,6 @@ Palmares
     ; La lame en travers donne déjà le signal hors de l'école.
     cmp.w #11,d0
     bne.s .conseil
-    tst.w Lecon
-    bne.s .conseil
     cmp.w #Facile,Difficulte
     beq.s .conseil
     moveq #0,d0
@@ -452,8 +450,6 @@ FinArc
 
 Renom
     ifd CONTINENT
-    tst.w Lecon
-    bne.s .fin
     ; Six chiffres. Le premier DIVU par dix accepte un dividende
     ; jusqu'à 655359. La campagne et ses primes tiennent sur 20 bits.
     and.l #$ffff,d0

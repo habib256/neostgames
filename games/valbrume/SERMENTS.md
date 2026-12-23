@@ -4,14 +4,14 @@ Démarre sur une copie inscriptible de la disquette Valbrume-RC29.st avec un Ata
 
 ## Nouveautés de la RC29
 
-Les pièces au sol et en hauteur valent chacune 50 points. Dans les champs, une première pièce attrapée en sautant en appelle une deuxième un peu plus loin. Les fioles rouges restent les objets de soin. Pour lever le bouclier pendant une charge, maintiens Feu et pousse vers le haut.
+Les pièces au sol et en hauteur valent chacune 50 points. Pendant un combat sans tireur, dans la vallée comme sur la côte, une première pièce attrapée en sautant en appelle une deuxième puis une troisième un peu plus loin. Les fioles rouges restent les objets de soin. Pour lever le bouclier pendant une charge, maintiens Feu et pousse vers le haut.
 
 Le port compte huit rencontres de moins que dans la RC27. Les onze lieux et leurs exploits restent accessibles en 47 étapes. Les champs te laissent essayer la parade, le remontant et la charge. Le marteau est plus visible et les chevrons t’indiquent quand avancer. Bram commence avec huit points de vie en Easy, six en Normal et cinq en Hard.
 
 ## Première partie
 
 1. Appuie sur **Feu** pour passer le prologue. Au titre, relâche puis appuie de nouveau sur **Feu** pour ouvrir le menu.
-2. Choisis **Start Game** pour partir dans les champs, ou **Arena** pour affronter deux adversaires de ton choix. L’entraînement ne touche ni au score ni à la progression.
+2. Choisis **Play** pour partir dans les champs, ou **Arena** pour affronter deux adversaires de ton choix. L’entraînement ne touche ni au score ni à la progression.
 3. En mode **Story**, franchis les trois à cinq étapes de chaque décor. Certaines poursuites permettent d’éviter un combat. Terminer la dernière étape ouvre le décor suivant dans **Level**. En ville, bats aussi le roi pour atteindre les quais. Après les quais, six quartiers te séparent encore du bateau de Bram.
 
 **Entre deux vagues**, souffle autant que tu veux. Une seconde après le dernier danger, des chevrons ou un choix de parcours apparaissent. Tu peux revenir à gauche chercher une fiole. Quand tu es prêt, marche ou cours vers la **droite** jusqu’à remplir le trait doré. Si tu t’arrêtes avant, le trait se vide. Si les chevrons restent sombres, relâche d’abord la droite. Le roi attend lui aussi ton signal. Si le décor change, Bram poursuit sa marche hors de l’écran. Après le dialogue, il entre par la gauche. Tu reprends la main au milieu.
@@ -41,11 +41,11 @@ Le port compte huit rencontres de moins que dans la RC27. Les onze lieux et leur
 
 Feu et Orage occupent les deux premières touches à droite de Tab sur le clavier Atari. Dans le menu, **I/K** changent de ligne et **J/L** modifient le choix. Feu sur **Level** lance directement le niveau affiché. Pour un coup de pied bas, appuie ensemble sur **K + A** en AZERTY ou **K + Q** en QWERTY et QWERTZ.
 
-Pour revoir la page de titre depuis le menu, choisis **Title Screen** et appuie sur **Feu**, ou appuie sur **Échap**. Après les quais, laisse la disquette dans le lecteur pendant le retour dans la vallée. Le niveau et les réglages restent sélectionnés. **Quit** sauvegarde le record, la difficulté et le dernier niveau débloqué, puis quitte le jeu.
+Pour revoir la page de titre depuis le menu, place-toi sur **Quit**, choisis **Title Screen** avec gauche ou droite et appuie sur **Feu**, ou appuie sur **Échap**. Après les quais, laisse la disquette dans le lecteur pendant le retour dans la vallée. Le niveau et les réglages restent sélectionnés. **Quit** sauvegarde le record, la difficulté et le dernier niveau débloqué, puis quitte le jeu.
 
-Sur l’écran titre, tape **TRAINER** en majuscules ou minuscules. Le menu s’ouvre automatiquement. Choisis **Level** et utilise gauche ou droite pour parcourir les onze niveaux. Le mode reste actif jusqu’à la fermeture du jeu. Quitter dans ce mode laisse la sauvegarde et le record sur disque intacts.
+Sur l’écran titre, tape **TRAINER** en majuscules ou minuscules. Le menu s’ouvre automatiquement. Sur **Play**, utilise gauche ou droite pour parcourir les onze niveaux. Le mode reste actif jusqu’à la fermeture du jeu. Quitter dans ce mode laisse la sauvegarde et le record sur disque intacts.
 
-Dans la version de développement après la RC29, **Arena** remplace Combat School dans le menu. Feu ouvre une page où tu choisis **Vale** ou **Harbor** sur la première ligne, puis tes deux adversaires avec gauche et droite. Feu lance le combat. La vallée propose le sabreur, le lancier, le vétéran à rondache, l’archer, l’artificier et le Roi gobelin. Les quais proposent le marin, le crabe, le mousse, l’archer, l’artificier et le capitaine. Un seul tireur entre à la fois. Le roi et le capitaine se battent seuls. Choisis **Nobody** en second pour un duel. Une victoire ou un KO ramène à cette page, où Feu relance la même paire. Changer de lieu relit la disquette. **Main Menu** revient au menu ordinaire.
+Dans la version de développement après la RC29, le menu tient en trois pages courtes. L’accueil propose **Play**, **Arena**, **Options** et **Quit**. Gauche et droite sur Play choisissent le niveau, que les anciens paragraphes appellent encore Level. **Options** réunit le mode, la difficulté et la rune. Des flèches encadrent les valeurs qui se règlent et une barre ambre marque la ligne active. **Arena** remplace Combat School. Sa page te laisse choisir l’un des onze lieux, tes deux adversaires et leur vie, puis Feu lance le match. Des champs à la ville, tu affrontes le sabreur, le lancier, le vétéran à rondache, l’archer, l’artificier et le Roi gobelin. Des quais au phare, le marin, le crabe, le mousse, l’archer, l’artificier et le capitaine. Un seul tireur entre à la fois. Le roi et le capitaine se battent seuls. Choisis **Nobody** en second pour un duel, ou **Random** pour laisser le jeu tirer au sort. **Foe Life** double leur vie ou la réduit à un point. Le match se gagne en deux manches, annoncées **ROUND 1** à **ROUND 3** dans le bandeau, et ta vie revient entière à chaque manche. Le verdict affiche les manches, la durée du match et ton meilleur temps contre cette paire. Feu lance la revanche, Échap te rend la page. Passer de la vallée à la côte relit la disquette.
 
 Au titre, appuie sur **D** ou attends **30 secondes** sans toucher aux commandes. La démo dure **trois minutes** avant le générique. Bram traverse onze décors en courant et s’arrête quatre fois pour combattre. Appuie sur **V** au titre pour parcourir les **onze décors en deux minutes**, transitions comprises, puis laisse défiler les remerciements avant le retour au titre. Le même générique suit la fin de l’aventure. Feu permet de le passer. Pousse le manche pour retrouver le titre ou appuie sur **Feu** pour ouvrir le menu.
 
@@ -55,7 +55,7 @@ Devant le moulin, Eira frappe ses bracelets trois fois pour dire « Je suis là 
 
 ## De la clairière à la porte
 
-Dès les champs, quelques **pièces tournantes** entrent par le bord droit de l’écran. Saute pour les attraper. Chacune vaut **50 points**. En plein saut, appuie sur Feu pour entendre le sifflement du marteau qui plonge.
+Dès les champs, des **pièces tournantes** jaillissent du sol pendant les combats et restent à leur place dans le décor. Saute pour les attraper. Chacune vaut **50 points**. En plein saut, appuie sur Feu pour entendre le sifflement du marteau qui plonge.
 
 Dans la forêt, le premier archer est seul. Tu peux foncer sur lui, parer sa flèche ou sauter par-dessus. Maintiens **Haut ou I** assez tôt pour que tes bottes passent au-dessus du trait. Accroupi, tu restes exposé. À la vague suivante, un sabreur entre par le côté opposé. Sur les ponts, la deuxième charge arrive en retard. Retourne-toi dès que le premier adversaire te dépasse.
 

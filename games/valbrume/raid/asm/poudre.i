@@ -111,10 +111,6 @@ LanceBombe
     addq.w #1,TirsBombe
     move.w #15,Bruit
     move.w Difficulte,d0
-    ; La leçon emploie la longue mèche pour laisser le temps de lire.
-    cmp.w #LeconBombe,Lecon
-    bne.s .regle
-    moveq #Facile,d0
 .regle
     add.w d0,d0
     lea .meches(pc),a0
@@ -334,7 +330,6 @@ Detone
 ; rien. Au corps à corps, un voisin peut tomber juste derrière soi.
 TemoinMort
     move.w Epreuve,d0
-    or.w Lecon,d0
     or.w Port,d0
     bne .fin
     lea Bande,a0

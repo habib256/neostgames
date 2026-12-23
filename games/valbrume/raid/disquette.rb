@@ -127,9 +127,15 @@ end
            '--joy-at',(debut+220).to_s,'80','--joy-at',(debut+320).to_s,'00',
            '--joy-at',(debut+350).to_s,'02','--joy-at',(debut+420).to_s,'00',
            '--key-hold','10','--scancode-at',(debut+440).to_s,'50',
+           # OPTIONS, puis DIFFICULTY sur la page des réglages.
+           '--joy-at',(debut+460).to_s,'80','--joy-at',(debut+468).to_s,'00',
+           '--joy-at',(debut+480).to_s,'02','--joy-at',(debut+488).to_s,'00',
            '--joy-at',(debut+520).to_s,'08','--joy-at',(debut+570).to_s,'00',
            '--joy-at',(debut+610).to_s,'04','--joy-at',(debut+630).to_s,'00',
-           '--joy-at',(debut+650).to_s,'01','--joy-at',(debut+670).to_s,'00',
+           # BACK, puis PLAY.
+           '--joy-at',(debut+640).to_s,'02','--joy-at',(debut+646).to_s,'00',
+           '--joy-at',(debut+655).to_s,'02','--joy-at',(debut+661).to_s,'00',
+           '--joy-at',(debut+670).to_s,'80','--joy-at',(debut+676).to_s,'00',
            '--joy-at',(debut+690).to_s,'80','--joy-at',(debut+700).to_s,'00',
            '--scancode-at',(debut+920).to_s,'01',
            '--joy-at',(debut+1030).to_s,'01','--joy-at',(debut+1040).to_s,'00',
@@ -146,15 +152,14 @@ end
     title=capture(prefix,t+200)
     check_picture(title[16*320,64*320],File.binread(File.join(__dir__,'../out/titre.dat')),'title')
     check_subtitle(title,16)
-    check_text(capture(prefix,t+300),48,68,'START GAME')
-    check_text(capture(prefix,t+400),48,81,'LEVEL')
-    check_text(capture(prefix,t+500),176,94,'NORMAL')
-    check_text(capture(prefix,t+600),176,94,'HARD')
+    check_text(capture(prefix,t+300),48,74,'PLAY')
+    check_text(capture(prefix,t+400),48,98,'ARENA')
+    check_text(capture(prefix,t+500),176,98,'NORMAL')
+    check_text(capture(prefix,t+600),176,98,'HARD')
     game=capture(prefix,t+800)
-    check_text(capture(prefix,t+1000),48,68,'START GAME')
-    check_text(capture(prefix,t+1100),48,146,'TITLE SCREEN')
-    check_text(capture(prefix,t+1100),176,146,'ESC')
-    check_text(capture(prefix,t+1100),48,159,'QUIT')
+    check_text(capture(prefix,t+1000),48,74,'PLAY')
+    check_text(capture(prefix,t+1100),48,146,'QUIT')
+    check_text(capture(prefix,t+1100),176,146,'DESKTOP')
     desktop=capture(prefix,t+1400)
     raise "#{machine}: missing prologue" unless prologue.uniq.size>=12
     raise "#{machine}: missing fields" unless title[84*320, 60*320].uniq.size>=12

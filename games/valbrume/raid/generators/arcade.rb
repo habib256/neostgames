@@ -50,7 +50,7 @@ File.open('out/orage.dat','wb') do |f|
   end
 end
 # Trois niveaux, commandes et conseils contextuels. Un seul plan suffit aux lettres.
-FONT.merge!('>' => [8,4,2,31,2,4,8], '+' => [0,4,4,31,4,4,0], '↓' => [4,4,4,4,31,14,4],
+FONT.merge!('>' => [8,4,2,31,2,4,8], '<' => [2,4,8,31,8,4,2], '+' => [0,4,4,31,4,4,0], '↓' => [4,4,4,4,31,14,4],
             '↑' => [4,14,31,4,4,4,4], '→' => [0,4,6,31,6,4,0], '←' => [0,4,12,31,12,4,0])
 # Plaques du premier disque. Même format que les six rubans de score.
 # Les flèches montrent un geste au manche, la frappe ne part qu'au bouton.
