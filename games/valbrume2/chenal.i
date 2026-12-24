@@ -575,6 +575,7 @@ SignauxMer
 .piece
     move.w SonMer,d0
     beq.s .avis
+    st BruitA
     move.w Timbre,d1
     clr.b (a0)
     move.b d1,2(a0)

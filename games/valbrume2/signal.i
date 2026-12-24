@@ -1,8 +1,7 @@
 ; Une seule révolution régulière du phare, y compris au quai.
 Signal
     lea Feux,a1
-    move.b #8,$ffff8800.w
-    clr.b $ffff8802.w
+    clr.b BruitA
     cmp.w #2,PlanMer
     bhs.s .fin
     move.w Temps,d0
@@ -112,9 +111,10 @@ Sillage
     move.w Gerbe,d0
     sub.w #12,d0
     bgt.s .coque
-    moveq #0,d0
-    bra.s .volume
+    clr.b BruitB
+    rts
 .coque
+    st BruitB
     move.w d0,d1
     neg.w d1
     add.w #16,d1

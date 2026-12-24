@@ -181,10 +181,20 @@ Lors de la première intégration des poses, le parcours de contrôle avec ouver
 
 Les [contres](contre.i), les [impacts](impact.i), les [réactions](reaction.i), les [mécanismes](mecanismes.i), les [vagues](vagues.i), la [course vers la porte](retour.i) et les [rangs](rang.i) sont des fichiers séparés, appelés depuis [plage.i](plage.i) et [campagne.i](campagne.i).
 
-L'écran réservé par le TOS sert de seconde page vidéo. La réserve du programme diminue de 32 000 octets, ce qui rend au jeu la mémoire prise par les nouvelles règles. Le programme passe de 970 704 à 946 328 octets en mémoire et de 718 422 à 725 312 octets comprimés. Il reste 3 072 octets libres sur la disquette. Le bureau revient à l'identique sur ST sous TOS 1.04 et STE sous TOS 1.62.
+L'écran réservé par le TOS sert de seconde page vidéo. La réserve du programme diminue de 32 000 octets, ce qui rend au jeu la mémoire prise par les nouvelles règles. Le programme passe de 970 704 à 946 328 octets en mémoire et de 718 422 à 725 312 octets comprimés. Il restait alors 3 072 octets libres sur la disquette. Le bureau revient à l'identique sur ST sous TOS 1.04 et STE sous TOS 1.62.
 
 Un crabe arrêté hors d'un multiple de quatre pixels est décalé en cours de jeu. Pour un décalage de huit pixels au plus, la rotation à droite remplace la rotation à gauche. À Windmills, avec une rafale et un crabe en charge, 27 images sur 335 prenaient trois trames. Les 350 images du même relevé en prennent désormais deux.
 
 Le contrôleur clavier livre un octet une trame après l'appui, parfois deux. L'écart dépend de la phase au démarrage, donc de la taille du programme. Les tests mesurent l'arrivée au rivage au lieu de la fixer. Un trajet piloté manqué est rejoué deux puis quatre trames plus tard, avec les mêmes exigences, et chaque reprise est affichée. Les appuis les plus brefs du test durent deux trames au lieu d'une.
 
 Les temps de référence des rangs viennent du parcours automatique. Il attend une accalmie à Windmills et livre les trois vagues à Deep Throne. L'équilibrage n'a pas encore été jugé manette en main. Essai sur matériel physique à faire.
+
+## Musique
+
+[musique.rb](musique.rb) contient les partitions, lisibles note à note, et produit les suites jouées par [musique.i](musique.i). La mer tourne en 38,4 secondes, la côte en 61,4 et les mines en 71,7. La mélodie occupe la voix B, l'accompagnement la voix A. À terre, une frappe d'un top emprunte la voix C à l'ambiance. La partie B des mines cite « La porte d'ambre », la ballade du premier Valbrume, et ouvre la musique de fin.
+
+Le jeu avance d'un top de 40 ms après chaque présentation, quand rien d'autre n'écrit dans le YM. Pendant un décodage, la VBL prend le relais une trame sur deux. Un bruitage lève `BruitA` ou `BruitB` et garde sa voix. La partition continue dessous.
+
+Le programme passe de 946 328 à 948 656 octets en mémoire et de 725 312 à 726 612 octets comprimés. Il reste 2 048 octets libres sur la disquette. Un top a demandé au plus 119 instructions sur douze relevés au menu, sur ST. NeoST ne donne pas leur durée en cycles. Les contrôles de cadence en mer et dans les vingt salles restent à deux trames par image.
+
+[test_musique.rb](test_musique.rb) lit les registres du YM à chaque trame et compare hauteurs et durées aux partitions, chargements compris. Il vérifie aussi la priorité des bruitages, le silence pendant l'illustration de la tempête et la reprise. Le timbre et l'équilibre avec les bruitages restent à juger à l'oreille.

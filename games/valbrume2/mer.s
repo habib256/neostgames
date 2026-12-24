@@ -73,7 +73,7 @@ Boucle
     tst.w Suite
     bne.s .charge
     tst.w DepartCrique
-    bne.s .accoste
+    bne .accoste
     tst.w Etat
     beq.s .chapitre
     cmp.w #3,Etat
@@ -93,6 +93,7 @@ Boucle
     move.w #10,Suite
 .charge
     bsr ChargeEtape
+    bsr MusiqueJeu
     cmp.w #4,Etat
     bne.s .plage
     bsr PrepareSalle
@@ -133,6 +134,7 @@ Boucle
     bsr Peint
 .montre
     bsr Presente
+    bsr Musique
     bra Boucle
 
 Presente
@@ -198,6 +200,7 @@ Presente
 Vertical
     addq.w #1,Trames
     bsr Echantillonne
+    bsr MusiqueVbl
     tst.l Couleurs
     beq.s .fin
     movem.l d0-d7/a0,-(sp)
@@ -568,6 +571,7 @@ Accueil
     include "mecanismes.i"
     include "vagues.i"
     include "retour.i"
+    include "musique.i"
     section data
     include "out/cartes.i"
 Atlas   incbin "out/cartes.bin"
