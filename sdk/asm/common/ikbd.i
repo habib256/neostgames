@@ -7,6 +7,16 @@ NgBrancheIkbd macro
     move.l #\3,$118.w
     bset #6,$fffffa15.w
     bset #6,$fffffa09.w
+    ; Une touche frappée depuis CoupeIkbd tient déjà la ligne basse. Sans
+    ; nouveau front, le MFP ne demanderait plus jamais l'IRQ. Vider les deux
+    ; ACIA après avoir autorisé le canal : tout octet suivant refait un front.
+.purge\@
+    tst.b $fffffc02.w
+    tst.b $fffffc06.w
+    btst #0,$fffffc00.w
+    bne.s .purge\@
+    btst #0,$fffffc04.w
+    bne.s .purge\@
     move.w #$2300,sr
     moveq #$14,d0
     bsr EnvoieIkbd
@@ -33,7 +43,7 @@ NgReceptionIkbd macro
     endc
 .lit\@
     btst #0,$fffffc00.w
-    beq.s .fin\@
+    beq.s .midi\@
     moveq #0,d0
     move.b $fffffc02.w,d0
     tst.b \2
@@ -100,6 +110,12 @@ NgReceptionIkbd macro
     endc
     endc
     bra.s .lit\@
+.midi\@
+    ; Le MIDI partage cette ligne : un octet laissé là la garderait basse.
+    btst #0,$fffffc04.w
+    beq.s .fin\@
+    tst.b $fffffc06.w
+    bra .lit\@
 .fin\@
     bclr #6,$fffffa11.w
     movem.l (sp)+,d0/a0

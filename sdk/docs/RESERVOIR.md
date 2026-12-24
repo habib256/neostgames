@@ -251,7 +251,7 @@ qui pointe encore dans le programme terminé.
 occupe 13 longs et 11 octets, soit **63 des 64 octets** réservés dans
 [la visionneuse](../examples/preview/preview.s). Ajouter un mot dans la
 sauvegarde sans changer les appelants dépasserait ce tampon. Le vecteur
-IKBD et son masque sont [gérés séparément](../asm/common/ikbd.i#L4-L24),
+IKBD et son masque sont [gérés séparément](../asm/common/ikbd.i#L4-L34),
 comme les [registres de défilement STE](../examples/scroll/scroll.s#L30-L40).
 Conserver un état distinct pour chaque extension et dériver la taille de
 la sauvegarde commune des deux listes d'adresses à l'assemblage.

@@ -114,6 +114,8 @@ tests/dma.rb
 tests/dma.s
 tests/editor.rb
 tests/entrees.rb
+tests/ikbd.rb
+tests/ikbd.s
 tests/impacts.rb
 tests/impacts.s
 tests/manifest.rb
