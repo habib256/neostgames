@@ -22,10 +22,7 @@ Boucle
     bsr Defile
     tst.w Delta
     bne Avance
-    btst #0,$fffffc00.w
-    beq.s Boucle
-    moveq #0,d0
-    move.b $fffffc02.w,d0
+    NgLitTouche Boucle
     cmp.b #1,d0
     beq Quit
     cmp.b #$1e,d0
