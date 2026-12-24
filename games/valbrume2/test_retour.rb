@@ -46,7 +46,7 @@ class Retours < Parcours
     instant=mot('TempsPlage')+mot('Trames')
     depart,script=TRAJETS.fetch(etape-1)
     envoie("run #{depart-instant}") if instant<depart
-    script.split.reject{|m|m.start_with?('@','~')}.flat_map{|m|t,n=m.split('*');[t]*(n||1).to_i}
+    script.split.flat_map{|m|next [m] if m.match?(/\A[@~!]/); t,n=m.split('*');[t]*(n||1).to_i}
   end
 
   # Une trame par appel. Rend le compte initial, le reste à la porte et le
@@ -55,6 +55,12 @@ class Retours < Parcours
     initial=reste=0
     pages=[]
     (ouvre(etape)+['.']*40).each do |touche|
+      # Repères de position et accalmies : hors mesure de cadence.
+      case touche[0]
+      when '@' then rejoins(touche); pages<<nil; next
+      when '!' then accalmie; pages<<nil; next
+      when '~' then next
+      end
       envoie("play #{touche}")
       break if mot('Suite')!=0
       reste=mot('Rebours')
@@ -63,7 +69,7 @@ class Retours < Parcours
       raise 'Counter before the gate' if reste>0 && mot('Levee')==0
       break if block_given? && reste>0
     end
-    durees=pages.chunk_while{|a,b|a==b}.map(&:size)[1..-2]
+    durees=pages.slice_when{|a,b|a.nil? || b.nil?}.flat_map{|l|(l.chunk_while{|a,b|a==b}.map(&:size)[1..-2] || [])}
     raise "Frame pacing in room #{etape}: #{durees.tally}" unless durees.all?{|d|d==2}
     return initial if block_given?
     raise "Room #{etape} not finished #{%w[BramX BramY Butin Levee Blessures].map{|n|mot(n)}}" if mot('Suite')==0

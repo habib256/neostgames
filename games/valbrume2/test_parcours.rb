@@ -11,7 +11,7 @@ class Parcours
     [3, 'L*40 [UL]*6 L*76 [UL]*6 L*36 .*20 @<55 U*44 .*12 @<52 R*28 .*20 @>93 D*50 .*4 @>93 F*6 .*36 @>93 R*24 [UR]*6 R*52 .*20 @>216 U*44 .*12 @>213 L*76 [UL]*6 L*36 .*20'],
     [16, 'R*24 [UR]*6 R*52 [UR]*6 R*40 .*20 @>240 U*44 .*12 @>236 L*20 [UL]*6 L*88 [UL]*6 L*28 .*20 @<39 R*16 [UR]*6 R*64 [UR]*6 R*72 .*20'],
     [13, 'R*28 [UR]*6 R*88 [UR]*6 R*40 .*20 @>275 D*84 .*12 @>277 L*76 [UL]*6 L*44 .*20 @<113 L*40 .*20 @<53 U*44 .*12 @<53 F*6 .*36 @<53 D*44 .*12 @<53 R*60 [UR]*6 R*30 [DF]*8 .*16 @>197 R*68 .*10'],
-    [3, 'L*68 [UL]*6 L*56 [UL]*6 L*36 .*20 @<41 U*44 .*12 @<43 R*60 [UR]*6 R*56 .*20 @>201 L*20 .*20 @<171 U*44 .*12 @<168 L*6 .*6 F*54 .*24 @<159 L*34 [UL]*6 L*36 .*20 @<47 R*12 [UR]*6 R*72 [UR]*6 R*60 .*20'],
+    [3, '! L*68 [UL]*6 L*56 [UL]*6 L*36 .*20 @<41 U*44 .*12 @<43 ! R*60 [UR]*6 R*56 .*20 @>201 L*20 .*20 @<171 U*44 .*12 @<168 L*6 .*6 F*54 .*24 @<159 ! L*34 [UL]*6 L*36 .*20 @<47 ! R*12 [UR]*6 R*72 [UR]*6 R*60 .*20'],
     [15, 'R*20 [UR]*6 R*52 [UR]*6 R*52 [UR]*6 R*20 .*20 @>287 F*6 .*36 @>287 ~212 L*8 [UL]*6 L*48 .*20 @<218 L*20 [UL]*6 L*36 .*20 @<125 L*16 [UL]*6 L*24 .*20'],
     [2, 'L*40 [UL]*6 L*88 [UL]*6 L*32 .*20 @<41 U*44 .*12 @<43 R*16 .*20 @>67 U*44 .*12 @>64 L*12 .*20 @<46 F*6 .*36 @<46 R*28 [UR]*6 R*32 [DF]*8 .*28 @>142 R*24 [UR]*6 R*56 .*20 @>271 D*44 .*12 @>269 U*44 .*12 @>269 R*8 .*20'],
     [10, 'R*24 [UR]*6 R*56 [UR]*6 R*68 .*20 @>285 D*44 .*12 @>284 L*8 [UL]*6 L*48 [UL]*6 L*88 .*20 @<50 R*60 .*20 @>140 D*44 .*12 @>137 R*44 [UR]*6 R*40 .*20 @>254 L*20 [UL]*6 L*68 [UL]*6 L*32 .*20'],
@@ -62,6 +62,7 @@ class Parcours
     ordres.each_with_index do |ordre,i|
       next rejoins(ordre) if ordre.start_with?('@')
       next guette(ordre[1..].to_i) if ordre.start_with?('~')
+      next accalmie if ordre=='!'
       touche,duree=ordre.split('*')
       avant={'R'=>1,'L'=>-1}[touche]
       duree.to_i.times do
@@ -81,6 +82,16 @@ class Parcours
       return if mot('Crabes',10)!=0 || (mot('Crabes')<=x*16 && mot('Crabes',2)>=32768)
       envoie('play .*1')
     end
+  end
+
+  # À Windmills, partir au début d'un cycle : la rafale ne souffle qu'à
+  # partir du pas 176 et la manche à air l'annonce dès le pas 128.
+  def accalmie
+    260.times do
+      return if (mot('TempsMeca')&255)<16
+      envoie('play .*1')
+    end
+    raise 'No calm between gusts'
   end
 
   # De petits pas jusqu'au repère, puis le regard dans le sens noté.

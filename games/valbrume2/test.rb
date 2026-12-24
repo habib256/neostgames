@@ -240,7 +240,7 @@ def verifie(trames,t,traversee)
   raise 'Slow start' unless trames[t+6]['Etat']==1 && trames[t+6]['Allure']>0
   raise 'Restart failed' unless trames[r+60]['Chrono'].between?(12,30)
   verifie_bonds(trames[r+300..r+1090].select{|v|v['Trames']==1 && v['PlanMer']==0},'Restart')
-  raise 'No coasting after storm jump' unless trames[r+1396]['PlanMer']==2 && trames[r+1396]['Allure']<256
+  raise "No coasting after storm jump: #{[1200,1250,1300,1350,1396].map{|i|trames[r+i].values_at('PlanMer','Allure','Vol','Distance','Eclair')}}" unless trames[r+1396]['PlanMer']==2 && trames[r+1396]['Allure']<256
   menu=r+1400
   etats=[36,80,120,240,300,940].map{|i|trames[menu+i]['Etat']}
   raise "Menu or demo failed: #{etats}" unless etats==[0,3,3,1,0,3]
