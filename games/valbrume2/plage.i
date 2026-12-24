@@ -6,7 +6,9 @@ Debarque
     clr.w DepartCrique
     st EauEcrasee
     lea Crique,a0
+    bsr MusiqueCharge
     bsr OuvrePlan
+    bsr MusiqueJeu
     clr.w Trames
     move.w #4,Etat
     bsr RazTerre
@@ -36,9 +38,6 @@ Debarque
     bsr RangDebut
     move.w #680,Note
     move.w #10,Duree
-    lea $ffff8800.w,a0
-    move.b #9,(a0)
-    clr.b 2(a0)
     rts
 Pointeurs
     move.l a0,Solides
@@ -1313,7 +1312,10 @@ Panorama
     bsr DessineBram
 
 ; La voix A ponctue les actions de Bram et la découverte du col.
+; Sans bruitage, elle revient à l'accompagnement.
 SonPlage
+    st BruitA
+    clr.b BruitB
     lea $ffff8800.w,a0
     move.b #6,(a0)
     move.b #29,2(a0)
@@ -1336,6 +1338,7 @@ SonPlage
     bra.s .frequence
 .action
     move.w Duree,d1
+    beq.s .libre
     move.w Note,d0
     move.w d1,d2
     lsl.w #3,d2
@@ -1343,9 +1346,8 @@ SonPlage
     bra.s .joue
 .fete
     move.w FinPlage,d0
-    moveq #0,d1
     cmp.w #96,d0
-    bhs.s .volume
+    bhs.s .libre
     move.w d0,d2
     and.w #15,d2
     moveq #16,d1
@@ -1373,6 +1375,9 @@ SonPlage
 .volume
     move.b #8,(a0)
     move.b d1,2(a0)
+    rts
+.libre
+    clr.b BruitA
     rts
 Air dc.w 213,169,142,126,142,106
 

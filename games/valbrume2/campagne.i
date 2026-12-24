@@ -30,11 +30,7 @@ RazTerre
 
 ChargeEtape
     st EauEcrasee
-    lea $ffff8800.w,a0
-    move.b #8,(a0)
-    clr.b 2(a0)
-    move.b #9,(a0)
-    clr.b 2(a0)
+    bsr MusiqueCharge
     move.w Suite,d0
     subq.w #1,d0
     lsl.w #2,d0

@@ -137,7 +137,9 @@ CadreMer
     rts
 
 RetourNef
+    bsr MusiqueCharge
     bsr RechargeEau
+    bsr MusiqueJeu
     bsr CadreMer
     move.w #-1,Tableau
     move.w #2,RetourPlage
