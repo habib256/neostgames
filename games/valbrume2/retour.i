@@ -96,16 +96,16 @@ RetourPas
 .fin
     rts
 
-; Porte franchie à temps : 50 points et jusqu'à 150 de plus selon le
+; Porte franchie à temps : 25 points et jusqu'à 75 de plus selon le
 ; temps restant. Conserve tous les registres.
 RetourPorte
     tst.w Rebours
     beq.s .fin
     movem.l d0-d1,-(sp)
     move.w Rebours,d0
-    mulu #150,d0
+    mulu #75,d0
     divu ReboursTotal,d0
-    add.w #50,d0
+    add.w #25,d0
     bsr RangBonus
     clr.w Rebours
     movem.l (sp)+,d0-d1

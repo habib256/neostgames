@@ -6,7 +6,7 @@
 ; chacun une. Une blessure interdit le S.
 ; Le total tient sur quatre chiffres : 20 x (300+50+100) + 5 x l'or.
 ContresMax equ 5
-BonusMax equ 100
+BonusMax equ 400               ; trois vagues à 100 et une course à 100
 TotalMax equ 9999
 
 RangDebut
