@@ -34,6 +34,7 @@ EntreesTerre
     rts
 
 CommandesBram
+    bsr PasEcu
     tst.w Freinage
     beq.s .combat
     subq.w #1,Freinage
@@ -181,6 +182,10 @@ CommandesBram
     move.w #8,Tintement
     rts
 .ecu
+    tst.w Garde
+    bne.s .leve
+    bsr LeveEcu
+.leve
     st Garde
     clr.w Charge
     clr.w Course
@@ -489,6 +494,15 @@ ContactBram
 .normal
     cmp.w #36*16,d0
     bhi .fin
+    tst.w 10(a2)
+    bmi.s .attaque
+    cmp.w #22*16,d0
+    bhi.s .tardive
+    cmpa.l #Archer,a2
+    beq.s .tardive
+    bsr PareJuste
+    bne Retourne
+.tardive
     tst.w Garde
     beq.s .attaque
     cmp.w #22*16,d0
@@ -497,19 +511,26 @@ ContactBram
     move.w #12,Protection
     rts
 .attaque
-    bsr.s FrappeActive
-    beq.s .fin
+    bsr FrappeActive
+    beq .fin
+    tst.w 10(a2)
+    bpl.s .etourdit
+    ; Le coup d'écu qui retourne le crabe ne l'achève pas lui-même.
+    cmp.w #$8000+DureeDos-RepitDos,10(a2)
+    bhi.s .fin
+    bsr Elimine
+    bra.s .plonge
+.etourdit
+    bsr ImpactFiche
     move.w #200,10(a2)
     move.w #170,Note
     move.w #14,Duree
     cmp.w #336,Geste
     bne.s .plonge
+    move.w #PasGel,Gel
     cmp.w #48,Puissance
     blo.s .fin
-    move.w #400,10(a2)
-    move.w #710,Note
-    move.w #20,Duree
-    rts
+    bra Elimine
 .plonge
     cmp.w #416,Geste
     bne.s .fin
@@ -739,6 +760,12 @@ AfficheGeste
     moveq #11,d6
     bra .dessine
 .corniche
+    bsr TexteVague
+    beq.s .conseils
+    lea 190*160+56(a6),a2
+    moveq #11,d6
+    bra .dessine
+.conseils
     tst.w Etape
     beq.s .crique
     lea Conseils+AideGrille,a1

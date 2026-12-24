@@ -33,6 +33,7 @@ Debarque
     ; Deux pointeurs découverts à partir des sentinelles du plan.
     lea Terrain,a0
     bsr Pointeurs
+    bsr RangDebut
     move.w #680,Note
     move.w #10,Duree
     lea $ffff8800.w,a0
@@ -66,8 +67,11 @@ PasPlage
     beq .fin
     tst.w Suite
     bne .fin
+    bsr PasImpact
+    bne .fin
     addq.w #1,TempsPlage
     bsr EntreesTerre
+    bsr RendAppuis
 .etat
     cmp.w #5,Etat
     blo.s .marche
@@ -86,6 +90,7 @@ PasPlage
     beq.s .pas
     subq.w #1,Protection
 .pas
+    bsr MecaPas
     tst.w Accoste
     bne .vol
     tst.l Echelle
@@ -169,6 +174,7 @@ PasPlage
     bne.s .limitePas
     moveq #16,d2
 .limitePas
+    bsr MecaAdherence
     sub.w Elan,d0
     cmp.w d2,d0
     ble.s .frein
@@ -180,6 +186,7 @@ PasPlage
     move.w d2,d0
 .appui
     add.w d0,Elan
+    bsr MecaRebord
     tst.w Elan
     beq.s .saut
     tst.w Sol
@@ -316,6 +323,7 @@ PasPlage
     bsr SuiviBram
     bsr OuvreCoffre
     bsr Recolte
+    bsr OublieCharges
     lea Crabes,a2
     bsr Patrouille
     lea Crabes+12,a2
@@ -324,9 +332,14 @@ PasPlage
     beq.s .sortie
     bsr Guette
 .sortie
+    bsr VaguePas
+    bsr RangPas
+    bsr RetourPas
     ; La sortie reste barrée tant que la herse n'est pas entièrement
     ; rentrée. Pendant la levée, Bram conserve toutes ses commandes.
     cmp.w #7,Butin
+    bne.s .fin
+    tst.w Verrou
     bne.s .fin
     cmp.w #32,Levee
     bhs.s .ouverte
@@ -353,6 +366,8 @@ PasPlage
     moveq #21,d0
 .passe
     move.w d0,Suite
+    bsr RetourPorte
+    bsr RangSortie
 .fin
     rts
 
@@ -435,24 +450,30 @@ Patrouille
     beq .fin
     tst.w 10(a2)
     beq.s .actif
+    bmi.s .dos
     subq.w #1,10(a2)
     rts
+.dos
+    ; Sur le dos après une parade précise, puis de nouveau sur pattes.
+    subq.w #1,10(a2)
+    cmp.w #$8000,10(a2)
+    bne.s .couche
+    clr.w 10(a2)
+    rts
+.couche
+    bsr ReculDos
+    bsr ContactBram
+    bra.s .corps
 .actif
-    move.w 2(a2),d0
-    add.w d0,(a2)
-    move.w (a2),d0
-    cmp.w 4(a2),d0
-    blt.s .tourne
-    cmp.w 6(a2),d0
-    ble.s .touche
-.tourne
-    neg.w 2(a2)
-.touche
+    bsr AvanceCrabe
     tst.w Protection
-    bne.s .fin
+    bne .fin
     bsr ContactBram
     tst.w 10(a2)
-    bne.s .fin
+    bne .fin
+.corps
+    tst.w 8(a2)
+    beq .fin
     move.w (a2),d0
     sub.w BramX,d0
     add.w #15*16,d0
@@ -477,22 +498,28 @@ Patrouille
     ble.s .heurte
     cmp.w d1,d0
     blo.s .heurte
-    move.w #200,10(a2)
     move.w #-40,Chute
+    tst.w 10(a2)
+    bmi Elimine
+    bsr ImpactFiche
+    move.w #200,10(a2)
     move.w #280,Note
     move.w #12,Duree
 .fin
     rts
 .heurte
+    tst.w 10(a2)
+    bmi.s .fin
     neg.w 2(a2)
 Blesse
+    bsr RangTouche
     ; Après la crique les parcours se resserrent. Deux chocs à encaisser
     ; sur place, au troisième retour au dernier palier.
     tst.w Etape
-    beq.s Reprend
+    beq.s DernierPalier
     addq.w #1,Blessures
     cmp.w #3,Blessures
-    bhs.s Reprend
+    bhs.s DernierPalier
     move.w #70,Protection
     move.w #1050,Note
     move.w #16,Duree
@@ -507,7 +534,10 @@ Blesse
     move.w #16,FinGeste
 .fin
     rts
+; Une chute compte comme un choc. Blesse a déjà compté le sien.
 Reprend
+    bsr RangTouche
+DernierPalier
     clr.w FlecheX
     clr.w Tension
     move.w #70,Recharge
@@ -610,6 +640,7 @@ DessinePlage
     clr.w CopieFond
     cmp.w d0,d1
     bne .fond
+    bsr ImpactEfface
     moveq #47,d7
     move.w (a2)+,d1
     bpl.s .cadreBram
@@ -752,6 +783,7 @@ DessinePlage
 .objets
     bsr Lumiere
     bsr DecorsCrique
+    bsr MecaDessine
     move.w BramY,d0
     asr.w #4,d0
     add.w Camera,d0
@@ -776,6 +808,7 @@ DessinePlage
     move.w d0,(a0)+
     move.l a0,Efface
     bsr Compteur
+    bsr RetourDessine
     move.l Tresors,a2
     moveq #0,d6
 .coquille
@@ -815,6 +848,7 @@ DessinePlage
     beq.s .heros
     bsr DessineArcher
 .heros
+    bsr ImpactDessine
     move.l Efface,a0
     clr.w (a0)
     bsr AfficheGeste
@@ -831,6 +865,7 @@ DessinePlage
     add.w Camera,d2
     bsr DessineBram
 .son
+    bsr EclatDessine
     bra SonPlage
 
 ; Même pixel pour le masque et pour le rectangle à restaurer sur cette page.
@@ -964,10 +999,16 @@ DecorsCrique
 DessineCrabe
     tst.w 8(a2)
     beq.s FinPetit
-    tst.w 10(a2)
-    bne.s FinPetit
+    move.w 10(a2),d0
+    ble.s .present            ; négatif : sur le dos, toujours visible
+    bsr Clignote
+    bne FinPetit
+.present
     cmp.w #10,Etape
     blo CrabeDuPort
+    lea CrabeDos,a1
+    tst.w 10(a2)
+    bmi.s .place
     lea Mine,a1
     move.w TempsPlage,d0
     and.w #8,d0
@@ -979,6 +1020,9 @@ DessineCrabe
     move.w 8(a2),d1
     lsr.w #4,d1
     sub.w #12,d1
+    tst.w 10(a2)
+    bne.s PetitActeur
+    bsr PoseScarabee
 PetitActeur
     add.w Camera,d1
     cmp.w #14,d1
@@ -1013,6 +1057,17 @@ CrabeDuPort
     move.l Efface,a0
     move.w d0,(a0)+
     move.l a0,Efface
+    move.w 10(a2),d4
+    bpl.s .debout
+    ; Frétiller d'un pixel pendant la dernière demi-seconde.
+    lea CrabeDos,a1
+    cmp.w #$8000+24,d4
+    bhi .banque
+    btst #2,d4
+    beq .banque
+    eor.w #1,d1
+    bra .banque
+.debout
     move.w (a2),d4
     sub.w BramX,d4
     moveq #0,d3
@@ -1023,12 +1078,20 @@ CrabeDuPort
 .vise
     tst.w CopieFond
     bne.s .marche
+    tst.w Etape
+    beq.s .guette
+    bsr PoseReaction
+    bpl.s .pose
+.guette
     moveq #6,d0
     move.w (a2),d5
     cmp.w 4(a2),d5
     ble.s .pose
     cmp.w 6(a2),d5
     bge.s .pose
+    ; Après la crique, seule une charge ouvre les pinces.
+    tst.w Etape
+    bne.s .marche
     cmp.w #54*16,d4
     bhi.s .marche
     move.w BramY,d5
@@ -1064,6 +1127,7 @@ CrabeDuPort
     add.w d0,d0
     lea Pinces,a1
     adda.w (a1,d0.w),a1
+.banque
     lea Carapace,a3
     move.l Efface,a0
     move.w -2(a0),d0
@@ -1075,6 +1139,34 @@ CrabeDuPort
     movem.l a2-a4,-(sp)
     bra CalqueAligne
 .decale
+    cmp.w #8,d1
+    bhi.s .long
+    ; Décalage court : tourner à droite de D1 coûte moins que de tourner
+    ; à gauche de 16-D1. Les deux moitiés sortent dans l'ordre inverse.
+    move.w d1,d5
+.court
+    move.w (a1)+,d1
+    bmi .fin
+    lea (a4,d1.w),a0
+    move.w (a1)+,d1
+    lea (a3,d1.w),a2
+    moveq #-1,d0
+    move.w (a2)+,d0
+    ror.l d5,d0
+    move.l d0,d2
+    swap d2
+    rept 4
+    moveq #0,d1
+    move.w (a2)+,d1
+    ror.l d5,d1
+    and.w d0,(a0)
+    or.w d1,(a0)+
+    swap d1
+    and.w d2,6(a0)
+    or.w d1,6(a0)
+    endr
+    bra .court
+.long
     moveq #16,d5
     sub.w d1,d5
 .bloc
@@ -1141,6 +1233,7 @@ Acteur
     rts
 
 Compteur
+    bsr AfficheRang
     cmp.w #4,Etat
     bne.s .butin
     tst.w Etape
@@ -1185,7 +1278,7 @@ Panorama
     lsr.w #1,d0
     and.w #15,d0
     mulu #192,d0
-    lea Etincelles,a1
+    lea Vallee+32000,a1         ; déplié avec la vue du col
     adda.w d0,a1
     lea 96*160+120(a6),a0
     moveq #23,d7
@@ -1195,7 +1288,10 @@ Panorama
     lea 156(a0),a0
     dbra d7,.feu
     bsr Compteur
+    bra.s .total
 .couple
+    bsr AfficheTotal
+.total
     move.w FinPlage,d0
     lsr.w #2,d0
     cmp.w #16,d0

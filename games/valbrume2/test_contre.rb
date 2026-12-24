@@ -1,0 +1,287 @@
+# Parades précises, renvois et éliminations, depuis une copie de la disquette.
+# MACHINES=st ou ste. VUES=dossier garde une capture de chaque retournement.
+# Les pokes ne servent qu'à la mise en place : salle, position et départ du
+# crabe. Tous les gestes passent par le manche ou par le clavier.
+require 'open3'
+require 'tmpdir'
+require 'fileutils'
+Dir.chdir(__dir__)
+ROOT=ENV.fetch('NEOST_ROOT')
+TAILLES=File.binread('out/MER.PRG',8,2).unpack('N2')
+SYM=File.read('out/mer.lst').scan(/^(\w+) +0([012]):(\h{8})$/).to_h do |nom,section,adresse|
+  [nom,adresse.hex+TAILLES.take(section.to_i).sum]
+end
+
+class Contre
+  Y=8
+  TEMPS=10
+  def initialize(cmd,base,etat,machine)
+    @base,@machine=base,machine
+    @io=IO.popen([*cmd,'--load-state',etat,'--server'],'r+',err:File::NULL)
+    @pages=[]
+  end
+
+  def envoie(ordre)
+    @io.puts(ordre)
+    reponse=@io.gets
+    raise "Command failed: #{ordre} #{reponse}" unless reponse&.start_with?('ok')
+    reponse.split.last
+  end
+
+  def adresse(nom,d=0)=(@base+SYM.fetch(nom)+d).to_s(16)
+  def mot(nom,d=0)=envoie("peek #{adresse(nom,d)} 2").hex
+  def signe(nom,d=0)=mot(nom,d).then{|n|n>32767 ? n-65536 : n}
+  def pose(nom,n,d=0)=envoie("poke #{adresse(nom,d)} #{'%04x'%(n&65535)}")
+  def verifie(texte,vrai)
+    return if vrai
+    etat=%w[BramX BramY Sol Geste TempsGeste Garde EcuPrecis Protection Blessures FlecheX Tension].to_h{|k|[k,signe(k)]}
+    raise "#{@machine}: #{texte} #{etat} crabe=#{6.times.map{|i|signe('Crabes',2*i)}} archer=#{6.times.map{|i|signe('Archer',2*i)}}"
+  end
+
+  # Une trame à la fois, en notant la page affichée pour la cadence.
+  def avance(n=1)
+    n.times do
+      envoie('run 1')
+      @pages << envoie("peek #{adresse('Face')} 4")
+    end
+  end
+
+  def attend(texte,max=400)
+    max.times{return if yield; avance}
+    verifie("timeout, #{texte}",false)
+  end
+
+  def cadence(texte)
+    durees=@pages.chunk_while{|a,b|a==b}.map(&:size)[1..-2]
+    verifie("frame pacing #{texte} #{durees.tally}",durees.all?{|d|d==2})
+    @pages.clear
+  end
+
+  def salle(n)
+    envoie('joy 00')
+    envoie('key break 2a')
+    pose('Suite',n)
+    300.times{envoie('run 1');break if mot('Etape')==n && mot('Suite')==0 && mot('TempsPlage')>6}
+    verifie("room #{n}",mot('Etape')==n)
+    @pages.clear
+  end
+
+  # Un pas de jeu peut couper la pose. Attendre l'attente entre deux images.
+  def place(x,y,regard=0)
+    attend('step boundary'){mot('Trames')==0}
+    {'BramX'=>x*16,'BramY'=>y*16,'Sol'=>y*16,'Elan'=>0,'Chute'=>0,'Regard'=>regard,'Protection'=>0,'Blessures'=>0}.each{|k,v|pose(k,v)}
+  end
+
+  def crabe(x,v)
+    pose('Crabes',x*16)
+    pose('Crabes',v,2)
+  end
+
+  def leve(manche)
+    case manche
+    when :clavier then envoie('key make 2a')
+    when :recul then envoie("joy #{mot('Regard')==0 ? '84' : '88'}")
+    end
+  end
+
+  def baisse
+    envoie('key break 2a')
+    envoie('joy 00')
+  end
+
+  def frappe
+    envoie('play F*6')
+    envoie('joy 00')
+    @pages.clear
+  end
+
+  def distance_trait
+    (signe('FlecheX')-signe('BramX')).abs/16
+  end
+
+  def trait(x,regard,manche,ecart)
+    place(x,134,regard)
+    attend('arrow'){mot('FlecheX')!=0 && distance_trait<=ecart}
+    leve(manche)
+  end
+
+  def archer
+    salle(2)
+    pose('Crabes',0,Y)
+    pose('Crabes',0,12+Y)
+    envoie('save 0')
+    # Le rebord de gauche regarde l'archer à droite, le bord de sa planche
+    # le met à gauche de Bram. Les deux sens de l'écu doivent compter.
+    %i[clavier recul].product([0,1]).each do |manche,regard|
+      envoie('load 0')
+      if regard==1
+        pose('Archer',56*16)
+        pose('Archer',56*16,4)
+        pose('Archer',56*16,6)
+      end
+      trait(regard==0 ? 110 : 130,regard,manche,38)
+      attend("reflected arrow #{manche} #{regard}",30){mot('Renvoi')!=0}
+      baisse
+      verifie('Shield parry hurt',mot('Blessures')==0)
+      attend('archer down',120){mot('Archer',Y)==0}
+      verifie('Arrow kept flying',mot('FlecheX')==0)
+      avance(120)
+      verifie('Archer returned',mot('Archer',Y)==0 && mot('Tension')==0 && mot('FlecheX')==0)
+      cadence("arrow #{manche} #{regard}")
+    end
+    envoie('load 0')
+    trait(110,0,:clavier,110)
+    attend('late guard',60){mot('FlecheX')==0}
+    verifie('Late guard must only protect',mot('Blessures')==0 && mot('Renvoi')==0 && mot('Archer',Y)!=0)
+    # Archer éliminé pendant que son trait est en l'air : la courbe reste
+    # celle du lâcher et la flèche blesse encore.
+    envoie('load 0')
+    place(110,134)
+    attend('arrow'){mot('FlecheX')!=0}
+    pose('Archer',0,Y)
+    hauteurs=[]
+    attend('orphan arrow',80){hauteurs << mot('FlecheY')/16;mot('Blessures')==1}
+    verifie("Orphan arrow height #{hauteurs.minmax}",hauteurs.all?{|y|y.between?(100,112)})
+    puts "#{@machine}: arrows returned both ways, late guard, orphan arrow OK"
+  end
+
+  # X de gauche de la planche du crabe, dans le port puis dans les mines.
+  def crabes(n,x)
+    salle(n)
+    pose('Archer',0)
+    pose('Crabes',0,12+Y)
+    envoie('save 0')
+    retourne=lambda do |manche|
+      envoie('load 0')
+      place(x,176)
+      crabe(x+42,-8)
+      attend('crab in range',80){mot('Crabes')-mot('BramX')<=(manche==:recul ? 20 : 23)*16}
+      leve(manche)
+      attend("flipped crab #{manche}",16){signe('Crabes',TEMPS)<0}
+      baisse
+      verifie('Flip hurt Bram',mot('Blessures')==0)
+    end
+    %i[clavier recul].each do |manche|
+      retourne.call(manche)
+      # Seize pas, plus les quatre du gel de la parade.
+      avance(20)
+      verifie('Bash finished its own flip',mot('Crabes',Y)!=0 && signe('Crabes',TEMPS)<0)
+      if ENV['VUES'] && manche==:clavier
+        envoie("shot #{File.join(File.expand_path(ENV['VUES']),"#{@machine}-#{n}.png")}")
+      end
+      frappe
+      attend("counter #{manche}",40){mot('Crabes',Y)==0}
+      cadence("crab #{manche}") if @pages.size>8
+    end
+    # Un rebond achève aussi. Sans coup, le crabe se relève et reste actif.
+    retourne.call(:clavier)
+    avance(8)
+    pose('BramX',mot('Crabes'))
+    pose('BramY',150*16)
+    pose('Sol',0)
+    attend('finishing stomp',40){mot('Crabes',Y)==0}
+    verifie('Missing bounce',signe('Chute')<0 && mot('Blessures')==0)
+    retourne.call(:clavier)
+    place(x,176)
+    avance(90)
+    verifie('Crab up too soon',signe('Crabes',TEMPS)<0)
+    avance(14)
+    verifie('Crab never recovered',mot('Crabes',TEMPS)==0 && mot('Crabes',Y)!=0)
+    cadence('flipped crab')
+    # Garde levée depuis longtemps : demi-tour, comme avant.
+    envoie('load 0')
+    place(x,176)
+    crabe(x+50,-8)
+    leve(:clavier)
+    attend('late guard',120){signe('Crabes',2)>0}
+    verifie('Late guard flipped',mot('Crabes',TEMPS)==0 && mot('Blessures')==0)
+    baisse
+    # Coup simple : étourdi 200 pas. Pleine charge : éliminé.
+    envoie('load 0')
+    place(x,176)
+    crabe(x+24,0)
+    frappe
+    attend('simple hit',40){mot('Crabes',TEMPS)>0}
+    verifie('Simple hit changed',mot('Crabes',TEMPS).between?(198,200) && mot('Crabes',Y)!=0)
+    envoie('load 0')
+    place(x,176)
+    crabe(x+36,0)
+    envoie('play F*54')
+    envoie('joy 00')
+    attend('charged kill',30){mot('Crabes',Y)==0}
+    # La chute ramène Bram au palier, pas l'adversaire.
+    pose('BramX',x*16-20*16)
+    pose('BramY',182*16)
+    pose('Sol',0)
+    pose('Chute',10)
+    attend('fall',60){mot('Protection')>60}
+    avance(60)
+    verifie('Crab came back',mot('Crabes',Y)==0)
+    puts "#{@machine}: room #{n}, flip, counter, stomp, recovery, charged kill OK"
+  end
+
+  # La crique défile : tout l'écran est recopié avec le crabe sur le dos.
+  def defilement
+    # Installer le crabe du sable sur la passerelle, à mi-hauteur.
+    place(85,126)
+    {0=>123*16,2=>-8,4=>98*16,6=>137*16,Y=>126*16,12+Y=>0}.each{|d,v|pose('Crabes',v,d)}
+    attend('cove crab',80){mot('Crabes')-mot('BramX')<=23*16}
+    leve(:clavier)
+    attend('cove flip',16){signe('Crabes',TEMPS)<0}
+    baisse
+    avance(8)
+    depart=mot('Camera')
+    pose('BramX',70*16)
+    pose('BramY',74*16)
+    pose('Sol',74*16)
+    @pages.clear
+    avance(40)
+    verifie("cove scroll #{depart}->#{mot('Camera')} pages #{@pages.chunk_while{|a,b|a==b}.map(&:size)}",mot('Camera')>=depart+30 && signe('Crabes',TEMPS)<0)
+    cadence('cove scroll')
+    puts "#{@machine}: flipped crab while the cove scrolls OK"
+  end
+
+  # La fenêtre se rouvre au plus tous les 24 pas.
+  def cadence_ecu
+    salle(2)
+    place(20,134)
+    ouvert=0
+    96.times do |i|
+      envoie(i%8<4 ? 'key make 2a' : 'key break 2a')
+      avance
+      ouvert+=1 if mot('EcuPrecis')>0
+    end
+    verifie("Shield tapping #{ouvert}/96",ouvert.between?(30,54))
+    puts "#{@machine}: shield tapping, precise #{ouvert} frames out of 96"
+  end
+
+  def joue
+    envoie('key make 03')
+    envoie('run 6')
+    envoie('key break 03')
+    400.times{envoie('run 1');break if mot('Etat')==4 && mot('TempsPlage')>40}
+    defilement
+    archer
+    crabes(2,118)
+    crabes(10,143)
+    cadence_ecu
+  ensure
+    @io.close
+  end
+end
+
+ENV.fetch('MACHINES','st ste').split.map do |m|
+  fork do
+    Dir.mktmpdir('contre') do |dir|
+      image=File.join(dir,'game.st')
+      FileUtils.cp('out/Beyond.st',image)
+      cmd=["#{ROOT}/build/neost-headless","#{ROOT}/roms/tos#{m=='st' ? 104 : 162}uk.img",
+           '--machine',m,'--mem','1m','--disk',image,'--disk-ro']
+      etat=File.join(dir,'boot')
+      trace,log,rc=Open3.capture3(*cmd,'--frames',m=='st' ? '3800' : '4300','--probe-every','100','--probe','v=70:4','--save-state',etat)
+      raise log unless rc.success?
+      base=trace.lines.grep(/^probe frame=/).last[/v=0x(\h+)/,1].hex-SYM.fetch('Vertical')
+      Contre.new(cmd,base,etat,m).joue
+    end
+  end
+end.each{|pid|Process.wait(pid);abort 'Counter test failed' unless $?.success?}

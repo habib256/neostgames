@@ -5,8 +5,11 @@ Guette
     lea Archer,a2
     bsr Patrouille
     bsr AvanceTrait
+    tst.w 8(a2)
+    beq.s .absent
     tst.w 10(a2)
     beq.s .veille
+.absent
     clr.w Tension
     rts
 .veille
@@ -59,6 +62,8 @@ Guette
     add.w (a2),d1
     move.w d1,FlecheX
     move.w 8(a2),d0
+    move.w d0,PiedTrait
+    clr.w Renvoi
     sub.w #24*16,d0
     move.w d0,FlecheY
     move.w #106,Note
@@ -96,6 +101,11 @@ AvanceTrait
 .distance
     lsr.w #4,d1
     sub.w #18,d1
+    tst.w Renvoi
+    beq.s .aller
+    tst.w d1
+    ble .revient
+.aller
     cmp.w #256,d1
     bhi .sort
     move.w #256,d2
@@ -103,11 +113,13 @@ AvanceTrait
     mulu d1,d2
     lsr.w #7,d2
     neg.w d2
-    add.w 8(a2),d2
+    add.w PiedTrait,d2
     sub.w #24*16,d2
     move.w d2,FlecheY
+    tst.w Renvoi
+    bne .fin
     tst.w Protection
-    bne.s .fin
+    bne .fin
     sub.w BramX,d0
     add.w #15*16,d0
     cmp.w #30*16,d0
@@ -119,16 +131,40 @@ AvanceTrait
     bhi.s .fin
     tst.w Accroupi
     bne.s .fin
+    ; Regard vaut 1 ou un octet à $ff. Comparer les deux sens, pas les mots.
+    tst.w Regard
+    sne d0
+    tst.w SensArc
+    sne d1
+    cmp.b d0,d1
+    bne.s .touche
+    bsr PareJuste
+    beq.s .garde
+    ; La courbe ne dépend que de la distance à l'archer : inverser la
+    ; vitesse suffit pour refaire le même chemin.
+    neg.w VitesseTrait
+    st Renvoi
+    bsr ImpactTrait
+    bra TinteEcu
+.touche
+    clr.w FlecheX
+    bra Blesse
+.garde
     clr.w FlecheX
     tst.w Garde
     beq Blesse
-    move.w Regard,d0
-    cmp.w SensArc,d0
-    bne Blesse
     move.w #71,Note
     move.w #10,Duree
 .fin
     rts
+.revient
+    ; Un archer étourdi est caché, le trait se perd sans l'atteindre.
+    clr.w FlecheX
+    tst.w 8(a2)
+    beq.s .fin
+    tst.w 10(a2)
+    bne.s .fin
+    bra Elimine
 .sort
     clr.w FlecheX
     rts
@@ -170,8 +206,13 @@ ColonneArc macro
     endm
 
 DessineArcher
-    tst.w Archer+10
+    tst.w Archer+8
+    beq .trait
+    move.w Archer+10,d0
+    beq.s .present
+    bsr Clignote
     bne .trait
+.present
     move.w Tension,d0
     lsr.w #1,d0
     lea CycleArc(pc),a0

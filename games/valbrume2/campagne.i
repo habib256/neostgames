@@ -19,6 +19,7 @@ RechargeEau
     rts
 
 RazTerre
+    bsr ImpactDebut
     clr.b DemiManche
     lea TempsPlage,a0
     moveq #(Pixels-TempsPlage)/2-1,d0
@@ -148,6 +149,11 @@ EtapePrete
     move.l (sp)+,a0
     clr.w Trames
 .pret
+    bsr RangDebut
+    bsr ReactionDebut
+    bsr MecaDebut
+    bsr VagueDebut
+    bsr RetourDebut
     move.w #142,Note
     move.w #10,Duree
     bra Pointeurs

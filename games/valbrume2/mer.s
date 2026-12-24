@@ -1,6 +1,11 @@
     include "../../sdk/asm/common/ikbd.i"
     include "../../sdk/asm/common/ym.i"
     include "../../sdk/asm/common/pal.i"
+    ; Fixer l'ordre texte, données, réserve avant les variables que les
+    ; fichiers inclus déclarent eux-mêmes. Les sondes des tests s'y fient.
+    section text
+    section data
+    section bss
     section text
     include "../../sdk/asm/common/systeme.i"
 
@@ -27,8 +32,9 @@ Demarre
     move.b d0,$ffff8802.w
     NgAligneEcran Pixels,Dos
     move.l d0,a0
-    add.l #32000,d0
-    move.l d0,Face
+    ; La seconde page est l'écran du TOS, déjà réservé hors du programme
+    ; et aligné sur 256 octets. Le bureau le redessine à la sortie.
+    move.l $44e.w,Face
     moveq #1,d2
 .page
     ; Le titre occupe les seize premières lignes. Peint reconstruit tout
@@ -38,7 +44,7 @@ Demarre
 .copie
     move.l (a1)+,(a0)+
     dbra d1,.copie
-    lea 184*160(a0),a0
+    move.l Face,a0
     dbra d2,.page
     bsr RechargeEau
     clr.w Trames
@@ -79,6 +85,11 @@ Boucle
     bne.s .accoste
     tst.b Touches+$04
     beq.s .normal
+    ; Au col la touche 3 poursuit la partie, ailleurs elle en ouvre une.
+    cmp.w #5,Etat
+    beq.s .mines
+    bsr RangNeuf
+.mines
     move.w #10,Suite
 .charge
     bsr ChargeEtape
@@ -96,6 +107,7 @@ Boucle
     cmp.w #60,d0
     blo.s .mer
 .accoste
+    bsr RangRivage
     bsr Debarque
 .plage
     bsr PasPlage
@@ -283,7 +295,12 @@ Commandes
     move.w d2,AxeMenu
     add.w Choix,d2
     cmp.w #2,d2
-    bhi.s .valide
+    bls.s .retient
+    cmp.w #3,d2
+    bne.s .valide
+    tst.w Reprise
+    beq.s .valide
+.retient
     move.w d2,Choix
     bra.s .valide
 .patiente
@@ -298,8 +315,17 @@ Commandes
     bne .neutre
     tst.w Choix
     beq.s .lance
-    cmp.w #1,Choix
-    bne.s .lanceDemo
+    cmp.w #2,Choix
+    beq.s .lanceDemo
+    blo.s .crique
+    ; Continuer. La crique a son propre chargement.
+    move.w Reprise,d0
+    subq.w #1,d0
+    move.w d0,Suite
+    bne .neutre
+    move.w #1,DepartCrique
+    bra .neutre
+.crique
     ; Finir la paire de pas en mer avant de changer de rendu.
     st DepartCrique
     bra .neutre
@@ -535,6 +561,13 @@ Accueil
     include "gestes.i"
     include "campagne.i"
     include "archers.i"
+    include "contre.i"
+    include "impact.i"
+    include "reaction.i"
+    include "rang.i"
+    include "mecanismes.i"
+    include "vagues.i"
+    include "retour.i"
     section data
     include "out/cartes.i"
 Atlas   incbin "out/cartes.bin"
@@ -599,7 +632,6 @@ octet set octet+1
 Miroir  incbin "out/miroir.bin"
 Nacres  incbin "out/coquilles.bin"
 Icones incbin "out/butin.bin"
-Etincelles incbin "out/etincelles.bin"
 
     section bss
 EtatSysteme ds.b NG_SYSTEM_BYTES
@@ -739,6 +771,7 @@ Accoste ds.w 1
 Butin ds.w 1
 CoffreOuvert ds.w 1
 Levee ds.w 1
+Verrou ds.w 1              ; non nul : la herse attend la fin d'une vague
 Crabes ds.w 12
 Archer ds.w 6                ; même fiche que Patrouille, vitesse nulle
 SensArc ds.w 1
@@ -782,4 +815,4 @@ Efface ds.l 1
 CopieFond ds.w 1
 ; Caméra, Bram, trois trésors, deux patrouilles, archer, flèche, fin.
 Empreintes ds.w 2*10
-Pixels ds.b 64256
+Pixels ds.b 32256
