@@ -59,10 +59,7 @@ BouclePortail
     blo.s .lit
     clr.w Trame
 .lit
-    btst #0,$fffffc00.w
-    beq BouclePortail
-    moveq #0,d0
-    move.b $fffffc02.w,d0
+    NgLitTouche BouclePortail
     cmp.b #1,d0
     beq .fin
     cmp.b #$32,d0

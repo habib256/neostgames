@@ -19,10 +19,7 @@ Boucle
     tst.b Pret
     beq.s Boucle
     clr.b Pret
-    btst #0,$fffffc00.w
-    beq .auto
-    moveq #0,d0
-    move.b $fffffc02.w,d0
+    NgLitTouche .auto
     cmp.b #1,d0
     beq Fin
     cmp.b #$23,d0

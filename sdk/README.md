@@ -12,7 +12,7 @@ Use -I/path/to/sdk with VASM. Include individual files in the text section, or s
 
 | Component | Purpose |
 | --- | --- |
-| asm/common/systeme.i | TOS supervisor entry, register save and restore, YM mute, IKBD helpers |
+| asm/common/systeme.i | TOS supervisor entry, register save and restore, YM mute, IKBD helpers and polled key input |
 | asm/common/restore.i | Optional PAL teardown for STE scrolling, IKBD and driver callbacks |
 | asm/common/pal.i | Colour PAL setup, screen alignment, palette and timer B raster event |
 | asm/common/ikbd.i | Keyboard and joystick IRQ, initial state and optional fire latch. [Input example](examples/entrees/UTILISATION.md) |

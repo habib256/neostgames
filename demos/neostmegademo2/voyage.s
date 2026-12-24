@@ -289,9 +289,7 @@ Vertical
 .note
     move.l a0,Note
     endc
-    btst #0,$fffffc00.w
-    beq .fin
-    move.b $fffffc02.w,d0
+    NgLitTouche .fin
     ifd SUITE
     cmp.b #$4e,d0
     beq.s .suivant

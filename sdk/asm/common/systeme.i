@@ -60,6 +60,19 @@ RendSysteme
     move.b (a1)+,(a2)
     bra.s .octets
 .fini
+    ; Le canal du TOS est de nouveau autorisé. Une touche frappée pendant
+    ; le programme et restée dans l'ACIA rendrait le bureau sourd.
+; Avec SR=$2700 et le canal 6 du MFP déjà autorisé, vider les ACIA clavier
+; et MIDI. Elles partagent une ligne sensible au front : un octet non lu la
+; tient basse et plus aucune IRQ ne part. Tout octet suivant refait un front.
+; Ne modifie que CCR.
+VideAcia
+    tst.b $fffffc02.w
+    tst.b $fffffc06.w
+    btst #0,$fffffc00.w
+    bne.s VideAcia
+    btst #0,$fffffc04.w
+    bne.s VideAcia
     rts
 
 ; Volume nul sur les trois voix, registres 8 à 10.
@@ -106,6 +119,16 @@ EnvoieIkbd
     beq.s EnvoieIkbd
     move.b d0,$fffffc02.w
     rts
+; NgLitTouche vide : lecture sans interruption, IRQ clavier non branchée.
+; D0.W reçoit le plus ancien code brut, bit 7 au relâchement. Sans octet,
+; sauter à vide avec D0 intact. Ne modifie sinon que CCR. Un appel par trame
+; au moins, en boucle pour suivre une frappe rapide.
+NgLitTouche macro
+    btst #0,$fffffc00.w
+    beq \1
+    moveq #0,d0
+    move.b $fffffc02.w,d0
+    endm
 ; Z=0 si une frappe d'Espace ($39) attendait. Lit tout ce que l'ACIA a reçu.
 LitClavier
     moveq #0,d1

@@ -19,10 +19,7 @@ Boucle
     tst.b Pret
     beq.s Boucle
     clr.b Pret
-    btst #0,$fffffc00.w
-    beq Avance
-    moveq #0,d0
-    move.b $fffffc02.w,d0
+    NgLitTouche Avance
     cmp.b #1,d0
     beq Fin
     ; F démarre une prise manuelle, le relâchement lance la frappe.

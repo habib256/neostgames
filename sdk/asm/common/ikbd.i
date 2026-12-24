@@ -7,16 +7,8 @@ NgBrancheIkbd macro
     move.l #\3,$118.w
     bset #6,$fffffa15.w
     bset #6,$fffffa09.w
-    ; Une touche frappée depuis CoupeIkbd tient déjà la ligne basse. Sans
-    ; nouveau front, le MFP ne demanderait plus jamais l'IRQ. Vider les deux
-    ; ACIA après avoir autorisé le canal : tout octet suivant refait un front.
-.purge\@
-    tst.b $fffffc02.w
-    tst.b $fffffc06.w
-    btst #0,$fffffc00.w
-    bne.s .purge\@
-    btst #0,$fffffc04.w
-    bne.s .purge\@
+    ; Une touche frappée depuis CoupeIkbd tient déjà la ligne basse.
+    bsr VideAcia
     move.w #$2300,sr
     moveq #$14,d0
     bsr EnvoieIkbd

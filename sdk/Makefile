@@ -24,6 +24,7 @@ inputs:
 test-inputs: inputs
 	ruby tests/entrees.rb
 	ruby tests/ikbd.rb
+	ruby tests/sortie.rb
 
 .PHONY: ngtool test-ngtool test-sparse
 ngtool:

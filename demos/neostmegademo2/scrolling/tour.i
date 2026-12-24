@@ -9,9 +9,7 @@ Commande
     move.w #1,Duree
     rts
 .lit
-    btst #0,$fffffc00.w
-    beq.s .rien
-    move.b $fffffc02.w,d0
+    NgLitTouche .rien
     cmp.b #$39,d0
     beq.s .suite
     cmp.b #1,d0
