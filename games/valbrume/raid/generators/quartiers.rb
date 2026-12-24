@@ -189,7 +189,7 @@ module Quartiers
         prof+=2.7+force*8
         rang+=1
       end
-      reflet(y,h,loin,lueur)
+      scintille(y,h,loin,lueur)
       # Liseré d'écume contre les coques et les pilotis.
       (0...w).step(16){|x|r(x+x/16%2*3,y,9,1,crete)} if loin.zero?
       self
@@ -212,18 +212,22 @@ module Quartiers
       end
     end
 
-    # Colonne de lumière brisée, plus large et plus rare en approchant.
-    def reflet(y,h,loin,tons)
-      centres=[[41],[89],[24,104],[54],[18,82],[53]][@n-1]
-      (0...w).step(128) do |bloc|
-        centres.each do |centre|
-          h.times do |j|
-            prof=loin+j
-            next if prof>44 || (prof>8 && prof%3==2) || (prof>26 && prof.odd?)
-            demi=4+prof/6+(2*Math.sin(prof*1.9)).round
-            x=bloc+centre+([prof/6.0,3].min*Math.sin(prof*2.1)).round
-            r(x-demi,y+j,2*demi,1,tons[0])
-            r(x-demi/2,y+j,demi,1,tons[prof<14 ? 2 : 1]) if prof<30
+    # Éclats de lumière semés sur toute la largeur, plus longs et plus
+    # rares en approchant. La frise et l'eau proche défilent à des vitesses
+    # différentes : une colonne de lumière dessinée sur les deux se coupe à
+    # leur jonction dès que la caméra bouge. Aucun alignement d'une ligne à
+    # la suivante, donc rien à couper. Même période que la houle.
+    def scintille(y,h,loin,tons)
+      h.times do |j|
+        prof=loin+j
+        next if prof>44 || (prof>8 && prof%3==2) || (prof>26 && prof.odd?)
+        long=4+prof/6+prof*5%3
+        x=(prof*39+11)%64
+        (0...w).step(64) do |bloc|
+          # Reboucler sur la largeur du motif, sans tronquer au raccord.
+          long.times do |i|
+            coeur=prof<30 && i.between?(long/4,long*3/4-1)
+            p((bloc+x+i)%w,y+j,coeur ? tons[prof<14 ? 2 : 1] : tons[0])
           end
         end
       end

@@ -191,12 +191,14 @@ class Port < Toile
     48.times{|i|r(rand(w),37+rand(3),rand(2..7),1,[3,8,7].sample)}
     self
   end
+  # Les éclats de lune et de lanterne se décalent à chaque ligne. En
+  # colonne, ils se coupaient à la jonction des plans d'eau.
   def houle
     46.times do |y|
       r(0,y,w,1,y<13 ? 7 : 0)
       9.times{|i|r(rand(w),y,rand(1..10),1,[7,7,2,1,7,7,3][(y+i)%7])}
-      r(44+rand(-9..4),y,rand(2..12),1,[4,3,7,3,8].sample) if y<28
-      r(86+rand(-4..5),y,rand(2..8),1,[11,12,10].sample) if y<22 && y.even?
+      r((44+rand(-9..4)+79*y)%w,y,rand(2..12),1,[4,3,7,3,8].sample) if y<28
+      r((86+rand(-4..5)+79*y)%w,y,rand(2..8),1,[11,12,10].sample) if y<22 && y.even?
     end
     6.times do |i|
       x=rand(w)

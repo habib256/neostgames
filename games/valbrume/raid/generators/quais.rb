@@ -1,5 +1,6 @@
-# Deux profondeurs d'eau. Les reflets restent groupés en traînées
-# verticales. La surface n'emploie ni le vert des gobelins ni le feu.
+# Deux profondeurs d'eau. Les reflets sont semés d'une ligne à l'autre :
+# groupés en traînées verticales, ils se coupaient entre deux plans qui
+# défilent à des vitesses différentes. La surface n'emploie ni le vert des gobelins ni le feu.
 def clapot(t,haut,rng,lune)
   t.r(0,haut,t.w,t.h-haut,7)
   (haut...t.h).each do |y|
@@ -10,7 +11,7 @@ def clapot(t,haut,rng,lune)
     [[lune,[3,4,4,5]],[34,[11,12,13]],[199,[10,11,12]]].each do |centre,tons|
       next if rng.rand(4).zero?
       n=rng.rand(3..16)
-      x=centre+rng.rand(-9..9)-n/2
+      x=(centre+rng.rand(-9..9)-n/2+157*y)%t.w
       t.r(x,y,n,1,tons.sample(random:rng))
       t.r(x+3,y,3,1,tons.last) if n>10
     end

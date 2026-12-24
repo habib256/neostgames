@@ -41,7 +41,8 @@ ENV.fetch('MACHINES','st ste').split.each do |machine|
            610=>128,640=>0,2580=>128,2600=>0,2680=>128,2690=>0}
       end
       a=s.parcours(hz==50 ? 3900 : 2740,g,%i[Generique FilmMer CleRade Traversee CoupsPhare PasCloche ReculEira
-                            EchoPhare AppelEira SonActif SonPas Panneau Pose])
+                            EchoPhare AppelEira SonActif SonPas Panneau Pose
+                            GrosPlanTemps NumeroPlan])
       raise 'Missing entrance' unless a.take(200).map{|f|f[:Pose]}.uniq.size>=16
       raise 'Wrong order' unless a.map{|f|f[:CleRade]}.uniq==[0,4,8,12]
       raise 'Bell repeated' unless a[275][:CoupsPhare]==0 && (hz==60 || a[332][:CoupsPhare]==1) &&
@@ -56,6 +57,11 @@ ENV.fetch('MACHINES','st ste').split.each do |machine|
       raise "Ship left early #{mer.size}" unless mer.size.between?(31*hz,32*hz)
       appels=mer.select{|f|f[:EchoPhare]>0}.map{|f|f[:AppelEira]}.uniq
       raise 'Missing echoes' unless appels==(1..12).to_a
+      # Les trois chocs d'une réponse sonnent en entier entre deux portraits.
+      plans=mer.select{|f|f[:GrosPlanTemps]>0}
+      raise 'Chime under a portrait' if plans.any?{|f|f[:SonActif]==26}
+      ordre=plans.map{|f|f.values_at(:NumeroPlan,:AppelEira)}.uniq
+      raise "Split reply #{ordre}" unless ordre==[[1,3],[2,3],[3,6],[4,6],[5,9],[6,9]]
       raise 'Missing pause' unless a.count{|f|f[:CleRade]==8 && f[:ReculEira]>=660}>=hz
       raise 'Missing sequel or menu' unless a[1430+18*hz][:FilmMer]==4 && a.last[:Panneau]==1
       credits=a.select{|f|f[:Generique]==2}
