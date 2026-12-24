@@ -531,10 +531,28 @@ Route
     moveq #13,d7
     bsr Copie
     move.w Choix,d0
+    cmp.w #3,d0
+    bne.s .choisi
+    moveq #0,d0
+.choisi
     mulu #13*160,d0
     adda.w d0,a1
     moveq #12,d7
-    bra Copie
+    bsr Copie
+    cmp.w #3,Choix
+    bne MenuSuite
+    ; Sans sélection à gauche : prendre les 80 premiers pixels de la
+    ; rangée suivante, où Set Sail est au repos.
+    lea Menu+(14+13)*160,a1
+    lea 187*160(a6),a0
+    moveq #12,d7
+.repos
+    movem.l (a1),d0-d6/a2-a4
+    movem.l d0-d6/a2-a4,(a0)
+    lea 160(a1),a1
+    lea 160(a0),a0
+    dbra d7,.repos
+    bra MenuSuite
 .jeu
     bsr Chronometre
     moveq #0,d0

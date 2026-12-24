@@ -330,6 +330,9 @@ module Voyage
         end
         raw=[lignes.flatten.map{|c|c.to_s(16)}.join].pack('H*')
         raise "Bad screen #{i}" unless raw.bytesize==(i<19 ? 30816 : 32000)
+        # Le brasero du col voyage avec sa vue. Il occupe ensuite la fin
+        # de la réserve commune, au lieu de rester en mémoire partout.
+        raw << File.binread('out/etincelles.bin') if i==19
         flux,err,ok=Open3.capture3(exe,stdin_data:raw,binmode:true)
         raise "Screen #{i}: #{err}" unless ok.success? && NgDense.unpack(flux)==raw
         adresses<<"Atlas+#{atlas.bytesize}"

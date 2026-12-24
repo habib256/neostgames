@@ -520,13 +520,14 @@ Patrouille
     bmi.s .fin
     neg.w 2(a2)
 Blesse
+    bsr RangTouche
     ; Après la crique les parcours se resserrent. Deux chocs à encaisser
     ; sur place, au troisième retour au dernier palier.
     tst.w Etape
-    beq.s Reprend
+    beq.s DernierPalier
     addq.w #1,Blessures
     cmp.w #3,Blessures
-    bhs.s Reprend
+    bhs.s DernierPalier
     move.w #70,Protection
     move.w #1050,Note
     move.w #16,Duree
@@ -541,7 +542,10 @@ Blesse
     move.w #16,FinGeste
 .fin
     rts
+; Une chute compte comme un choc. Blesse a déjà compté le sien.
 Reprend
+    bsr RangTouche
+DernierPalier
     clr.w FlecheX
     clr.w Tension
     move.w #70,Recharge
@@ -1195,6 +1199,7 @@ Acteur
     rts
 
 Compteur
+    bsr AfficheRang
     cmp.w #4,Etat
     bne.s .butin
     tst.w Etape
@@ -1239,7 +1244,7 @@ Panorama
     lsr.w #1,d0
     and.w #15,d0
     mulu #192,d0
-    lea Etincelles,a1
+    lea Vallee+32000,a1         ; déplié avec la vue du col
     adda.w d0,a1
     lea 96*160+120(a6),a0
     moveq #23,d7
@@ -1249,7 +1254,10 @@ Panorama
     lea 156(a0),a0
     dbra d7,.feu
     bsr Compteur
+    bra.s .total
 .couple
+    bsr AfficheTotal
+.total
     move.w FinPlage,d0
     lsr.w #2,d0
     cmp.w #16,d0
