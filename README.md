@@ -22,9 +22,13 @@ Boot a **copy** of the disk in drive A on a colour PAL ST or STE with 1 MiB. Lea
 
 A beat 'em up with eleven locations and 47 encounters, an arena, hammer magic and a playable demo of its moves, on one disk.
 
+[![Play Valbrume in your browser](https://img.shields.io/badge/Play%20Valbrume%20in%20your%20browser-Start-orange?style=for-the-badge)](https://habib256.github.io/neost/?valbrume)
+
+The button opens [NeoST](https://github.com/habib256/neost), compiled to WebAssembly, with the released disk taken straight from this repository. Nothing to install. Loading takes about 40 seconds, as on a real floppy drive. **Ctrl** is Fire, the arrow keys move Bram, and phones get an on-screen joystick. Your progress lasts for the session: use **⤓ Download A:** on the page to keep the disk with your saves. The browser runs an ST with 2 MiB, because the free EmuTOS ROM leaves too little memory for the game on 1 MiB.
+
 **[Download Valbrume.st](releases/Valbrume.st)** · [Guide](games/valbrume/README.md) · [Controls](games/valbrume/SERMENTS.md) · [Combat mechanics](games/valbrume/RAID.md)
 
-**Play it now:** with [NeoST](https://github.com/habib256/neost) built next to this repository and a TOS 1.04 ROM in its `roms` folder, run this from the repository root. It boots a temporary copy of the released disk, so the tracked image is never modified.
+**Play it on your computer:** with [NeoST](https://github.com/habib256/neost) built next to this repository and a TOS 1.04 ROM in its `roms` folder, run this from the repository root. It boots a temporary copy of the released disk, so the tracked image is never modified.
 
 ```sh
 export NEOST_ROOT="$(cd ../neost && pwd)"
