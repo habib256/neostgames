@@ -151,6 +151,7 @@ EtapePrete
     bsr VagueDebut
     bsr RetourDebut
     bsr EiraDebut
+    bsr EnigmeDebut
     move.w #142,Note
     move.w #10,Duree
     bra Pointeurs

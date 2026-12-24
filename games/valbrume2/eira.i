@@ -81,7 +81,10 @@ TexteFrise
     bne.s MotEira
     lea TexteBotte(pc),a1
     tst.w Indice
+    bne.s .fin
+    bsr TexteEnigme
     beq TexteVague
+.fin
     rts
 TexteBotte dc.b "  KICK LOW  "
     even

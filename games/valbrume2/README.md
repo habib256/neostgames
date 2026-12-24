@@ -70,6 +70,8 @@ The gold line shows distance covered. The clock stops at the pier and reads seco
 
 Each gate needs **three treasures from its own room**. Look for shells on the coast and gems in the mines. Break a chest with the hammer to reveal the treasure inside. Follow the glowing edge of each platform and use the ladders in both directions. Walk into the arch once its bars have lifted. At the pass, press fire to continue.
 
+**Blue Quartz and Glowcaps are key puzzles.** Find two gems, then carry the key to the gate. Walk into the key to lift it above Bram's head. While he carries it he can walk and jump, but he cannot climb, attack or guard. Tap fire to put it down. A dropped key returns to its starting place after ten seconds and blinks for the last three. It also returns if Bram takes a hit or if the floor beneath it vanishes. Hit the lever to swap the orange and blue floors: one colour turns solid and the other becomes a dashed outline. The way out always remains possible, so you can experiment. There is no race to the gate in these two rooms.
+
 After Coral Cove, Bram starts each room with three hearts. Crabs and beetles take one on contact. Jump onto them from above or use the hammer. Losing the last heart or falling into a gap returns Bram to the start of the room or the last ladder he climbed. His hearts refill and the treasures already found in this room are safe.
 
 **Watch the goblin archers on raised platforms.** They appear in Shipwreck, Windmills and Night Watch, then in Drowned City, Stone Kings, Great Forge and Deep Throne. Watch the bow draw back and the arrowhead flash. Crouch under the shot, jump over it or face the archer with your shield up. At close range a low kick works well.
