@@ -443,8 +443,19 @@ Patrouille
     beq .fin
     tst.w 10(a2)
     beq.s .actif
+    bmi.s .dos
     subq.w #1,10(a2)
     rts
+.dos
+    ; Sur le dos après une parade précise, puis de nouveau sur pattes.
+    subq.w #1,10(a2)
+    cmp.w #$8000,10(a2)
+    bne.s .couche
+    clr.w 10(a2)
+    rts
+.couche
+    bsr ContactBram
+    bra.s .corps
 .actif
     move.w 2(a2),d0
     add.w d0,(a2)
@@ -457,10 +468,13 @@ Patrouille
     neg.w 2(a2)
 .touche
     tst.w Protection
-    bne.s .fin
+    bne .fin
     bsr ContactBram
     tst.w 10(a2)
-    bne.s .fin
+    bne .fin
+.corps
+    tst.w 8(a2)
+    beq .fin
     move.w (a2),d0
     sub.w BramX,d0
     add.w #15*16,d0
@@ -485,13 +499,17 @@ Patrouille
     ble.s .heurte
     cmp.w d1,d0
     blo.s .heurte
-    move.w #200,10(a2)
     move.w #-40,Chute
+    tst.w 10(a2)
+    bmi Elimine
+    move.w #200,10(a2)
     move.w #280,Note
     move.w #12,Duree
 .fin
     rts
 .heurte
+    tst.w 10(a2)
+    bmi.s .fin
     neg.w 2(a2)
 Blesse
     ; Après la crique les parcours se resserrent. Deux chocs à encaisser
@@ -975,9 +993,12 @@ DessineCrabe
     tst.w 8(a2)
     beq.s FinPetit
     tst.w 10(a2)
-    bne.s FinPetit
+    bgt.s FinPetit
     cmp.w #10,Etape
     blo CrabeDuPort
+    lea CrabeDos,a1
+    tst.w 10(a2)
+    bmi.s .place
     lea Mine,a1
     move.w TempsPlage,d0
     and.w #8,d0
@@ -1023,6 +1044,17 @@ CrabeDuPort
     move.l Efface,a0
     move.w d0,(a0)+
     move.l a0,Efface
+    move.w 10(a2),d4
+    bpl.s .debout
+    ; Frétiller d'un pixel pendant la dernière demi-seconde.
+    lea CrabeDos,a1
+    cmp.w #$8000+24,d4
+    bhi .banque
+    btst #2,d4
+    beq .banque
+    eor.w #1,d1
+    bra .banque
+.debout
     move.w (a2),d4
     sub.w BramX,d4
     moveq #0,d3
@@ -1074,6 +1106,7 @@ CrabeDuPort
     add.w d0,d0
     lea Pinces,a1
     adda.w (a1,d0.w),a1
+.banque
     lea Carapace,a3
     move.l Efface,a0
     move.w -2(a0),d0
