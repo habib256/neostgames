@@ -393,7 +393,9 @@ Renforts
 ; La garde se verrouille sur l'adversaire vivant le plus proche.
 Cible
     tst.w Couronne
-    bne GardeRoi
+    beq.s .sansRoi
+    jmp GardeRoi
+.sansRoi
     st Solo
     clr.w VieCible
     move.w #320,d5

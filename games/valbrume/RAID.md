@@ -282,7 +282,8 @@ Face à l’attaquant, l’écu levé arrête une lame ou une flèche à toute h
 
 Après le dernier danger, le jeu laisse une seconde de répit puis attend
 sans limite. Si la droite était déjà tenue, les chevrons sombres invitent à la
-relâcher. À **GO RIGHT**, faire 32 pixels vers la droite à pied ou en
+relâcher. Garder la droite tenue relance aussi la partie, après 96 pixels
+de marche continue. À **GO RIGHT**, faire 32 pixels vers la droite à pied ou en
 courant. Le trait doré se remplit de gauche à droite, même si la caméra
 reste immobile. S’arrêter annule le geste. Il est donc possible de
 reprendre une fiole, de préparer sa garde et de choisir quand repartir.
