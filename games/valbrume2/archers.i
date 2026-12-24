@@ -144,6 +144,7 @@ AvanceTrait
     ; vitesse suffit pour refaire le même chemin.
     neg.w VitesseTrait
     st Renvoi
+    bsr ImpactTrait
     bra TinteEcu
 .touche
     clr.w FlecheX

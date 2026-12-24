@@ -163,7 +163,8 @@ class Contre
     end
     %i[clavier recul].each do |manche|
       retourne.call(manche)
-      avance(16)
+      # Seize pas, plus les quatre du gel de la parade.
+      avance(20)
       verifie('Bash finished its own flip',mot('Crabes',Y)!=0 && signe('Crabes',TEMPS)<0)
       if ENV['VUES'] && manche==:clavier
         envoie("shot #{File.join(File.expand_path(ENV['VUES']),"#{@machine}-#{n}.png")}")

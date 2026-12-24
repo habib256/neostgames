@@ -521,11 +521,13 @@ ContactBram
     bsr Elimine
     bra.s .plonge
 .etourdit
+    bsr ImpactFiche
     move.w #200,10(a2)
     move.w #170,Note
     move.w #14,Duree
     cmp.w #336,Geste
     bne.s .plonge
+    move.w #PasGel,Gel
     cmp.w #48,Puissance
     blo.s .fin
     bra Elimine

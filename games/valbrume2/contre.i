@@ -53,6 +53,7 @@ Retourne
     move.w #$8000+DureeDos,10(a2)
     move.w #12,Protection
     bsr RenverseCrabe
+    bsr ImpactParade
 TinteEcu
     move.w #40,Note
     move.w #18,Duree
@@ -60,6 +61,7 @@ TinteEcu
 
 ; Retirer l'adversaire de la fiche A2. Conserve D0-D7/A0-A6.
 Elimine
+    bsr ImpactFort
     clr.w 8(a2)
     clr.w 10(a2)
     move.w #330,Note
