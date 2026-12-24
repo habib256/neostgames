@@ -33,6 +33,7 @@ Debarque
     ; Deux pointeurs découverts à partir des sentinelles du plan.
     lea Terrain,a0
     bsr Pointeurs
+    bsr RangDebut
     move.w #680,Note
     move.w #10,Duree
     lea $ffff8800.w,a0
@@ -86,6 +87,7 @@ PasPlage
     beq.s .pas
     subq.w #1,Protection
 .pas
+    bsr MecaPas
     tst.w Accoste
     bne .vol
     tst.l Echelle
@@ -324,9 +326,14 @@ PasPlage
     beq.s .sortie
     bsr Guette
 .sortie
+    bsr VaguePas
+    bsr RangPas
+    bsr RetourPas
     ; La sortie reste barrée tant que la herse n'est pas entièrement
     ; rentrée. Pendant la levée, Bram conserve toutes ses commandes.
     cmp.w #7,Butin
+    bne.s .fin
+    tst.w Verrou
     bne.s .fin
     cmp.w #32,Levee
     bhs.s .ouverte
@@ -353,6 +360,7 @@ PasPlage
     moveq #21,d0
 .passe
     move.w d0,Suite
+    bsr RangSortie
 .fin
     rts
 
@@ -752,6 +760,7 @@ DessinePlage
 .objets
     bsr Lumiere
     bsr DecorsCrique
+    bsr MecaDessine
     move.w BramY,d0
     asr.w #4,d0
     add.w Camera,d0
@@ -776,6 +785,7 @@ DessinePlage
     move.w d0,(a0)+
     move.l a0,Efface
     bsr Compteur
+    bsr RetourDessine
     move.l Tresors,a2
     moveq #0,d6
 .coquille

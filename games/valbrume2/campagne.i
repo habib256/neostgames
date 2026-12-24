@@ -148,6 +148,10 @@ EtapePrete
     move.l (sp)+,a0
     clr.w Trames
 .pret
+    bsr RangDebut
+    bsr MecaDebut
+    bsr VagueDebut
+    bsr RetourDebut
     move.w #142,Note
     move.w #10,Duree
     bra Pointeurs

@@ -335,7 +335,9 @@ end
 Dir.mktmpdir('beyond') do |dir|
   image=File.join(dir,'game.st')
   FileUtils.cp('out/Beyond.st',image)
-  %w[st ste].each do |m|
+  # MACHINES=st ou ste, PARTIES=mer ou terre : lancer les morceaux en parallèle.
+  parties=ENV.fetch('PARTIES','mer terre').split
+  ENV.fetch('MACHINES','st ste').split.each do |m|
     rom=m=='st' ? '104' : '162'
     cmd=["#{ROOT}/build/neost-headless","#{ROOT}/roms/tos#{rom}uk.img",
          '--machine',m,'--mem','1m','--disk',image,'--disk-ro']
@@ -386,6 +388,8 @@ Dir.mktmpdir('beyond') do |dir|
     touches={s+860=>'2a',r=>'01',r+40=>'39',r+70=>'13',r+180=>'13',menu=>'01',menu+270=>'01',
              direct-CHARGE_CRIQUE=>'03',direct+1000=>'01',direct+1270=>'01',direct+1330=>'01'}
     clavier=touches.flat_map{|trame,k|['--scancode-at',trame.to_s,k]}
+    Parcours.new(cmd,base,etat).joue(plage) if parties.include?('terre')
+    next unless parties.include?('mer')
     trames=mesure(cmd,direct+1390,*sondes,*gestes,'--key-hold','6',*clavier)
     raise "TOS exit failed on #{m}" unless trames.last['v']==boot[depart-1]['v']
     puts "#{m.upcase} AUTO, keyboard and TOS exit OK"
@@ -553,6 +557,5 @@ Dir.mktmpdir('beyond') do |dir|
       eclair.map{|v|v['Eclair']}==[9,8] && eclair.first['Vol']==0 &&
       eclair.first['Surfs']==vol.first['Surfs']+1 && fin.last['PlanMer']==1
     puts 'Landing before the first lightning strike OK'
-    Parcours.new(cmd,base,etat).joue(plage)
   end
 end

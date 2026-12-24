@@ -535,6 +535,11 @@ Accueil
     include "gestes.i"
     include "campagne.i"
     include "archers.i"
+    include "contre.i"
+    include "rang.i"
+    include "mecanismes.i"
+    include "vagues.i"
+    include "retour.i"
     section data
     include "out/cartes.i"
 Atlas   incbin "out/cartes.bin"
@@ -739,6 +744,7 @@ Accoste ds.w 1
 Butin ds.w 1
 CoffreOuvert ds.w 1
 Levee ds.w 1
+Verrou ds.w 1              ; non nul : la herse attend la fin d'une vague
 Crabes ds.w 12
 Archer ds.w 6                ; même fiche que Patrouille, vitesse nulle
 SensArc ds.w 1
