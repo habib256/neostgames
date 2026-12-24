@@ -405,8 +405,11 @@ SursisPhare dc.w 0
 NiveauFondu dc.w 0
 TeinteVisage dc.l 0
 TeinteFondu dcb.w 16,0
-; Recul du navire, en tops, où chaque gros plan coupe.
-SeuilsFin dc.w 60,150,240,330,420,510
+; Recul du navire, en tops, où chaque gros plan coupe. Bram puis Eira
+; occupent les trois silences entre les quatre réponses du bracelet
+; (.notes dans SignalEira). Le dernier choc d'une réponse sonne 23 tops :
+; aucun portrait avant sa fin, ni entre deux chocs d'une même réponse.
+SeuilsFin dc.w 115,150,270,315,450,485
     include "out/adieux.i"
 ; Six phrases de vingt lettres, dans l'ordre des gros plans.
 PhrasesFin
