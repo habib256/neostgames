@@ -23,7 +23,7 @@ class Parcours
     [13, 'R*28 [UR]*6 R*44 [UR]*6 R*32 .*20 L*12 [UL]*6 L*32 .*20 U*68 .*12 L*16 [UL]*6 L*44 .*20 R*24 [UR]*6 R*48 [UR]*6 R*44 [UR]*6 R*24 .*20'],
     [3, '.*96 R*8 [UR]*6 R*48 [UR]*6 R*64 [UR]*6 R*36 .*20 U*44 .*12 L*6 .*6 [DF]*8 .*28 L*32 [UL]*6 L*50 .*20 F*6 .*36 L*22 [UL]*6 L*32 .*20 U*44 .*12 .*18 R*20 [UR]*6 R*48 [UR]*6 R*88 .*20 L*50 [UL]*6 L*44 [UL]*6 L*50 .*20'],
     [15, 'R*12 [UR]*6 R*52 [UR]*6 R*44 [UR]*6 R*32 .*20 D*44 .*12 L*24 [UL]*6 L*40 .*20 F*6 .*36 L*16 [UL]*6 L*48 .*20 D*44 .*12 R*12 [UR]*6 R*48 [UR]*6 R*68 .*20'],
-    [11, 'R*20 [UR]*6 R*72 [UR]*6 R*44 [UR]*6 R*24 .*20 U*44 .*12 L*8 [UL]*6 L*32 .*20 L*16 [UL]*6 L*36 .*20 F*6 .*36 L*20 [UL]*6 L*32 .*20 U*44 .*12 R*6 .*6 [DF]*8 .*28 R*38 [UR]*6 R*60 [UR]*6 R*44 .*20']
+    [11, 'R*20 [UR]*6 R*52 .*10 [UR]*6 R*42 .*20 R*6 .*10 [UR]*6 R*32 .*10 U*44 .*8 L*6 .*38 [UL]*6 L*32 .*2 [DF]*8 .*28 L*18 .*10 [UL]*6 L*32 R*8 .*10 L*4 F*6 .*36 L*14 .*10 R*18 .*74 [UR]*6 R*32 [DF]*8 .*28 L*10 .*10 [UL]*6 L*58 .*10 [UL]*6 L*34 .*10 U*44 .*8 R*46 .*62 [UR]*6 R*32 [DF]*8 .*30 R*28 .*10 D*40 R*10 .*58 L*20 .*10 [UL]*6 L*32 .*2 [DF]*8 .*28 L*26 .*10 [UL]*6 L*34 .*10 U*44 .*8 R*4 [DF]*8 .*28 R*42 .*10 [UR]*6 R*58 .*10 [UR]*6 R*44']
   ]
   def initialize(cmd,base,etat)
     @base=base
@@ -116,7 +116,9 @@ class Parcours
       raise "Bad start: #{salle.nom}" unless mot('Butin')==0 && mot('Levee')==0 &&
         [mot('BramX')/16,mot('Sol')/16]==salle.depart
       poste=[mot('Archer')/16,mot('Archer',8)/16]
-      raise "Bad lookout in #{salle.nom}" unless poste==(salle.archer || [0,0]) &&
+      # À Deep Throne, le tireur n'entre qu'avec la troisième vague.
+      attendu=i==18 ? [0,0] : salle.archer || [0,0]
+      raise "Bad lookout in #{salle.nom}" unless poste==attendu &&
         poste.last<salle.depart.last && mot('FlecheX')==0
       tir(script) if i==1
       envoie("play #{script}")

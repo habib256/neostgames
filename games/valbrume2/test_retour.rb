@@ -64,7 +64,7 @@ class Retours < Parcours
     return initial if block_given?
     raise "Room #{etape} not finished #{%w[BramX BramY Butin Levee Blessures].map{|n|mot(n)}}" if mot('Suite')==0
     bonus=mot('Attente')
-    attendu=reste>0 ? 50..200 : 0..0
+    attendu=reste>0 ? 25..100 : 0..0
     raise "Bad bonus #{bonus}, #{reste} left" unless attendu.cover?(bonus) && mot('Rebours')==0
     [initial,reste,bonus]
   end

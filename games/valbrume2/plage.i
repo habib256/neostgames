@@ -1007,8 +1007,11 @@ DecorsCrique
 DessineCrabe
     tst.w 8(a2)
     beq.s FinPetit
-    tst.w 10(a2)
-    bgt.s FinPetit
+    move.w 10(a2),d0
+    ble.s .present            ; négatif : sur le dos, toujours visible
+    bsr Clignote
+    bne FinPetit
+.present
     cmp.w #10,Etape
     blo CrabeDuPort
     lea CrabeDos,a1
