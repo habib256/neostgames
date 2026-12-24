@@ -77,11 +77,15 @@ Conserver la souris coupée pendant la réception. Le gestionnaire suppose le fo
 
 1. Réserver en BSS un long pair pour Vecteur, un octet pour Masque, 128 octets pour Touches, un octet pour Paquet, un autre pour Manche et éventuellement un pour Front. Mettre les états à zéro avant le premier usage.
 2. Après avoir installé la VBL, appeler `NgBrancheIkbd Vecteur,Masque,Reception`. La macro sauvegarde $118 et IMRB, branche l’IRQ ACIA, réactive les interruptions et active le joystick. NG_IKBD_ETAT demande également les directions déjà tenues au démarrage. Définir les options avant l’installation et les conserver jusqu’au gestionnaire.
+   Appeler la macro avec SR=$2700. Elle vide les ACIA clavier et MIDI une fois le canal autorisé : une touche frappée pendant la préparation est perdue, mais elle ne bloque plus les entrées. D0 et CCR sont détruits.
 3. Placer `NgReceptionIkbd Touches,Paquet,Manche,Front` au label Reception. Le gestionnaire conserve D0 et A0 et se termine par RTE. Il poursuit les paquets incomplets à l’interruption suivante. Une touche maintenue vaut $FF. NG_IKBD_COMPACT sélectionne le décodage compact des transitions clavier.
+   Le MIDI partage la ligne d’interruption du clavier. Le gestionnaire lit et jette les octets MIDI reçus, sinon la ligne resterait basse et les entrées s’arrêteraient. Un programme qui veut recevoir du MIDI doit fournir son propre gestionnaire. Le contrôle ajoute 16 octets de code et 26 cycles par interruption sans MIDI, calculés d’après les tables du 68000, hors attentes de l’ACIA. La purge à l’installation prend 24 octets.
    Un cinquième paramètre facultatif donne le label d’un décodeur clavier qui remplace le décodage standard ou compact. Il reçoit le code brut dans D0.W (bit 7 au relâchement) et le tableau Touches dans A0. Il s’exécute en interruption uniquement pour les événements clavier, met à jour le tableau, préserve tous les registres sauf D0 et revient par RTS.
    Un sixième paramètre facultatif désigne un octet qui reçoit le port 0 (paquets $FE et réponse $FD). Le bit 7 correspond au feu de ce port, partagé avec le bouton gauche de la souris.
 4. `NgLisManche Manche,Front` donne en D6.B les directions du port 1 (bits 0 à 3 pour haut, bas, gauche, droite) et le feu (bit 7). Le paramètre Front est facultatif dans les deux macros. Si présent, la lecture consomme sous masque d’interruptions le dernier front montant mémorisé avec ses directions. Plusieurs fronts avant une lecture ne forment pas une file. La lecture sans Front renvoie l’état instantané.
 5. Avec SR=$2700, appeler `NgDebrancheIkbd Vecteur,Masque` avant `NgSortiePAL`. Les autres registres MFP sont restaurés par RendSysteme.
+
+`make test-inputs` rejoue ces situations sur ST et STE émulés : une touche frappée pendant la préparation et un flux MIDI continu, avec les deux décodages.
 
 ## NgSparse (NG_SPARSE, format expérimental de NGTool 0.1)
 

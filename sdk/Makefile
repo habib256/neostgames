@@ -23,6 +23,7 @@ inputs:
 	"$(VASM)" -m68000 -Ftos -no-opt -nosym -o examples/entrees/out/PAD.PRG examples/entrees/pad.s
 test-inputs: inputs
 	ruby tests/entrees.rb
+	ruby tests/ikbd.rb
 
 .PHONY: ngtool test-ngtool test-sparse
 ngtool:
