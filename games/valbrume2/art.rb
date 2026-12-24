@@ -437,6 +437,7 @@ require_relative 'tempete'
 Tempete.compile(nef,eau.size)
 require_relative 'plage'
 require_relative 'campagne'
+require_relative 'retour'
 require_relative 'archers'
 require_relative 'crabes'
 File.binwrite('out/crique.dense',NgDense.compress(File.binread('out/crique.bin')))

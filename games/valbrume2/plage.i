@@ -360,6 +360,7 @@ PasPlage
     moveq #21,d0
 .passe
     move.w d0,Suite
+    bsr RetourPorte
     bsr RangSortie
 .fin
     rts
