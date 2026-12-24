@@ -12,6 +12,10 @@ Games, demos and a development kit for the Atari ST and STE. The primary target 
 
 A demo lasting 10 minutes and 20 seconds, on one 720 KiB disk.
 
+[![Play NeoST Megademo in your browser](https://img.shields.io/badge/Play%20NeoST%20Megademo%20in%20your%20browser-Start-orange?style=for-the-badge)](https://habib256.github.io/neost/?machine=st&mem=1m&rom=etos192fr.img&disk=https://raw.githubusercontent.com/habib256/neostgames/main/releases/Megademo.st)
+
+The button starts the released disk in [NeoST](https://github.com/habib256/neost), with nothing to install.
+
 **[Download Megademo.st](releases/Megademo.st)** · [Guide](demos/neostmegademo/README.md) · [Timeline and credits](demos/neostmegademo/VERSION-10MIN.md) · [All scenes](demos/neostmegademo/tests/NeoST-Megademo-ST.png)
 
 Boot a **copy** of the disk in drive A on a colour PAL ST or STE with 1 MiB. Leave the disk in the drive while the demo runs.
