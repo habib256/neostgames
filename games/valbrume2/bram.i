@@ -18,6 +18,11 @@ DessineBram
     move.w #4,PasBloc
     tst.w Regard
     beq.s .sens
+    ; À l'échelle, il est de dos : le miroir coûterait 30 000 cycles pour rien.
+    moveq #-16,d7
+    and.w Pose,d7
+    cmp.w #224,d7
+    beq.s .sens
     lea Miroir,a5
     move.w #-4,PasBloc
     add.w #28,d1

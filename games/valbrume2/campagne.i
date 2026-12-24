@@ -86,10 +86,6 @@ EtapePrete
     move.w #7,Butin
     cmp.w #20,d0
     blo.s .salle
-    beq.s .col
-    move.w #6,Etat
-    rts
-.col
     lea Rivage+32,a0
     move.l a0,EncresTerre
     move.w #5,Etat
@@ -148,6 +144,7 @@ EtapePrete
     bsr RangDebut
     bsr ReactionDebut
     bsr MecaDebut
+    bsr RouagesDebut
     bsr VagueDebut
     bsr RetourDebut
     bsr EiraDebut

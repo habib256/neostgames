@@ -4,7 +4,9 @@ require_relative '../../sdk/tools/dense'
 require 'stringio'
 
 module Guet
-  ENCRES=[0,1,8,2,3,10,13,14,15,5,7,6,11,12,5,6]
+  # La peau, encres c à f, ne prend que des encres communes aux palettes :
+  # 11 et 12 appartiennent aux fonds et changent d'une salle à l'autre.
+  ENCRES=[0,1,8,2,3,10,1,13,14,15,7,6,13,14,15,5]
   def self.compile
     poses=Gobelin.hybride([0,1,2,3,5,6,7,8,9,10].map{|i|ArcherGobelin.new.bande(i)})
     # Seules les lignes de 2 à 44 sont occupées. Les poses partagent

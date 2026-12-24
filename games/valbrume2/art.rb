@@ -26,7 +26,7 @@ class Horizon < Gravure
     super(320,200,8)
     # La côte se termine à y=106. Garder la mer jusqu'au fond du creux
     # pour que la descente du bateau ne révèle jamais le fond de page.
-    @@vue||=Paysage.reduit(Paysage.source('fjord',1,1,136).first,ENCRES,2)
+    @@vue||=Paysage.fondu(Paysage.source('fjord',1,1,136).first,ENCRES)
     l[0,136]=@@vue.map(&:dup)
     l[136,20]=l[116,20].map(&:dup)
     # Étoiles et oiseaux au-dessus du bras de mer.
@@ -87,7 +87,7 @@ def titre(t)
 end
 
 # L'accalmie révèle la même cascade et les mêmes palmiers qu'à terre.
-ile=Paysage.reduit(Paysage.source('crique',1,1,132).first,ENCRES,1)
+ile=Paysage.fondu(Paysage.source('crique',1,1,132).first,ENCRES)
 File.open('out/decor.bin','wb') do |f|
   t=Horizon.new
   t.l.slice!(156..)
@@ -115,7 +115,7 @@ end
 
 FONT['+']=[0,4,4,31,4,4,0]
 File.open('out/cap.bin','wb') do |f|
-  ['FIRE WIND   UP+FIRE JUMP   DOWN DIVE   L/R TRIM','MOORING AT THE BEACH','DEMO    FIRE TO SAIL    2 BEACH    3 MINES'].each do |s|
+  ['FIRE WIND   UP+FIRE JUMP   DOWN DIVE   L/R TRIM','MOORING AT THE BEACH','DEMO  FIRE TO SAIL  2 BEACH  3 MINES  4 CLIMB'].each do |s|
     t=Gravure.new(320,14,8)
     centre(t,4,s,7)
     [1,-1].each{|k|ornement(t,160+k*(s.length*3+9),7)}
@@ -125,23 +125,22 @@ end
 
 # Le menu et la démonstration laissent le bateau sur le même plan.
 File.open('out/menu.bin','wb') do |f|
-  # Une rangée commune et trois sélections. L'ensemble reste plus
-  # petit que les deux bandeaux complets de la première version.
+  # Une rangée commune et quatre sélections.
   t=Gravure.new(320,14,8)
-  centre(t,3,'LEFT/RIGHT  FIRE START    2 BEACH    3 MINES',7)
+  centre(t,3,'LEFT/RIGHT  FIRE   2 BEACH  3 MINES  4 CLIMB',7)
   t.trait(11,14,12,305,12)
   t.export(f)
-  3.times do |choix|
+  4.times do |choix|
     t=Gravure.new(320,13,8)
-    [28,104,192].each_with_index do |x,i|
-      texte(t.l,x,2,['SET SAIL','CORAL COVE','DEMO'][i],1,choix==i ? 6 : 12)
+    [18,84,162,212].each_with_index do |x,i|
+      texte(t.l,x,2,['SET SAIL','CORAL COVE','CLIMB','DEMO'][i],1,choix==i ? 6 : 12)
       ornement(t,x-10,5) if choix==i
     end
     t.export(f)
   end
 end
 # Continue n'est pas toujours disponible. Garder un seul masque, sans puis
-# avec ses losanges, et laisser le 68000 choisir l'encre. Origine x=224.
+# avec ses losanges, et laisser le 68000 choisir l'encre. Origine x=240.
 File.open('out/suite.bin','wb') do |f|
   [false,true].each do |choisi|
     t=Gravure.new(80,13,0)
@@ -435,9 +434,11 @@ Chenal.calques
 # Le clapot et les embruns cèdent leur place au tableau déplié à terre.
 require_relative '../../sdk/tools/dense'
 eau=%w[clapot menu cap embruns].map{|nom|File.binread("out/#{nom}.bin")}.join
-raise 'Water layout mismatch' unless eau.size==30352
-vue=Toile.new(320,78)
-vue.l.replace(ile[34,78])
+raise 'Water layout mismatch' unless eau.size==32432
+# La mer de l'île porte le reflet de son propre soleil. Le bas de la vue,
+# caché par les vagues, reprend ses dernières lignes.
+vue=Toile.new(320,122)
+vue.l.replace((ile+ile[108,24])[34,122])
 flux=StringIO.new(''.b)
 vue.export(flux)
 eau << flux.string

@@ -14,10 +14,21 @@ NouvelleMer
     add.b #144,Onde+1
     rts
 
-; Les récifs et les épaves restent sous les sauts. Un tonneau sur
-; le plat après la troisième réception récompense une bonne relance.
-; 0 = passage libre, 1 = tonneau, 2 = récif, 3 = épave.
-Dangers dc.b 0,0,2,0,1,0,3,1,0,0,2,0,3,0,1,0
+; Les récifs, les épaves et les requins restent sous les sauts. Un tonneau
+; sur le plat après la troisième réception récompense une bonne relance.
+; 0 = passage libre, 1 = tonneau, 2 = récif, 3 = épave, 4 = requin.
+Dangers dc.b 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0   ; 0, eau libre
+        dc.b 0,0,0,0,1,0,0,1,0,0,0,0,0,0,1,0   ; 1, tonneaux
+        dc.b 0,0,2,0,1,0,0,0,0,0,2,0,0,0,1,0   ; 2, premiers récifs
+        dc.b 0,0,2,0,1,0,3,1,0,0,2,0,3,0,1,0   ; 3, récifs et épaves
+        dc.b 0,0,4,0,0,0,0,0,0,0,4,0,0,0,0,0   ; 4, un requin de temps en temps
+        dc.b 0,0,4,0,1,0,4,0,0,0,4,0,4,0,1,0   ; 5, requins et tonneaux
+        dc.b 0,0,4,0,1,0,3,1,0,0,4,0,2,0,1,0   ; 6, tout à la fois
+; Une leçon toutes les 2 048 unités de route, dix par plan. Dangers posés,
+; puis conseil affiché pendant la première moitié (numéro dans Avis).
+Lecons  dc.b 0,16, 0,17, 0,18, 1,19, 1,0, 2,20, 2,0, 3,0, 3,0, 3,0
+        dc.b 0,0, 0,21, 0,0, 0,22, 0,0, 0,0, 0,23, 0,0, 0,22, 0,0
+        dc.b 0,0, 4,24, 4,0, 5,0, 5,0, 6,25, 6,0, 6,0, 3,0, 0,26
 ArcOr   dc.b 102,86,80,86,102,84,66,59,68,92
 SonsOr  dc.w 213,169,142,106,84
 SonsSurf dc.w 106,95,84,71,53
@@ -52,6 +63,13 @@ Traverse
     beq.s .route
     subq.w #1,DureeMer
 .route
+    ; Les soixante-quatre octets des prises tournent. Remettre l'or loin
+    ; devant la nef, la traversée compte plus de cent vagues.
+    moveq #8,d0
+    add.b Onde,d0
+    and.w #63,d0
+    lea Prises,a0
+    clr.b (a0,d0.w)
     cmp.w #2,PlanMer
     beq .fin
     tst.w Etat
@@ -62,9 +80,9 @@ Traverse
     cmp.l #Approche*256,Distance
     bhs .fin
     move.w Onde,d5
+    cmp.w #256+200-24,d5
+    blo .fin
     sub.w #200-24,d5
-    cmp.w #256,d5
-    blt .fin
     move.w d5,d6
     lsr.w #8,d6
     and.w #255,d5
@@ -115,7 +133,7 @@ AvanceBalises
     move.b Onde+1,d0
     sub.b #50,d0
     cmp.b #7,d0
-    bhi.s .avance
+    bhi .avance
     cmp.w #Grain-384,d6
     blo.s .entre
     cmp.w #RetourCote,d6
@@ -126,6 +144,11 @@ AvanceBalises
     moveq #0,d0
     move.b Onde,d0
     and.w #15,d0
+    bsr Lecon
+    move.b (a0),d1
+    lsl.w #4,d1
+    and.w #$f0,d1
+    add.w d1,d0
     lea Dangers(pc),a0
     move.b (a0,d0.w),d0
     beq.s .avance
@@ -139,6 +162,16 @@ AvanceBalises
     move.w d0,(a4)
     move.w d6,d0
     add.w #344,d0
+    cmp.w #4,(a4)
+    bne.s .ancre
+    ; Le requin nage vers la nef d'un pixel par pas. Il part plus loin et
+    ; croise le creux sous le saut, comme un récif, à toutes les allures.
+    add.w #44,d0
+    move.w #13,MessageMer
+    move.w #40,DureeMer
+    move.w #1900,Timbre
+    move.w #14,SonMer
+.ancre
     move.w d0,2(a4)
     clr.w 8(a4)
 .avance
@@ -148,6 +181,10 @@ AvanceBalises
 Balise
     move.w (a4),d3
     beq .fin
+    cmp.w #4,d3
+    bne.s .fixe
+    subq.w #1,2(a4)
+.fixe
     move.w 2(a4),d5
     sub.w d6,d5
     cmp.w #-24,d5
@@ -183,7 +220,7 @@ Balise
     bne .fin
     sub.w #144,d5
     cmp.w #-24,d5
-    blt .fin
+    blt .passe
     cmp.w #24,d5
     bgt .fin
     sub.w #138,d1
@@ -227,6 +264,15 @@ Balise
 .lent
     move.w #6,d3
 .brisant
+    cmp.w #4,d3
+    bne.s .cogne
+    ; Une morsure coûte cinq pièces, sans descendre sous zéro.
+    subq.w #5,Pieces
+    bcc.s .mordu
+    clr.w Pieces
+.mordu
+    moveq #14,d3
+.cogne
     move.w d3,MessageMer
     addq.w #1,Heurts
     clr.w Serie
@@ -242,7 +288,29 @@ Balise
     ; La résistance sur la proue fait basculer le bateau vers l'avant.
     sub.w #96,Proue+2
     add.w #96,Poupe+2
+    rts
+.passe
+    ; Un requin passé sous la quille sans la toucher vaut trois pièces.
+    cmp.w #4,d3
+    bne.s .fin
+    st 8(a4)
+    addq.w #1,Esquives
+    addq.w #3,Pieces
+    move.w #15,MessageMer
+    move.w #40,DureeMer
+    move.w #71,Timbre
+    move.w #14,SonMer
 .fin
+    rts
+
+; A0 = leçon en cours : dangers.b, conseil.b. Détruit D1.
+Lecon
+    move.l Distance,d1
+    swap d1
+    lsr.w #3,d1
+    add.w d1,d1
+    lea Lecons(pc),a0
+    adda.w d1,a0
     rts
 
 ; D1-D2 portent encore la vitesse et le défaut d'assiette.
@@ -369,15 +437,28 @@ DessineChenal
     rts
 
 ; Deux colonnes pour un tonneau, trois pour un récif, quatre
-; pour l'épave. La table de chaque type compte seize phases.
-DebutsBalises dc.w 0,2*16*2,(2+3)*16*2
+; pour l'épave. Le requin montre son aileron, puis bondit gueule ouverte
+; près de la nef. La table de chaque type compte seize phases.
+DebutsBalises dc.w 0,2*16*2,(2+3)*16*2,(2+3+4)*16*2,(2+3+4+3)*16*2
+GroupesBalises dc.b 1,2,3,2,3,0
 DessineBalise
     move.w (a4),d3
     beq .fin
     move.w 6(a4),d6
-    mulu #160,d6
-    move.w d3,d7
     move.w 4(a4),d4
+    cmp.w #4,d3
+    bne.s .pose
+    cmp.w #236,d4
+    bgt.s .pose
+    moveq #5,d3
+    subq.w #6,d6
+.pose
+    mulu #160,d6
+    move.w d3,d2
+    lea GroupesBalises-1(pc),a0
+    moveq #0,d7
+    move.b (a0,d3.w),d7
+    move.w d7,d3
     lsl.w #3,d3
     sub.w d3,d4
     move.w d4,d0
@@ -388,13 +469,13 @@ DessineBalise
     addq.w #1,d1
     mulu d1,d0
     add.w d0,d0
-    move.w d7,d1
+    move.w d2,d1
     add.w d1,d1
     lea DebutsBalises-2(pc),a0
     add.w (a0,d1.w),d0
     lea Piliers,a3
     lea (a3,d0.w),a5
-    lea Roches,a0
+    lea Roches+32768,a0
 .colonne
     move.w (a5)+,d0
     cmp.w #160,d4
@@ -492,7 +573,7 @@ CielBlanc dc.w $223,$234,$345,$456,$567,$667,$777,$777
           dc.w $235,$346,$457,$567,$677,$523,$743,$765
 CielBleu  dc.w $112,$123,$234,$345,$456,$567,$677,$777
           dc.w $114,$225,$346,$457,$577,$412,$732,$753
-Eclairs   dc.w Grain,Grain+768,Grain+1408,Accalmie,65535
+Eclairs   dc.w Grain,Grain+2560,Grain+5248,Grain+7936,Grain+14080,Grain+16000,Grain+17792,Accalmie,65535
 Orage
     tst.b Sec
     bne .eteint
@@ -591,7 +672,7 @@ SignauxMer
     beq .fin
     moveq #12,d0
     tst.w Plongee
-    bne.s .mot
+    bne .mot
     move.w MessageMer,d0
     cmp.w #7,d0
     bne.s .duree
@@ -600,6 +681,32 @@ SignauxMer
 .duree
     tst.w DureeMer
     bne.s .mot
+    ; Le conseil de la leçon pendant sa première moitié. Plus on va
+    ; lentement, plus il reste affiché.
+    bsr Lecon
+    ; Pendant les trois premières leçons, dire quand appeler le saut.
+    cmp.l #3*2048*256,Distance
+    bhs.s .conseil
+    tst.w Voilure
+    beq.s .conseil
+    tst.w Appel
+    bne.s .conseil
+    tst.w Vol
+    bne.s .conseil
+    move.w Onde,d1
+    and.w #511,d1
+    sub.w #60,d1
+    cmp.w #132,d1
+    bhi.s .conseil
+    moveq #27,d0
+    bra.s .mot
+.conseil
+    btst #2,Distance+1
+    bne.s .vague
+    moveq #0,d0
+    move.b 1(a0),d0
+    bne.s .mot
+.vague
     move.w Onde,d0
     and.w #1023,d0
     cmp.w #2,PlanMer

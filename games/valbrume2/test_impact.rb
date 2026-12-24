@@ -224,7 +224,8 @@ class Impact
     envoie('key break 2a')
     attend('archer down',120){mot('Archer',8)==0}
     verifie('Missing archer recoil',mot('Fantomes',24+10)!=0 && mot('Gel')>0)
-    s=30.times.map{avance;vue("archer-#{@pages.size}") if @pages.size%6==0;mot('Fantomes',24+10)}
+    # Il saute, tombe, puis disparaît sous sa planche.
+    s=60.times.map{avance;vue("archer-#{@pages.size}") if @pages.size%6==0;mot('Fantomes',24+10)}
     verifie('Archer still shown',s.last==0)
     verifie('Archer record altered',mot('Archer')==240*16 && mot('Archer',8)==0)
     cadence('archer')

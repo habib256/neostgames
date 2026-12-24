@@ -18,7 +18,7 @@ Le mouvement horizontal du centre suit l'allure imposée par le vent et la rési
 
 Le [jeu](mer.s) affiche 25 images par seconde et intègre deux pas de 20 ms par image. Auparavant, deux lectures successives du port 1 pouvaient manquer une impulsion pendant le dessin. La première interruption verticale garde maintenant le manche et le front de feu dans `DemiManche`. Son bit 6 distingue le neutre de l’absence de mesure. Le premier pas consomme cet échantillon, le second relit le port. Le menu et la démonstration restent en lecture directe. Les changements de plan et les chargements à terre effacent l’échantillon en attente.
 
-Au joystick, une impulsion vers le haut avec feu enfoncé borde la voile. Tant que le joueur garde le bouton enfoncé, il peut revenir au centre, corriger la proue et piquer sans perdre la pleine voile. Lâcher feu annule ce réglage. Au clavier, haut et feu restent indépendants. Les traits turquoise du [bandeau](dessin.i) indiquent les commandes actives et le déplacement du poids de Bram.
+Une impulsion vers le haut avec feu enfoncé borde la voile et appelle un saut. L’appel reste valable 45 pas : la première crête de tremplin atteinte dans ce délai le consomme. Garder haut enfoncé ne compte qu’une fois, la nef passe alors les crêtes suivantes sans quitter l’eau. Tant que le joueur garde le bouton enfoncé, il peut revenir au centre, corriger la proue et piquer sans perdre la pleine voile. Lâcher feu annule ce réglage. Le clavier suit la même règle. Les traits turquoise du [bandeau](dessin.i) indiquent les commandes actives et le déplacement du poids de Bram.
 
 Le levier manuel évolue entre −16 et +16 par pas de deux. Le retour au centre avance de quatre unités par pas avant tout changement de sens. Depuis le neutre, atteindre la butée prend 160 ms. Le retour au neutre demande au plus 80 ms et l’inversion complète 240 ms contre 640 ms auparavant. Ces durées concernent le déplacement du poids. Le tangage conserve l’inertie du solveur de Verlet.
 
@@ -32,15 +32,15 @@ Les [chevrons dorés](chenal.i) indiquent la direction conseillée près du somm
 
 ## Du phare à la crique
 
-[Le changement de plan](large.i) suit la distance, exprimée dans le repère du phare sur trois tronçons de 3 072 unités chacun. Deux traits blancs marquent les tiers sur la jauge de 256 pixels. Le dernier pas de chaque tronçon s’arrête à sa limite exacte, même pendant l’éclair ou si le retour au plan rapproché attend une réception. La durée dépend du pilotage et des contacts avec l’eau. L'allure, le butin et le chronomètre passent d'un plan à l'autre.
+[Le changement de plan](large.i) suit la distance, exprimée dans le repère du phare sur trois tronçons de 20 480 unités chacun. Deux traits blancs marquent les tiers sur la jauge de 256 pixels. Le dernier pas de chaque tronçon s’arrête à sa limite exacte, même pendant l’éclair ou si le retour au plan rapproché attend une réception. La durée dépend du pilotage et des contacts avec l’eau. L'allure, le butin et le chronomètre passent d'un plan à l'autre.
 
 | Distance | Déroulement |
 | --- | --- |
-| 0 à 3 072 | La nef quitte le phare. Les vagues grandissent pendant que la pluie se renforce. |
+| 0 à 20 480 | La nef quitte le phare. Les vagues grandissent pendant que la pluie se renforce. |
 | Premier éclair | Après deux images, [Bram vu du pont](art/furie.png) occupe tout l'écran. Le temps de jeu reste arrêté pendant l'illustration et les changements de banque. |
-| 3 072 à 5 120 | La caméra recule. La vitesse de défilement due au bateau est divisée par trois. La distance entre les sondes passe de 44 à 14 pixels. |
-| 5 120 à 6 144 | La tempête se dissipe. Le ciel s'éclaircit en deux paliers. La caméra attend un contact avec l'eau avant de se rapprocher. |
-| 6 144 à 9 216 | La nef retrouve sa taille de départ et les obstacles du chenal devant les palmiers de la crique. Le ponton entre en scène à 8 896. |
+| 20 480 à 39 936 | La caméra recule. La vitesse de défilement due au bateau est divisée par trois. La distance entre les sondes passe de 44 à 14 pixels. |
+| 39 936 à 40 960 | La tempête se dissipe. Le ciel s'éclaircit en deux paliers. La caméra attend un contact avec l'eau avant de se rapprocher. |
+| 40 960 à 61 440 | La nef retrouve sa taille de départ et les obstacles du chenal devant les palmiers de la crique. Le ponton entre en scène à 61 120. |
 
 Les [quatre paires de vagues](chenal.rb) forment un cycle de 2 048 pixels. Chaque paire commence par un creux. Une rampe plus haute se termine à l’abscisse 192, puis la crête suivante donne une pente de réception. La courbure déplace la partie raide de chaque face vers le sommet. Pour une progression normalisée `f`, le générateur utilise `f + c × f × (1 − f)`. Les hauteurs aux extrémités et les tangentes horizontales y restent inchangées. Le calcul se fait à la compilation. L’écume du tremplin se lève et s’enroule sur quatre images. Le [dessin](large.i) ombre les pixels abrités par le rang supérieur pour détacher les gouttes blanches du corps de la lèvre. Les reflets turquoise apparaissent sur la pente descendante, à partir de seize pixels après le second sommet. Les deux repères suivent la surface calculée.
 
@@ -89,7 +89,7 @@ Un récif ou une épave divise l'allure par deux, annule la relance et applique 
 
 L’intensité se rapproche de la consigne d’une unité par image. Le grain se renforce au large puis s’éteint à l’arrivée. La touche R bascule la consigne entre zéro et sa valeur locale sans modifier la flottaison. Huit palettes suivent l’intensité. La VBL charge la palette en même temps que le Shifter prend la nouvelle page. La voix C mélange le souffle du vent et le ressac. La voix A fait sonner les prises et les réceptions en mer puis ponctue les actions de Bram à terre.
 
-À 3 072, le premier éclair attend que la coque touche l’eau. La simulation termine le saut en cours, sans autoriser de nouvelle impulsion sur cette limite. L’éclair déclenche ensuite l’illustration et un roulement grave décroissant. Les trois suivants surviennent à 3 840, 4 480 et 5 120. La branche de foudre apparaît durant trois images. Deux palettes successives illuminent le ciel et l'eau durant neuf images. Le tonnerre rejoint le ressac sur la voix C sept images après l'éclair. R coupe les éclairs et le tonnerre et dissipe progressivement l'averse. Le délai avant l'illustration reste identique.
+À 20 480, le premier éclair attend que la coque touche l’eau. La simulation termine le saut en cours, sans autoriser de nouvelle impulsion sur cette limite. L’éclair déclenche ensuite l’illustration et un roulement grave décroissant. Les sept suivants surviennent 2 560, 5 248, 7 936, 14 080, 16 000, 17 792 et 19 456 unités plus loin, avec un long répit au milieu. La branche de foudre apparaît durant trois images. Deux palettes successives illuminent le ciel et l'eau durant neuf images. Le tonnerre rejoint le ressac sur la voix C sept images après l'éclair. R coupe les éclairs et le tonnerre et dissipe progressivement l'averse. Le délai avant l'illustration reste identique.
 
 ## Débarquement et montée
 
@@ -161,13 +161,11 @@ Le test part du menu, traverse la mer, gravit les trois échelles et ouvre la pr
 
 Pour compter un saut, [test.rb](test.rb) vérifie que les trois sondes passent à plus de quinze pixels de l’eau au creux de la houle. Il contrôle la phase déroulée du départ et la distance au sommet suivant. Le premier contact doit produire une gerbe en descente, avec une allure d’au moins 3,25 pixels par pas et une pente descendante confirmée par les deux sondes d’eau. Le parcours à pleine voile demande sept réceptions consécutives de ce type dans chaque tronçon côtier et quatre au large. Sur ce trajet, chaque réception doit aussi donner le bonus de précision et les deux pièces, sans heurter de récif ni d’épave. Deux appels successifs doivent être séparés de deux crêtes. Sauter une paire interrompt la série.
 
-Le parcours à pleine voile mesure aussi le dégagement au-dessus des lames, le gain de vitesse à la réception, les quatre éclairs, le changement de focale, la pause sur le pont, le bris d'un tonneau et la progression du compteur. Le trajet à allure normale vérifie les trois types de collision et la reprise de vitesse.
+Le parcours à pleine voile mesure aussi le dégagement au-dessus des lames, le gain de vitesse à la réception, les huit éclairs, le changement de focale, la pause sur le pont, le bris d'un tonneau et la progression du compteur. Le trajet à allure normale vérifie les trois types de collision et la reprise de vitesse.
 
-Le trajet de référence maintient feu et donne une seule impulsion de huit pas vers le haut au départ. Au large, il ajoute la droite pendant 20 et 24 pas sur les deux premiers sauts. Au troisième, il pousse vers le bas pendant six pas, puis à droite pendant quatorze pas. Le dernier saut et une réception devant l’île demandent dix pas à droite chacun. Sur ST et STE émulés, le bateau enchaîne dix-huit réceptions **SURF** et termine la traversée avec 202 pièces. Le test rejoue le troisième saut de la tempête sans toucher à la commande de droite et en retirant seulement le piqué. La réception passe de 73 à 122 pixels après la crête sur ST et de 67 à 122 sur STE. Elle sort de la zone de précision et interrompt la série. Ces résultats dépendent du moment où le joueur quitte le menu et de son assiette en vol.
+[Le barreur](barreur.rb) remplace les gestes notés trame par trame, devenus impraticables sur 12 000 trames. Il lit l’état du jeu toutes les deux trames, donne une impulsion vers le haut avant chaque crête d’appel, pousse la proue vers l’avant 14 pas après le décollage près des côtes et 34 au large, puis la maintient jusqu’après la gerbe. Toutes les sondes sont relevées pendant ce pilotage, sans rejeu. Au troisième tremplin de l’orage il pique. Un état sauvé à cet instant permet de rejouer le même saut sans piqué : celui-ci doit retomber plus loin.
 
-Un deuxième pilotage décale les corrections de quelques pas et modifie leur durée. Sur les quatre sauts au large, la droite est maintenue 17, 23, 14 et 10 pas, avec six pas de piqué avant la troisième correction. Le test exige à nouveau les dix-huit réceptions, sans assouplir les conditions d’assiette ou de distance.
-
-Un troisième parcours garde la droite depuis le haut du vol jusqu’après la gerbe. La sonde vérifie la pleine inclinaison du manche avant, pendant et après chacune des dix-huit réceptions, ainsi que l’apparition et l’extinction des conseils. À la sortie du phare, les deuxième et troisième sauts de ce parcours comptent respectivement 40 et 51 pas à sec sur la dernière image précédant la gerbe. Le test exige au moins six pas d’écart entre les vols courts et longs successifs près des côtes.
+Un second barreur corrige plus tard, 26 et 44 pas après le décollage. Les deux doivent finir la traversée sans choc, éviter au moins huit requins, enchaîner dix réceptions au phare et devant l’île, deux dans l’orage, et garder une image toutes les deux trames.
 
 Le test du joystick rejoue deux impulsions de deux trames PAL, décalées d’une demi-image l’une par rapport à l’autre. Il vérifie la pleine voile, le lâcher du bouton, l’inversion complète de l’assiette et le retour au neutre. À la crique, deux impulsions brèves déclenchent un premier saut en diagonale puis un second préparé avant la réception. Le parcours suivant vérifie les inversions en marche et au sprint, le remontant décalé, le saut en fin de geste et l’expiration du double appui en vol.
 
@@ -222,3 +220,49 @@ Les dix-neuf salles après Coral Cove venaient de petites vignettes réunies sur
 [paysage.rb](paysage.rb) fond deux encres voisines par un damier dans les dégradés doux et laisse les arêtes franches. Une trame plus contrastée partout ajoutait 23 Ko et dépassait la disquette. Seule l'aurore d'Ice Bridge l'utilise. L'accentuation des contours est réduite de moitié, les images étant plus nettes au départ.
 
 Avec les énigmes, le programme passe de 949 116 à 950 792 octets en mémoire et de 726 972 à 726 538 octets comprimés. Il reste 2 048 octets libres sur la disquette. Aucun cycle n'est ajouté au jeu par les fonds : le format des vues et leur décodage sont inchangés.
+
+## La mer en leçons
+
+La traversée dure environ 4 min 10 en donnant une impulsion par vague et 6 min 40 à vitesse ordinaire, mesurées en émulation. Chaque plan compte dix leçons de 2 048 unités. La table `Lecons` de [chenal.i](chenal.i) donne pour chacune un jeu d’obstacles et un conseil, la table `Houles` de [large.i](large.i) l’amplitude des vagues aux onze repères du plan, avec un raccord linéaire.
+
+| Plan | Progression |
+| --- | --- |
+| Phare | Trois leçons sans danger sur petite houle, deux de tonneaux, deux de récifs, trois avec épaves. L’amplitude va de 100 à 256. |
+| Large | Une première série monte à 256, un répit redescend à 120, une seconde série reste au plus haut. |
+| Île | Une leçon calme, deux avec un requin isolé, deux de meutes, trois où tout se mêle, une de récifs et d’épaves, une dernière libre. |
+
+Le requin occupe l’emplacement des récifs. Sa borne recule d’une unité par pas : il part 44 unités plus loin pour croiser la nef dans le creux, sous l’arc du saut. L’aileron se change en gueule ouverte à 236 pixels du bord gauche. Une morsure retire cinq pièces et la moitié de l’allure, un passage par-dessus en rapporte trois.
+
+Le saut était automatique tant que la voile restait bordée. Une seule impulsion au départ suffisait à franchir tous les obstacles. Avec un appel par vague, garder haut et feu enfoncés donne 17 chocs et aucun surf. L’équilibrage vient des barreurs automatiques et n’a pas encore été jugé manette en main.
+
+La table des prises garde 64 octets. Elle tourne et remet l’or huit vagues devant la nef. La pluie plafonne à 45 gouttes tant qu’un obstacle peut entrer dans le champ : à 59, une image prenait trois trames près de la dernière épave dans deux traversées sur sept. Aucune image en retard ensuite sur les huit traversées relevées.
+
+Les fonds du titre, de la mer, de la crique et du col sont repeints, voir [les briefs](art/README.md). La banque des obstacles passe à 39 480 octets avec les deux poses du requin, adressée en déplacements signés depuis son milieu. Le programme passe de 950 792 à 968 244 octets en mémoire et de 726 538 à 726 648 octets comprimés. Il reste 2 048 octets libres sur la disquette.
+
+## Trois parties sur une disquette
+
+La mer et les salles forment un programme, [la montée](montee/MONTEE.md) un second. Ensemble ils ne tiendraient pas dans 1 Mo. [lanceur.s](lanceur.s) les enchaîne et garde les totaux. [colis.rb](colis.rb) range chaque octet de même poids côte à côte avant ZX0 et n'écrit qu'une fois les dessins de Bram.
+
+| Fichier | Octets |
+| --- | ---: |
+| `SEA.PAK` | 476 114 |
+| `BRAM.PAK` | 141 556 |
+| `CLIMB.PAK` | 73 728 |
+
+Il reste 34 816 octets sur la disquette.
+
+## Ressorts, tapis et écu
+
+[rouages.i](rouages.i) gère les ressorts et les tapis. `RESSORTS` et `TAPIS` dans [etapes.rb](etapes.rb) donnent leur place, la hauteur du lancer et le sens. Un tapis ajoute 12/16 de pixel par pas à la vitesse de Bram. Celui de The Winch poussait d'abord vers le vide, là où patrouille un scarabée. Il porte maintenant vers l'échelle.
+
+Feu tenu puis une direction lève l'écu de ce côté, comme dans le premier Valbrume. Le marteau part donc au relâchement du feu, ou au bout de la charge. Trois feux de suite enchaînent marteau, revers et abattement. Pendant la fenêtre de la parade précise, Bram tient sa place : reculer le mettait hors de portée du coup à renvoyer.
+
+Haut et feu lancent la clé sur le sol du dessus. [enigmes.rb](enigmes.rb) compte ce geste dans sa preuve. Blue Quartz a dû changer de couleurs : l'ancien plan se terminait sans toucher au levier.
+
+Un archer touché tombe de son palier et ne revient plus avant la prochaine entrée. Les crabes et les scarabées reviennent toujours après quatre secondes.
+
+## Bram à l'échelle
+
+[echelle.js](echelle.js) dessine Bram de dos sur le squelette des animations hybrides. Le bassin porte le torse, qui porte la tête, le marteau et les épaules. Les bras et les jambes rejoignent leurs prises par cinématique inverse : une main et la botte opposée tiennent leur barreau pendant que le corps monte de seize pixels, puis passent au suivant. [bram.rb](bram.rb) met ces poses à la place de celles du premier jeu, qui montrait un Bram de profil. Les poses du premier jeu ne changent pas.
+
+Le cycle de 32 pixels compte huit dessins. Seize ajouteraient environ 5 Ko et dépasseraient la mémoire libre d'un ST de 1 Mo. Avec huit, le programme occupe 966 788 octets et il en reste 3 028 sur ST, 2 960 sur STE, relevés dans NeoST. Vu de dos, Bram n'est jamais retourné à l'échelle : le miroir coûtait environ 30 000 cycles de plus et donnait des images de trois trames dans la crique.

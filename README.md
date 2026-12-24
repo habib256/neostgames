@@ -47,7 +47,7 @@ You can build and run these productions, but they may change or break at any tim
 
 | Production | Type | Status | Build | Disk |
 | --- | --- | --- | --- | --- |
-| [Valbrume II · Beyond the Seas](games/valbrume2/README.md) | Game | Sea crossing, ten coastal stages and ten dwarven mine chambers | `make valbrume-ii` | `games/valbrume2/out/Beyond.st` |
+| [Valbrume II · Beyond the Seas](games/valbrume2/README.md) | Game | Sea crossing, twenty platform rooms and a rotating tower climb into the snow | `make valbrume-ii` | `games/valbrume2/out/Beyond.st` |
 | [Étincelle](games/etincelle/README.md) | Game | In development | `make etincelle` | `games/etincelle/out/Etincelle.st` |
 | [NeoST Megademo II](demos/neostmegademo2/README.md) | Demo | In development | `make megademo2` | `demos/neostmegademo2/out/NeoST Megademo II.st` |
 | [Scrolling](demos/neostmegademo2/SCROLLING.md) | Demo | In development | `make scrolling` | `demos/neostmegademo2/out/Scrolling.st` |
@@ -81,7 +81,7 @@ Every build uses GNU Make and Motorola-syntax VASM. Set `VASM` to an absolute ex
 | --- | --- |
 | Étincelle | Ruby, mtools |
 | Valbrume I | Ruby, mtools, Node.js 20 |
-| Valbrume II | Ruby, host C compiler, mtools, Node.js 20, ImageMagick 7 |
+| Valbrume II | Ruby, host C compiler, mtools, Node.js 20, ImageMagick 7 and [Pack68](sdk/tools/pack68/UTILISATION.md) |
 | All demos | Ruby, mtools, Python 3 with Pillow, host C and C++17 compilers, m68k-elf GCC and binutils, LZ4 (library and CLI), ImageMagick 7, patch |
 | Megademo II | The demo tools above and [Pack68](sdk/tools/pack68/UTILISATION.md) |
 

@@ -405,6 +405,9 @@ Tremplin
     ; suit sert à la réception puis à la reprise de vitesse.
     btst #0,Onde
     bne .fin
+    ; Sans impulsion du joueur, la nef passe la crête sans quitter l'eau.
+    tst.w Appel
+    beq .fin
     cmp.b #174,Onde+1
     blo .fin
     cmp.w #-9*256,288(a2)
@@ -447,7 +450,7 @@ Tremplin
     move.w EauMilieu,d0
     sub.w d0,d2
     cmp.w #-256,d2
-    blt.s .fin
+    blt .fin
     move.w #288,d3
     sub.w d7,d3
     move.w d1,-(sp)
@@ -489,6 +492,7 @@ Tremplin
     sub.w d1,Allure
 .lance
     st Crete
+    clr.w Appel
 .fin
     rts
 
@@ -507,6 +511,8 @@ BondLarge
     tst.w Crete
     bne .fin
     tst.w Voilure
+    beq .fin
+    tst.w Appel
     beq .fin
     move.w Allure,d1
     cmp.w #700,d1
@@ -539,6 +545,7 @@ BondLarge
     add.w d1,Proue+2
     sub.w d1,Poupe+2
     st Crete
+    clr.w Appel
 .fin
     rts
 

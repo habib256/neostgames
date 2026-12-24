@@ -59,11 +59,9 @@ Peint
     lea 16*160(a1),a1
     moveq #17,d7
     bsr Copie
+    ; La mer du plan suit son ciel en mémoire.
     move.l VueMer,a1
-    moveq #77,d7
-    bsr Copie
-    lea Decor+78*160,a1
-    moveq #43,d7
+    moveq #121,d7
     bsr Copie
 .grain
     move.l Traces,a0
@@ -270,7 +268,8 @@ ligne set ligne+160
     bra .trace
 .mer
     lea 112*160(a6),a0
-    lea Decor+78*160,a1
+    move.l VueMer,a1
+    lea 78*160(a1),a1
     moveq #43,d7
     bra Copie
 
@@ -531,7 +530,7 @@ Route
     moveq #13,d7
     bsr Copie
     move.w Choix,d0
-    cmp.w #3,d0
+    cmp.w #4,d0
     bne.s .choisi
     moveq #0,d0
 .choisi
@@ -539,11 +538,11 @@ Route
     adda.w d0,a1
     moveq #12,d7
     bsr Copie
-    cmp.w #3,Choix
+    cmp.w #4,Choix
     bne MenuSuite
     ; Sans sélection à gauche : prendre les 80 premiers pixels de la
-    ; rangée suivante, où Set Sail est au repos.
-    lea Menu+(14+13)*160,a1
+    ; rangée de la montée, où Set Sail et Coral Cove sont au repos.
+    lea Menu+(14+2*13)*160,a1
     lea 187*160(a6),a0
     moveq #12,d7
 .repos

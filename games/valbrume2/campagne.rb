@@ -1,7 +1,6 @@
 require_relative 'etapes'
 require_relative 'enigmes'
 require_relative '../../sdk/tools/dense'
-require_relative '../valbrume/raid/generators/compagne'
 
 # La police de la première aventure s'arrêtait au chiffre quatre.
 FONT.merge!('5'=>[31,16,30,1,1,17,14],'6'=>[6,8,16,30,17,17,14],
@@ -18,7 +17,7 @@ module Voyage
     include Littoral
     attr_reader :annexes,:motifs
 
-    def initialize(k,fond,cache,fin=false)
+    def initialize(k,fond,cache)
       super(320,200,0)
       @vignettes=cache
       @plan=PLANS.fetch(k)
@@ -26,7 +25,7 @@ module Voyage
       @rng=Random.new(771+k)
       @annexes=[]
       @motifs=[]
-      treuil=k==TREUIL[0] && !fin ? @plan.sols[TREUIL[1]] : nil
+      treuil=k==TREUIL[0] ? @plan.sols[TREUIL[1]] : nil
       # Les voiles de l'aurore demandent une trame plus riche.
       l[14,173]=Paysage.fondu(fond,Voyage.encres(k),k==AURORE ? 75 : Paysage::CONTRASTE)
       # Ignorer seulement les points isolés dont les quatre voisins
@@ -40,10 +39,9 @@ module Voyage
           l[y][x]=c if c==rang[x+1] && c==avant[y-1][x] && c==avant[y+1][x]
         end
       end
-      return reunion if fin
       numero='%02d/10'%(@mine ? k-8 : k+2)
       nom=(@mine ? 'MINE ' : 'COAST ')+numero+'  '+@plan.nom
-      frise(self,187,nom,'UP JUMP / CLIMB    FIRE ATTACK    DOWN CROUCH')
+      frise(self,187,nom,'UP JUMP/CLIMB   FIRE HIT   HOLD+PUSH SHIELD')
       # Le bandeau inférieur, commun à la crique, est ajouté après décodage.
       if @mine
         r(208,2,42,9,0)
@@ -57,11 +55,14 @@ module Voyage
         support(a,b,sol.equal?(treuil) ? TREUIL[3] : h,mat,sol.equal?(treuil))
       end
       x,y=@plan.sortie
-      dessine(:porte,x-43,y-56,87,56)
+      portail(x,y)
       @plan.sols.each do |sol|
         a,b,h,mat=sol
         # Les sols de couleur sont peints par le jeu, voir enigmes.i.
         next if %i[rouge bleu].include?(mat)
+        if (rang,=TAPIS[k]) && sol.equal?(@plan.sols[rang])
+          next tapis(a,b,h)
+        end
         next plateau(a,b,h,mat) unless sol.equal?(treuil)
         # Ce plateau n'est pas gravé dans le fond. Le jeu le pose lui-même.
         fond_intact=l[h-1,13].map(&:dup)
@@ -82,7 +83,24 @@ module Voyage
       fer=Voyage.plan('herse',32).first(32)
       fer.each_with_index{|row,i|l[y-32+i][x-10,22]=row.take(22)}
       manche_a_air if k==MOULINS
+      Voyage.ressort(self,RESSORTS[k][0]-8,RESSORTS[k][1]-12,false) if RESSORTS[k]
       plaques if k==FORGE
+    end
+
+    # Les buissons s'arrêtent au bord du palier et l'arche sous l'étage bas.
+    def portail(x,y)
+      a,b,=@plan.sols.find{|u,v,h,_|h==y && x.between?(u,v)}
+      dessus=@plan.sols.filter_map{|u,v,h,_|h if u<x+34 && v>x-34 && h.between?(y-60,y-1)}.max || 0
+      raise "#{@plan.nom}: gate wider than its ledge" if x-33<a || x+34>b
+      if @plan.echelles.any?{|cx,bas,haut|(cx-x).abs<44 && haut<y && bas>y-56 && (dessus==0 || bas>dessus)}
+        raise "#{@plan.nom}: ladder across the gate"
+      end
+      vignette(:porte,87,56).each_with_index do |rang,j|
+        rang.each_with_index do |c,i|
+          u,v=x-43+i,y-56+j
+          p(u,v,c) if c>=0 && u.between?(a,b) && v>dessus
+        end
+      end
     end
 
     # Au repos la manche pend, dans le fond. Quatre vues opaques la
@@ -124,11 +142,12 @@ module Voyage
       if mat==:s || y>=170 && (a==0 || b==319)
         r(a,y+2,b-a+1,185-y,1)
       elsif a==0 || b==319
-        x=a==0 ? 0 : 302
-        3.times do |j|
-          r(x,y+7+6*j,18,6,1)
-          r(x+2,y+7+6*j,14,5,8)
-          p(x+3,y+8+6*j,2)
+        # Console en trois pierres, de plus en plus courtes contre la paroi.
+        [18,13,7].each_with_index do |n,j|
+          u=a==0 ? 0 : 320-n
+          r(u,y+7+6*j,n,6,1)
+          r(a==0 ? 0 : u+1,y+7+6*j,n-1,5,8)
+          r(a==0 ? 0 : u+1,y+7+6*j,n-1,1,2)
         end
       elsif y>=149
         [a+10,b-10].each do |x|
@@ -192,27 +211,30 @@ module Voyage
       (a+9).step(b-1,19){|x|p(x,y,mat==:h ? 11 : 15)}
     end
 
+    # Deux tambours et une bande. Le jeu fait défiler les chevrons entre eux.
+    def tapis(a,b,y)
+      w=b-a+1
+      r(a,y-1,w,13,0)
+      r(a+1,y+1,w-2,10,1)
+      r(a+1,y+9,w-2,2,8)
+      [a+5,b-5].each do |x|
+        disque(x,y+5,4,14)
+        disque(x,y+5,3,13)
+        r(x-1,y+4,2,2,6)
+      end
+      g,n=Voyage.bande(a,b)
+      n.times{|i|Voyage.chevrons(0).each_with_index{|l0,j|l0.each_with_index{|c,u|p(g+16*i+u,y+2+j,c)}}}
+      r(a,y,w,1,6)
+      (a+3).step(b-2,6){|x|r(x,y,3,1,15)}
+    end
+
     def coffre(x,y,ouvert)
       # Deux états du même coffre de la crique, détachés de leur fond.
       source=ouvert ? Voyage.plan('coffres',32) : Voyage.plan('crique',320)[138,24].map{|r|r[32,32]}
-      r(x-15,y-21,30,20,1)
       21.times do |i|
         gauche=i<5 ? 7-i : 2
+        r(x-16+gauche,y-22+i,32-2*gauche,1,1)
         l[y-22+i][x-16+gauche,32-2*gauche]=source[i+2][gauche,32-2*gauche]
-      end
-    end
-
-    def reunion
-      # La compagne de la première aventure n'apparaît qu'après la dernière grille.
-      frise(self,187,'BRAM AND EIRA','TOGETHER AGAIN    20/20    FIRE FOR MENU')
-      r(203,2,53,9,0)
-      dessine(:pierre,46,161,228,26)
-      r(50,162,220,1,6)
-      dessine(:porte,-43,35,111,125)
-      dessine(:porte,255,35,111,125)
-      encres=[0,1,8,2,3,10,6,7,15,5,14,13,4,6,11,12]
-      compagne(1).l.each_with_index do |row,j|
-        row.each_with_index{|c,i|p(204-i,116+j,encres.fetch(c)) if c>=0}
       end
     end
   end
@@ -222,6 +244,67 @@ module Voyage
     @plans[nom] ||= File.binread("out/#{nom}.bin").unpack('n*').each_slice(4).flat_map do |a,b,c,d|
       15.downto(0).map{|i|a[i]+b[i]*2+c[i]*4+d[i]*8}
     end.each_slice(largeur).to_a
+  end
+
+  # Groupes de seize pixels animés entre les deux tambours.
+  def self.bande(a,b)
+    g=(a+8+15)/16*16
+    [g,((b==319 ? 320 : b-8)-g)/16]
+  end
+  # Chevrons vers la droite, décalés de D pixels. Négatif : vers la gauche.
+  def self.chevrons(d,gauche=false)
+    6.times.map do |j|
+      16.times.map do |i|
+        u=(gauche ? 15-i : i)-(gauche ? -d : d)
+        q=(u+(j-2.5).abs.floor)%8
+        [14,15,5,1,1,1,1,1][q]
+      end
+    end
+  end
+  # Seize pixels sur douze lignes. Détendu, il s'ajoute huit lignes plus haut
+  # et couvre le plateau de celui qui est peint dans la salle.
+  def self.ressort(t,x,y,detendu)
+    r=t.method(:r)
+    (3..11).each do |j|
+      k=(j-3)%3
+      r[x+1+k,y+j,14-2*k,1,0]
+      r[x+2+k,y+j,12-2*k,1,k==2 ? 13 : k==1 ? 15 : 7]
+    end
+    r[x,y,16,3,0];r[x+1,y,14,1,7];r[x+1,y+1,14,1,5]
+    return if detendu
+    r[x,y+9,16,3,0];r[x+1,y+10,14,1,5];r[x+1,y+11,14,1,14]
+  end
+  def self.rouages
+    File.open('out/rouages.bin','wb') do |f|
+      [false,true].each do |gauche|
+        4.times do |k|
+          t=Toile.new(16,6,0)
+          t.l.replace(chevrons(2*k,gauche))
+          t.export(f)
+        end
+      end
+      t=Toile.new(16,12)
+      ressort(t,0,0,true)
+      t.export(f,true)
+    end
+    lignes=PLANS.each_with_index.map do |s,i|
+      x,y,bond=RESSORTS[i]
+      if x
+        raise "#{s.nom}: spring" if s.archer || ENIGMES.key?(i) || y-bond<74 || !s.sols.any?{|a,b,h,_|h==y && x.between?(a+8,b-8)}
+      end
+      q=x ? [x*16,y*16,Math.sqrt(96*bond).ceil] : [0,0,0]
+      rang,v=TAPIS[i]
+      if rang
+        a,b,h=s.sols[rang]
+        g,n=bande(a,b)
+        raise "#{s.nom}: belt" if n<1
+        q+=[h*16,(a-3)*16,(b+3)*16,v,(h+2)*160+g/2,n-1]
+      else
+        q+=[0]*6
+      end
+      '    dc.w '+q.join(',')
+    end
+    File.write('out/rouages.i',"    section data\nRouages\n"+lignes.join("\n")+"\n    section text\n")
   end
 
   # Une seule description des sols pour le dessin, les collisions et les sprites.
@@ -236,6 +319,11 @@ module Voyage
       u,v=s.archer
       raise "Exposed start in #{s.nom}" unless v<s.depart.last && u%16==0 && u.between?(32,288) && v.between?(56,186)
       raise "No archer platform in #{s.nom}" unless s.sols.any?{|a,b,h,_|v==h && u.between?(a+6,b-6)}
+    end
+    # Seize pixels de planche sous un crabe, dix sous un scarabée.
+    s.gardes.each do |u,v,h,_|
+      m=i<9 ? 16 : 10
+      raise "#{s.nom}: patrol over the edge #{u},#{v}" unless s.sols.any?{|a,b,y,_|y==h && u-m>=a && v+m<=b}
     end
     gardes=s.gardes.flat_map{|a,b,h,v|[(a+b)*8,v,a*16,b*16,h*16,0]}
     gardes+=[0]*6 if gardes.size==6
@@ -390,14 +478,13 @@ module Voyage
     Dir.mktmpdir do |w|
       exe=File.join(w,'dense')
       system(ENV.fetch('HOSTCC','cc'),'-std=c99','-O3','../../sdk/tools/dense.c','-o',exe,exception:true)
-      21.times do |i|
+      20.times do |i|
         lignes=if i==19
           plan('vallee',320)
         else
-          k=i==20 ? 18 : i
-          s=Salle.new(k,fonds.fetch(k),cache,i==20)
-          motifs[k]=s.motifs unless s.motifs.empty?
-          i==20 ? s.l : s.l.take(187)+s.annexes
+          s=Salle.new(i,fonds.fetch(i),cache)
+          motifs[i]=s.motifs unless s.motifs.empty?
+          s.l.take(187)+s.annexes
         end
         raw=[lignes.flatten.map{|c|c.to_s(16)}.join].pack('H*')
         raise "Bad screen #{i}" unless raw.bytesize==(i<19 ? 30816 : 32000)
@@ -412,7 +499,7 @@ module Voyage
       end
     end
     File.binwrite('out/cartes.bin',atlas)
-    puts "21 scenes: #{atlas.bytesize} bytes"
+    puts "20 scenes: #{atlas.bytesize} bytes"
     File.open('out/cartes.i','w') do |f|
       reflets(f)
       f.puts 'Cartes'
@@ -423,6 +510,7 @@ module Voyage
     end
     mecanismes(motifs)
     enigmes
+    rouages
     # Une paire de pixels en quatre octets, un par plan du Shifter.
     table=256.times.map{|x|4.times.reduce(0){|v,b|(v<<8)|x[b+4]*2|x[b]}}
     File.binwrite('out/paires.bin',table.pack('N*'))

@@ -51,10 +51,11 @@ class Reprises < Parcours
   end
 
   def joue
+    envoie('save 2')
     envoie('run 10')
     vue('menu-vide')
-    droite(4)
-    verifie('Choix',2)
+    droite(5)
+    verifie('Choix',3)
     # Entrer dans les mines : nouvelle partie, aucun or.
     pose('Pieces',150)
     touche('04')
@@ -64,8 +65,8 @@ class Reprises < Parcours
     echap
     verifie('Reprise',11)
     vue('menu-repos')
-    droite(4)
-    verifie('Choix',3)
+    droite(5)
+    verifie('Choix',4)
     vue('menu-choix')
     envoie('play F*6 .*2')
     traverse(10)
@@ -77,7 +78,7 @@ class Reprises < Parcours
     raise 'Missing room summary' unless mot('RangMontre')!=0
     # Le total reste après Échap et la salle quittée ne se paie pas deux fois.
     echap
-    droite(3)
+    droite(4)
     envoie('play F*6 .*2')
     # Deux chocs font un B. Un contre en rachète un, plafonds compris.
     traverse(11){pose('RangChocs',2); pose('RangContres',1); pose('RangPrime',100)}
@@ -95,28 +96,21 @@ class Reprises < Parcours
     # La dernière salle ferme la partie et garde le meilleur total.
     pose('RangTotal',9900)
     pose('Suite',19)
+    partage=(mot('Partage')<<16)+mot('Partage',2)
     traverse(19)
-    verifie('RangTotal',9999)
-    verifie('RangMeilleur',9999)
-    verifie('Reprise',0)
-    attend{mot('Etat')==6 && mot('FinPlage')>=60}
-    vue('fin')
-    # Deux trames par image, avec le bandeau redessiné à chaque fois.
-    pages=40.times.map{envoie('run 1'); mot('Face',2)}
-    durees=pages.chunk_while{|a,b|a==b}.map(&:size)[1..-2]
-    raise "Ending pacing #{durees}" unless durees.all?{|d|d==2}
-    envoie('play F*6 .*6')
-    attend{mot('Etat')==0 && mot('EauEcrasee')==0}
-    droite(3)
-    verifie('Choix',2)
-    puts 'Total cap, session best, ending pace and empty Continue OK'
+    # Le lanceur reçoit la demande, le total plafonné et la reprise.
+    attend{envoie('peek 70 4').split.last.hex>=0xe00000}
+    legs=envoie("peek #{partage.to_s(16)} 8").split.last.scan(/..../).map(&:hex)
+    raise "Bad handover #{legs}" unless legs==[1,9999,0,22]
+    puts 'Total cap and handover to the climb OK'
+    envoie('load 2')
     # Crique : le raccourci remet le total à zéro, Continue le garde.
     touche('03')
     attend{mot('Etat')==4 && mot('Etape')==0 && mot('Accoste')==0}
     verifie('RangTotal',0)
     pose('RangTotal',777)
     echap
-    droite(3)
+    droite(4)
     envoie('play F*6 .*2')
     attend{mot('Etat')==4 && mot('Etape')==0 && mot('Accoste')==0}
     verifie('RangTotal',777)

@@ -22,6 +22,10 @@ EntreesTerre
     ToucheTerre $1c,$72,5
     ToucheTerre $39,$39,6
     ToucheTerre $1d,$10,7
+    ; Pavé de feu commun aux Valbrume, au même endroit en AZERTY et QWERTY.
+    ToucheTerre $11,$1e,7
+    ToucheTerre $1f,$2c,7
+    ToucheTerre $2d,$2d,7
     move.w Direction,d0
     not.w d0
     and.w d6,d0
@@ -35,6 +39,10 @@ EntreesTerre
 
 CommandesBram
     bsr PasEcu
+    tst.w DelaiCombo
+    beq.s .freine
+    subq.w #1,DelaiCombo
+.freine
     tst.w Freinage
     beq.s .combat
     subq.w #1,Freinage
@@ -58,7 +66,7 @@ CommandesBram
     subq.w #1,Demande
 .geste
     tst.w Geste
-    beq.s .libre
+    beq .libre
     ; En fin de frappe, mémoriser le saut sans couper le geste ni
     ; transformer un haut + feu en saut. Un choc interdit la préparation.
     cmp.w #208,Geste
@@ -70,6 +78,15 @@ CommandesBram
     bne.s .tempo
     move.w #6,Demande
 .tempo
+    ; Un feu donné pendant la fin d'un coup part dès que Bram est libre.
+    btst #7,Front+1
+    beq.s .botteBasse
+    move.w FinGeste,d0
+    sub.w TempsGeste,d0
+    cmp.w #14,d0
+    bhi.s .botteBasse
+    st FeuRetenu
+.botteBasse
     ; Tempo de la botte basse de Valbrume : préparation et retour
     ; rapides, semelle au contact pendant les phases 8 à 11.
     cmp.w #288,Geste
@@ -89,6 +106,15 @@ CommandesBram
 .libre
     move.w Direction,d6
     move.w Front,d7
+    tst.w FeuRetenu
+    beq.s .pose
+    clr.w FeuRetenu
+    tst.w Sol
+    beq.s .pose
+    btst #7,d6
+    beq .coup
+    bset #7,d7
+.pose
     tst.w Sol
     beq .air
     btst #5,d6
@@ -152,6 +178,12 @@ CommandesBram
     btst #7,d6
     bne .ecu
     clr.w Garde
+    ; Arrière et feu relâchés aussitôt donnent le revers.
+    tst.w ReversBref
+    beq.s .arme
+    clr.w ReversBref
+    move.w #424,d0
+    bra Court
 .arme
     tst.w Charge
     beq .nouveau
@@ -170,10 +202,14 @@ CommandesBram
     blo .botte
 .tient
     btst #7,d6
-    beq.s .frappe
+    beq .frappe
+    ; Feu tenu, puis une direction : l'écu sort du côté demandé.
     move.w d6,d0
-    and.w #13,d0
-    bne .ecu
+    and.w #15,d0
+    beq.s .maintient
+    bsr TourneEcu
+    bra .ecu
+.maintient
     cmp.w #50,Charge
     bhs .fin
     addq.w #1,Charge
@@ -181,23 +217,64 @@ CommandesBram
     bne .fin
     move.w #8,Tintement
     rts
+.recule
+    move.w #DelaiRevers,ReversBref
 .ecu
     tst.w Garde
-    bne.s .leve
+    bne.s .oriente
     bsr LeveEcu
+    bra.s .leve
+.oriente
+    ; Écu déjà levé, un nouveau feu donne le revers.
+    btst #7,d7
+    bne .revers
+    ; Chaque nouvelle direction choisit le côté défendu.
+    move.w d7,d0
+    and.w #12,d0
+    beq.s .compte
+    bsr TourneEcu
+    clr.w ReversBref
+.compte
+    tst.w ReversBref
+    beq.s .leve
+    subq.w #1,ReversBref
 .leve
     st Garde
     clr.w Charge
     clr.w Course
     clr.w Demande
+    ; Avec Maj, feu donne le revers sans attendre.
+    btst #4,d6
+    beq .fin
     btst #7,d7
     beq .fin
+.revers
     move.w #424,d0
     bra Court
 .frappe
-    moveq #64,d0
     cmp.w #10,Charge
-    blo Long
+    bhs.s .abat
+.coup
+    ; Trois feux de suite : marteau, revers, puis abattement.
+    moveq #0,d0
+    tst.w DelaiCombo
+    beq.s .premierCoup
+    move.w Combo,d0
+.premierCoup
+    lea Enchaine(pc),a0
+    adda.w d0,a0
+    addq.w #4,d0
+    cmp.w #12,d0
+    blo.s .rang
+    moveq #0,d0
+.rang
+    move.w d0,Combo
+    move.w (a0)+,d0
+    move.w (a0),d1
+    move.w d1,DelaiCombo
+    add.w #20,DelaiCombo
+    bra JoueGeste
+.abat
     ; Comme dans la campagne d'origine, passer directement de l'armé
     ; à la sixième pose de l'abattement sans rebobiner le geste.
     move.w Charge,-(sp)
@@ -233,11 +310,11 @@ CommandesBram
     btst #2,d6
     beq.s .droite
     tst.w Regard
-    beq .ecu
+    beq .recule
     bra.s .estoc
 .droite
     tst.w Regard
-    bne .ecu
+    bne .recule
 .estoc
     move.w #392,d0
     bra Court
@@ -254,6 +331,22 @@ CommandesBram
     and.w #$41,d7
     beq.s .fin
     move.w #8,Demande
+.fin
+    rts
+
+Enchaine dc.w 64,32,424,16,320,32
+DelaiRevers equ 6
+
+; Tourner Bram vers la direction D6. Au neutre, rien ne change.
+TourneEcu
+    btst #2,d6
+    beq.s .droite
+    st Regard
+    rts
+.droite
+    btst #3,d6
+    beq.s .fin
+    clr.w Regard
 .fin
     rts
 
@@ -326,6 +419,11 @@ AllureBram
 .avance
     tst.w Garde
     beq.s .direction
+    ; Pendant la parade précise, Bram tient sa place : reculer le mettrait
+    ; hors de portée du coup qu'il veut renvoyer.
+    moveq #0,d1
+    tst.w EcuPrecis
+    bne.s .direction
     moveq #10,d1
 .direction
     btst #2,d6
@@ -524,7 +622,7 @@ ContactBram
     bsr CoupRenvoye
     bne.s .fin
     bsr ImpactFiche
-    move.w #200,10(a2)
+    bsr Assomme
     move.w #170,Note
     move.w #14,Duree
     cmp.w #336,Geste
@@ -540,6 +638,16 @@ ContactBram
     clr.w Geste
 .fin
     rts
+; Un crabe touché se retire quatre secondes. Un archer tombe pour de bon.
+Assomme
+    move.w #200,10(a2)
+    cmpa.l #Archer,a2
+    bne.s .fin
+    clr.w 8(a2)
+    clr.w 10(a2)
+.fin
+    rts
+
 ; Retourne Z=0 au milieu d'une attaque, Z=1 sinon. Détruit D0/D1/A0.
 FrappeActive
     move.w Geste,d1

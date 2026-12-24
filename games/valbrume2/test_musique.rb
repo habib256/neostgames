@@ -41,10 +41,13 @@ class Releve
     end
   end
 
+  # L'air précédent peut finir sur la même hauteur : une attaque se
+  # reconnaît alors au retour du volume à neuf.
   def debut(voix,suite,apres)
     premiere=suite.first
     (apres...@trames.size-200).find do |i|
-      note?(i,voix,premiere[0]) && volume(i,voix)==9 && !note?(i-1,voix,premiere[0]) && suit(i,voix,suite,@trames.size)[0]>=6
+      note?(i,voix,premiere[0]) && volume(i,voix)==9 &&
+        (!note?(i-1,voix,premiere[0]) || volume(i-1,voix)!=9) && suit(i,voix,suite,@trames.size)[0]>=6
     end
   end
 end
@@ -61,11 +64,14 @@ Dir.mktmpdir('musique') do |dir|
       image="#{dir}/#{m}-#{partie}.st"
       FileUtils.cp('out/Beyond.st',image)
       appui={'cote'=>'03','mines'=>'04'}[partie]
-      trames=partie=='demo' ? 8700 : 6800
-      # Le menu arrive vers la trame 3 740 sur ST et 4 240 sur STE.
+      # La foudre arrive environ 85 secondes après le départ de la démo.
+      trames=partie=='demo' ? 11500 : 6800
+      # Le menu arrive vers la trame 3 550 sur ST et 4 100 sur STE. Appuyer
+      # avant la démonstration, qui s'ouvre douze secondes plus tard.
+      instant=m=='st' ? 4050 : 4600
       commande=["#{ROOT}/build/neost-headless","#{ROOT}/roms/tos#{m=='st' ? 104 : 162}uk.img",
         '--machine',m,'--mem','1m','--disk',image,'--disk-ro','--frames',trames.to_s,'--ym-dump',"#{image}.ym"]
-      commande+=['--key-hold','6','--scancode-at','4500',appui] if appui
+      commande+=['--key-hold','6','--scancode-at',instant.to_s,appui] if appui
       verifie('Emulator failed',system(*commande,out:File::NULL,err:File::NULL))
       r=Releve.new("#{image}.ym")
       menu=r.debut(1,MER[0],3000)
@@ -85,7 +91,7 @@ Dir.mktmpdir('musique') do |dir|
         puts "#{m}: sea theme, hull impacts, silent vision and resume OK"
       else
         air=partie=='cote' ? COTE : MINES
-        terre=r.debut(1,air[0],4500)
+        terre=r.debut(1,air[0],instant)
         verifie("#{m}: no #{partie} theme",terre)
         # Le chant de la mer tient sans trou jusqu'à la fin du décodage.
         notes,fin=r.suit(menu,1,MER[0],terre)

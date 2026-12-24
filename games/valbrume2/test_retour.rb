@@ -138,7 +138,9 @@ class Retours < Parcours
     comptes.each_with_index do |(i,r,b),k|
       puts "#{machine} #{Voyage::PLANS[k].nom.ljust(13)} #{i/50.0}s, #{r/50.0}s left, bonus #{b}"
     end
-    raise 'Scripted walker too often late' unless comptes.count{|i,r,_|i==0 || r>0}>=17
+    # Windmills attend l'accalmie, Deep Throne le gardien. À The Winch, le
+    # pilote prend la dernière gemme au passage, loin de la porte.
+    raise 'Scripted walker too often late' unless comptes.count{|i,r,_|i==0 || r>0}>=16
     [4,14].each{|e|lent(e)}
     puts "#{machine} countdown, fall, ticks, label, late exit and frame pacing OK"
   ensure

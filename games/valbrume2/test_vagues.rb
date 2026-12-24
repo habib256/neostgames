@@ -183,7 +183,7 @@ class Trone
     raise 'Final wave not over' unless mot('VagueReste')==0 && mot('Verrou')==0 && mot('VagueFete')>0
     va(108); saute('R'); va(205); saute('R')
     capture('victoire') if ENV['TRACE']
-    jusque(80,'gate'){mot('Suite')==21 || mot('Etat')==6 or (joue(x<280 ? 'R':'.');false)}
+    jusque(80,'gate'){mot('Suite')==21 or (joue(x<280 ? 'R':'.');false)}
   rescue RuntimeError=>e
     raise "#{e.message}\n#{journal}"
   else
