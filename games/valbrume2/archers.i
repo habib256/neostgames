@@ -170,8 +170,11 @@ ColonneArc macro
     endm
 
 DessineArcher
-    tst.w Archer+10
+    move.w Archer+10,d0
+    beq.s .present
+    bsr Clignote
     bne .trait
+.present
     move.w Tension,d0
     lsr.w #1,d0
     lea CycleArc(pc),a0

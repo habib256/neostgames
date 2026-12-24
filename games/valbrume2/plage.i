@@ -974,8 +974,11 @@ DecorsCrique
 DessineCrabe
     tst.w 8(a2)
     beq.s FinPetit
-    tst.w 10(a2)
+    move.w 10(a2),d0
+    beq.s .present
+    bsr Clignote
     bne.s FinPetit
+.present
     cmp.w #10,Etape
     blo CrabeDuPort
     lea Mine,a1

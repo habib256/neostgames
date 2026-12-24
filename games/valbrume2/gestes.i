@@ -739,6 +739,12 @@ AfficheGeste
     moveq #11,d6
     bra .dessine
 .corniche
+    bsr TexteVague
+    beq.s .conseils
+    lea 190*160+56(a6),a2
+    moveq #11,d6
+    bra .dessine
+.conseils
     tst.w Etape
     beq.s .crique
     lea Conseils+AideGrille,a1
