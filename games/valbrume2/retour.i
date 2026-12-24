@@ -15,6 +15,9 @@ RetourPas
     beq .fin
     tst.w Levee
     beq .fin
+    ; La clé ouvre la porte sur place : pas de course dans une énigme.
+    tst.l Enigme
+    bne .fin
     tst.w ReboursPris
     bne .compte
     move.w Sol,d1

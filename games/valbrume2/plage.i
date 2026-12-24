@@ -90,6 +90,7 @@ PasPlage
     subq.w #1,Protection
 .pas
     bsr MecaPas
+    bsr EnigmePas
     tst.w Accoste
     bne .vol
     tst.l Echelle
@@ -112,6 +113,8 @@ PasPlage
     bhs .course
     tst.b d0
     beq .course
+    tst.w PorteCle
+    bne .course
     move.l Escaliers,a0
 .cherche
     tst.w (a0)
@@ -334,6 +337,7 @@ PasPlage
     bsr VaguePas
     bsr RangPas
     bsr RetourPas
+    bsr EiraPas
     ; La sortie reste barrée tant que la herse n'est pas entièrement
     ; rentrée. Pendant la levée, Bram conserve toutes ses commandes.
     cmp.w #7,Butin
@@ -414,6 +418,12 @@ Recolte
 .boucle
     btst d4,d3
     bne.s .suivant
+    ; La clé d'une énigme se porte, EnigmePas s'en charge.
+    cmp.w #2,d4
+    bne.s .coffre
+    tst.l Enigme
+    bne.s .suivant
+.coffre
     cmp.w #1,d4
     bne.s .contact
     tst.w CoffreOuvert
@@ -783,6 +793,7 @@ DessinePlage
     bsr Lumiere
     bsr DecorsCrique
     bsr MecaDessine
+    bsr EnigmeSols
     move.w BramY,d0
     asr.w #4,d0
     add.w Camera,d0
@@ -830,6 +841,8 @@ DessinePlage
     beq.s .place
     lea 120(a1),a1
 .place
+    bsr ImageCle
+    bne.s .ramassee
     move.w (a2),d0
     move.w 2(a2),d1
     subq.w #6,d1
@@ -839,6 +852,7 @@ DessinePlage
     addq.w #1,d6
     cmp.w #3,d6
     bne.s .coquille
+    bsr EnigmeLevier
     lea Crabes,a2
     bsr DessineCrabe
     lea Crabes+12,a2
@@ -1338,7 +1352,7 @@ SonPlage
     bra.s .frequence
 .action
     move.w Duree,d1
-    beq.s .libre
+    beq .libre
     move.w Note,d0
     move.w d1,d2
     lsl.w #3,d2
@@ -1347,7 +1361,7 @@ SonPlage
 .fete
     move.w FinPlage,d0
     cmp.w #96,d0
-    bhs.s .libre
+    bhs.s .bracelets
     move.w d0,d2
     and.w #15,d2
     moveq #16,d1
@@ -1376,6 +1390,20 @@ SonPlage
     move.b #8,(a0)
     move.b d1,2(a0)
     rts
+.bracelets
+    ; Réunis : les trois coups de bracelet une dernière fois.
+    cmp.w #6,Etat
+    bne.s .libre
+    sub.w #96,d0
+    cmp.w #3*32,d0
+    bhs.s .libre
+    moveq #31,d1
+    and.w d0,d1
+    neg.w d1
+    add.w #18,d1
+    ble.s .libre
+    moveq #71,d0
+    bra.s .joue
 .libre
     clr.b BruitA
     rts

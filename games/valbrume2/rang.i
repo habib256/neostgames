@@ -162,7 +162,7 @@ RangFin
 RangReperes
     dc.w 940
     dc.w 465,685,570,855,1400,470,765,1380,735
-    dc.w 670,640,635,785,695,925,565,1180,685,1990
+    dc.w 670,1480,635,785,695,925,1540,1180,685,1990
 RangPoints dc.w 300,200,100,50
 RangLettres dc.b 'SABC'
 Bilan dc.b 'RANK A   TIME 000   HITS 00   TOTAL 0000',0

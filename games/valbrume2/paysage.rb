@@ -9,28 +9,28 @@ module Paysage
   COL=%w[000 102 225 447 745 754 776 777 114 336 567 546 657 313 522 732]
   SALLES=[
     # L'arche, l'épave, les chutes et les os blanchis par le soleil.
-    %w[000 102 235 457 656 764 776 777 113 045 367 142 462 312 521 732],
-    %w[000 102 224 436 644 753 775 777 113 335 557 534 755 312 522 743],
-    %w[000 102 235 457 554 763 776 777 123 346 577 142 462 312 521 732],
-    %w[000 102 225 447 645 754 776 777 114 335 657 535 744 312 522 743],
+    %w[000 102 233 335 656 764 776 777 122 145 466 441 546 312 521 732],
+    %w[000 102 124 335 632 753 775 777 212 732 466 433 742 312 522 743],
+    %w[000 102 234 446 045 763 776 777 122 231 567 356 452 312 521 732],
+    %w[000 102 324 435 425 754 776 777 214 634 656 125 733 312 522 743],
     # Les moulins, l'orage, le phare, les aurores et la porte du col.
-    %w[000 102 236 447 645 754 776 777 114 336 567 242 562 312 521 732],
-    %w[000 102 225 447 645 764 776 777 114 335 667 546 557 313 521 733],
-    %w[000 102 225 346 645 764 776 777 113 335 567 024 056 412 633 732],
-    %w[000 102 225 447 645 764 776 777 114 045 477 065 374 313 522 732],
-    %w[000 102 335 447 655 754 776 777 224 546 667 535 745 313 522 732],
+    %w[000 102 333 435 145 754 776 777 123 446 656 551 765 312 521 732],
+    %w[000 102 224 436 644 764 776 777 113 325 657 124 547 313 521 733],
+    %w[000 102 224 335 742 764 776 777 113 532 656 323 446 412 633 732],
+    %w[000 102 225 435 124 764 776 777 013 144 476 546 264 313 522 732],
+    %w[000 102 224 436 035 754 776 777 113 546 656 434 644 313 522 732],
     # Puits, cristaux, treuil, ville engloutie, rois de pierre.
-    %w[000 102 224 436 635 754 776 777 213 323 567 423 744 312 522 732],
-    %w[000 102 125 347 545 763 776 777 114 046 477 036 167 313 521 732],
-    %w[000 102 224 446 634 754 776 777 213 324 567 423 733 312 522 732],
-    %w[000 102 135 347 456 764 776 777 114 245 577 054 376 312 521 732],
-    %w[000 102 325 547 655 764 776 777 213 435 667 546 756 313 522 732],
+    %w[000 102 313 525 633 754 776 777 112 212 466 423 742 312 522 732],
+    %w[000 102 124 336 376 763 776 777 113 056 576 135 166 313 521 732],
+    %w[000 102 323 525 742 754 776 777 112 212 466 622 412 312 522 732],
+    %w[000 102 135 346 023 764 776 777 012 034 476 154 364 312 521 732],
+    %w[000 102 214 535 324 764 776 777 113 644 656 435 546 313 522 732],
     # Lave, champignons, forge, chambre du dragon et trône.
-    %w[000 102 224 446 635 754 776 777 213 434 567 611 721 312 511 742],
-    %w[000 102 135 347 736 763 776 777 014 046 377 415 626 312 521 732],
-    %w[000 102 324 546 644 754 776 777 213 435 567 533 765 312 522 742],
-    %w[000 102 235 457 656 764 776 777 114 046 477 025 346 313 522 732],
-    %w[000 102 325 546 645 754 776 777 213 435 567 413 625 312 522 732]
+    %w[000 102 313 525 751 754 776 777 212 740 466 611 720 312 511 742],
+    %w[000 102 324 436 024 763 776 777 013 155 656 624 035 312 521 732],
+    %w[000 102 323 435 762 754 776 777 112 631 466 212 774 312 522 742],
+    %w[000 102 135 446 156 764 776 777 013 235 656 024 267 313 522 732],
+    %w[000 102 324 535 642 754 776 777 213 752 666 301 532 312 522 732]
   ]
 
   # Isoler chaque cadre AVANT le filtre de réduction. Les panneaux de la
@@ -39,6 +39,15 @@ module Paysage
     fichier="art/#{nom}.png"
     w,h=IO.popen(['magick','identify','-format','%w %h',fichier], &:read).split.map(&:to_i)
     (colonnes*rangees).times.map do |k|
+      # Une image propre à la salle remplace sa vignette. Voir art/SALLES.md.
+      grande="art/salles/#{nom}-#{k+1}.png"
+      if File.exist?(grande)
+        flux,err,ok=Open3.capture3('magick',grande,'-filter','Lanczos','-resize',"320x#{haut}^",
+          '-gravity','center','-extent',"320x#{haut}",'-unsharp','0x0.72+0.25+0.02',
+          '-background','black','-alpha','remove','-depth','8','rgb:-',binmode:true)
+        raise err unless ok.success? && flux.bytesize==320*haut*3
+        next flux
+      end
       j,i=k.divmod(colonnes)
       marge=colonnes>1 ? 2 : 0
       x=(w*i).fdiv(colonnes).round+marge
@@ -73,6 +82,40 @@ module Paysage
         e=b-z
         3*a*a+5*c*c+2*e*e+(a+2*c+e)**2/4
       end.first
+    end.each_slice(320).to_a
+  end
+
+  # Un damier d'un pixel fond deux encres voisines dans les dégradés
+  # doux (ciel, brume, eau). Les arêtes et les détails restent francs.
+  # Un contraste de 75 partout ajoutait 23 Ko à la disquette, 50 en ajoute 7.
+  CONTRASTE=50
+  PENTE=26
+  def self.fondu(flux,encres,contraste=CONTRASTE)
+    niveaux=encres.map{|s|s.chars.map{|c|c.to_i*255.0/7}}
+    ecart=lambda do |p,q|
+      r,v,b=p[0]-q[0],p[1]-q[1],p[2]-q[2]
+      3*r*r+5*v*v+2*b*b+(r+2*v+b)**2/4
+    end
+    pixels=flux.bytes.each_slice(3).to_a
+    clarte=pixels.map{|r,v,b|(r+2*v+b)/4}
+    cache={}
+    pixels.each_with_index.map do |p,i|
+      y,x=i.divmod(320)
+      proche,second=cache[p.map{|c|c>>1}]||=begin
+        tri=(1..15).sort_by{|j|ecart.(p,niveaux[j])}
+        a=tri[0]
+        seul=ecart.(p,niveaux[a])
+        voisines=tri[1,5].select{|j|niveaux[a].zip(niveaux[j]).sum{|u,v|(u-v)**2}.between?(1,contraste**2)}
+        b=voisines.min_by{|j|ecart.(p,niveaux[a].zip(niveaux[j]).map{|u,v|(u+v)/2})}
+        mele=b && ecart.(p,niveaux[a].zip(niveaux[b]).map{|u,v|(u+v)/2})
+        [a,b && mele<seul*0.7 ? b : a]
+      end
+      next proche if proche==second || (x+y).even?
+      doux=[[-2,0],[2,0],[0,-2],[0,2]].all? do |dx,dy|
+        u,v=x+dx,y+dy
+        !u.between?(0,319) || !v.between?(0,pixels.size/320-1) || (clarte[v*320+u]-clarte[i]).abs<=PENTE
+      end
+      doux ? second : proche
     end.each_slice(320).to_a
   end
 end

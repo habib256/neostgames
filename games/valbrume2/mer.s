@@ -572,6 +572,9 @@ Accueil
     include "vagues.i"
     include "retour.i"
     include "musique.i"
+    include "scarabee.i"
+    include "eira.i"
+    include "enigmes.i"
     section data
     include "out/cartes.i"
 Atlas   incbin "out/cartes.bin"

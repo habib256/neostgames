@@ -198,3 +198,27 @@ Le jeu avance d'un top de 40 ms après chaque présentation, quand rien d'autre 
 Le programme passe de 946 328 à 948 656 octets en mémoire et de 725 312 à 726 612 octets comprimés. Il reste 2 048 octets libres sur la disquette. Un top a demandé au plus 119 instructions sur douze relevés au menu, sur ST. NeoST ne donne pas leur durée en cycles. Les contrôles de cadence en mer et dans les vingt salles restent à deux trames par image.
 
 [test_musique.rb](test_musique.rb) lit les registres du YM à chaque trame et compare hauteurs et durées aux partitions, chargements compris. Il vérifie aussi la priorité des bruitages, le silence pendant l'illustration de la tempête et la reprise. Le timbre et l'équilibre avec les bruitages restent à juger à l'oreille.
+
+## Carapace et signal d'Eira
+
+Dans les mines, [scarabee.i](scarabee.i) décide si un coup porté de face est renvoyé. Le coup de pied bas, le plongeon, le rebond, la parade précise, la pleine charge et les coups dans le dos passent. Le scarabée est aussi vulnérable quand il se dresse et quand il souffle. Un coup renvoyé lui fait faire demi-tour, protège Bram pendant 24 pas et rompt une charge en cours.
+
+[eira.i](eira.i) joue trois tintements à la levée de la herse de Kingsgate, Stone Kings et Dragon Vault, à 30 pas d'écart. L'étoile est celle des impacts. La sortie n'attend pas. Aux retrouvailles, les trois coups suivent la fanfare.
+
+Le programme passe de 948 656 à 949 116 octets en mémoire et de 726 612 à 726 972 octets comprimés. Il reste 2 048 octets libres sur la disquette. [test_scarabee.rb](test_scarabee.rb) compare les mêmes coups sur un crabe et sur un scarabée, puis vérifie les tintements et la cadence de deux trames par image. Le parcours automatique utilise désormais la botte face aux scarabées.
+
+## Énigmes à clé
+
+Blue Quartz et Glowcaps reprennent le principe des premiers jeux de clé et de porte : porter la clé, la poser pour prendre une échelle, échanger deux couleurs de sol au levier. [etapes.rb](etapes.rb) décrit les salles, [enigmes.i](enigmes.i) contient les règles. Une fiche de 50 octets par salle donne la clé, le levier et trois sols de couleur, tous larges de 64 pixels et alignés sur 16.
+
+[enigmes.rb](enigmes.rb) parcourt tous les états d'une salle à chaque construction : 448 pour Blue Quartz, 480 pour Glowcaps. Il refuse une salle sans solution, avec un cul-de-sac, ou dont le levier et la pose de la clé peuvent être évités. Le modèle suppose les sauts possibles entre paliers. [test_parcours.rb](test_parcours.rb) joue donc les deux solutions au joystick et [test_enigmes.rb](test_enigmes.rb) vérifie chaque règle, sur ST et STE émulés.
+
+Le feu qui pose la clé n'arme aucun coup avant d'être relâché. Les temps de référence des rangs viennent là encore du parcours automatique, pas d'une partie manette en main.
+
+## Fonds repeints
+
+Les dix-neuf salles après Coral Cove venaient de petites vignettes réunies sur deux planches. Chacune a maintenant sa propre illustration dans art/salles, voir [les briefs](art/SALLES.md). [encres.rb](encres.rb) choisit ses encres : le noir, l'or, le cuir et le rouge restent communs, l'acier de Bram varie d'un niveau au plus par composante et quatre encres sont libres. La palette de Twin Falls est arrêtée à la main, le calcul y perdait les verts.
+
+[paysage.rb](paysage.rb) fond deux encres voisines par un damier dans les dégradés doux et laisse les arêtes franches. Une trame plus contrastée partout ajoutait 23 Ko et dépassait la disquette. Seule l'aurore d'Ice Bridge l'utilise. L'accentuation des contours est réduite de moitié, les images étant plus nettes au départ.
+
+Avec les énigmes, le programme passe de 949 116 à 950 792 octets en mémoire et de 726 972 à 726 538 octets comprimés. Il reste 2 048 octets libres sur la disquette. Aucun cycle n'est ajouté au jeu par les fonds : le format des vues et leur décodage sont inchangés.

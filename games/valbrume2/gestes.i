@@ -521,6 +521,8 @@ ContactBram
     bsr Elimine
     bra.s .plonge
 .etourdit
+    bsr CoupRenvoye
+    bne.s .fin
     bsr ImpactFiche
     move.w #200,10(a2)
     move.w #170,Note
@@ -760,7 +762,7 @@ AfficheGeste
     moveq #11,d6
     bra .dessine
 .corniche
-    bsr TexteVague
+    bsr TexteFrise
     beq.s .conseils
     lea 190*160+56(a6),a2
     moveq #11,d6

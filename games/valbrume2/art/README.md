@@ -1,6 +1,6 @@
 # Fjord, open sea, coast, mountain pass and dwarven mines
 
-The eight source images are original artwork generated for Valbrume II with OpenAI ImageGen. They stay in the repository so the game can be built offline with ImageMagick 7. Only the indexed ST data goes on the disk.
+The source images are original artwork generated for Valbrume II with OpenAI ImageGen. They stay in the repository so the game can be built offline with ImageMagick 7. Only the indexed ST data goes on the disk.
 
 ## Art briefs
 
@@ -9,6 +9,7 @@ The eight source images are original artwork generated for Valbrume II with Open
 - [Coral Cove](crique.png) shows a tropical lagoon at sunset, a distant city in the clouds, palms, a waterfall and a dwarven king carved into a headland. The second composition moves the king lower on the cliff, keeping his face visible between the pier and the high gate.
 - [Platforms](passerelles.png) is a transparent sheet of grass and rock shelves, a timber pier, carved lintels, a log raft, a ladder, a torchlit archway and foliage. Each was designed in side view with room for a level walking surface.
 - [The pass](col.png) shows an empty foreground ledge above a valley and a winding road leading to a mountain stronghold. The setting sun, cloud banks and carved profile continue the view from the cove.
+- [The nineteen rooms](SALLES.md) after Coral Cove each have a full-frame painting in `salles/`. They replace the panels of the two sheets below, which served as composition references.
 - [Coast](littoral.png) is a three-by-three sheet of side views with an open foreground for the platforms. The journey passes a stone arch, a shipwreck, jungle waterfalls, a whale skeleton, windmills and a skull-shaped cliff. The lighthouse, aurora and mountain gate mark the last stretch.
 - [Dwarven mines](souterrains.png) sets ten chambers in two columns and five rows. Torchlight and the glow of quartz, magma and mushrooms distinguish the mine entrance, winch, flooded city, stone kings, forge, dragon bones and throne.
 
@@ -20,4 +21,4 @@ The chest and iron gate are drawn in indexed colours. Their closed versions are 
 
 In Coral Cove, the camera reveals 173 rows of the 261-row landscape. The surf, falling water, fire bowls and distant mine lights use small animated patches. Keep their positions aligned with the copies in [plage.i](../plage.i) when changing a source illustration.
 
-[The campaign generator](../campagne.rb) samples each new panorama at 320 × 173, removes isolated background speckles and adds platforms, supports, ladders, chests and doors from [the room plans](../etapes.rb). The renderer animates water reflections, drifting particles and crystal highlights at eight locations per room. It restores those areas from the background before drawing interactive objects. The final scene uses the companion sprite from the [original Valbrume generator](../../valbrume/raid/generators/compagne.rb).
+[The campaign generator](../campagne.rb) samples each room painting at 320 × 173 in the inks chosen by [encres.rb](../encres.rb), blends neighbouring inks with a one-pixel checkerboard in soft gradients, removes isolated background speckles and adds platforms, supports, ladders, chests and doors from [the room plans](../etapes.rb). The renderer animates water reflections, drifting particles and crystal highlights at eight locations per room. It restores those areas from the background before drawing interactive objects. The final scene uses the companion sprite from the [original Valbrume generator](../../valbrume/raid/generators/compagne.rb).

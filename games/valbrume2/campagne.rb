@@ -1,4 +1,5 @@
 require_relative 'etapes'
+require_relative 'enigmes'
 require_relative '../../sdk/tools/dense'
 require_relative '../valbrume/raid/generators/compagne'
 
@@ -7,6 +8,7 @@ FONT.merge!('5'=>[31,16,30,1,1,17,14],'6'=>[6,8,16,30,17,17,14],
             '7'=>[31,1,2,4,8,8,8],'8'=>[14,17,17,14,17,17,14],'9'=>[14,17,17,15,1,2,12])
 
 module Voyage
+  AURORE=7
   def self.encres(k)
     Paysage::SALLES.fetch(k)
   end
@@ -25,7 +27,8 @@ module Voyage
       @annexes=[]
       @motifs=[]
       treuil=k==TREUIL[0] && !fin ? @plan.sols[TREUIL[1]] : nil
-      l[14,173]=Paysage.reduit(fond,Voyage.encres(k))
+      # Les voiles de l'aurore demandent une trame plus riche.
+      l[14,173]=Paysage.fondu(fond,Voyage.encres(k),k==AURORE ? 75 : Paysage::CONTRASTE)
       # Ignorer seulement les points isolés dont les quatre voisins
       # sont de même couleur. Garder les arêtes et les lueurs claires.
       avant=l.map(&:dup)
@@ -49,6 +52,7 @@ module Voyage
       # Accrocher les plateaux aux parois, puis peindre leurs arêtes.
       @plan.sols.each do |sol|
         a,b,h,mat=sol
+        next if %i[rouge bleu].include?(mat)
         # Les chaînes du treuil courent jusqu'au point bas du plateau.
         support(a,b,sol.equal?(treuil) ? TREUIL[3] : h,mat,sol.equal?(treuil))
       end
@@ -56,6 +60,8 @@ module Voyage
       dessine(:porte,x-43,y-56,87,56)
       @plan.sols.each do |sol|
         a,b,h,mat=sol
+        # Les sols de couleur sont peints par le jeu, voir enigmes.i.
+        next if %i[rouge bleu].include?(mat)
         next plateau(a,b,h,mat) unless sol.equal?(treuil)
         # Ce plateau n'est pas gravé dans le fond. Le jeu le pose lui-même.
         fond_intact=l[h-1,13].map(&:dup)
@@ -310,6 +316,71 @@ module Voyage
     File.write('out/mecas.i',equs.join("\n")+"\n")
   end
 
+  # Trois sols de couleur par énigme, leur levier et la clé. Les adresses
+  # visent la fiche de la salle, que le jeu modifie en mémoire.
+  def self.enigmes
+    File.open('out/enigmes.i','w') do |f|
+      f.puts "NombreEnigmes equ #{ENIGMES.size}",'    section data','Enigmes'
+      ENIGMES.each do |k,(lx,ly)|
+        s=PLANS[k]
+        sols=2*(16+6+2+12+2)
+        butin=sols+6*s.sols.size+2+6*s.echelles.size+2
+        f.puts "    dc.w #{k+1}","    dc.l Salle#{k+1}+#{butin+8}","    dc.w #{s.butin[2][0]},#{s.butin[2][1]-27},#{lx*16},#{ly*16}"
+        couleurs=s.sols.each_with_index.select{|(_,_,_,m),_|%i[rouge bleu].include?(m)}
+        raise "#{s.nom}: three coloured floors" unless couleurs.size==3 && !s.archer
+        couleurs.each do |(a,b,h,m),i|
+          raise "#{s.nom}: coloured floor #{a}" unless a%16==0 && b==a+63
+          f.puts "    dc.l Salle#{k+1}+#{sols+6*i+4}","    dc.w #{h*16},#{m==:rouge ? 0 : 1},#{h*160+a/2},#{a}"
+        end
+      end
+      f.puts '    section text'
+    end
+    File.open('out/enigmes.bin','wb') do |f|
+      # Orange puis bleu : plein, puis contour. Ensuite levier et clé.
+      [[14,15,6],[3,10,7]].each do |fonce,clair,arete|
+        [true,false].each do |plein|
+          t=Toile.new(16,12)
+          if plein
+            t.r(0,0,16,12,0)
+            t.r(0,0,16,1,arete)
+            t.r(0,1,16,8,fonce)
+            t.r(0,2,16,2,clair)
+            t.r(2,5,4,2,clair)
+            t.r(10,5,4,2,clair)
+          else
+            # Tirets clairs cernés de noir, lisibles sur tous les fonds.
+            [0,8].each do |x|
+              [0,9].each{|y|t.r(x+1,y,6,3,0);t.r(x+2,y+1,4,1,y==0 ? arete : clair)}
+            end
+          end
+          t.export(f,true)
+        end
+      end
+      [14,10].each_with_index do |c,k|
+        t=Toile.new(16,12)
+        t.r(2,8,12,4,0)
+        t.r(3,9,10,2,5)
+        7.times do |i|
+          x=k==0 ? 7-i/2 : 7+i/2
+          t.r(x-1,8-i,4,1,0)
+          t.r(x,8-i,2,1,6)
+        end
+        x=k==0 ? 2 : 9
+        t.r(x-1,0,7,6,0)
+        t.r(x,1,5,4,c)
+        t.r(x,1,2,1,7)
+        t.export(f,true)
+      end
+      t=Toile.new(16,12)
+      motif(t,0,0,%w[
+        ................ ..0000.......... .0e66e0......... 0e6006e000000000
+        0660066666666660 0660066eeeeee6e0 0e6006e0000e0e00 .0e66e0..0600600
+        ..0000...0600600 .........0000000 ................ ................
+      ])
+      t.export(f,true)
+    end
+  end
+
   def self.compile
     fonds=Paysage.source('littoral',3,3)+Paysage.source('souterrains',2,5)
     cache={}
@@ -351,12 +422,15 @@ module Voyage
       PLANS.each_with_index{|s,i|f.puts fiche(i,s)}
     end
     mecanismes(motifs)
+    enigmes
     # Une paire de pixels en quatre octets, un par plan du Shifter.
     table=256.times.map{|x|4.times.reduce(0){|v,b|(v<<8)|x[b+4]*2|x[b]}}
     File.binwrite('out/paires.bin',table.pack('N*'))
   end
 end
 
+# Refuser une énigme sans solution ou avec un cul-de-sac.
+Voyage::Enigme.verifie
 Voyage.compile
 
 # Scarabées du sous-sol et cristaux en deux poses.
