@@ -1,6 +1,11 @@
     include "../../sdk/asm/common/ikbd.i"
     include "../../sdk/asm/common/ym.i"
     include "../../sdk/asm/common/pal.i"
+    ; Fixer l'ordre texte, données, réserve avant les variables que les
+    ; fichiers inclus déclarent eux-mêmes. Les sondes des tests s'y fient.
+    section text
+    section data
+    section bss
     section text
     include "../../sdk/asm/common/systeme.i"
 
@@ -79,6 +84,11 @@ Boucle
     bne.s .accoste
     tst.b Touches+$04
     beq.s .normal
+    ; Au col la touche 3 poursuit la partie, ailleurs elle en ouvre une.
+    cmp.w #5,Etat
+    beq.s .mines
+    bsr RangNeuf
+.mines
     move.w #10,Suite
 .charge
     bsr ChargeEtape
@@ -96,6 +106,7 @@ Boucle
     cmp.w #60,d0
     blo.s .mer
 .accoste
+    bsr RangRivage
     bsr Debarque
 .plage
     bsr PasPlage
@@ -283,7 +294,12 @@ Commandes
     move.w d2,AxeMenu
     add.w Choix,d2
     cmp.w #2,d2
-    bhi.s .valide
+    bls.s .retient
+    cmp.w #3,d2
+    bne.s .valide
+    tst.w Reprise
+    beq.s .valide
+.retient
     move.w d2,Choix
     bra.s .valide
 .patiente
@@ -298,8 +314,17 @@ Commandes
     bne .neutre
     tst.w Choix
     beq.s .lance
-    cmp.w #1,Choix
-    bne.s .lanceDemo
+    cmp.w #2,Choix
+    beq.s .lanceDemo
+    blo.s .crique
+    ; Continuer. La crique a son propre chargement.
+    move.w Reprise,d0
+    subq.w #1,d0
+    move.w d0,Suite
+    bne .neutre
+    move.w #1,DepartCrique
+    bra .neutre
+.crique
     ; Finir la paire de pas en mer avant de changer de rendu.
     st DepartCrique
     bra .neutre
@@ -604,7 +629,6 @@ octet set octet+1
 Miroir  incbin "out/miroir.bin"
 Nacres  incbin "out/coquilles.bin"
 Icones incbin "out/butin.bin"
-Etincelles incbin "out/etincelles.bin"
 
     section bss
 EtatSysteme ds.b NG_SYSTEM_BYTES

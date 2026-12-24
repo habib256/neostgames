@@ -133,11 +133,21 @@ File.open('out/menu.bin','wb') do |f|
   t.export(f)
   3.times do |choix|
     t=Gravure.new(320,13,8)
-    [44,132,253].each_with_index do |x,i|
+    [28,104,192].each_with_index do |x,i|
       texte(t.l,x,2,['SET SAIL','CORAL COVE','DEMO'][i],1,choix==i ? 6 : 12)
       ornement(t,x-10,5) if choix==i
     end
     t.export(f)
+  end
+end
+# Continue n'est pas toujours disponible. Garder un seul masque, sans puis
+# avec ses losanges, et laisser le 68000 choisir l'encre. Origine x=224.
+File.open('out/suite.bin','wb') do |f|
+  [false,true].each do |choisi|
+    t=Gravure.new(80,13,0)
+    texte(t.l,20,2,'CONTINUE',1,5)
+    ornement(t,10,5) if choisi
+    f.write([t.l[2,7].flatten.map{|c|[5,7].include?(c) ? 1 : 0}.join].pack('B*'))
   end
 end
 
