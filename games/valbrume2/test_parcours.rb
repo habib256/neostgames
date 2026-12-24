@@ -69,7 +69,8 @@ class Parcours
       duree.to_i.times do
         if avant && mot('Geste')==0
           sol=mot('Sol')
-          envoie("play [#{touche}F]*2 .*16") if sol!=0 && menace(avant)
+          # La carapace des mines renvoie l'estoc : la botte passe dessous.
+          envoie(mot('Etape')>=10 ? 'play [DF]*4 .*30' : "play [#{touche}F]*2 .*16") if sol!=0 && menace(avant)
           break if sol==0 && mot('BordSaut')>0 && ordres[i+1]&.start_with?('[U')
         end
         envoie("play #{touche}*1")

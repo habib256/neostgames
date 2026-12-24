@@ -334,6 +334,7 @@ PasPlage
     bsr VaguePas
     bsr RangPas
     bsr RetourPas
+    bsr EiraPas
     ; La sortie reste barrée tant que la herse n'est pas entièrement
     ; rentrée. Pendant la levée, Bram conserve toutes ses commandes.
     cmp.w #7,Butin
@@ -1338,7 +1339,7 @@ SonPlage
     bra.s .frequence
 .action
     move.w Duree,d1
-    beq.s .libre
+    beq .libre
     move.w Note,d0
     move.w d1,d2
     lsl.w #3,d2
@@ -1347,7 +1348,7 @@ SonPlage
 .fete
     move.w FinPlage,d0
     cmp.w #96,d0
-    bhs.s .libre
+    bhs.s .bracelets
     move.w d0,d2
     and.w #15,d2
     moveq #16,d1
@@ -1376,6 +1377,20 @@ SonPlage
     move.b #8,(a0)
     move.b d1,2(a0)
     rts
+.bracelets
+    ; Réunis : les trois coups de bracelet une dernière fois.
+    cmp.w #6,Etat
+    bne.s .libre
+    sub.w #96,d0
+    cmp.w #3*32,d0
+    bhs.s .libre
+    moveq #31,d1
+    and.w d0,d1
+    neg.w d1
+    add.w #18,d1
+    ble.s .libre
+    moveq #71,d0
+    bra.s .joue
 .libre
     clr.b BruitA
     rts

@@ -150,6 +150,7 @@ EtapePrete
     bsr MecaDebut
     bsr VagueDebut
     bsr RetourDebut
+    bsr EiraDebut
     move.w #142,Note
     move.w #10,Duree
     bra Pointeurs
