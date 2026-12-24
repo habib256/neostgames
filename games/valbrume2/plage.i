@@ -67,8 +67,11 @@ PasPlage
     beq .fin
     tst.w Suite
     bne .fin
+    bsr PasImpact
+    bne .fin
     addq.w #1,TempsPlage
     bsr EntreesTerre
+    bsr RendAppuis
 .etat
     cmp.w #5,Etat
     blo.s .marche
@@ -455,6 +458,7 @@ Patrouille
     clr.w 10(a2)
     rts
 .couche
+    bsr ReculDos
     bsr ContactBram
     bra.s .corps
 .actif
@@ -503,6 +507,7 @@ Patrouille
     move.w #-40,Chute
     tst.w 10(a2)
     bmi Elimine
+    bsr ImpactFiche
     move.w #200,10(a2)
     move.w #280,Note
     move.w #12,Duree
@@ -637,6 +642,7 @@ DessinePlage
     clr.w CopieFond
     cmp.w d0,d1
     bne .fond
+    bsr ImpactEfface
     moveq #47,d7
     move.w (a2)+,d1
     bpl.s .cadreBram
@@ -844,6 +850,7 @@ DessinePlage
     beq.s .heros
     bsr DessineArcher
 .heros
+    bsr ImpactDessine
     move.l Efface,a0
     clr.w (a0)
     bsr AfficheGeste
@@ -860,6 +867,7 @@ DessinePlage
     add.w Camera,d2
     bsr DessineBram
 .son
+    bsr EclatDessine
     bra SonPlage
 
 ; Même pixel pour le masque et pour le rectangle à restaurer sur cette page.

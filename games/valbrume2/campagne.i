@@ -19,6 +19,7 @@ RechargeEau
     rts
 
 RazTerre
+    bsr ImpactDebut
     clr.b DemiManche
     lea TempsPlage,a0
     moveq #(Pixels-TempsPlage)/2-1,d0
