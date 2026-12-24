@@ -369,9 +369,11 @@ Dir.mktmpdir('beyond') do |dir|
     t=depart+300
     # Les gestes sont exprimés relativement au débarquement prévu.
     # Les changements du temps de traversée se voient dans la sonde.
-    essai=mesure([*cmd,'--load-state',etat],t+TRAVERSEES.max+10-boot.size,
+    # Partir à froid, comme le passage complet : un état rechargé n'a pas
+    # la même phase de clavier et peut arriver cent trames plus tard.
+    essai=mesure(cmd,t+TRAVERSEES.max+10,
       *%w[Etat TempsPlage].flat_map{|nom|['--probe',"#{nom}=#{(base+SYM.fetch(nom)).to_s(16)}:2"]},
-      *{0=>'80',400=>'88',800=>'84',1664=>'80'}.flat_map{|dt,j|['--joy-at',(t+dt-boot.size).to_s,j]})
+      *{0=>'80',400=>'88',800=>'84',1664=>'80'}.flat_map{|dt,j|['--joy-at',(t+dt).to_s,j]})
     rive=essai.index{|v|v['Etat']==4 && v['TempsPlage']==2}
     # L'état 1 suit l'appui de deux à trois trames, comme dans verifie.
     lance=essai.index{|v|v['Etat']==1}
