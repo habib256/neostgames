@@ -89,6 +89,7 @@ run-valbrume-ii: valbrume-ii
 	sh tools/run.sh $(V2)/out/Beyond.st
 test-valbrume-ii: valbrume-ii
 	ruby $(V2)/test.rb
+	set -e; for t in contre rang mecanismes vagues retour impact reaction; do ruby $(V2)/test_$$t.rb; done
 valbrume-i:
 	VALBRUME_I=1 sh $(V)/raid/build.sh
 # Le jeu démarre depuis AUTO, comme sur la disquette : le bureau GEM lui

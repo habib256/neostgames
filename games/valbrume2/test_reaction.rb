@@ -183,6 +183,9 @@ class Reaction
   # Deux adversaires sur la même planche : un seul prépare sa charge.
   def tour_de_role
     salle(19)
+    # Les vagues vident les fiches à l'entrée. Poser la paire sur le
+    # deuxième sol de la salle, avant la première gemme.
+    {4=>118*16,6=>166*16,Y=>176*16,10=>0}.each{|d,n|pose('Crabes',n,d)}
     place(130,160,-9)
     12.times.each{|i|pose('Crabes',mot('Crabes',2*i),12+2*i) if i<6}
     pose('Crabes',168*16)

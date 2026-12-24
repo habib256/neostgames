@@ -546,8 +546,12 @@ Dir.mktmpdir('beyond') do |dir|
       [120,333].each do |retour|
         i=(retour..retour+6).find{|k|sable[k]['Direction']==4 && sable[k]['Trames']==1}
         raise 'Missing reversal' unless i && signe(sable[i-2]['Elan'])>=24
-        raise 'Sliding after reversal' unless signe(sable[i+2]['Elan'])<0 &&
-          sable[i+4]['BramX']<sable[i-2]['BramX']
+        # L'appui est lu au premier ou au second pas de l'image. Un seul
+        # freinage de 16 visible : le demi-tour a commencé un pas plus tard.
+        elans=[-2,0,2,4].map{|k|signe(sable[i+k]['Elan'])}
+        tard=elans[0]-elans[1]<=16 ? 2 : 0
+        raise "Sliding after reversal #{elans} #{[-2,0,2,4,6].map{|k|sable[i+k]['BramX']}}" unless elans[2]<0 &&
+          sable[i+4+tard]['BramX']<sable[i-2]['BramX']
       end
       haut=sable[158..204].select{|v|v['Geste']==304}
       raise 'Late uppercut or interrupted move' unless haut.size>=29 &&

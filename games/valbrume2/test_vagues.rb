@@ -91,10 +91,11 @@ class Trone
     jusque(80,'landing'){mot('Sol')!=0 && mot('Chute')==0 or (joue(dir);false)}
   end
 
-  def tombe(dir)
+  # Un garde du même étage annonce dès l'arrivée : ne pas s'attarder.
+  def tombe(dir,pause=2)
     jusque(60,'edge'){mot('Sol')==0 or (joue(dir);false)}
     jusque(60,'drop'){mot('Sol')!=0 or (joue('.');false)}
-    joue('.',10)
+    joue('.',pause)
   end
 
   def monte(haut)
@@ -123,7 +124,10 @@ class Trone
       return if g[:y]==0
       d=g[:x]-x
       face=mot('Regard')==0 ? 1 : -1
-      if mot('VagueDelai')==0 && mot('Protection')<8 && g[:y]==y && d*face>0 && ((d+g[:v]*10/16.0)*face).between?(20,34) && d.abs<44
+      # Annonce et souffle sur place, charge à la vitesse de cette salle.
+      phase=i<2 ? mot('Reactions',8*i) : 0
+      v=[g[:v],0,(g[:v]<=>0)*20,0][phase]
+      if mot('VagueDelai')==0 && mot('Protection')<8 && g[:y]==y && d*face>0 && ((d+v*10/16.0)*face).between?(20,34) && d.abs<44
         joue('[DF]',8); joue('.',28)
       elsif d*face<0 && d.abs<60
         joue(d>0 ? 'R':'L')

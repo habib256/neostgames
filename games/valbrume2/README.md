@@ -12,7 +12,7 @@ From the repository root, run `make run-valbrume-ii` to play in NeoST. `make val
 
 | Input | Action |
 | --- | --- |
-| Left / right on the menu | Choose **Set Sail**, **Coral Cove** or **Demo**. Release the direction between choices. |
+| Left / right on the menu | Choose **Set Sail**, **Coral Cove**, **Demo** or, once a room has been reached, **Continue**. Release the direction between choices. |
 | Fire, Ctrl or Space | Confirm the selection, take over from the demo, enter the mines from the pass or return to the menu after the ending. |
 | 2 / 3 at the title, in the demo or at the overlook | Start the coast / enter the mines. |
 | Hold fire, Space or Return at sea | Catch more wind. Release to coast. |
@@ -76,11 +76,23 @@ After Coral Cove, Bram starts each room with three hearts. Crabs and beetles tak
 
 The coastal crabs use the original walk and pincer animations from Valbrume. Jump on the shell or strike before the claws reach Bram. The beetles live underground.
 
-**Charge the hammer** by holding Fire or Ctrl without moving. After 0.2 seconds a bar appears above Bram. At 48 ticks (0.96 seconds), it flashes and a rising chime sounds. Release to strike. A full-power smash lunges forward up to 24 pixels and keeps a patrol down twice as long. Bram stops at the edge of his platform.
+**Charge the hammer** by holding Fire or Ctrl without moving. After 0.2 seconds a bar appears above Bram. At 48 ticks (0.96 seconds), it flashes and a rising chime sounds. Release to strike. A full-power smash lunges forward up to 24 pixels. Bram stops at the edge of his platform.
 
 **Up + Fire** throws an uppercut on the ground. If you have trouble pressing both together, start with fire and push up within 80 ms. For a high guard, let Bram start charging before you push up.
 
 **Down + Fire** uses the sixteen-frame low kick from the first campaign. Press both together or tap Fire while crouching. The shorter eight-frame kick is still available in the gesture selector.
+
+**Make every hit count.** After Coral Cove, a defeated crab, beetle or archer stays out of the room until Bram leaves it. Raise the shield just before contact for a precise parry. It flips a patrol onto its back for two seconds, and the next hit finishes it. Precise parries, knockouts and charged hits freeze the action for 80 ms, with a spark at the point of contact.
+
+**Watch for the charge.** From Sea Arch onwards, crabs and beetles stop and raise their claws before rushing along the platform. The warning lasts from 0.8 seconds on the coast to 0.6 seconds in the last mines. Only one of them charges at a time. Jump, strike first or parry.
+
+**Four rooms have their own rules.** Gusts push Bram in Windmills, with the windsock as a warning. Ice Bridge is slippery. A platform rises and falls in The Winch. Hot plates glow before they burn in Great Forge.
+
+**Win three waves in Deep Throne.** Each gem calls the next wave, and the gate opens after the last one. A flipped beetle must still be finished off.
+
+**Race to the gate if you like.** Once the bars lift, a countdown offers 25 to 100 bonus points for a quick exit. Running out of time costs nothing.
+
+**Ranks run from S to C.** They depend on time and hits taken. Precise counters can make up for up to two mistakes, but only a room without damage earns an S. **Continue** returns to the latest room with the running total. Progress and best score last until you quit to TOS. Nothing is written to the disk.
 
 The gesture selector comes from the original practice room. It plays extra animations such as mining, drinking, lifting, lighting a torch and saluting in place. These gestures do not add items or new objectives to the beach.
 
@@ -92,4 +104,4 @@ The [room plans](etapes.rb) specify platforms, ladders, patrols, treasures and e
 
 The fixed-point solver draws on the Verlet approach in [DirtBike](https://github.com/habib256/pom2games/tree/main/games/dirtbike), with water immersion and relative drag in place of wheel contacts. The [sea course](chenal.i) and [art generator](chenal.rb) share the same wave positions. The [open sea code](large.i) reuses the hull solver, swaps the scenery in RAM and draws a second moving swell in front of the playable waves. The [storm generator](tempete.rb) checks the steepest slopes before packing the [storm artwork](art/origins.md). See the [physics and rendering notes](FLOTTAISON.md).
 
-`make test-valbrume-ii` boots a disk copy in NeoST on ST and STE. It checks 20 ms stick taps, rapid reversals, sprint resets, jumps at the end of an attack, full sail after releasing Up, buffered jumps, dives, flight cues, surf chains with three different sets of joystick inputs including sustained forward trim, obstacle motion, camera changes, the still frame, acceleration on a matching slope, drag, hull length at both scales, heave, pitch, equal route lengths, seven consecutive downhill landings off the lighthouse, four in the storm and seven on the approach to the island, each with a surf bonus, low-speed coasting and re-entry, changing weather, rain controls, frame pacing, joystick and keyboard input, docking, walking, climbing, sprinting, ducking, guarding, attacking, all three ladders, the chest, shell collection, the locked and open gate, the beach shortcut, checkpoints, the mountain pass, replay, demo, menu and return to TOS. A [joystick replay](test_parcours.rb) also clears all twenty gates in order, starts the next chapter from the pass, checks the ending and tests both the low kick and the charged hammer against the same beetle after taking the mine shortcut. See the [repository requirements](../../README.md#run-and-test) for emulator binaries and ROMs.
+`make test-valbrume-ii` boots a disk copy in NeoST on ST and STE. It checks 40 ms stick taps, rapid reversals, sprint resets, jumps at the end of an attack, full sail after releasing Up, buffered jumps, dives, flight cues, surf chains with three different sets of joystick inputs including sustained forward trim, obstacle motion, camera changes, the still frame, acceleration on a matching slope, drag, hull length at both scales, heave, pitch, equal route lengths, seven consecutive downhill landings off the lighthouse, four in the storm and seven on the approach to the island, each with a surf bonus, low-speed coasting and re-entry, changing weather, rain controls, frame pacing, joystick and keyboard input, docking, walking, climbing, sprinting, ducking, guarding, attacking, all three ladders, the chest, shell collection, the locked and open gate, the beach shortcut, checkpoints, the mountain pass, replay, demo, menu and return to TOS. A [joystick replay](test_parcours.rb) also clears all twenty gates in order, starts the next chapter from the pass, checks the ending and tests both the low kick and the charged hammer against the same beetle after taking the mine shortcut. Seven focused tests then cover [counters](test_contre.rb), [ranks](test_rang.rb), [room rules](test_mecanismes.rb), [waves](test_vagues.rb), the [race to the gate](test_retour.rb), [hit impact](test_impact.rb) and [enemy charges](test_reaction.rb). Set `MACHINES=st` or `ste` and `PARTIES=mer`, `pilote` or `terre` to run part of `test.rb`. See the [repository requirements](../../README.md#run-and-test) for emulator binaries and ROMs.
