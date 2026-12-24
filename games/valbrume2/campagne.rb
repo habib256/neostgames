@@ -14,7 +14,7 @@ module Voyage
   # Une seule conversion de la planche de motifs pour toutes les salles.
   class Salle < Gravure
     include Littoral
-    attr_reader :annexes
+    attr_reader :annexes,:motifs
 
     def initialize(k,fond,cache,fin=false)
       super(320,200,0)
@@ -23,6 +23,8 @@ module Voyage
       @mine=k>=9
       @rng=Random.new(771+k)
       @annexes=[]
+      @motifs=[]
+      treuil=k==TREUIL[0] && !fin ? @plan.sols[TREUIL[1]] : nil
       l[14,173]=Paysage.reduit(fond,Voyage.encres(k))
       # Ignorer seulement les points isolés dont les quatre voisins
       # sont de même couleur. Garder les arêtes et les lueurs claires.
@@ -45,10 +47,22 @@ module Voyage
         texte(l,218,3,'GEMS',1,10)
       end
       # Accrocher les plateaux aux parois, puis peindre leurs arêtes.
-      @plan.sols.each{|a,b,y,mat|support(a,b,y,mat)}
+      @plan.sols.each do |sol|
+        a,b,h,mat=sol
+        # Les chaînes du treuil courent jusqu'au point bas du plateau.
+        support(a,b,sol.equal?(treuil) ? TREUIL[3] : h,mat,sol.equal?(treuil))
+      end
       x,y=@plan.sortie
       dessine(:porte,x-43,y-56,87,56)
-      @plan.sols.each{|a,b,h,mat|plateau(a,b,h,mat)}
+      @plan.sols.each do |sol|
+        a,b,h,mat=sol
+        next plateau(a,b,h,mat) unless sol.equal?(treuil)
+        # Ce plateau n'est pas gravé dans le fond. Le jeu le pose lui-même.
+        fond_intact=l[h-1,13].map(&:dup)
+        plateau(a,b,h,mat)
+        @motifs<<l[h-1,13].map{|row|row[a,64]}
+        l[h-1,13]=fond_intact
+      end
       @plan.echelles.each{|cx,bas,haut|dessine(:echelle,cx-11,haut-2,23,bas-haut+3)}
       if @plan.coffre
         cx,cy=@plan.butin[1]
@@ -61,9 +75,46 @@ module Voyage
       @annexes+=l[y-32,32].map{|row|row[x-10,32]}
       fer=Voyage.plan('herse',32).first(32)
       fer.each_with_index{|row,i|l[y-32+i][x-10,22]=row.take(22)}
+      manche_a_air if k==MOULINS
+      plaques if k==FORGE
     end
 
-    def support(a,b,y,mat)
+    # Au repos la manche pend, dans le fond. Quatre vues opaques la
+    # remplacent quand le vent se lève, deux par direction.
+    def manche_a_air
+      r(217,49,3,40,0)
+      r(218,49,1,40,15)
+      r(217,48,3,2,6)
+      propre=l[48,14].map(&:dup)
+      [1,-1].each do |sens|
+        2.times do |phase|
+          20.times do |i|
+            x=218+sens*(i+1)
+            h=4-i/8
+            y=54+(i>7 ? (phase==0 ? -1 : 1) : 0)+(i>14 ? (phase==0 ? 1 : -1) : 0)
+            r(x,y-h-1,1,2*h+3,0)
+            r(x,y-h,1,2*h+1,i/5%2==0 ? 14 : 7)
+          end
+          @motifs<<l[48,14].map{|row|row[192,48]}
+          l[48,14]=propre.map(&:dup)
+        end
+      end
+      r(218,51,7,11,0)
+      [14,7,14].each_with_index{|c,i|r(219,52+3*i,5-i,3,c)}
+    end
+
+    # Les trois plaques partagent le même dessin. Tiède puis incandescente.
+    def plaques
+      # La ligne 187 appartient déjà au bandeau : douze lignes suffisent.
+      froid=l[175,12].map{|row|row[96,48]}
+      autres=[[176,175],[128,91]].map{|x,y|l[y,12].map{|row|row[x,48]}}
+      raise 'Forge plates differ' unless autres.all?{|m|m==froid}
+      [{2=>13,8=>13,3=>14,5=>15,6=>5},{2=>15,8=>15,3=>5,5=>7,6=>7,15=>6}].each do |teintes|
+        @motifs<<froid.map{|row|row.map{|c|teintes.fetch(c,c)}}
+      end
+    end
+
+    def support(a,b,y,mat,treuil=false)
       if mat==:s || y>=170 && (a==0 || b==319)
         r(a,y+2,b-a+1,185-y,1)
       elsif a==0 || b==319
@@ -85,6 +136,7 @@ module Voyage
           plafond=@plan.sols.filter_map{|u,v,h,_|h if x.between?(u,v) && h<y}.max || 14
           r(x,plafond,2,y-plafond,1)
           plafond.step(y-1,4){|j|r(x,j,1,2,@mine ? 3 : 15)}
+          next if treuil
           r(x-2,y-2,6,3,0)
           r(x-1,y-2,4,1,5)
         end
@@ -116,10 +168,20 @@ module Voyage
           p(x+1,y+2,5)
         end
         r(a+2,y+9,w-4,1,3)
+      when :g
+        # Une croûte claire et des stalactites distinguent la glace du sable.
+        dessine(:pierre,a-1,y-1,w+2,17)
+        r(a,y,w,4,10)
+        r(a,y+1,w,1,7)
+        (a+1).step(b-6,7) do |x|
+          n=3+@rng.rand(5)
+          n.times{|j|r(x+j/3,y+4+j,[3-j/2,1].max,1,j<2 ? 10 : 7)}
+        end
       else
         dessine(:pierre,a-1,y-1,w+2,17)
       end
       r(a,y-1,w,1,0)
+      return r(a,y,w,1,7) if mat==:g
       r(a,y,w,1,mat==:h ? 12 : 6)
       (a+9).step(b-1,19){|x|p(x,y,mat==:h ? 11 : 15)}
     end
@@ -193,7 +255,7 @@ module Voyage
     [:etoile, 146,35, 83,82, 121,55, 226,50, 37,68, 154,63, 180,49, 236,76],
     [:brume, 145,130, 232,57, 178,154, 193,119, 205,85, 114,122, 251,66, 151,76],
     [:etoile, 164,33, 99,115, 214,104, 151,54, 247,118, 130,91, 178,62, 42,87],
-    [:brume, 162,123, 241,46, 70,51, 192,79, 212,136, 158,51, 262,104, 105,122],
+    [:brume, 124,58, 241,46, 70,51, 192,79, 212,136, 158,51, 262,104, 105,122],
     [:eau, 164,159, 85,156, 229,154, 126,161, 41,155, 151,150, 73,164, 200,163],
     [:brume, 125,65, 204,48, 158,117, 91,37, 183,87, 230,140, 111,79, 174,51],
     [:brume, 168,74, 204,112, 142,151, 185,58, 123,122, 188,159, 156,98, 217,62],
@@ -215,11 +277,45 @@ module Voyage
     end
   end
 
+  # Motifs opaques des mécanismes, puis deux flammes masquées. Les adresses
+  # du sol et du trésor mobiles sont prises dans la fiche de la salle.
+  def self.mecanismes(motifs)
+    noms={TREUIL[0]=>%w[Plateau],MOULINS=>%w[VentDroite0 VentDroite1 VentGauche0 VentGauche1],FORGE=>%w[Tiede Ardente]}
+    raise 'Missing mechanism art' unless motifs.transform_values(&:size)==noms.transform_values(&:size)
+    s=PLANS[TREUIL[0]]
+    a,_,h,=s.sols[TREUIL[1]]
+    rang=s.butin.index{|x,y|y==h && x.between?(a,a+63)}
+    raise 'Winch must be aligned' unless a%16==0 && rang
+    sols=2*(16+6+2+12+2)
+    butin=sols+6*s.sols.size+2+6*s.echelles.size+2
+    equs=["TreuilSol equ Salle#{TREUIL[0]+1}+#{sols+6*TREUIL[1]+4}","TreuilTresor equ Salle#{TREUIL[0]+1}+#{butin+4*rang+2}",
+          "TreuilX equ #{a}","TreuilDepart equ #{h}","TreuilHaut equ #{TREUIL[2]}","TreuilBas equ #{TREUIL[3]}"]
+    File.open('out/mecas.bin','wb') do |f|
+      noms.each do |k,liste|
+        liste.zip(motifs.fetch(k)) do |nom,rangs|
+          equs<<"#{nom} equ Mecas+#{f.pos}"
+          t=Toile.new(rangs.first.size,rangs.size,0)
+          t.l.replace(rangs)
+          t.export(f)
+        end
+      end
+      equs<<"Flammes equ Mecas+#{f.pos}"
+      [%w[..e.........e... ..e....e....e... .fe...ef...fe... .fef..fe..eff.e. .f6fe.f6f.f6f.fe f676fe676f676f6f f6776f676f67766f 6777767776777766],
+       %w[......e......... .e....fe...e.... .ef...ef...ef..e .fe..ef6f..f6e.f ef6f.f66f.f66f.f f676f6766f676f6f 67766777667766f6 7777677767777667]].each do |m|
+        t=Toile.new(16,8)
+        motif(t,0,0,m)
+        t.export(f,true)
+      end
+    end
+    File.write('out/mecas.i',equs.join("\n")+"\n")
+  end
+
   def self.compile
     fonds=Paysage.source('littoral',3,3)+Paysage.source('souterrains',2,5)
     cache={}
     adresses=[]
     atlas=''.b
+    motifs={}
     Dir.mktmpdir do |w|
       exe=File.join(w,'dense')
       system(ENV.fetch('HOSTCC','cc'),'-std=c99','-O3','../../sdk/tools/dense.c','-o',exe,exception:true)
@@ -229,6 +325,7 @@ module Voyage
         else
           k=i==20 ? 18 : i
           s=Salle.new(k,fonds.fetch(k),cache,i==20)
+          motifs[k]=s.motifs unless s.motifs.empty?
           i==20 ? s.l : s.l.take(187)+s.annexes
         end
         raw=[lignes.flatten.map{|c|c.to_s(16)}.join].pack('H*')
@@ -250,6 +347,7 @@ module Voyage
       (1..19).each_slice(5){|a|f.puts '    dc.l '+a.map{|n|"Salle#{n}"}.join(',')}
       PLANS.each_with_index{|s,i|f.puts fiche(i,s)}
     end
+    mecanismes(motifs)
     # Une paire de pixels en quatre octets, un par plan du Shifter.
     table=256.times.map{|x|4.times.reduce(0){|v,b|(v<<8)|x[b+4]*2|x[b]}}
     File.binwrite('out/paires.bin',table.pack('N*'))

@@ -27,8 +27,9 @@ Demarre
     move.b d0,$ffff8802.w
     NgAligneEcran Pixels,Dos
     move.l d0,a0
-    add.l #32000,d0
-    move.l d0,Face
+    ; La seconde page est l'écran du TOS, déjà réservé hors du programme
+    ; et aligné sur 256 octets. Le bureau le redessine à la sortie.
+    move.l $44e.w,Face
     moveq #1,d2
 .page
     ; Le titre occupe les seize premières lignes. Peint reconstruit tout
@@ -38,7 +39,7 @@ Demarre
 .copie
     move.l (a1)+,(a0)+
     dbra d1,.copie
-    lea 184*160(a0),a0
+    move.l Face,a0
     dbra d2,.page
     bsr RechargeEau
     clr.w Trames
@@ -788,4 +789,4 @@ Efface ds.l 1
 CopieFond ds.w 1
 ; Caméra, Bram, trois trésors, deux patrouilles, archer, flèche, fin.
 Empreintes ds.w 2*10
-Pixels ds.b 64256
+Pixels ds.b 32256
