@@ -174,6 +174,7 @@ PasPlage
     bne.s .limitePas
     moveq #16,d2
 .limitePas
+    bsr MecaAdherence
     sub.w Elan,d0
     cmp.w d2,d0
     ble.s .frein
@@ -185,6 +186,7 @@ PasPlage
     move.w d2,d0
 .appui
     add.w d0,Elan
+    bsr MecaRebord
     tst.w Elan
     beq.s .saut
     tst.w Sol

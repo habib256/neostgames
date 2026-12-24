@@ -214,9 +214,13 @@ end
 
 # Dépliage des 275 lignes de la crique sur la page de travail.
 CHARGE_CRIQUE=42
-TRAVERSEE=3469+CHARGE_CRIQUE
+# Le contrôleur clavier scrute le manche à son rythme : un appui est lu une
+# ou deux trames plus tard selon sa phase, donc selon la taille du programme.
+# Sans pilotage fin, un choc de plus ou de moins déplace alors l'arrivée.
+# La mesurer d'abord, puis exiger la même au passage complet.
+TRAVERSEES=(3400..3700)
 
-def verifie(trames,t)
+def verifie(trames,t,traversee)
   # Changement de tableau sans seconde validation. Aucun bouton appuyé
   # entre la fin de la traversée et le premier pas sur le sable.
   # L'appui peut tomber de part et d'autre de la lecture du joystick.
@@ -225,9 +229,9 @@ def verifie(trames,t)
   raise 'Slow menu response' unless attente
   depart=t+attente
   s=trames.index{|v|v['Etat']==4 && v['TempsPlage']==2}
-  raise "Unexpected beach arrival #{s && s-depart}" unless s && (s-depart-TRAVERSEE).abs<=3
+  raise "Unexpected beach arrival #{s && s-depart}" unless s && (s-depart-traversee).abs<=3
   verifie_chenal(trames[depart..s],false)
-  r=t+TRAVERSEE+1070
+  r=t+traversee+1070
   route=[t-1,t+100,s-10,s+40,s+966,r+36].map{|i|trames[i]['Etat']}
   raise "Unexpected game state: #{route}" unless route==[0,1,2,4,4,0]
   raise 'Port 1 ignored' unless trames[t..t+100].any?{|v|v['Allure']>=640}
@@ -365,9 +369,17 @@ Dir.mktmpdir('beyond') do |dir|
     t=depart+300
     # Les gestes sont exprimés relativement au débarquement prévu.
     # Les changements du temps de traversée se voient dans la sonde.
-    s=t+TRAVERSEE
+    essai=mesure([*cmd,'--load-state',etat],t+TRAVERSEES.max+10-boot.size,
+      *%w[Etat TempsPlage].flat_map{|nom|['--probe',"#{nom}=#{(base+SYM.fetch(nom)).to_s(16)}:2"]},
+      *{0=>'80',400=>'88',800=>'84',1664=>'80'}.flat_map{|dt,j|['--joy-at',(t+dt-boot.size).to_s,j]})
+    rive=essai.index{|v|v['Etat']==4 && v['TempsPlage']==2}
+    # L'état 1 suit l'appui de deux à trois trames, comme dans verifie.
+    lance=essai.index{|v|v['Etat']==1}
+    raise "Unexpected crossing time #{rive && rive-lance}" unless rive && TRAVERSEES.cover?(rive-lance)
+    traversee=rive-lance
+    s=t+traversee
     r=s+1070
-    mer={0=>'80',400=>'88',800=>'84',1664=>'80',TRAVERSEE-CHARGE_CRIQUE-30=>'00'}
+    mer={0=>'80',400=>'88',800=>'84',1664=>'80',traversee-CHARGE_CRIQUE-30=>'00'}
     plage={42=>'08',68=>'09',76=>'08',165=>'01',226=>'04',267=>'05',277=>'04',
            312=>'05',322=>'04',358=>'01',420=>'80',426=>'00',466=>'04',
            487=>'08',528=>'09',536=>'08',581=>'01',642=>'08',652=>'00',
@@ -393,7 +405,7 @@ Dir.mktmpdir('beyond') do |dir|
     trames=mesure(cmd,direct+1390,*sondes,*gestes,'--key-hold','6',*clavier)
     raise "TOS exit failed on #{m}" unless trames.last['v']==boot[depart-1]['v']
     puts "#{m.upcase} AUTO, keyboard and TOS exit OK"
-    verifie(trames,t)
+    verifie(trames,t,traversee)
     second=trames[direct..]
     raise 'Beach shortcut failed' unless second[10]['Etat']==4 && second[10]['Accoste']==1
     porte=second[980]
@@ -517,7 +529,8 @@ Dir.mktmpdir('beyond') do |dir|
     verifie_chenal(appui[rapide..],true)
     poses=appui.select{|v|v['Etat']==1 && v['PlanMer']!=1 && v['Trames']==1}
     contacts=poses.each_cons(3).select{|u,v,_|v['Surfs']>u['Surfs']}
-    raise 'Trim lost on landing' unless contacts.size==18 &&
+    ecarts=contacts.map{|c|c.map{|v|[v['Chrono'],signe(v['Assiette'])]}}
+    raise "Trim lost on landing: #{contacts.size} #{ecarts.reject{|c|c.all?{|_,a|a==-16}}}" unless contacts.size==18 &&
       contacts.flatten.all?{|v|signe(v['Assiette'])==-16}
     # Le troisième tremplin porte moins que le quatrième. Dans chaque
     # paire courte puis longue, on doit sentir au moins 120 ms d'écart.
