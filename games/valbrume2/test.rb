@@ -451,12 +451,13 @@ Dir.mktmpdir('beyond') do |dir|
     raise 'Third wave lost its short landing' unless pique[0]==libre[0] &&
       pique[1].between?(16,96) && libre[1]>96 && pique[2]==1 && libre[2]==0
     puts "Third landing past crest: #{pique[1]} px with dive, #{libre[1]} px at full sail"
-    # Deux impulsions d'une seule VBL, sur les deux moitiés d'une
-    # image. Vérifier le retour au neutre et l'inversion sans diagonale.
-    manche={0=>'80',10=>'81',11=>'80',24=>'88',36=>'84',54=>'80',64=>'00',
-            82=>'80',91=>'81',92=>'80',130=>'82',136=>'80'}
+    # Deux impulsions de deux VBL. Le contrôleur clavier peut livrer un
+    # octet une trame plus tard : une seule VBL passerait parfois entre deux
+    # lectures. Vérifier le retour au neutre et l'inversion sans diagonale.
+    manche={0=>'80',10=>'81',12=>'80',24=>'88',36=>'84',54=>'80',64=>'00',
+            82=>'80',91=>'81',93=>'80',130=>'82',136=>'80'}
     essai=traverse.call(manche,160).select{|v|v['Etat']==1 && v['Trames']==1}
-    raise 'Lost single-tick sail input' unless essai.select{|v|v['Chrono'].between?(14,62)}.all? do |v|
+    raise 'Lost 40 ms sail tap' unless essai.select{|v|v['Chrono'].between?(14,62)}.all? do |v|
       v['VoileTenue']!=0 && v['Voilure']!=0
     end
     raise 'Sail stayed latched on release' unless essai.select{|v|v['Chrono'].between?(68,90)}.all? do |v|
@@ -485,7 +486,7 @@ Dir.mktmpdir('beyond') do |dir|
     sommets=sauts.each_cons(3).count{|a,b,c|a['BramY']>b['BramY'] && b['BramY']<=c['BramY']}
     raise 'Lost or repeated jump at the cove' unless sommets==2 && sauts.last['Sol']==178*16 &&
       sauts.any?{|v|v['Sol']==0 && v['Demande']>0}
-    puts 'Single-tick joystick, trim reversal, sail release and buffered jump OK'
+    puts '40 ms joystick taps, trim reversal, sail release and buffered jump OK'
     # Même tempête avec des gestes décalés indépendamment de quelques
     # pas. Garder les mêmes critères pour chaque réception.
     decale={0=>'81',8=>'80',915=>'88',932=>'80',1068=>'88',1091=>'80',

@@ -2,27 +2,29 @@ require_relative 'etapes'
 
 # Une traversée complète au joystick, sans écriture mémoire. Chaque ligne
 # indique la trame du départ local et une suite d'entrées de neost-headless.
+# @>52 rejoint l'abscisse 52, tourné vers la droite, après un arrêt.
+# ~212 attend que le premier adversaire s'éloigne vers la gauche de 212.
 # On se recale sur les pas de la salle après chaque décompression.
 class Parcours
   TRAJETS=[
-    [12, 'R*32 [UR]*6 R*80 [UR]*6 R*36 .*20 U*48 .*12 L*28 [UL]*6 L*44 .*20 R*28 [UR]*6 R*60 .*20'],
-    [3, 'L*40 [UL]*6 L*76 [UL]*6 L*36 .*20 U*44 .*12 R*28 .*20 D*50 .*4 F*6 .*36 R*24 [UR]*6 R*52 .*20 U*44 .*12 L*76 [UL]*6 L*36 .*20'],
-    [16, 'R*24 [UR]*6 R*52 [UR]*6 R*40 .*20 U*44 .*12 L*20 [UL]*6 L*88 [UL]*6 L*28 .*20 R*16 [UR]*6 R*64 [UR]*6 R*72 .*20'],
-    [13, 'R*28 [UR]*6 R*88 [UR]*6 R*40 .*20 D*84 .*12 L*76 [UL]*6 L*44 .*20 L*40 .*20 U*44 .*12 F*6 .*36 D*44 .*12 R*60 [UR]*6 R*30 [DF]*8 .*16 R*68 .*10'],
-    [3, 'L*68 [UL]*6 L*56 [UL]*6 L*36 .*20 U*44 .*12 R*60 [UR]*6 R*56 .*20 L*20 .*20 U*44 .*12 L*6 .*6 [DF]*8 .*28 L*34 [UL]*6 L*36 .*20 R*12 [UR]*6 R*72 [UR]*6 R*60 .*20'],
-    [15, 'R*20 [UR]*6 R*52 [UR]*6 R*52 [UR]*6 R*20 .*20 F*6 .*36 L*8 [UL]*6 L*48 .*20 L*20 [UL]*6 L*36 .*20 L*16 [UL]*6 L*24 .*20'],
-    [2, 'L*40 [UL]*6 L*88 [UL]*6 L*32 .*20 U*44 .*12 R*16 .*20 U*44 .*12 L*12 .*20 F*6 .*36 R*28 [UR]*6 R*32 [DF]*8 .*28 R*24 [UR]*6 R*56 .*20 D*44 .*12 U*44 .*12 R*8 .*20'],
-    [10, 'R*24 [UR]*6 R*56 [UR]*6 R*68 .*20 D*44 .*12 L*8 [UL]*6 L*48 [UL]*6 L*88 .*20 R*60 .*20 D*44 .*12 R*44 [UR]*6 R*40 .*20 L*20 [UL]*6 L*68 [UL]*6 L*32 .*20'],
-    [13, 'R*24 [UR]*6 R*80 [UR]*6 R*56 .*20 U*44 .*12 L*20 [UL]*6 L*52 .*20 F*6 .*36 L*16 [UL]*6 L*52 .*20 U*44 .*12 R*12 [UR]*6 R*52 [UR]*6 R*48 [UR]*6 R*32 .*20'],
-    [14, 'R*40 [UR]*6 R*56 [UR]*6 R*48 .*20 U*44 .*12 L*64 [UL]*6 L*52 [UL]*6 L*44 .*20 U*44 .*12 R*48 [UR]*6 R*60 [UR]*6 R*36 .*20'],
-    [17, 'L*28 [UL]*6 L*48 [UL]*6 L*52 [UL]*6 L*16 .*20 R*4 [UR]*6 R*28 .*20 R*12 [UR]*6 R*72 [UR]*6 R*36 .*20 F*6 .*36 L*12 [UL]*6 L*92 [UL]*6 L*52 .*20'],
-    [14, 'R*28 [UR]*6 R*60 [UR]*6 R*48 .*20 D*44 .*12 L*12 [UL]*6 L*56 [UL]*6 L*64 .*20 D*48 .*12 R*28 [UR]*6 R*48 [UR]*6 R*64 .*20'],
-    [3, 'L*64 [UL]*6 L*56 [UL]*6 L*44 .*20 U*48 .*12 R*76 [UR]*6 R*36 .*20 F*6 .*36 R*16 [UR]*6 R*36 .*20 U*44 .*12 L*6 .*6 [DF]*8 .*28 L*34 [UL]*6 L*56 [UL]*6 L*40 .*20'],
-    [10, 'R*20 [UR]*6 R*48 [UR]*6 R*72 [UR]*6 R*24 .*20 U*6 .*36 L*20 [UL]*6 L*36 .*30 L*4 [UL]*6 L*36 .*20 L*12 [UL]*6 L*36 .*20 R*20 [UR]*6 R*48 [UR]*6 R*36 .*32 R*4 [UR]*6 R*32 .*20'],
-    [11, 'L*28 [UL]*6 L*44 [UL]*6 L*44 .*20 R*20 [UR]*6 R*44 [UR]*6 R*28 .*20 D*44 .*12 L*12 .*20 F*6 .*36 L*20 [UL]*6 L*52 [UL]*6 L*36 .*20 D*44 .*12 R*24 [UR]*6 R*48 [UR]*6 R*60 .*20 L*32 [UL]*6 L*52 [UL]*6 L*36 .*20'],
-    [13, 'R*28 [UR]*6 R*44 [UR]*6 R*32 .*20 L*12 [UL]*6 L*32 .*20 U*68 .*12 L*16 [UL]*6 L*44 .*20 R*24 [UR]*6 R*48 [UR]*6 R*44 [UR]*6 R*24 .*20'],
-    [3, '.*96 R*8 [UR]*6 R*48 [UR]*6 R*64 [UR]*6 R*36 .*20 U*44 .*12 L*6 .*6 [DF]*8 .*28 L*32 [UL]*6 L*50 .*20 F*6 .*36 L*22 [UL]*6 L*32 .*20 U*44 .*12 .*18 R*20 [UR]*6 R*48 [UR]*6 R*88 .*20 L*50 [UL]*6 L*44 [UL]*6 L*50 .*20'],
-    [15, 'R*12 [UR]*6 R*52 [UR]*6 R*44 [UR]*6 R*32 .*20 D*44 .*12 L*24 [UL]*6 L*40 .*20 F*6 .*36 L*16 [UL]*6 L*48 .*20 D*44 .*12 R*12 [UR]*6 R*48 [UR]*6 R*68 .*20'],
+    [12, 'R*32 [UR]*6 R*80 [UR]*6 R*36 .*20 @>259 U*48 .*12 @>257 L*28 [UL]*6 L*44 .*20 @<140 R*28 [UR]*6 R*60 .*20'],
+    [3, 'L*40 [UL]*6 L*76 [UL]*6 L*36 .*20 @<55 U*44 .*12 @<52 R*28 .*20 @>93 D*50 .*4 @>93 F*6 .*36 @>93 R*24 [UR]*6 R*52 .*20 @>216 U*44 .*12 @>213 L*76 [UL]*6 L*36 .*20'],
+    [16, 'R*24 [UR]*6 R*52 [UR]*6 R*40 .*20 @>240 U*44 .*12 @>236 L*20 [UL]*6 L*88 [UL]*6 L*28 .*20 @<39 R*16 [UR]*6 R*64 [UR]*6 R*72 .*20'],
+    [13, 'R*28 [UR]*6 R*88 [UR]*6 R*40 .*20 @>275 D*84 .*12 @>277 L*76 [UL]*6 L*44 .*20 @<113 L*40 .*20 @<53 U*44 .*12 @<53 F*6 .*36 @<53 D*44 .*12 @<53 R*60 [UR]*6 R*30 [DF]*8 .*16 @>197 R*68 .*10'],
+    [3, 'L*68 [UL]*6 L*56 [UL]*6 L*36 .*20 @<41 U*44 .*12 @<43 R*60 [UR]*6 R*56 .*20 @>201 L*20 .*20 @<171 U*44 .*12 @<168 L*6 .*6 F*54 .*24 @<159 L*34 [UL]*6 L*36 .*20 @<47 R*12 [UR]*6 R*72 [UR]*6 R*60 .*20'],
+    [15, 'R*20 [UR]*6 R*52 [UR]*6 R*52 [UR]*6 R*20 .*20 @>287 F*6 .*36 @>287 ~212 L*8 [UL]*6 L*48 .*20 @<218 L*20 [UL]*6 L*36 .*20 @<125 L*16 [UL]*6 L*24 .*20'],
+    [2, 'L*40 [UL]*6 L*88 [UL]*6 L*32 .*20 @<41 U*44 .*12 @<43 R*16 .*20 @>67 U*44 .*12 @>64 L*12 .*20 @<46 F*6 .*36 @<46 R*28 [UR]*6 R*32 [DF]*8 .*28 @>142 R*24 [UR]*6 R*56 .*20 @>271 D*44 .*12 @>269 U*44 .*12 @>269 R*8 .*20'],
+    [10, 'R*24 [UR]*6 R*56 [UR]*6 R*68 .*20 @>285 D*44 .*12 @>284 L*8 [UL]*6 L*48 [UL]*6 L*88 .*20 @<50 R*60 .*20 @>140 D*44 .*12 @>137 R*44 [UR]*6 R*40 .*20 @>254 L*20 [UL]*6 L*68 [UL]*6 L*32 .*20'],
+    [13, 'R*24 [UR]*6 R*80 [UR]*6 R*56 .*20 @>276 U*44 .*12 @>274 L*20 [UL]*6 L*52 .*20 @<156 F*6 .*36 @<156 L*16 [UL]*6 L*52 .*20 @<45 U*44 .*12 @<46 R*12 [UR]*6 R*52 [UR]*6 R*48 [UR]*6 R*32 .*20'],
+    [14, 'R*40 [UR]*6 R*56 [UR]*6 R*48 .*20 @>280 U*44 .*12 @>279 L*64 [UL]*6 L*52 [UL]*6 L*44 .*20 @<46 U*44 .*12 @<47 R*48 [UR]*6 R*60 [UR]*6 R*36 .*20'],
+    [17, 'L*28 [UL]*6 L*48 [UL]*6 L*52 [UL]*6 L*16 .*20 @<33 R*4 [UR]*6 R*28 .*20 @>90 R*12 [UR]*6 R*72 [UR]*6 R*36 .*20 @>287 F*6 .*36 @>287 L*12 [UL]*6 L*92 [UL]*6 L*52 .*20'],
+    [14, 'R*28 [UR]*6 R*60 [UR]*6 R*48 .*20 @>268 D*44 .*12 @>265 L*12 [UL]*6 L*56 [UL]*6 L*64 .*20 @<49 D*48 .*12 @<52 R*28 [UR]*6 R*48 [UR]*6 R*64 .*20'],
+    [3, 'L*64 [UL]*6 L*56 [UL]*6 L*44 .*20 @<41 U*48 .*12 @<44 R*76 [UR]*6 R*36 .*20 @>196 F*6 .*36 @>196 R*16 [UR]*6 R*36 .*20 @>283 U*44 .*12 @>282 L*6 .*6 [DF]*8 .*28 @<273 L*34 [UL]*6 L*56 [UL]*6 L*40 .*20'],
+    [10, 'R*20 [UR]*6 R*48 [UR]*6 R*72 [UR]*6 R*24 .*20 @>287 U*6 .*36 @>287 L*20 [UL]*6 L*36 .*30 @<194 L*4 [UL]*6 L*36 .*20 @<125 L*12 [UL]*6 L*36 .*20 @<44 R*20 [UR]*6 R*48 [UR]*6 R*36 .*32 @>218 R*4 [UR]*6 R*32 .*20'],
+    [11, 'L*28 [UL]*6 L*44 [UL]*6 L*44 .*20 @<85 R*20 [UR]*6 R*44 [UR]*6 R*28 .*20 @>243 D*44 .*12 @>242 L*12 .*20 @<224 F*6 .*36 @<224 L*20 [UL]*6 L*52 [UL]*6 L*36 .*20 @<44 D*44 .*12 @<45 R*24 [UR]*6 R*48 [UR]*6 R*60 .*20 @>261 L*32 [UL]*6 L*52 [UL]*6 L*36 .*20'],
+    [13, 'R*28 [UR]*6 R*44 [UR]*6 R*32 .*20 @>222 L*12 [UL]*6 L*32 .*20 @<147 U*68 .*12 @<145 L*16 [UL]*6 L*44 .*20 @<46 R*24 [UR]*6 R*48 [UR]*6 R*44 [UR]*6 R*24 .*20'],
+    [3, '.*96 R*8 [UR]*6 R*48 [UR]*6 R*64 [UR]*6 R*36 .*20 @>282 U*44 .*12 @>281 L*6 .*6 [DF]*8 .*28 @<272 L*32 [UL]*6 L*50 .*20 @<140 F*6 .*36 @<140 L*22 [UL]*6 L*32 .*20 @<50 U*44 .*12 @<56 .*18 R*20 [UR]*6 R*48 [UR]*6 R*88 .*20 @>283 L*50 [UL]*6 L*44 [UL]*6 L*50 .*20'],
+    [15, 'R*12 [UR]*6 R*52 [UR]*6 R*44 [UR]*6 R*32 .*20 @>279 D*44 .*12 @>281 L*24 [UL]*6 L*40 .*20 @<176 F*6 .*36 @<176 L*16 [UL]*6 L*48 .*20 @<71 D*44 .*12 @<70 R*12 [UR]*6 R*48 [UR]*6 R*68 .*20'],
     [11, 'R*20 [UR]*6 R*52 .*10 [UR]*6 R*42 .*20 R*6 .*10 [UR]*6 R*32 .*10 U*44 .*8 L*6 .*38 [UL]*6 L*32 .*2 [DF]*8 .*28 L*18 .*10 [UL]*6 L*32 R*8 .*10 L*4 F*6 .*36 L*14 .*10 R*18 .*74 [UR]*6 R*32 [DF]*8 .*28 L*10 .*10 [UL]*6 L*58 .*10 [UL]*6 L*34 .*10 U*44 .*8 R*46 .*62 [UR]*6 R*32 [DF]*8 .*30 R*28 .*10 D*40 R*10 .*58 L*20 .*10 [UL]*6 L*32 .*2 [DF]*8 .*28 L*26 .*10 [UL]*6 L*34 .*10 U*44 .*8 R*4 [DF]*8 .*28 R*42 .*10 [UR]*6 R*58 .*10 [UR]*6 R*44']
   ]
   def initialize(cmd,base,etat)
@@ -50,20 +52,74 @@ class Parcours
     raise "Route failed: #{etat}"
   end
 
-  # Une même arrivée devant le scarabée du premier puits pour les deux
+  # Suivre le trajet comme un joueur : quand un crabe arrive devant Bram
+  # sur le même sol, avant + feu, puis la suite. L'estoc arrête la marche et
+  # la reprise retrouve les mêmes appuis. Rien n'est écrit en mémoire.
+  # Au bord d'une planche, ne pas attendre plus longtemps le saut prévu.
+  PORTEE=32
+  def suis(script)
+    ordres=script.split
+    ordres.each_with_index do |ordre,i|
+      next rejoins(ordre) if ordre.start_with?('@')
+      next guette(ordre[1..].to_i) if ordre.start_with?('~')
+      touche,duree=ordre.split('*')
+      avant={'R'=>1,'L'=>-1}[touche]
+      duree.to_i.times do
+        if avant && mot('Geste')==0
+          sol=mot('Sol')
+          envoie("play [#{touche}F]*2 .*16") if sol!=0 && menace(avant)
+          break if sol==0 && mot('BordSaut')>0 && ordres[i+1]&.start_with?('[U')
+        end
+        envoie("play #{touche}*1")
+      end
+    end
+  end
+
+  # Avant de sauter sur la planche d'une patrouille, attendre son départ.
+  def guette(x)
+    200.times do
+      return if mot('Crabes',10)!=0 || (mot('Crabes')<=x*16 && mot('Crabes',2)>=32768)
+      envoie('play .*1')
+    end
+  end
+
+  # De petits pas jusqu'au repère, puis le regard dans le sens noté.
+  def rejoins(repere)
+    x=repere[2..].to_i*16
+    12.times do
+      ecart=x-mot('BramX')
+      break if ecart.abs<=24
+      envoie("play #{ecart>0 ? 'R' : 'L'}*#{[ecart.abs/24,2].max} .*16")
+    end
+    gauche=repere[1]=='<'
+    envoie("play #{gauche ? 'L' : 'R'}*2 .*16") if gauche!=(mot('Regard')!=0)
+  end
+
+  # Pendant Protection les coups ne portent pas : continuer sa route.
+  def menace(sens)
+    return false if mot('Protection')>0
+    [0,12].any? do |i|
+      mot('Crabes',i+8)==mot('Sol') && mot('Crabes',i+10)==0 &&
+        ((mot('Crabes',i)-mot('BramX'))*sens).between?(0,PORTEE*16)
+    end
+  end
+
+  # Le scarabée du premier puits. Botte de près, puis marteau armé depuis
+  # la planche voisine, d'où il ne peut pas charger Bram. Pour les deux
   # coups. On vérifie le retrait de l'adversaire et la poussée sur le sol.
   def attaques
     attend{mot('TempsPlage')==22 && mot('Trames')==0}
+    envoie('save 0')
     envoie('play R*36 [UR]*6 R*28 .*6')
     raise 'Missed beetle ledge' unless mot('Sol')==176*16 && mot('Crabes',10)==0
-    envoie('save 1')
     envoie('play [DF]*8 .*6')
     raise 'Low kick missed' unless mot('Pose').between?(296,299) && mot('Crabes',10)>180
-    envoie('load 1')
-    envoie('play F*52')
-    raise 'Hammer did not arm' unless mot('Pose')==341 && mot('Tintement')>0
+    envoie('load 0')
+    envoie('play R*26 .*16 F*52')
+    raise 'Hammer did not arm' unless mot('Pose')==341 && mot('Charge')>=48
+    100.times{break if (mot('Crabes')-mot('BramX')).between?(0,66*16);envoie('play F*1')}
     avant=mot('BramX')
-    envoie('play .*8')
+    envoie('play .*12')
     raise 'Charged smash missed' unless mot('Puissance')>=48 && mot('BramX')>avant &&
       mot('Crabes',8)==0 && mot('Blessures')==0
     puts 'Low kick and charged hammer contacts OK'
@@ -74,7 +130,7 @@ class Parcours
   def tir(script)
     envoie('save 0')
     avant=script.split(' D*50 ',2).first
-    envoie("play #{avant}")
+    suis(avant)
     vies=mot('Blessures')
     raise 'No incoming arrow' unless mot('FlecheX')>mot('BramX') && mot('Tension')>=46
     envoie('save 1')
@@ -121,7 +177,7 @@ class Parcours
       raise "Bad lookout in #{salle.nom}" unless poste==attendu &&
         poste.last<salle.depart.last && mot('FlecheX')==0
       tir(script) if i==1
-      envoie("play #{script}")
+      suis(script)
       envoie('joy 00')
       attend{mot('Suite')!=0}
       suite=[9,19].include?(i+1) ? (i==8 ? 20 : 21) : i+2

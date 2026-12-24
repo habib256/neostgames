@@ -563,6 +563,7 @@ Accueil
     include "archers.i"
     include "contre.i"
     include "impact.i"
+    include "reaction.i"
     include "rang.i"
     include "mecanismes.i"
     include "vagues.i"

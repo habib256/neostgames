@@ -39,10 +39,14 @@ class Retours < Parcours
     poke('Attente',0)
     # Sans tireur : une flèche à un pas près déciderait sinon du trajet.
     poke('Archer',0)
+    # Ni patrouille ni vague : ce test mesure la course, pas les combats.
+    [8,20].each{|d|envoie("poke #{adresse('Crabes',d)} 0000")}
+    poke('VagueNo',3)
+    poke('Verrou',0)
     instant=mot('TempsPlage')+mot('Trames')
     depart,script=TRAJETS.fetch(etape-1)
     envoie("run #{depart-instant}") if instant<depart
-    script.split.flat_map{|m|t,n=m.split('*');[t]*(n||1).to_i}
+    script.split.reject{|m|m.start_with?('@','~')}.flat_map{|m|t,n=m.split('*');[t]*(n||1).to_i}
   end
 
   # Une trame par appel. Rend le compte initial, le reste à la porte et le

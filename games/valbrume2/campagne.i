@@ -150,6 +150,7 @@ EtapePrete
     clr.w Trames
 .pret
     bsr RangDebut
+    bsr ReactionDebut
     bsr MecaDebut
     bsr VagueDebut
     bsr RetourDebut

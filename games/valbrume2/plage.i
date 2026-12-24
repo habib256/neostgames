@@ -323,6 +323,7 @@ PasPlage
     bsr SuiviBram
     bsr OuvreCoffre
     bsr Recolte
+    bsr OublieCharges
     lea Crabes,a2
     bsr Patrouille
     lea Crabes+12,a2
@@ -464,16 +465,7 @@ Patrouille
     bsr ContactBram
     bra.s .corps
 .actif
-    move.w 2(a2),d0
-    add.w d0,(a2)
-    move.w (a2),d0
-    cmp.w 4(a2),d0
-    blt.s .tourne
-    cmp.w 6(a2),d0
-    ble.s .touche
-.tourne
-    neg.w 2(a2)
-.touche
+    bsr AvanceCrabe
     tst.w Protection
     bne .fin
     bsr ContactBram
@@ -1028,6 +1020,9 @@ DessineCrabe
     move.w 8(a2),d1
     lsr.w #4,d1
     sub.w #12,d1
+    tst.w 10(a2)
+    bne.s PetitActeur
+    bsr PoseScarabee
 PetitActeur
     add.w Camera,d1
     cmp.w #14,d1
@@ -1083,12 +1078,20 @@ CrabeDuPort
 .vise
     tst.w CopieFond
     bne.s .marche
+    tst.w Etape
+    beq.s .guette
+    bsr PoseReaction
+    bpl.s .pose
+.guette
     moveq #6,d0
     move.w (a2),d5
     cmp.w 4(a2),d5
     ble.s .pose
     cmp.w 6(a2),d5
     bge.s .pose
+    ; Après la crique, seule une charge ouvre les pinces.
+    tst.w Etape
+    bne.s .marche
     cmp.w #54*16,d4
     bhi.s .marche
     move.w BramY,d5
