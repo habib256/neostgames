@@ -75,6 +75,9 @@ class Contre
   def crabe(x,v)
     pose('Crabes',x*16)
     pose('Crabes',v,2)
+    # La ronde s'arrête avant le bord : la prolonger de Bram au crabe.
+    pose('Crabes',(x-60)*16,4)
+    pose('Crabes',[signe('Crabes',6),x*16].max,6)
   end
 
   def leve(manche)

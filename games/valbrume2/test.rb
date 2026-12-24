@@ -269,7 +269,7 @@ def verifie(trames,t,traversee)
   raise "Unexpected beach arrival #{s && s-depart}" unless s && (s-depart-traversee).abs<=3
   verifie_chenal(trames[depart..s],false)
   r=t+traversee+1070
-  route=[t-1,t+100,s-10,s+40,s+966,r+36].map{|i|trames[i]['Etat']}
+  route=[t-1,t+100,s-10,s+40,s+966,r+39].map{|i|trames[i]['Etat']}
   raise "Unexpected game state: #{route}" unless route==[0,1,2,4,4,0]
   raise 'Port 1 ignored' unless trames[t..t+100].any?{|v|v['Allure']>=640}
   raise 'Trim ignored' unless [t+480,t+900].map{|i|signe(trames[i]['Assiette'])}==[-16,16]
@@ -279,7 +279,7 @@ def verifie(trames,t,traversee)
   verifie_bonds(trames[r+300..r+1090].select{|v|v['Trames']==1 && v['PlanMer']==0},'Restart')
   raise "No coasting after storm jump: #{[5000,5050,5100,5150,5190].map{|i|trames[r+i].values_at('PlanMer','Allure','Vol','Distance','Eclair')}}" unless trames[r+5190]['PlanMer']==2 && trames[r+5190]['Allure']<256
   menu=r+5200
-  etats=[36,80,120,240,300,940].map{|i|trames[menu+i]['Etat']}
+  etats=[42,80,120,240,300,940].map{|i|trames[menu+i]['Etat']}
   raise "Menu or demo failed: #{etats}" unless etats==[0,3,3,1,0,3]
   raise 'Demo not sailing' unless trames[menu+60..menu+160].any?{|v|v['Allure']>=640}
   jeu=trames[t-250..menu+950]
@@ -326,7 +326,7 @@ def verifie(trames,t,traversee)
   raise 'Transition timeout' unless pause.size.between?(10,70)
   # Une salle fixe peut présenter deux dessins identiques pendant
   # une pose de repos. Mesurer aussi la rotation des deux pages vidéo.
-  retour=(r..r+36).find{|i|trames[i]['Etat']==0}
+  retour=(r..r+42).find{|i|trames[i]['Etat']==0}
   raise 'Sea tiles not restored' unless retour && trames[retour]['EauEcrasee']==0
   # La première pose de Bram est construite sur la page de travail alors
   # que le ponton reste affiché. Mesurer dès la première page présentée.
@@ -431,7 +431,7 @@ Dir.mktmpdir('beyond') do |dir|
     # Lâcher assez tôt : un bond en cours à cet instant retarde le freinage.
     retour=impulsions(300,4990).merge(5000=>'00')
     menu=r+5200
-    demo={30=>'08',40=>'00',50=>'08',60=>'80',70=>'00',210=>'80',220=>'00'}
+    demo={30=>'08',36=>'00',42=>'08',48=>'00',54=>'08',60=>'80',70=>'00',210=>'80',220=>'00'}
     # Touche 2 au milieu de la démo. Laisser le coffre intact et courir
     # jusqu'à la herse. Revenir au menu et essayer aussi le choix joystick.
     direct=menu+960+CHARGE_CRIQUE

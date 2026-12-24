@@ -168,13 +168,7 @@ class Scarabee
       verifie("Chimes in room #{n}: #{coups}",signal ? coups.size==3 && coups.each_cons(2).all?{|a,b|(b-a).between?(28,32)} : coups.empty?)
       verifie('Signal repeats',mot('SignalEira')==0)
     end
-    # Aux retrouvailles, les trois coups suivent la fanfare sur la voix A.
-    pose('Suite',21)
-    300.times{envoie('run 1');break if mot('Etat')==6}
-    attend('reunion',300){mot('FinPlage')>=100}
-    verifie('No bracelets at the reunion',envoie("peek #{adresse('BruitA')} 1").hex!=0)
-    attend('music back',120){envoie("peek #{adresse('BruitA')} 1").hex==0 && mot('FinPlage')>=192}
-    puts "#{@machine}: three chimes behind three gates, then at the reunion OK"
+    puts "#{@machine}: three chimes behind three gates OK"
   end
 
   def joue

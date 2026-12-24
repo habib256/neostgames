@@ -1,6 +1,7 @@
 ; Salles à énigme. Un levier échange les sols rouges et bleus, et la porte
 ; attend une clé. Bram la porte au-dessus de lui : il ne frappe plus et ne
-; grimpe plus aux échelles. Feu la pose. Elle revient à sa place au bout de
+; grimpe plus aux échelles. Feu la pose, haut et feu la lancent sur le sol
+; du dessus, droit au-dessus de lui ou un peu devant. Elle revient à sa place au bout de
 ; dix secondes, après un choc, ou si le sol qui la porte disparaît.
 ; Les sols sont peints dans le paysage au changement de couleur, puis
 ; recopiés une fois sur chaque page : aucun coût pendant le jeu ordinaire.
@@ -9,6 +10,8 @@
 ; hauteur en mémoire, hauteur, couleur, adresse écran, mot libre.
     include "out/enigmes.i"
 DureeCle equ 500
+DureeVol equ 24
+HauteurVol equ 66*16         ; un étage, jamais deux
 FinCle equ 150               ; la clé clignote pendant les trois dernières
 TailleEnigme equ 50
 ChocCle equ 67               ; Protection juste après une blessure
@@ -157,6 +160,8 @@ EnigmePas
     st LevierPris
     bsr Bascule
 .cle
+    tst.w VolCle
+    bne CleVole
     tst.w PorteCle
     bne .portee
     btst #2,Butin+1
@@ -199,8 +204,14 @@ EnigmePas
 .portee
     cmp.w #ChocCle,Protection
     bhs RendCle
+    move.w Sol,d0
+    beq.s .enVol
+    move.w d0,AppuiCle
+.enVol
     btst #7,Front+1
     beq.s .garde
+    btst #0,Direction+1
+    bne LanceCle
     tst.w Sol
     beq.s .garde
     ; Poser aux pieds de Bram, à la hauteur des autres trésors.
@@ -250,6 +261,143 @@ EnigmePas
     bclr #7,Front+1
     bclr #7,Direction+1
 .fin
+    rts
+
+; Haut et feu, au sol ou au début d'un saut. Chercher un sol au-dessus du
+; dernier appui, à zéro, 16, 32 puis 48 pixels devant Bram. Sans lui, la
+; clé retombe sur l'étage de Bram, ou rentre s'il n'y a que du vide.
+LanceCle
+    move.w BramX,d3
+    moveq #3,d4
+.essai
+    bsr SolDessus
+    bne.s .part
+    moveq #16,d0
+    lsl.w #4,d0
+    tst.w Regard
+    beq.s .devant
+    neg.w d0
+.devant
+    add.w d0,d3
+    cmp.w #16*16,d3
+    blo.s .rate
+    cmp.w #303*16,d3
+    bhi.s .rate
+    dbra d4,.essai
+.rate
+    move.w BramX,d3
+    moveq #0,d5
+    bsr SolMeme
+    beq RendCle
+.part
+    move.l a1,VolSol
+    move.w (a1),VolHaut
+    move.w (a4),VolX0
+    move.w 2(a4),VolY0
+    asr.w #4,d3
+    move.w d3,VolX1
+    move.w (a1),d0
+    asr.w #4,d0
+    sub.w #27,d0
+    move.w d0,VolY1
+    move.w #DureeVol,VolCle
+    clr.w PorteCle
+    clr.w ClePosee
+    st FeuPose
+    ; Le geste du lancer ne touche pas le levier.
+    bclr #7,Front+1
+    bclr #7,Direction+1
+    move.w #304,d0
+    bsr Long
+    st LevierPris
+    move.w #240,Note
+    move.w #12,Duree
+    rts
+
+; D3 = abscisse. Z=0 et A1 = hauteur du sol le plus proche au-dessus de
+; l'appui. Détruit D0-D2/A0.
+SolDessus
+    move.l Solides,a0
+    move.w #HauteurVol+1,d2
+.sol
+    move.w (a0)+,d0
+    beq.s .fin
+    move.w (a0)+,d1
+    cmp.w d0,d3
+    blt.s .suite
+    cmp.w d1,d3
+    bgt.s .suite
+    move.w AppuiCle,d0
+    sub.w (a0),d0
+    cmp.w #12*16,d0
+    blt.s .suite
+    cmp.w d2,d0
+    bge.s .suite
+    move.w d0,d2
+    move.l a0,a1
+.suite
+    addq.l #2,a0
+    bra.s .sol
+.fin
+    cmp.w #HauteurVol+1,d2
+    rts
+
+; Le sol de l'appui lui-même. Mêmes conventions.
+SolMeme
+    move.l Solides,a0
+.sol
+    move.w (a0)+,d0
+    beq.s .fin
+    move.w (a0)+,d1
+    cmp.w d0,d3
+    blt.s .suite
+    cmp.w d1,d3
+    bgt.s .suite
+    move.w AppuiCle,d0
+    cmp.w (a0),d0
+    beq.s .oui
+.suite
+    addq.l #2,a0
+    bra.s .sol
+.oui
+    move.l a0,a1
+    moveq #1,d0
+.fin
+    rts
+
+; La clé monte, passe devant le sol et se pose. A4 = trésor, A5 = fiche.
+CleVole
+    subq.w #1,VolCle
+    beq.s .arrive
+    moveq #DureeVol,d0
+    sub.w VolCle,d0          ; temps écoulé
+    move.w VolX1,d1
+    sub.w VolX0,d1
+    muls d0,d1
+    divs #DureeVol,d1
+    add.w VolX0,d1
+    move.w d1,(a4)
+    move.w VolY1,d1
+    sub.w VolY0,d1
+    muls d0,d1
+    divs #DureeVol,d1
+    add.w VolY0,d1
+    mulu VolCle,d0           ; flèche de quatorze pixels
+    divu #10,d0
+    sub.w d0,d1
+    move.w d1,2(a4)
+    rts
+.arrive
+    move.l VolSol,a0
+    move.w (a0),d0
+    cmp.w VolHaut,d0
+    bne.s RendCle
+    move.w VolX1,(a4)
+    move.w VolY1,2(a4)
+    st ClePosee
+    move.w #DureeCle,RestaureCle
+    move.w #430,Note
+    move.w #8,Duree
     rts
 
 ; La clé retourne à son point de départ. A4 = trésor, A5 = fiche.
@@ -374,6 +522,9 @@ TexteEnigme
     lea TextePose(pc),a1
     tst.w PresLevier
     bne.s .fin
+    lea TexteLance(pc),a1
+    btst #6,TempsPlage+1
+    bne.s .oui
     lea TextePorte(pc),a1
     move.w Sol,d0
     cmp.w PorteY,d0
@@ -393,6 +544,7 @@ TexteEnigme
 TexteLevier dc.b "STRIKE LEVER"
 TextePose   dc.b "FIRE TO DROP"
 TextePorte  dc.b "KEY TO GATE "
+TexteLance  dc.b "UP+FIRE TOSS"
 TexteGemmes dc.b " GEMS FIRST "
     even
 
@@ -410,6 +562,14 @@ RestaureCle ds.w 1           ; pas avant le retour d'une clé posée
 ClePosee ds.w 1
 LevierPris ds.w 1
 PresLevier ds.w 1
+AppuiCle ds.w 1              ; dernier étage de Bram, clé en main
+VolCle ds.w 1                ; pas restants du lancer
+VolSol ds.l 1                ; hauteur du sol visé, en mémoire
+VolHaut ds.w 1
+VolX0 ds.w 1
+VolY0 ds.w 1
+VolX1 ds.w 1
+VolY1 ds.w 1
 RefaitSols ds.w 1
 FinEnigme
 FondsSols ds.w 3*12*16

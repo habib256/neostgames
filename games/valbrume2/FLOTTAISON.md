@@ -238,3 +238,31 @@ Le saut était automatique tant que la voile restait bordée. Une seule impulsio
 La table des prises garde 64 octets. Elle tourne et remet l’or huit vagues devant la nef. La pluie plafonne à 45 gouttes tant qu’un obstacle peut entrer dans le champ : à 59, une image prenait trois trames près de la dernière épave dans deux traversées sur sept. Aucune image en retard ensuite sur les huit traversées relevées.
 
 Les fonds du titre, de la mer, de la crique et du col sont repeints, voir [les briefs](art/README.md). La banque des obstacles passe à 39 480 octets avec les deux poses du requin, adressée en déplacements signés depuis son milieu. Le programme passe de 950 792 à 968 244 octets en mémoire et de 726 538 à 726 648 octets comprimés. Il reste 2 048 octets libres sur la disquette.
+
+## Trois parties sur une disquette
+
+La mer et les salles forment un programme, [la montée](montee/MONTEE.md) un second. Ensemble ils ne tiendraient pas dans 1 Mo. [lanceur.s](lanceur.s) les enchaîne et garde les totaux. [colis.rb](colis.rb) range chaque octet de même poids côte à côte avant ZX0 et n'écrit qu'une fois les dessins de Bram.
+
+| Fichier | Octets |
+| --- | ---: |
+| `SEA.PAK` | 476 114 |
+| `BRAM.PAK` | 141 556 |
+| `CLIMB.PAK` | 73 728 |
+
+Il reste 34 816 octets sur la disquette.
+
+## Ressorts, tapis et écu
+
+[rouages.i](rouages.i) gère les ressorts et les tapis. `RESSORTS` et `TAPIS` dans [etapes.rb](etapes.rb) donnent leur place, la hauteur du lancer et le sens. Un tapis ajoute 12/16 de pixel par pas à la vitesse de Bram. Celui de The Winch poussait d'abord vers le vide, là où patrouille un scarabée. Il porte maintenant vers l'échelle.
+
+Feu tenu puis une direction lève l'écu de ce côté, comme dans le premier Valbrume. Le marteau part donc au relâchement du feu, ou au bout de la charge. Trois feux de suite enchaînent marteau, revers et abattement. Pendant la fenêtre de la parade précise, Bram tient sa place : reculer le mettait hors de portée du coup à renvoyer.
+
+Haut et feu lancent la clé sur le sol du dessus. [enigmes.rb](enigmes.rb) compte ce geste dans sa preuve. Blue Quartz a dû changer de couleurs : l'ancien plan se terminait sans toucher au levier.
+
+Un archer touché tombe de son palier et ne revient plus avant la prochaine entrée. Les crabes et les scarabées reviennent toujours après quatre secondes.
+
+## Bram à l'échelle
+
+[echelle.js](echelle.js) dessine Bram de dos sur le squelette des animations hybrides. Le bassin porte le torse, qui porte la tête, le marteau et les épaules. Les bras et les jambes rejoignent leurs prises par cinématique inverse : une main et la botte opposée tiennent leur barreau pendant que le corps monte de seize pixels, puis passent au suivant. [bram.rb](bram.rb) met ces poses à la place de celles du premier jeu, qui montrait un Bram de profil. Les poses du premier jeu ne changent pas.
+
+Le cycle de 32 pixels compte huit dessins. Seize ajouteraient environ 5 Ko et dépasseraient la mémoire libre d'un ST de 1 Mo. Avec huit, le programme occupe 966 788 octets et il en reste 3 028 sur ST, 2 960 sur STE, relevés dans NeoST. Vu de dos, Bram n'est jamais retourné à l'échelle : le miroir coûtait environ 30 000 cycles de plus et donnait des images de trois trames dans la crique.

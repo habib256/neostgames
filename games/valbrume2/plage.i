@@ -80,8 +80,6 @@ PasPlage
     move.w Front,d0
     and.w #$c0,d0
     beq .fin
-    cmp.w #6,Etat
-    beq Accueil
     move.w #10,Suite
     rts
 .marche
@@ -90,6 +88,7 @@ PasPlage
     subq.w #1,Protection
 .pas
     bsr MecaPas
+    bsr RouagesPas
     bsr EnigmePas
     tst.w Accoste
     bne .vol
@@ -204,6 +203,8 @@ PasPlage
     clr.w Demande
     clr.w BordSaut
     move.w #-54,Chute
+    move.w Sol,d0
+    bsr Rebondit
     clr.w Amorti
     clr.w Accroupi
     move.w Combat,SautArme
@@ -262,14 +263,14 @@ PasPlage
     tst.w (a0)
     beq .chute
     cmp.w (a0),d2
-    blt.s .autre
+    blt .autre
     cmp.w 2(a0),d2
-    bgt.s .autre
+    bgt .autre
     move.w 4(a0),d0
     cmp.w d0,d1
-    bgt.s .autre
+    bgt .autre
     cmp.w BramY,d0
-    bgt.s .autre
+    bgt .autre
     tst.w Accoste
     beq.s .pose
     cmp.w #178*16,d0
@@ -281,6 +282,15 @@ PasPlage
 .pose
     cmp.w #6,Chute
     blt.s .fixe
+    btst #1,Direction+1
+    bne.s .amortit
+    bsr Rebondit
+    beq.s .amortit
+    move.w d0,BramY
+    clr.w BordSaut
+    clr.w Demande
+    bra .objets
+.amortit
     move.w #8,Amorti
     cmp.w #416,Geste
     bne.s .fixe
@@ -511,7 +521,7 @@ Patrouille
     tst.w 10(a2)
     bmi Elimine
     bsr ImpactFiche
-    move.w #200,10(a2)
+    bsr Assomme
     move.w #280,Note
     move.w #12,Duree
 .fin
@@ -793,6 +803,7 @@ DessinePlage
     bsr Lumiere
     bsr DecorsCrique
     bsr MecaDessine
+    bsr TapisDessine
     bsr EnigmeSols
     move.w BramY,d0
     asr.w #4,d0
@@ -853,6 +864,7 @@ DessinePlage
     cmp.w #3,d6
     bne.s .coquille
     bsr EnigmeLevier
+    bsr RessortDessine
     lea Crabes,a2
     bsr DessineCrabe
     lea Crabes+12,a2
@@ -1285,8 +1297,6 @@ Panorama
     lea Vallee,a1
     move.w #199,d7
     bsr Copie
-    cmp.w #6,Etat
-    beq.s .couple
     move.w FinPlage,d0
     lsr.w #1,d0
     and.w #15,d0
@@ -1301,10 +1311,6 @@ Panorama
     lea 156(a0),a0
     dbra d7,.feu
     bsr Compteur
-    bra.s .total
-.couple
-    bsr AfficheTotal
-.total
     move.w FinPlage,d0
     lsr.w #2,d0
     cmp.w #16,d0
@@ -1318,11 +1324,6 @@ Panorama
 .vue
     moveq #72,d1
     move.w #151,d2
-    cmp.w #6,Etat
-    bne.s .pose
-    move.w #137,d1
-    move.w #162,d2
-.pose
     bsr DessineBram
 
 ; La voix A ponctue les actions de Bram et la découverte du col.
@@ -1361,7 +1362,7 @@ SonPlage
 .fete
     move.w FinPlage,d0
     cmp.w #96,d0
-    bhs.s .bracelets
+    bhs.s .libre
     move.w d0,d2
     and.w #15,d2
     moveq #16,d1
@@ -1390,20 +1391,6 @@ SonPlage
     move.b #8,(a0)
     move.b d1,2(a0)
     rts
-.bracelets
-    ; Réunis : les trois coups de bracelet une dernière fois.
-    cmp.w #6,Etat
-    bne.s .libre
-    sub.w #96,d0
-    cmp.w #3*32,d0
-    bhs.s .libre
-    moveq #31,d1
-    and.w d0,d1
-    neg.w d1
-    add.w #18,d1
-    ble.s .libre
-    moveq #71,d0
-    bra.s .joue
 .libre
     clr.b BruitA
     rts

@@ -530,7 +530,7 @@ Route
     moveq #13,d7
     bsr Copie
     move.w Choix,d0
-    cmp.w #3,d0
+    cmp.w #4,d0
     bne.s .choisi
     moveq #0,d0
 .choisi
@@ -538,11 +538,11 @@ Route
     adda.w d0,a1
     moveq #12,d7
     bsr Copie
-    cmp.w #3,Choix
+    cmp.w #4,Choix
     bne MenuSuite
     ; Sans sélection à gauche : prendre les 80 premiers pixels de la
-    ; rangée suivante, où Set Sail est au repos.
-    lea Menu+(14+13)*160,a1
+    ; rangée de la montée, où Set Sail et Coral Cove sont au repos.
+    lea Menu+(14+2*13)*160,a1
     lea 187*160(a6),a0
     moveq #12,d7
 .repos

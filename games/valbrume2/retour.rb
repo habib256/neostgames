@@ -51,6 +51,14 @@ module Voyage
           relie[[i,x],[cible[1],cible[3]],cible[2]] if cible
         end
       end
+      # Un ressort mène à tout sol au-dessus, jusqu'à trente pixels de côté.
+      if (rx,ry,bond=RESSORTS[PLANS.index(plan)])
+        i=sur[rx,ry]
+        sols.each_with_index do |(c,d,h),j|
+          x=rx.clamp(c,d)
+          relie[[i,rx],[j,x],70.0] if (ry-h).between?(1,bond-6) && (x-rx).abs<=30
+        end
+      end
       porte=[sur[*plan.sortie],plan.sortie[0]]
       points|=[porte]
       points.each do |u|

@@ -46,6 +46,21 @@ module Voyage
       issus.compact.uniq
     end
 
+    # Sols atteints par une clé lancée de I : le plus proche au-dessus, à
+    # moins de 66 pixels, droit au-dessus de Bram ou jusqu'à 48 devant.
+    def self.lancers(plan,i,couleur)
+      a,b,y=plan.sols[i]
+      hauts=plan.sols.each_index.select{|j|s=plan.sols[j];solide?(s,couleur) && (y-s[2]).between?(12,66)}
+      ([a-3,16].max..[b+3,303].min).flat_map do |x|
+        [16,-16].map do |d|
+          4.times.lazy.filter_map do |k|
+            u=x+d*k
+            hauts.select{|j|u.between?(16,303) && u.between?(plan.sols[j][0]-3,plan.sols[j][1]+3)}.max_by{|j|plan.sols[j][2]}
+          end.first
+        end
+      end.compact.uniq
+    end
+
     # Un état : [sol, couleur, clé (sol ou :main), gemmes]. Chaque lien
     # porte le nom de l'action.
     def self.suites(plan,levier,etat,interdits)
@@ -60,6 +75,9 @@ module Voyage
       end
       r<<[:prend,[i,couleur,:main,gemmes]] if cle==i
       r<<[:pose,[i,couleur,i,gemmes]] if porteur && !interdits.include?(:pose)
+      if porteur && !interdits.include?(:pose)
+        lancers(plan,i,couleur).each{|j|r<<[:lance,[i,couleur,j,gemmes]]}
+      end
       r<<[:rappel,[i,couleur,origine,gemmes]] if cle!=origine
       if sur[*levier]==i && !porteur && !interdits.include?(:levier)
         neuve=1-couleur

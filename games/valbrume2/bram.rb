@@ -16,6 +16,13 @@ end
 poses=BANQUES_NAIN.flatten.map(&:l)+sauts
 raise 'Unexpected Bram atlas' unless poses.size==576
 
+# Dans cet épisode, Bram grimpe de dos : les huit poses d'echelle.js prennent
+# la place des seize du premier, deux indices chacune. Seize dessins distincts
+# coûteraient 5 Ko de plus et ne tiendraient pas dans 1 Mo.
+dos=IO.popen(['node',File.join(__dir__,'echelle.js')],&:read).split
+raise 'Bad ladder cycle' unless $?.success? && dos.size==8 && dos.all?{|l|l.size==64*48}
+poses[224,16]=dos.flat_map{|l|[l,l]}.map{|l|l.chars.map{|c|c=='.' ? -1 : c.hex}.each_slice(64).to_a}
+
 # Une ligne de l'atlas référence de trois à huit motifs de huit pixels.
 # Les six bits libres des trois premiers mots donnent la position et la
 # longueur. Réunir les lignes identiques entre gestes et retirer les
@@ -46,6 +53,12 @@ adresses=poses.map do |pixels|
     adresse
   end
 end
+# Ranger les motifs par silhouette puis par dessin : la banque se comprime
+# bien mieux et l'ordre est indifférent au jeu.
+rang={}
+motifs.keys.sort_by{|part|[part.map{|c|c<0 ? 1 : 0},part]}.each_with_index{|part,i|rang[motifs[part]]=i}
+flux.map!{|id|(id&0xc000)|rang.fetch(id&0x3fff)}
+motifs=motifs.sort_by{|_,i|rang.fetch(i)}.to_h
 raise 'Bram bank overflow' if index.size>32768 || flux.size>65536 || motifs.size>16384
 # Correspondance de la palette acier, cuir et or avec les encres du rivage.
 encres=[0,1,8,2,3,10,13,14,15,5,6,14,11,12,4,7]
@@ -74,6 +87,8 @@ end
 File.binwrite('out/bram.bin',(adresses+index).pack('n*'))
 File.binwrite('out/lignes.bin',flux.pack('n*'))
 File.binwrite('out/motifs.bin',plans.pack('C*'))
+# Longueur paire : la banque ferme les données des programmes.
+masques << 255 if masques.size.odd?
 File.binwrite('out/masques.bin',masques.pack('C*'))
 File.binwrite('out/miroir.bin',256.times.map{|x|x.to_s(2).rjust(8,'0').reverse.to_i(2)}.pack('C*'))
 puts "Bram: #{poses.size} frames, #{lignes.size} rows, #{motifs.size} patterns"

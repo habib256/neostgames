@@ -33,6 +33,18 @@ MusiqueVbl
 Musique
     movem.l d0-d3/a0-a3,-(sp)
     lea $ffff8800.w,a3
+    ifd MONTEE
+    ; Les mines jusqu'au sommet, puis la ballade après la fanfare.
+    moveq #3,d0
+    tst.w Etat
+    beq.s .choisi
+    moveq #4,d0
+    cmp.w #96,FinPas
+    bhs.s .choisi
+    move.b #9,(a3)
+    clr.b 2(a3)
+    bra .fin
+    else
     moveq #1,d0
     move.w Etat,d1
     cmp.w #4,d1
@@ -51,15 +63,13 @@ Musique
     bra .fin
 .final
     moveq #2,d0
-    cmp.w #5,d1
-    beq.s .choisi
-    moveq #4,d0
     bra.s .choisi
 .salle
     moveq #2,d0
     cmp.w #10,Etape
     blo.s .choisi
     moveq #3,d0
+    endc
 .choisi
     lea VoixA,a1
     cmp.w Theme,d0

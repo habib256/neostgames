@@ -13,6 +13,8 @@ The source images are original artwork generated for Valbrume II with OpenAI Ima
 - [Coast](littoral.png) is a three-by-three sheet of side views with an open foreground for the platforms. The journey passes a stone arch, a shipwreck, jungle waterfalls, a whale skeleton, windmills and a skull-shaped cliff. The lighthouse, aurora and mountain gate mark the last stretch.
 - [Dwarven mines](souterrains.png) sets ten chambers in two columns and five rows. Torchlight and the glow of quartz, magma and mushrooms distinguish the mine entrance, winch, flooded city, stone kings, forge, dragon bones and throne.
 
+- The climb has three paintings in [montee/art](../montee/art), also generated with OpenAI ImageGen: [the shaft](../montee/art/puits.png), which rises from the forge through a crystal cave to snow-covered stone kings, [the pillar's carved stone](../montee/art/pilier.png) and [dawn at the summit](../montee/art/aube.png). The ledges are [drawn in code](../montee/dalles.rb) and lit at load time. The snow on the pillar is [computed](../montee/neige.rb).
+
 ## Repainted panoramas
 
 The fjord, storm sky, cove and pass were repainted with OpenAI ImageGen as edits of the earlier paintings. Every landmark, the horizon and the water line kept their positions because the game animates over them. The shared brief asked for crisp gouache, three or four separated depth planes, a precise rim light, about eleven flat hues and calm areas behind the characters. Each subject was described as follows.

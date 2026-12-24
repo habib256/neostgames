@@ -8,6 +8,7 @@ DureeRecul equ 12            ; huit pas de glissade, puis disparition
 DureeEclat equ 10
 Reflue equ $8000+32          ; pose sur le dos, au-dessus du frétillement
 FinRecul equ Reflue-DureeRecul
+FinChute equ Reflue-30       ; l'archer saute, puis tombe sous sa planche
 
 ; Entrée de salle. Conserve tous les registres.
 ImpactDebut
@@ -43,8 +44,13 @@ PasImpact
     tst.w 10(a0)
     beq.s .suivante
     subq.w #1,10(a0)
-    cmp.w #FinRecul,10(a0)
-    bhi.s .glisse
+    move.w #FinRecul,d0
+    tst.w d1                 ; la dernière fiche est l'archer, qui tombe
+    bne.s .duree
+    move.w #FinChute,d0
+.duree
+    cmp.w 10(a0),d0
+    blo.s .glisse
     clr.w 10(a0)
     bra.s .suivante
 .glisse
@@ -248,12 +254,14 @@ ImpactDessine
     moveq #2,d7
 .fiche
     move.w 10(a2),d0
-    beq.s .suivante
+    beq .suivante
+    tst.w d7
+    beq.s .montre
     ; Un clignotement d'une image sur deux pendant les six derniers pas.
     cmp.w #FinRecul+6,d0
     bhs.s .montre
     btst #1,d0
-    beq.s .suivante
+    beq .suivante
 .montre
     move.l a4,Efface
     movem.l d7/a2/a4,-(sp)
@@ -262,8 +270,8 @@ ImpactDessine
     bsr DessineCrabe
     bra.s .fait
 .archer
-    ; L'archer est aligné sur seize pixels. Il reste sur place, arc
-    ; baissé, et clignote. La flèche est dessinée par l'appel normal.
+    ; L'archer est aligné sur seize pixels. Il saute, arc baissé, puis
+    ; tombe sous sa planche. La flèche est dessinée par l'appel normal.
     movem.l Archer,d1-d3
     movem.l d1-d3,-(sp)
     move.w Tension,-(sp)
@@ -271,6 +279,19 @@ ImpactDessine
     movem.l (a2),d1-d3
     movem.l d1-d3,Archer
     clr.w Archer+10
+    ; Pas t de la chute : t*t/4 - 3*t pixels, jusqu'au bas du décor.
+    move.w #Reflue,d0
+    sub.w 10(a2),d0
+    move.w d0,d1
+    mulu d1,d1
+    lsl.w #2,d1
+    mulu #48,d0
+    sub.w d0,d1
+    add.w d1,Archer+8
+    cmp.w #186*16,Archer+8
+    ble.s .visible
+    move.w #186*16,Archer+8
+.visible
     clr.w Tension
     clr.w FlecheX
     bsr DessineArcher

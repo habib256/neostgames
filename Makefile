@@ -89,7 +89,16 @@ run-valbrume-ii: valbrume-ii
 	sh tools/run.sh $(V2)/out/Beyond.st
 test-valbrume-ii: valbrume-ii
 	printf '%s\n' mer pilote tardif gestes terre | xargs -P 3 -I{} env PARTIES={} ruby $(V2)/test.rb
-	set -e; for t in contre rang mecanismes vagues retour impact reaction musique scarabee enigmes; do ruby $(V2)/test_$$t.rb; done
+	set -e; for t in contre rang mecanismes vagues retour impact reaction musique scarabee enigmes passage; do ruby $(V2)/test_$$t.rb; done
+	$(MAKE) test-montee
+# La montée seule, pour les essais. Elle finit aussi le jeu.
+.PHONY: montee run-montee test-montee
+montee:
+	sh $(V2)/montee/build.sh
+run-montee: montee
+	sh tools/run.sh $(V2)/montee/out/Montee.st
+test-montee: montee
+	ruby $(V2)/montee/test.rb
 valbrume-i:
 	VALBRUME_I=1 sh $(V)/raid/build.sh
 # Le jeu démarre depuis AUTO, comme sur la disquette : le bureau GEM lui

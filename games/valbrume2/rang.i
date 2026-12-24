@@ -119,13 +119,8 @@ RangSortie
     cmp.w #21,d1
     blo.s .reprise
     beq.s .col
-    ; Fin de l'aventure. Plus rien à reprendre, garder le meilleur total.
+    ; Reste la montée : montee/aube.i tient le total et le record.
     clr.w RangMontre
-    cmp.w RangMeilleur,d0
-    bls.s .acheve
-    move.w d0,RangMeilleur
-.acheve
-    moveq #0,d1
     bra.s .reprise
 .col
     moveq #11,d1
@@ -166,7 +161,6 @@ RangReperes
 RangPoints dc.w 300,200,100,50
 RangLettres dc.b 'SABC'
 Bilan dc.b 'RANK A   TIME 000   HITS 00   TOTAL 0000',0
-Final dc.b 'RANK A 0000 BEST 0000',0
     even
 
 ; Le bilan de la salle quittée s'inscrit pendant que la vue suivante est
@@ -217,35 +211,6 @@ AfficheRang
     subq.w #8,d0
     bpl.s .efface
     bra EcritTexte
-
-; Rang de toute la partie et meilleur total, dans le bandeau du haut.
-AfficheTotal
-    lea Final(pc),a0
-    lea RangTexte,a1
-    bsr.s CopieTexte
-    move.w RangTotal,d0
-    moveq #0,d1
-    cmp.w #5500,d0
-    bhs.s .rang
-    moveq #1,d1
-    cmp.w #4000,d0
-    bhs.s .rang
-    moveq #2,d1
-    cmp.w #2500,d0
-    bhs.s .rang
-    moveq #3,d1
-.rang
-    lea RangLettres(pc),a0
-    move.b (a0,d1.w),RangTexte+5
-    lea RangTexte+11,a1
-    moveq #3,d1
-    bsr.s EcritNombre
-    move.w RangMeilleur,d0
-    lea RangTexte+21,a1
-    moveq #3,d1
-    bsr.s EcritNombre
-    lea 3*160+64(a6),a0
-    bra.s EcritTexte
 
 CopieTexte
     move.b (a0)+,(a1)+
@@ -307,7 +272,7 @@ EcritTexte
 .fin
     rts
 
-; Quatrième entrée du menu, sur la rangée déjà recopiée. Éteinte sans
+; Dernière entrée du menu, sur la rangée déjà recopiée. Éteinte sans
 ; salle à reprendre, bleue au repos, ivoire avec ses losanges au choix.
 MenuSuite
     lea MotSuite(pc),a1
@@ -321,13 +286,13 @@ MenuSuite
     bra.s .dessine
 .active
     moveq #-1,d3
-    cmp.w #3,Choix
+    cmp.w #4,Choix
     bne.s .dessine
     lea 70(a1),a1
     moveq #-1,d2
     moveq #-1,d4
 .dessine
-    lea 189*160+112(a6),a0
+    lea 189*160+120(a6),a0
     moveq #6,d7
 .ligne
     moveq #4,d6

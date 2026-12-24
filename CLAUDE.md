@@ -39,7 +39,7 @@ SHORT=1 SCENES=1 EXTRA=0 FRAMES=20 MACHINES=st ruby games/valbrume/raid/banc.rb
 sh demos/neostmegademo2/verify-menu.sh             # après make megademo2
 ```
 
-Les essais en émulation demandent build/neost-headless et les ROM tos104uk.img (ST) et tos162uk.img (STE) dans NEOST_ROOT. `make megademo2` demande aussi Pack68, à installer une fois avec `PACK68_HOME="$HOME/.cache/pack68" sh sdk/tools/pack68/setup.sh`. Les autres outils figurent dans le [README](README.md).
+Les essais en émulation demandent build/neost-headless et les ROM tos104uk.img (ST) et tos162uk.img (STE) dans NEOST_ROOT. `make megademo2` et `make valbrume-ii` demandent aussi Pack68, à installer une fois avec `PACK68_HOME="$HOME/.cache/pack68" sh sdk/tools/pack68/setup.sh`. Les autres outils figurent dans le [README](README.md).
 
 ## Vue d'ensemble
 

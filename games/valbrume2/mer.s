@@ -47,6 +47,10 @@ Demarre
     move.l Face,a0
     dbra d2,.page
     bsr RechargeEau
+    jsr CherchePartage
+    move.l Partage,a0
+    move.l 2(a0),RangTotal   ; total, puis meilleur total
+    move.w 6(a0),Reprise
     clr.w Trames
     move.w #Rayon*256,Demi
     move.w #Rayon*256,AncienDemi
@@ -82,7 +86,17 @@ Boucle
     blo.s .normal
 .chapitre
     tst.b Touches+$03
-    bne.s .accoste
+    bne .accoste
+    ; La touche 4 mène au pied de la montée.
+    tst.b Touches+$05
+    beq.s .trois
+    cmp.w #5,Etat
+    beq.s .quatre
+    bsr RangNeuf
+.quatre
+    move.w #21,Suite
+    bra.s .charge
+.trois
     tst.b Touches+$04
     beq.s .normal
     ; Au col la touche 3 poursuit la partie, ailleurs elle en ouvre une.
@@ -92,6 +106,9 @@ Boucle
 .mines
     move.w #10,Suite
 .charge
+    ; Après Deep Throne, la montée est un autre programme.
+    cmp.w #21,Suite
+    beq VersMontee
     bsr ChargeEtape
     bsr MusiqueJeu
     cmp.w #4,Etat
@@ -211,6 +228,11 @@ Vertical
 .fin
     rte
 
+VersMontee
+    move.l Partage,a0
+    move.w #1,(a0)+
+    move.l RangTotal,(a0)+
+    move.w #22,(a0)
 Fin
     move.w #$2700,sr
     NgDebrancheIkbd Vecteur,Masque
@@ -297,9 +319,9 @@ Commandes
     beq.s .valide
     move.w d2,AxeMenu
     add.w Choix,d2
-    cmp.w #2,d2
-    bls.s .retient
     cmp.w #3,d2
+    bls.s .retient
+    cmp.w #4,d2
     bne.s .valide
     tst.w Reprise
     beq.s .valide
@@ -317,16 +339,22 @@ Commandes
     tst.b d1
     bne .neutre
     tst.w Choix
-    beq.s .lance
+    beq .lance
     cmp.w #2,Choix
-    beq.s .lanceDemo
     blo.s .crique
+    beq.s .montee
+    cmp.w #3,Choix
+    beq.s .lanceDemo
     ; Continuer. La crique a son propre chargement.
     move.w Reprise,d0
     subq.w #1,d0
     move.w d0,Suite
     bne .neutre
     move.w #1,DepartCrique
+    bra .neutre
+.montee
+    bsr RangNeuf
+    move.w #21,Suite
     bra .neutre
 .crique
     ; Finir la paire de pas en mer avant de changer de rendu.
@@ -587,12 +615,14 @@ Accueil
     include "reaction.i"
     include "rang.i"
     include "mecanismes.i"
+    include "rouages.i"
     include "vagues.i"
     include "retour.i"
     include "musique.i"
     include "scarabee.i"
     include "eira.i"
     include "enigmes.i"
+    include "partage.i"
     section data
     include "out/cartes.i"
 Atlas   incbin "out/cartes.bin"
@@ -643,10 +673,6 @@ Coffres incbin "out/coffres.bin"
 Herse   incbin "out/herse.bin"
 NomsGestes incbin "out/gestes.bin"
 Petites incbin "out/petites.bin"
-Images  incbin "out/bram.bin"
-Lignes  incbin "out/lignes.bin"
-Motifs  incbin "out/motifs.bin"
-Masques incbin "out/masques.bin"
     even
 Endroit
 octet set 0
@@ -657,6 +683,14 @@ octet set octet+1
 Miroir  incbin "out/miroir.bin"
 Nacres  incbin "out/coquilles.bin"
 Icones incbin "out/butin.bin"
+    even
+; Toujours en dernier : colis.rb retire ces banques du paquet et le
+; lanceur les remet en place, pour ce programme comme pour la montée.
+Images  incbin "out/bram.bin"
+Lignes  incbin "out/lignes.bin"
+Motifs  incbin "out/motifs.bin"
+Masques incbin "out/masques.bin"
+    even
 
     section bss
 EtatSysteme ds.b NG_SYSTEM_BYTES
@@ -686,8 +720,8 @@ Bandeau ds.l 1
 VueMer ds.l 1
 Tableau ds.w 1
 Reste ds.w 1
-Etat ds.w 1             ; 0 menu, 1 jeu, 2 quai, 3 démo, 4 à pied, 5 col, 6 fin
-Choix ds.w 1
+Etat ds.w 1             ; 0 menu, 1 jeu, 2 quai, 3 démo, 4 à pied, 5 col
+Choix ds.w 1            ; 0 mer, 1 crique, 2 montée, 3 démo, 4 continuer
 AxeMenu ds.w 1
 DepartCrique ds.w 1
 Attente ds.w 1
@@ -773,7 +807,7 @@ PlaceGrille ds.w 1
 EauEcrasee ds.w 1
 Vallee
 Clapot ds.b 12800
-Menu ds.b 8480
+Menu ds.b 10560
 Cap ds.b 6720
 Embruns ds.b 4000+Supplement
     ifgt BaseArc+TableArc+2*ProfilArc-32000-Supplement
@@ -830,6 +864,10 @@ Charge ds.w 1
 Puissance ds.w 1
 Tintement ds.w 1
 Garde ds.w 1
+ReversBref ds.w 1            ; pas pendant lesquels lâcher l'écu frappe
+Combo ds.w 1                 ; rang du prochain coup, fois quatre
+DelaiCombo ds.w 1
+FeuRetenu ds.w 1
 Geste ds.w 1
 TempsGeste ds.w 1
 FinGeste ds.w 1

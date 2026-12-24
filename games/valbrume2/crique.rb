@@ -275,7 +275,7 @@ def frise(t,bas,titre,aide)
   centre(t,bas+3,aide,6)
 end
 cadre=Gravure.new(320,27,0)
-frise(cadre,14,'01/10 CORAL COVE','UP JUMP / CLIMB    FIRE ATTACK    DOWN CROUCH')
+frise(cadre,14,'01/10 CORAL COVE','UP JUMP/CLIMB   FIRE HIT   HOLD+PUSH SHIELD')
 File.open('out/cadre.bin','wb'){|f|cadre.export(f)}
 
 # Un seul plan par conseil. Le 68000 le duplique dans les deux plans

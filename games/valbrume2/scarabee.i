@@ -11,13 +11,15 @@ DureeIndice equ 75
 ; Détruit D0-D1/A0.
 CoupRenvoye
     cmp.w #10,Etape
-    blo.s .porte
+    blo .porte
     cmpa.l #Archer,a2
     beq.s .porte
     move.w Geste,d0
     cmp.w #288,d0
     beq.s .porte
     cmp.w #416,d0
+    beq.s .porte
+    cmp.w #320,d0            ; troisième coup du combo
     beq.s .porte
     cmp.w #336,d0
     bne.s .phase
