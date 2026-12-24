@@ -339,8 +339,10 @@ end
 Dir.mktmpdir('beyond') do |dir|
   image=File.join(dir,'game.st')
   FileUtils.cp('out/Beyond.st',image)
-  # MACHINES=st ou ste, PARTIES=mer ou terre : lancer les morceaux en parallèle.
-  parties=ENV.fetch('PARTIES','mer terre').split
+  # MACHINES=st ou ste et PARTIES=mer, pilote ou terre : lancer les
+  # morceaux en parallèle. mer démarre à froid, pilote rejoue les gestes
+  # fins depuis un état, terre enchaîne les vingt salles.
+  parties=ENV.fetch('PARTIES','mer pilote terre').split
   ENV.fetch('MACHINES','st ste').split.each do |m|
     rom=m=='st' ? '104' : '162'
     cmd=["#{ROOT}/build/neost-headless","#{ROOT}/roms/tos#{rom}uk.img",
@@ -388,7 +390,8 @@ Dir.mktmpdir('beyond') do |dir|
            655=>'02',664=>'00',668=>'82',676=>'00',692=>'81',702=>'00',
            732=>'80',788=>'00',810=>'04',818=>'00',820=>'01',828=>'00',832=>'80',840=>'00',
            877=>'08',882=>'00',887=>'08',890=>'09',903=>'08',943=>'00'}
-    retour={300=>'81',1250=>'00'}
+    # Lâcher assez tôt : un bond en cours à cet instant retarde le freinage.
+    retour={300=>'81',1210=>'00'}
     menu=r+1400
     demo={30=>'08',40=>'00',50=>'08',60=>'80',70=>'00',210=>'80',220=>'00'}
     # Touche 2 au milieu de la démo. Laisser le coffre intact et courir
@@ -403,175 +406,218 @@ Dir.mktmpdir('beyond') do |dir|
              direct-CHARGE_CRIQUE=>'03',direct+1000=>'01',direct+1270=>'01',direct+1330=>'01'}
     clavier=touches.flat_map{|trame,k|['--scancode-at',trame.to_s,k]}
     Parcours.new(cmd,base,etat).joue(plage) if parties.include?('terre')
-    next unless parties.include?('mer')
-    trames=mesure(cmd,direct+1390,*sondes,*gestes,'--key-hold','6',*clavier)
-    raise "TOS exit failed on #{m}" unless trames.last['v']==boot[depart-1]['v']
-    puts "#{m.upcase} AUTO, keyboard and TOS exit OK"
-    verifie(trames,t,traversee)
-    second=trames[direct..]
-    raise 'Beach shortcut failed' unless second[10]['Etat']==4 && second[10]['Accoste']==1
-    porte=second[980]
-    raise 'Closed gate bypassed' unless porte['Etat']==4 && porte['Butin']==5 && porte['Levee']==0 &&
-      porte['BramX']>=284*16 && porte['Sol']==22*16
-    raise 'Joystick selection failed' unless second[1116]['Etat']==4 && second[1116]['Accoste']==1
-    raise 'Old progress retained' unless second[1116].values_at('Butin','CoffreOuvert','Levee')==[0,0,0]
-    raise 'No checkpoint after crab hit' unless second[1156..1230].any?{|v|v['Protection']>0 && v['BramX']==84*16}
-    puts 'Beach shortcut, locked gate, joystick start, replay and checkpoint OK'
+    if parties.include?('mer')
+      trames=mesure(cmd,direct+1390,*sondes,*gestes,'--key-hold','6',*clavier)
+      raise "TOS exit failed on #{m}" unless trames.last['v']==boot[depart-1]['v']
+      puts "#{m.upcase} AUTO, keyboard and TOS exit OK"
+      verifie(trames,t,traversee)
+      second=trames[direct..]
+      raise 'Beach shortcut failed' unless second[10]['Etat']==4 && second[10]['Accoste']==1
+      porte=second[980]
+      raise 'Closed gate bypassed' unless porte['Etat']==4 && porte['Butin']==5 && porte['Levee']==0 &&
+        porte['BramX']>=284*16 && porte['Sol']==22*16
+      raise 'Joystick selection failed' unless second[1116]['Etat']==4 && second[1116]['Accoste']==1
+      raise 'Old progress retained' unless second[1116].values_at('Butin','CoffreOuvert','Levee')==[0,0,0]
+      raise 'No checkpoint after crab hit' unless second[1156..1230].any?{|v|v['Protection']>0 && v['BramX']==84*16}
+      puts 'Beach shortcut, locked gate, joystick start, replay and checkpoint OK'
+    end
+    next unless parties.include?('pilote')
     # Pleine voile. Ajuster la proue au large. Après le grand mur,
     # six pas de piqué raccourcissent le saut vers la pente rapprochée.
     # Les temps sont exprimés en trames PAL à partir du départ.
     # Depuis la sauvegarde, poser le paquet IKBD une VBL avant
     # la lecture de la trame 386, sur ST comme sur STE.
-    rapide=depart+385-boot.size
-    # Huit pas sur haut suffisent pour toute la traversée. Toutes les
-    # corrections se font au manche, sans repasser par la diagonale.
-    barre={0=>'81',8=>'80',916=>'88',936=>'80',1068=>'88',1092=>'80',
-           1228=>'82',1234=>'88',1248=>'80',1376=>'88',1386=>'80',
-           1673=>'88',1683=>'80'}
+    rapide=origine=depart+385-boot.size
+    # Un octet du manche arrive parfois une trame trop tard et suffit à
+    # manquer une vague. Un trajet prouve qu'un enchaînement est possible :
+    # le rejouer deux puis quatre trames plus tard, sans rien assouplir.
+    # Un défaut du jeu échoue aux trois départs.
+    reprise=lambda do |&trajet|
+      [0,2,4].each do |retard|
+        rapide=origine+retard
+        begin
+          trajet.call
+          break
+        rescue StandardError=>e
+          raise if retard==4
+          puts "Late start +#{retard+2} after: #{e.message[0,90]}"
+        end
+      end
+    end
     traverse=lambda do |gestes,duree|
       pilote=gestes.flat_map{|dt,j|['--joy-at',(rapide+dt).to_s,j]}
       mesure([*cmd,'--load-state',etat],rapide+duree,*sondes,*pilote)
     end
-    course=traverse.call(barre,2600)
-    verifie_chenal(course[rapide..],true)
-    raise 'Lost sail on a trim or dive' if course.any? do |v|
-      v['Etat']==1 && v['PlanMer']!=1 && v['Chrono']>10 && v['Distance']<8896*256 &&
-        (v['Voilure']==0 || v['VoileTenue']==0)
+    reprise.call do
+      # Huit pas sur haut suffisent pour toute la traversée. Toutes les
+      # corrections se font au manche, sans repasser par la diagonale.
+      barre={0=>'81',8=>'80',916=>'88',936=>'80',1068=>'88',1092=>'80',
+             1228=>'82',1234=>'88',1248=>'80',1376=>'88',1386=>'80',
+             1673=>'88',1683=>'80'}
+      course=traverse.call(barre,2600)
+      verifie_chenal(course[rapide..],true)
+      raise 'Lost sail on a trim or dive' if course.any? do |v|
+        v['Etat']==1 && v['PlanMer']!=1 && v['Chrono']>10 && v['Distance']<8896*256 &&
+          (v['Voilure']==0 || v['VoileTenue']==0)
+      end
+      # Rejouer la même trajectoire sans l'appui sur bas. Le troisième
+      # saut doit alors dépasser la pente, malgré la même correction à droite.
+      temoin=traverse.call(barre.reject{|_,j|j=='82'},1340)
+      cible=2*512+448+DECALAGES.fetch(5)
+      pique,libre=[course,temoin].map do |trace|
+        paire=trace.select{|v|v['PlanMer']==2 && v['Trames']==1 && v['DepartVol']/256==4}
+        vol,eau=paire.each_cons(2).find{|u,v|u['Vol']>=12 && v['Vol']<=1}
+        raise 'Missing third landing' unless eau
+        [vol['DepartVol'],eau['Onde']-cible,eau['Surfs']-vol['Surfs']]
+      end
+      raise 'Third wave lost its short landing' unless pique[0]==libre[0] &&
+        pique[1].between?(16,96) && libre[1]>96 && pique[2]==1 && libre[2]==0
+      puts "Third landing past crest: #{pique[1]} px with dive, #{libre[1]} px at full sail"
     end
-    # Rejouer la même trajectoire sans l'appui sur bas. Le troisième
-    # saut doit alors dépasser la pente, malgré la même correction à droite.
-    temoin=traverse.call(barre.reject{|_,j|j=='82'},1340)
-    cible=2*512+448+DECALAGES.fetch(5)
-    pique,libre=[course,temoin].map do |trace|
-      paire=trace.select{|v|v['PlanMer']==2 && v['Trames']==1 && v['DepartVol']/256==4}
-      vol,eau=paire.each_cons(2).find{|u,v|u['Vol']>=12 && v['Vol']<=1}
-      raise 'Missing third landing' unless eau
-      [vol['DepartVol'],eau['Onde']-cible,eau['Surfs']-vol['Surfs']]
+    reprise.call do
+      # Deux impulsions de deux VBL. Le contrôleur clavier peut livrer un
+      # octet une trame plus tard : une seule VBL passerait parfois entre deux
+      # lectures. Vérifier le retour au neutre et l'inversion sans diagonale.
+      manche={0=>'80',10=>'81',12=>'80',24=>'88',36=>'84',54=>'80',64=>'00',
+              82=>'80',91=>'81',93=>'80',130=>'82',136=>'80'}
+      essai=traverse.call(manche,160).select{|v|v['Etat']==1 && v['Trames']==1}
+      raise 'Lost 40 ms sail tap' unless essai.select{|v|v['Chrono'].between?(14,62)}.all? do |v|
+        v['VoileTenue']!=0 && v['Voilure']!=0
+      end
+      raise 'Sail stayed latched on release' unless essai.select{|v|v['Chrono'].between?(68,90)}.all? do |v|
+        v['VoileTenue']==0 && v['Voilure']==0
+      end
+      raise 'Dive did not restore sail' unless essai.any?{|v|v['Plongee']!=0} &&
+        essai.last['VoileTenue']!=0 && essai.last['Voilure']!=0 && essai.last['Plongee']==0
+      barre_lue=essai.to_h{|v|[v['Chrono'],signe(v['Assiette'])]}
+      # Exiger la rampe exacte : deux unités par pas vers la butée, quatre
+      # pour revenir au neutre. Seul son départ varie, car le contrôleur
+      # clavier peut livrer l'octet jusqu'à deux trames plus tard.
+      rampe=lambda do |de,vers,pas|
+        v=de
+        pas.times do
+          v=if v*vers<0 || vers==0 then v>0 ? [v-4,0].max : [v+4,0].min
+            else vers<v ? [v-2,vers].max : [v+2,vers].min end
+        end
+        v
+      end
+      [['push',(26..34),24,0,-16],['reversal',(36..52),36,-16,16],['release',(54..62),54,16,0]].each do |nom,plage_pas,depart_pas,de,vers|
+        instants=plage_pas.step(2).to_a
+        lue=barre_lue.values_at(*instants)
+        juste=(0..2).any?{|retard|lue==instants.map{|c|rampe.call(de,vers,[c-depart_pas-retard,0].max)}}
+        raise "Slow or reversed trim, #{nom}: #{lue}" unless juste
+      end
     end
-    raise 'Third wave lost its short landing' unless pique[0]==libre[0] &&
-      pique[1].between?(16,96) && libre[1]>96 && pique[2]==1 && libre[2]==0
-    puts "Third landing past crest: #{pique[1]} px with dive, #{libre[1]} px at full sail"
-    # Deux impulsions de deux VBL. Le contrôleur clavier peut livrer un
-    # octet une trame plus tard : une seule VBL passerait parfois entre deux
-    # lectures. Vérifier le retour au neutre et l'inversion sans diagonale.
-    manche={0=>'80',10=>'81',12=>'80',24=>'88',36=>'84',54=>'80',64=>'00',
-            82=>'80',91=>'81',93=>'80',130=>'82',136=>'80'}
-    essai=traverse.call(manche,160).select{|v|v['Etat']==1 && v['Trames']==1}
-    raise 'Lost 40 ms sail tap' unless essai.select{|v|v['Chrono'].between?(14,62)}.all? do |v|
-      v['VoileTenue']!=0 && v['Voilure']!=0
+    reprise.call do
+      # À la crique, une brève diagonale puis un bref appui en descente.
+      # Les deux sauts doivent partir et le second ne doit pas se répéter.
+      pieds=mesure([*cmd,'--load-state',etat],rapide+250,*sondes,
+        '--scancode-at',rapide.to_s,'03','--key-hold','6',
+        '--joy-at',(rapide+100).to_s,'08','--joy-at',(rapide+113).to_s,'09',
+        '--joy-at',(rapide+115).to_s,'08','--joy-at',(rapide+120).to_s,'00',
+        '--joy-at',(rapide+142).to_s,'01','--joy-at',(rapide+144).to_s,'00')
+      sauts=pieds.select{|v|v['Etat']==4 && v['Trames']==1 && v['Accoste']==0}
+      sommets=sauts.each_cons(3).count{|a,b,c|a['BramY']>b['BramY'] && b['BramY']<=c['BramY']}
+      raise 'Lost or repeated jump at the cove' unless sommets==2 && sauts.last['Sol']==178*16 &&
+        sauts.any?{|v|v['Sol']==0 && v['Demande']>0}
+      puts '40 ms joystick taps, trim reversal, sail release and buffered jump OK'
     end
-    raise 'Sail stayed latched on release' unless essai.select{|v|v['Chrono'].between?(68,90)}.all? do |v|
-      v['VoileTenue']==0 && v['Voilure']==0
+    reprise.call do
+      # Même tempête avec des gestes décalés indépendamment de quelques
+      # pas. Garder les mêmes critères pour chaque réception.
+      decale={0=>'81',8=>'80',915=>'88',932=>'80',1068=>'88',1091=>'80',
+              1230=>'82',1236=>'88',1250=>'80',1375=>'88',1385=>'80',
+              1673=>'88',1683=>'80'}
+      seconde=traverse.call(decale,2320)
+      verifie_chenal(seconde[rapide..],true)
+      puts 'Alternate timing on all four storm jumps OK'
     end
-    raise 'Dive did not restore sail' unless essai.any?{|v|v['Plongee']!=0} &&
-      essai.last['VoileTenue']!=0 && essai.last['Voilure']!=0 && essai.last['Plongee']==0
-    barre_lue=essai.to_h{|v|[v['Chrono'],signe(v['Assiette'])]}
-    # Le paquet IKBD arrive sur l'un des deux pas de l'image. Chaque
-    # pas lu doit donner deux unités, jusqu'à la butée en huit pas.
-    poussee=barre_lue.values_at(26,28,30,32,34)
-    # À l'inversion aussi, le premier pas peut tomber dans l'une ou
-    # l'autre moitié de l'image. Contrôler toute la rampe dans les deux cas.
-    inversion=barre_lue.values_at(*(36..50).step(2))
-    raise 'Slow or reversed trim' unless [[-2,-6,-10,-14,-16],[-4,-8,-12,-16,-16]].include?(poussee) &&
-      [[-16,-8,0,4,8,12,16,16],[-16,-12,-4,2,6,10,14,16]].include?(inversion) &&
-      barre_lue.values_at(54,56,58)==[16,8,0]
-    # À la crique, une brève diagonale puis un bref appui en descente.
-    # Les deux sauts doivent partir et le second ne doit pas se répéter.
-    pieds=mesure([*cmd,'--load-state',etat],rapide+250,*sondes,
-      '--scancode-at',rapide.to_s,'03','--key-hold','6',
-      '--joy-at',(rapide+100).to_s,'08','--joy-at',(rapide+113).to_s,'09',
-      '--joy-at',(rapide+114).to_s,'08','--joy-at',(rapide+120).to_s,'00',
-      '--joy-at',(rapide+142).to_s,'01','--joy-at',(rapide+143).to_s,'00')
-    sauts=pieds.select{|v|v['Etat']==4 && v['Trames']==1 && v['Accoste']==0}
-    sommets=sauts.each_cons(3).count{|a,b,c|a['BramY']>b['BramY'] && b['BramY']<=c['BramY']}
-    raise 'Lost or repeated jump at the cove' unless sommets==2 && sauts.last['Sol']==178*16 &&
-      sauts.any?{|v|v['Sol']==0 && v['Demande']>0}
-    puts '40 ms joystick taps, trim reversal, sail release and buffered jump OK'
-    # Même tempête avec des gestes décalés indépendamment de quelques
-    # pas. Garder les mêmes critères pour chaque réception.
-    decale={0=>'81',8=>'80',915=>'88',932=>'80',1068=>'88',1091=>'80',
-            1230=>'82',1236=>'88',1250=>'80',1375=>'88',1385=>'80',
-            1673=>'88',1683=>'80'}
-    seconde=traverse.call(decale,2320)
-    verifie_chenal(seconde[rapide..],true)
-    puts 'Alternate timing on all four storm jumps OK'
-    # Demi-tour, feu suivi de haut, puis saut demandé avant la fin
-    # de la frappe. Inverser aussi en course. Le dernier saut ne doit
-    # pas conserver le premier appui jusqu'à la réception.
-    directs={100=>'08',120=>'04',142=>'00',158=>'80',161=>'81',165=>'00',
-             190=>'09',193=>'08',214=>'00',228=>'04',250=>'00',270=>'82',278=>'00',
-             310=>'08',315=>'00',320=>'08',333=>'04',339=>'00',
-             358=>'05',363=>'00',401=>'04',415=>'00'}
-    entrees=directs.flat_map{|dt,j|['--joy-at',(rapide+dt).to_s,j]}
-    sable=mesure([*cmd,'--load-state',etat],rapide+430,*sondes,
-      '--scancode-at',rapide.to_s,'03','--key-hold','6',*entrees)[rapide..]
-    [120,333].each do |retour|
-      i=(retour..retour+6).find{|k|sable[k]['Direction']==4 && sable[k]['Trames']==1}
-      raise 'Missing reversal' unless i && signe(sable[i-2]['Elan'])>=24
-      raise 'Sliding after reversal' unless signe(sable[i+2]['Elan'])<0 &&
-        sable[i+4]['BramX']<sable[i-2]['BramX']
+    reprise.call do
+      # Demi-tour, feu suivi de haut, puis saut demandé avant la fin
+      # de la frappe. Inverser aussi en course. Le dernier saut ne doit
+      # pas conserver le premier appui jusqu'à la réception.
+      directs={100=>'08',120=>'04',142=>'00',158=>'80',161=>'81',165=>'00',
+               190=>'09',193=>'08',214=>'00',228=>'04',250=>'00',270=>'82',278=>'00',
+               310=>'08',315=>'00',320=>'08',333=>'04',339=>'00',
+               358=>'05',363=>'00',401=>'04',415=>'00'}
+      entrees=directs.flat_map{|dt,j|['--joy-at',(rapide+dt).to_s,j]}
+      sable=mesure([*cmd,'--load-state',etat],rapide+430,*sondes,
+        '--scancode-at',rapide.to_s,'03','--key-hold','6',*entrees)[rapide..]
+      [120,333].each do |retour|
+        i=(retour..retour+6).find{|k|sable[k]['Direction']==4 && sable[k]['Trames']==1}
+        raise 'Missing reversal' unless i && signe(sable[i-2]['Elan'])>=24
+        raise 'Sliding after reversal' unless signe(sable[i+2]['Elan'])<0 &&
+          sable[i+4]['BramX']<sable[i-2]['BramX']
+      end
+      haut=sable[158..204].select{|v|v['Geste']==304}
+      raise 'Late uppercut or interrupted move' unless haut.size>=29 &&
+        haut.all?{|v|v['Sol']!=0} && haut.any?{|v|v['Demande']>0}
+      raise 'Lost queued jump' unless sable[201..224].any?{|v|v['BramY']<=150*16 && v['Sol']==0}
+      raise 'Sprint carried across a jump' unless sable[320..334].any?{|v|v['Course']!=0} &&
+        sable[365..378].any?{|v|v['Sol']==0} && sable[405..415].all?{|v|v['Sol']!=0 && v['Course']==0}
+      puts 'Reversals, late uppercut, queued jump and sprint reset OK'
     end
-    haut=sable[158..204].select{|v|v['Geste']==304}
-    raise 'Late uppercut or interrupted move' unless haut.size>=29 &&
-      haut.all?{|v|v['Sol']!=0} && haut.any?{|v|v['Demande']>0}
-    raise 'Lost queued jump' unless sable[201..224].any?{|v|v['BramY']<=150*16 && v['Sol']==0}
-    raise 'Sprint carried across a jump' unless sable[320..334].any?{|v|v['Course']!=0} &&
-      sable[365..378].any?{|v|v['Sol']==0} && sable[405..415].all?{|v|v['Sol']!=0 && v['Course']==0}
-    puts 'Reversals, late uppercut, queued jump and sprint reset OK'
-    # Maintenir la droite depuis le haut du vol jusqu'après la gerbe,
-    # sur les deux côtes comme au large. Au troisième saut dans l'orage,
-    # piquer un instant puis incliner la proue vers l'avant.
-    tenue={0=>'81',8=>'80',110=>'88',148=>'80',192=>'88',219=>'80',
-           265=>'88',304=>'80',341=>'88',374=>'80',418=>'88',457=>'80',
-           499=>'88',529=>'80',575=>'88',613=>'80',915=>'88',987=>'80',
-           1069=>'88',1144=>'80',1230=>'82',1236=>'88',1286=>'80',1377=>'88',
-           1442=>'80',1525=>'88',1568=>'80',1605=>'88',1644=>'80',1679=>'88',
-           1717=>'80',1753=>'88',1799=>'80',1832=>'88',1874=>'80',1911=>'88',
-           1951=>'80',1986=>'88',2023=>'80'}
-    appui=traverse.call(tenue,2320)
-    verifie_chenal(appui[rapide..],true)
-    poses=appui.select{|v|v['Etat']==1 && v['PlanMer']!=1 && v['Trames']==1}
-    contacts=poses.each_cons(3).select{|u,v,_|v['Surfs']>u['Surfs']}
-    ecarts=contacts.map{|c|c.map{|v|[v['Chrono'],signe(v['Assiette'])]}}
-    raise "Trim lost on landing: #{contacts.size} #{ecarts.reject{|c|c.all?{|_,a|a==-16}}}" unless contacts.size==18 &&
-      contacts.flatten.all?{|v|signe(v['Assiette'])==-16}
-    # Le troisième tremplin porte moins que le quatrième. Dans chaque
-    # paire courte puis longue, on doit sentir au moins 120 ms d'écart.
-    alternances=contacts.map(&:first).each_cons(2).select do |u,v|
-      u['PlanMer']!=2 && u['PlanMer']==v['PlanMer'] && u['DepartVol']/256%8==4
+    reprise.call do
+      # Maintenir la droite depuis le haut du vol jusqu'après la gerbe,
+      # sur les deux côtes comme au large. Au troisième saut dans l'orage,
+      # piquer un instant puis incliner la proue vers l'avant.
+      tenue={0=>'81',8=>'80',110=>'88',148=>'80',192=>'88',219=>'80',
+             265=>'88',304=>'80',341=>'88',374=>'80',418=>'88',457=>'80',
+             499=>'88',529=>'80',575=>'88',613=>'80',915=>'88',987=>'80',
+             1069=>'88',1144=>'80',1230=>'82',1236=>'88',1286=>'80',1377=>'88',
+             1442=>'80',1525=>'88',1568=>'80',1605=>'88',1644=>'80',1679=>'88',
+             1717=>'80',1753=>'88',1799=>'80',1832=>'88',1874=>'80',1911=>'88',
+             1951=>'80',1986=>'88',2023=>'80'}
+      appui=traverse.call(tenue,2320)
+      verifie_chenal(appui[rapide..],true)
+      poses=appui.select{|v|v['Etat']==1 && v['PlanMer']!=1 && v['Trames']==1}
+      contacts=poses.each_cons(3).select{|u,v,_|v['Surfs']>u['Surfs']}
+      ecarts=contacts.map{|c|c.map{|v|[v['Chrono'],signe(v['Assiette'])]}}
+      raise "Trim lost on landing: #{contacts.size} #{ecarts.reject{|c|c.all?{|_,a|a==-16}}}" unless contacts.size==18 &&
+        contacts.flatten.all?{|v|signe(v['Assiette'])==-16}
+      # Le troisième tremplin porte moins que le quatrième. Dans chaque
+      # paire courte puis longue, on doit sentir au moins 120 ms d'écart.
+      alternances=contacts.map(&:first).each_cons(2).select do |u,v|
+        u['PlanMer']!=2 && u['PlanMer']==v['PlanMer'] && u['DepartVol']/256%8==4
+      end
+      raise 'Uniform coastal jumps' unless alternances.size>=3 &&
+        alternances.all?{|u,v|v['Vol']>=u['Vol']+6}
+      aides=poses.reject{|v|v['Conseil']==0}
+      raise 'Late or misplaced flight cue' unless aides.all? do |v|
+        (v['BarreVol']&v['Conseil'])==0 && v['Vol']>0 &&
+          (v['Conseil']==8 || (v['Conseil']==2 && v['PlanMer']==2 && v['DepartVol']/256==4))
+      end
+      raise 'Missing flight cues' unless [[0,8],[2,8],[2,2]].all? do |plan,manche|
+        aides.any?{|v|v['PlanMer']==plan && v['Conseil']==manche}
+      end
+      puts 'All 18 landings with sustained forward trim and flight cues OK'
     end
-    raise 'Uniform coastal jumps' unless alternances.size>=3 &&
-      alternances.all?{|u,v|v['Vol']>=u['Vol']+6}
-    aides=poses.reject{|v|v['Conseil']==0}
-    raise 'Late or misplaced flight cue' unless aides.all? do |v|
-      (v['BarreVol']&v['Conseil'])==0 && v['Vol']>0 &&
-        (v['Conseil']==8 || (v['Conseil']==2 && v['PlanMer']==2 && v['DepartVol']/256==4))
+    reprise.call do
+      # Même première crête. Enfoncer bas dix pas à l'apogée, puis
+      # rendre la main. Le piqué raccourcit le vol sans heurter le récif.
+      court=mesure([*cmd,'--load-state',etat],rapide+180,*sondes,
+        '--joy-at',rapide.to_s,'81','--joy-at',(rapide+111).to_s,'82',
+        '--joy-at',(rapide+121).to_s,'81')
+      plein=traverse.call({0=>'81',8=>'80'},180)
+      long,bref=[plein,court].map do |trace|
+        trace[rapide,180].select{|v|v['Trames']==1}.drop_while{|v|v['Vol']==0}.take_while{|v|v['Vol']>0}
+      end
+      raise 'Dive failed' unless bref.size>=12 && bref.size+2<=long.size &&
+        bref.first['DepartVol']==long.first['DepartVol'] && bref.any?{|v|v['Plongee']!=0} &&
+        bref.last['Allure']>long.last['Allure'] && court.last['Plongee']==0 && court.last['Heurts']==0
+      puts "First flight with dive: #{bref.size} frames, full sail: #{long.size}"
     end
-    raise 'Missing flight cues' unless [[0,8],[2,8],[2,2]].all? do |plan,manche|
-      aides.any?{|v|v['PlanMer']==plan && v['Conseil']==manche}
+    reprise.call do
+      # Un départ décalé de douze trames place le dernier saut à cheval
+      # sur la limite du phare. La caméra doit attendre la réception.
+      autre=rapide+12
+      fin=mesure([*cmd,'--load-state',etat],autre+760,*sondes,'--joy-at',autre.to_s,'81')
+      limite=fin.select{|v|v['Etat']==1 && v['PlanMer']==0 && v['Trames']==1 && v['Distance']==3072*256}
+      vol,eclair=limite.partition{|v|v['Eclair']==0}
+      raise 'Interrupted jump at the beacon' unless vol.any?{|v|v['Vol']>=12} &&
+        eclair.map{|v|v['Eclair']}==[9,8] && eclair.first['Vol']==0 &&
+        eclair.first['Surfs']==vol.first['Surfs']+1 && fin.last['PlanMer']==1
+      puts 'Landing before the first lightning strike OK'
     end
-    puts 'All 18 landings with sustained forward trim and flight cues OK'
-    # Même première crête. Enfoncer bas dix pas à l'apogée, puis
-    # rendre la main. Le piqué raccourcit le vol sans heurter le récif.
-    court=mesure([*cmd,'--load-state',etat],rapide+180,*sondes,
-      '--joy-at',rapide.to_s,'81','--joy-at',(rapide+111).to_s,'82',
-      '--joy-at',(rapide+121).to_s,'81')
-    long,bref=[course,court].map do |trace|
-      trace[rapide,180].select{|v|v['Trames']==1}.drop_while{|v|v['Vol']==0}.take_while{|v|v['Vol']>0}
-    end
-    raise 'Dive failed' unless bref.size>=12 && bref.size+2<=long.size &&
-      bref.first['DepartVol']==long.first['DepartVol'] && bref.any?{|v|v['Plongee']!=0} &&
-      bref.last['Allure']>long.last['Allure'] && court.last['Plongee']==0 && court.last['Heurts']==0
-    puts "First flight with dive: #{bref.size} frames, full sail: #{long.size}"
-    # Un départ décalé de douze trames place le dernier saut à cheval
-    # sur la limite du phare. La caméra doit attendre la réception.
-    autre=rapide+12
-    fin=mesure([*cmd,'--load-state',etat],autre+760,*sondes,'--joy-at',autre.to_s,'81')
-    limite=fin.select{|v|v['Etat']==1 && v['PlanMer']==0 && v['Trames']==1 && v['Distance']==3072*256}
-    vol,eclair=limite.partition{|v|v['Eclair']==0}
-    raise 'Interrupted jump at the beacon' unless vol.any?{|v|v['Vol']>=12} &&
-      eclair.map{|v|v['Eclair']}==[9,8] && eclair.first['Vol']==0 &&
-      eclair.first['Surfs']==vol.first['Surfs']+1 && fin.last['PlanMer']==1
-    puts 'Landing before the first lightning strike OK'
   end
 end

@@ -46,7 +46,7 @@ class Retours < Parcours
     instant=mot('TempsPlage')+mot('Trames')
     depart,script=TRAJETS.fetch(etape-1)
     envoie("run #{depart-instant}") if instant<depart
-    script.split.flat_map{|m|next [m] if m.match?(/\A[@~!]/); t,n=m.split('*');[t]*(n||1).to_i}
+    script.split.flat_map{|m|next [m] if m.match?(/\A[@~!?]/); t,n=m.split('*');[t]*(n||1).to_i}
   end
 
   # Une trame par appel. Rend le compte initial, le reste à la porte et le
@@ -54,12 +54,19 @@ class Retours < Parcours
   def trajet(etape)
     initial=reste=0
     pages=[]
-    (ouvre(etape)+['.']*40).each do |touche|
+    touches=ouvre(etape)+['.']*40
+    until touches.empty?
+      touche=touches.shift
+      # Au bord d'une planche, avancer le saut prévu, comme Parcours#suis.
+      if 'LR'.include?(touche) && mot('Sol')==0 && mot('BordSaut')>0
+        suite=touches.index{|x|x!=touche}
+        touche=touches.shift(suite+1).last if suite && touches[suite].start_with?('[U')
+      end
       # Repères de position et accalmies : hors mesure de cadence.
       case touche[0]
       when '@' then rejoins(touche); pages<<nil; next
       when '!' then accalmie; pages<<nil; next
-      when '~' then next
+      when '~','?' then next
       end
       envoie("play #{touche}")
       break if mot('Suite')!=0

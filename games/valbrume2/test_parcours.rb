@@ -25,7 +25,7 @@ class Parcours
     [13, 'R*28 [UR]*6 R*44 [UR]*6 R*32 .*20 @>222 L*12 [UL]*6 L*32 .*20 @<147 U*68 .*12 @<145 L*16 [UL]*6 L*44 .*20 @<46 R*24 [UR]*6 R*48 [UR]*6 R*44 [UR]*6 R*24 .*20'],
     [3, '.*96 R*8 [UR]*6 R*48 [UR]*6 R*64 [UR]*6 R*36 .*20 @>282 U*44 .*12 @>281 L*6 .*6 [DF]*8 .*28 @<272 L*32 [UL]*6 L*50 .*20 @<140 F*6 .*36 @<140 L*22 [UL]*6 L*32 .*20 @<50 U*44 .*12 @<56 .*18 R*20 [UR]*6 R*48 [UR]*6 R*88 .*20 @>283 L*50 [UL]*6 L*44 [UL]*6 L*50 .*20'],
     [15, 'R*12 [UR]*6 R*52 [UR]*6 R*44 [UR]*6 R*32 .*20 @>279 D*44 .*12 @>281 L*24 [UL]*6 L*40 .*20 @<176 F*6 .*36 @<176 L*16 [UL]*6 L*48 .*20 @<71 D*44 .*12 @<70 R*12 [UR]*6 R*48 [UR]*6 R*68 .*20'],
-    [11, 'R*20 [UR]*6 R*52 .*10 [UR]*6 R*42 .*20 R*6 .*10 [UR]*6 R*32 .*10 U*44 .*8 L*6 .*38 [UL]*6 L*32 .*6 [DF]*8 .*28 L*18 .*10 [UL]*6 L*32 R*10 .*10 L*4 F*6 .*36 L*14 .*20 R*18 .*156 [UR]*6 R*32 [DF]*8 .*38 U*6 .*92 L*10 .*10 [UL]*6 L*56 .*10 [UL]*6 L*34 .*10 U*44 .*8 R*46 .*10 [UR]*6 R*32 [DF]*8 .*40 R*28 .*10 D*40 R*10 .*30 L*4 .*2 [DF]*8 .*28 L*18 .*110 [UL]*6 L*32 .*2 [DF]*8 .*28 L*24 .*10 [UL]*6 L*34 .*10 U*44 .*8 R*4 .*2 [DF]*8 .*28 R*42 .*10 [UR]*6 R*58 .*10 [UR]*6 R*42']
+    [11, 'R*20 [UR]*6 R*52 .*10 [UR]*6 R*42 .*20 R*6 .*10 [UR]*6 R*32 .*10 U*44 .*8 L*6 .*38 [UL]*6 L*32 .*6 [DF]*8 .*28 L*18 .*10 [UL]*6 L*32 R*10 .*10 L*4 F*6 .*36 L*14 .*20 R*18 .*156 [UR]*6 R*32 [DF]*8 .*38 U*6 .*92 L*10 .*10 [UL]*6 L*56 .*10 [UL]*6 L*34 .*10 U*44 .*8 R*46 .*10 [UR]*6 R*32 [DF]*8 .*40 R*28 .*10 D*40 R*10 .*30 L*4 .*2 [DF]*8 .*28 @<191 ? [UL]*6 L*32 .*10 L*24 .*10 [UL]*6 L*34 .*10 U*44 .*8 R*4 .*2 [DF]*8 .*28 R*42 .*10 [UR]*6 R*58 .*10 [UR]*6 R*42']
   ]
   def initialize(cmd,base,etat)
     @base=base
@@ -63,6 +63,7 @@ class Parcours
       next rejoins(ordre) if ordre.start_with?('@')
       next guette(ordre[1..].to_i) if ordre.start_with?('~')
       next accalmie if ordre=='!'
+      next frappe_au_bord if ordre=='?'
       touche,duree=ordre.split('*')
       avant={'R'=>1,'L'=>-1}[touche]
       duree.to_i.times do
@@ -92,6 +93,21 @@ class Parcours
       envoie('play .*1')
     end
     raise 'No calm between gusts'
+  end
+
+  # Depuis la planche voisine, le garde ne charge pas. L'attendre au bord
+  # du vide, à portée de botte (42 pixels), puis frapper devant soi.
+  def frappe_au_bord
+    400.times do
+      sens=mot('Regard')==0 ? 1 : -1
+      a_portee=[0,12].any? do |i|
+        mot('Crabes',i+8)==mot('Sol') && mot('Crabes',i+10)==0 &&
+          ((mot('Crabes',i)-mot('BramX'))*sens).between?(0,41*16)
+      end
+      return envoie('play [DF]*8 .*28') if a_portee
+      envoie('play .*1')
+    end
+    raise 'No guard within reach'
   end
 
   # De petits pas jusqu'au repère, puis le regard dans le sens noté.
@@ -191,6 +207,7 @@ class Parcours
       suis(script)
       envoie('joy 00')
       attend{mot('Suite')!=0}
+      (@temps||=[])<<mot('RangTemps')
       suite=[9,19].include?(i+1) ? (i==8 ? 20 : 21) : i+2
       raise "Bad exit: #{salle.nom}" unless mot('Suite')==suite && mot('Butin')==7 && mot('Levee')==32
     end
@@ -202,6 +219,7 @@ class Parcours
     envoie('run 6')
     envoie('key break 04')
     attend{mot('Etat')==4 && mot('Etape')==10}
+    puts "Room steps: #{@temps.join(' ')}"
     puts '10 coast rooms, pass, 10 mine rooms, ending and mine shortcut OK'
     attaques
   ensure

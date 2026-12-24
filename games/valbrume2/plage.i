@@ -1139,6 +1139,34 @@ CrabeDuPort
     movem.l a2-a4,-(sp)
     bra CalqueAligne
 .decale
+    cmp.w #8,d1
+    bhi.s .long
+    ; Décalage court : tourner à droite de D1 coûte moins que de tourner
+    ; à gauche de 16-D1. Les deux moitiés sortent dans l'ordre inverse.
+    move.w d1,d5
+.court
+    move.w (a1)+,d1
+    bmi .fin
+    lea (a4,d1.w),a0
+    move.w (a1)+,d1
+    lea (a3,d1.w),a2
+    moveq #-1,d0
+    move.w (a2)+,d0
+    ror.l d5,d0
+    move.l d0,d2
+    swap d2
+    rept 4
+    moveq #0,d1
+    move.w (a2)+,d1
+    ror.l d5,d1
+    and.w d0,(a0)
+    or.w d1,(a0)+
+    swap d1
+    and.w d2,6(a0)
+    or.w d1,6(a0)
+    endr
+    bra .court
+.long
     moveq #16,d5
     sub.w d1,d5
 .bloc
