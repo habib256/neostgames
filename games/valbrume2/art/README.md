@@ -13,6 +13,15 @@ The source images are original artwork generated for Valbrume II with OpenAI Ima
 - [Coast](littoral.png) is a three-by-three sheet of side views with an open foreground for the platforms. The journey passes a stone arch, a shipwreck, jungle waterfalls, a whale skeleton, windmills and a skull-shaped cliff. The lighthouse, aurora and mountain gate mark the last stretch.
 - [Dwarven mines](souterrains.png) sets ten chambers in two columns and five rows. Torchlight and the glow of quartz, magma and mushrooms distinguish the mine entrance, winch, flooded city, stone kings, forge, dragon bones and throne.
 
+## Repainted panoramas
+
+The fjord, storm sky, cove and pass were repainted with OpenAI ImageGen as edits of the earlier paintings. Every landmark, the horizon and the water line kept their positions because the game animates over them. The shared brief asked for crisp gouache, three or four separated depth planes, a precise rim light, about eleven flat hues and calm areas behind the characters. Each subject was described as follows.
+
+- Fjord: a gothic castle with lit windows above a two-step waterfall, lilac peaks, a low golden sun with its glittering path, a pagoda-roofed lighthouse and an empty indigo sky for the title.
+- Storm sky: a turning shelf of indigo and violet thunderclouds with silver edges, veils of rain and a thin break of gold on the right.
+- Coral Cove: banana leaves and vines, a shining city in the clouds, jungle terraces, a turquoise waterfall and the crowned dwarven king in the headland.
+- The pass: the colossal king carved in the snowy mountain, a lit fortress gate, a golden road on arches, a sea of clouds and a pale sun.
+
 ## Conversion
 
 [The landscape converter](../paysage.rb) crops each panel before filtering, then maps the colours to a dedicated sixteen-ink palette. It applies a light ordered pattern in the fjord, cove and pass. The original black ink stays available for the foreground. [The cove generator](../crique.rb) crops the individual platform pieces. It reserves dark inks for the foreground, draws the shore, rigging and wooden supports, and positions the layers from the [collision layout](../plage.rb). The boat comes from the same model used at sea. Bram and the moving creatures are drawn separately at runtime.

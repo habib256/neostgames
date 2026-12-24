@@ -31,8 +31,17 @@ Meteo
     mulu #15,d0
     bra.s .limite
 .monte
-    lsl.w #2,d0
+    ; De seize gouttes au phare à quarante-cinq tant qu'un obstacle peut
+    ; entrer dans le champ. Le plein grain éclate ensuite, avant la foudre :
+    ; épave, tonneau, or et soixante gouttes coûteraient une trame de plus.
+    cmp.w #(Grain-512)/256,d0
+    bhs.s .plein
+    mulu #3,d0
+    lsr.w #3,d0
     add.w #16,d0
+    bra.s .cible
+.plein
+    moveq #60,d0
 .limite
     cmp.w #60,d0
     bls.s .cible

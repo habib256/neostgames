@@ -16,7 +16,8 @@ module Tempete
 
   def fond(nom,h,palette)
     t=Toile.new(320,h)
-    t.l.replace(Paysage.reduit(Paysage.source(nom,1,1,h).first,palette))
+    vue=Paysage.source(nom,1,1,h).first
+    t.l.replace(nom=='large' ? Paysage.fondu(vue,palette) : Paysage.reduit(vue,palette))
     t
   end
 

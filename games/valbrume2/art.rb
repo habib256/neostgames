@@ -26,7 +26,7 @@ class Horizon < Gravure
     super(320,200,8)
     # La côte se termine à y=106. Garder la mer jusqu'au fond du creux
     # pour que la descente du bateau ne révèle jamais le fond de page.
-    @@vue||=Paysage.reduit(Paysage.source('fjord',1,1,136).first,ENCRES,2)
+    @@vue||=Paysage.fondu(Paysage.source('fjord',1,1,136).first,ENCRES)
     l[0,136]=@@vue.map(&:dup)
     l[136,20]=l[116,20].map(&:dup)
     # Étoiles et oiseaux au-dessus du bras de mer.
@@ -87,7 +87,7 @@ def titre(t)
 end
 
 # L'accalmie révèle la même cascade et les mêmes palmiers qu'à terre.
-ile=Paysage.reduit(Paysage.source('crique',1,1,132).first,ENCRES,1)
+ile=Paysage.fondu(Paysage.source('crique',1,1,132).first,ENCRES)
 File.open('out/decor.bin','wb') do |f|
   t=Horizon.new
   t.l.slice!(156..)
@@ -436,8 +436,10 @@ Chenal.calques
 require_relative '../../sdk/tools/dense'
 eau=%w[clapot menu cap embruns].map{|nom|File.binread("out/#{nom}.bin")}.join
 raise 'Water layout mismatch' unless eau.size==30352
-vue=Toile.new(320,78)
-vue.l.replace(ile[34,78])
+# La mer de l'île porte le reflet de son propre soleil. Le bas de la vue,
+# caché par les vagues, reprend ses dernières lignes.
+vue=Toile.new(320,122)
+vue.l.replace((ile+ile[108,24])[34,122])
 flux=StringIO.new(''.b)
 vue.export(flux)
 eau << flux.string

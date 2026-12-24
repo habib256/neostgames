@@ -4,8 +4,10 @@ require 'open3'
 # et aux plans proches. Les rangs de l'acier, du cuir et de l'or suivent
 # ceux de la banque de Bram. Teinter leurs reflets avec la lumière du lieu.
 module Paysage
-  FJORD=%w[001 112 224 435 644 754 775 777 013 024 035 156 477 301 611 732]
-  CRIQUE=%w[000 102 235 447 645 754 776 777 013 045 377 043 472 312 521 732]
+  # Peintures en pleine image, déjà nettes : accentuer deux fois moins.
+  PEINTES=%w[fjord crique col large]
+  FJORD=%w[001 102 224 435 634 754 775 777 013 024 035 156 477 301 611 732]
+  CRIQUE=%w[000 102 125 446 645 754 776 777 122 155 477 142 462 312 521 732]
   COL=%w[000 102 225 447 745 754 776 777 114 336 567 546 657 313 522 732]
   SALLES=[
     # L'arche, l'épave, les chutes et les os blanchis par le soleil.
@@ -55,7 +57,7 @@ module Paysage
       dx=(w*(i+1)).fdiv(colonnes).round-marge-x
       dy=(h*(j+1)).fdiv(rangees).round-marge-y
       flux,err,ok=Open3.capture3('magick',fichier,'-crop',"#{dx}x#{dy}+#{x}+#{y}",'+repage',
-        '-filter','Lanczos','-resize',"320x#{haut}!",'-unsharp','0x0.72+0.52+0.024',
+        '-filter','Lanczos','-resize',"320x#{haut}!",'-unsharp',PEINTES.include?(nom) ? '0x0.72+0.25+0.02' : '0x0.72+0.52+0.024',
         '-depth','8','rgb:-',binmode:true)
       raise err unless ok.success? && flux.bytesize==320*haut*3
       flux

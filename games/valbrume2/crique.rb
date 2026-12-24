@@ -34,7 +34,7 @@ module Littoral
   def vignette(nom,largeur,hauteur)
     unless MOTIFS.key?(nom)
       source=Paysage.source(nom.to_s,1,1,hauteur).first
-      return Paysage.reduit(source,nom==:crique ? RIVAGE : SOMMETS,3)
+      return Paysage.fondu(source,nom==:crique ? RIVAGE : SOMMETS)
     end
     @vignettes||={}
     @vignettes[[nom,largeur,hauteur]] ||= begin

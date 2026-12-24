@@ -11,7 +11,7 @@
 
 Rayon equ 22
 Planage equ 832              ; 3,25 pixels par pas, au-delà de l'allure normale
-Troncon equ 3072             ; mêmes unités de route aux deux échelles
+Troncon equ 20480            ; mêmes unités de route aux deux échelles
 Grain equ Troncon            ; éclair de passage au large
 RetourCote equ 2*Troncon
 Accalmie equ RetourCote-1024
@@ -369,17 +369,35 @@ Commandes
     beq.s .glisse
     move.w #768,d2
 .glisse
-    ; Une impulsion haut + feu au joystick borde la voile. Tant que
-    ; le bouton reste enfoncé, le manche est libre pour l'assiette
-    ; et le piqué. Au clavier les deux touches restent indépendantes.
-    tst.b d6
-    bpl.s .largue
+    ; Une impulsion haut + feu borde la voile. Tant que le bouton reste
+    ; enfoncé, le manche est libre pour l'assiette et le piqué. La même
+    ; impulsion appelle un saut : la crête suivante le déclenche si elle
+    ; arrive dans les 45 pas. Garder haut enfoncé ne sert qu'une fois.
+    tst.w Appel
+    beq.s .geste
+    subq.w #1,Appel
+.geste
     btst #0,d6
-    beq.s .vol
+    sne d1
+    or.b Touches+$48,d1
+    tst.b d0
+    beq.s .largue
+    tst.b d1
+    beq .hautLu
     move.w #1,VoileTenue
-    bra.s .vol
+    tst.b HautMer
+    bne .hautLu
+    move.w #45,Appel
+    bra .hautLu
 .largue
     clr.w VoileTenue
+    clr.w Appel
+.hautLu
+    move.b d1,HautMer
+    ; La démo appelle toutes les vagues.
+    cmp.w #3,Etat
+    bne.s .vol
+    move.w #45,Appel
 .vol
     ; En vol, bas réduit la portance. Avec feu, convertir la chute
     ; en vitesse. Le même geste à quai ou sur l'eau n'a aucun effet.
@@ -682,6 +700,8 @@ PlanMer ds.w 1              ; 0 phare, 1 illustration, 2 large, 3 île
 PauseMer ds.w 1
 Ampleur ds.w 1
 AppuiMer ds.w 1
+Appel ds.w 1                ; pas restants pour prendre la prochaine crête
+HautMer ds.w 1
 Accord ds.w 1
 Voilure ds.w 1
 VoileTenue ds.w 1
@@ -700,6 +720,7 @@ DepartVol ds.w 1
 BarreVol ds.w 1              ; gestes de ce vol, bits 1 et 3 du manche
 Conseil ds.w 1               ; 0 libre, 2 piqué, 8 vers l'avant
 Bris ds.w 1
+Esquives ds.w 1             ; requins passés sous la quille
 Heurts ds.w 1
 Eclair ds.w 1
 Tonnerre ds.w 1

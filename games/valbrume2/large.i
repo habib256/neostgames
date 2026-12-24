@@ -275,28 +275,17 @@ Glisse
 .fin
     rts
 
-; Profondeur du champ et progression de la houle. D0 = distance entière.
+; Profondeur du champ et progression de la houle. Un palier par leçon,
+; avec un raccord linéaire. Dans l'orage les lames montent, se calment au
+; milieu, puis culminent. Les 1 024 dernières unités ramènent le calme.
+; Détruit D0-D3/A0.
 RegleHoule
     move.l Distance,d0
     lsr.l #8,d0
-    tst.w PlanMer
-    bne.s .large
-    ; De 11 à 26 pixels à la sortie du fjord.
-    mulu #148,d0
-    divu #Troncon,d0
-    add.w #108,d0
-    bra.s .limite
-.large
     cmp.w #2,PlanMer
-    bne.s .ile
-    sub.w #Grain,d0
-    mulu #3,d0
-    lsr.l #4,d0
-    add.w #112,d0
-    cmp.l #Accalmie*256,Distance
-    blo.s .limite
-    move.l Distance,d0
-    lsr.l #8,d0
+    bne.s .palier
+    cmp.w #Accalmie,d0
+    blo.s .palier
     neg.w d0
     add.w #RetourCote,d0
     bpl.s .baisse
@@ -305,23 +294,39 @@ RegleHoule
     mulu #53,d0
     lsr.l #8,d0
     add.w #44,d0
-    bra.s .limite
-.ile
-    ; Des vagues encore porteuses devant l'île, puis de l'eau calme.
-    neg.w d0
-    add.w #Etendue,d0
-    lsr.w #4,d0
-    add.w #96,d0
-    cmp.w #164,d0
-    bls.s .note
-    move.w #164,d0
-.limite
-    cmp.w #256,d0
-    bls.s .note
-    move.w #256,d0
+    bra.s .note
+.palier
+    lea Houles(pc),a0
+    move.w PlanMer,d1
+    beq.s .phare
+    ; Chaque plan a ses onze repères. L'illustration porte le numéro 1.
+    lea 22(a0),a0
+    sub.w #Grain,d0
+    cmp.w #3,d1
+    bne.s .phare
+    lea 22(a0),a0
+    sub.w #Troncon,d0
+.phare
+    move.w d0,d1
+    lsr.w #8,d1
+    lsr.w #3,d1
+    add.w d1,d1
+    adda.w d1,a0
+    and.w #2047,d0
+    move.w (a0)+,d2
+    move.w (a0),d3
+    sub.w d2,d3
+    muls d0,d3
+    asr.l #8,d3
+    asr.l #3,d3
+    add.w d3,d2
+    move.w d2,d0
 .note
     move.w d0,Ampleur
     rts
+Houles dc.w 100,108,122,138,152,168,188,208,228,246,256
+       dc.w 112,160,200,232,256,184,120,184,240,256,256
+       dc.w 108,120,136,152,168,184,196,196,176,136,96
 
 ; A2/A3 = trains de houle, D0 = abscisse en octets. Résultat en D0.
 Niveau
@@ -548,7 +553,9 @@ OrDuLarge
     neg.w d7
     add.w #103,d7
     lea Prises,a4
-    adda.w d6,a4
+    move.w d6,d0
+    and.w #63,d0
+    adda.w d0,a4
     moveq #0,d4
 .piece
     cmp.w #324,d5

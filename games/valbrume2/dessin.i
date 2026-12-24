@@ -59,11 +59,9 @@ Peint
     lea 16*160(a1),a1
     moveq #17,d7
     bsr Copie
+    ; La mer du plan suit son ciel en mémoire.
     move.l VueMer,a1
-    moveq #77,d7
-    bsr Copie
-    lea Decor+78*160,a1
-    moveq #43,d7
+    moveq #121,d7
     bsr Copie
 .grain
     move.l Traces,a0
@@ -270,7 +268,8 @@ ligne set ligne+160
     bra .trace
 .mer
     lea 112*160(a6),a0
-    lea Decor+78*160,a1
+    move.l VueMer,a1
+    lea 78*160(a1),a1
     moveq #43,d7
     bra Copie
 
