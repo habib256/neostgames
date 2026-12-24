@@ -14,7 +14,7 @@ Le port compte huit rencontres de moins que dans la RC27. Les onze lieux et leur
 2. Choisis **Play** pour partir dans les champs, ou **Arena** pour affronter deux adversaires de ton choix. L’entraînement ne touche ni au score ni à la progression.
 3. En mode **Story**, franchis les trois à cinq étapes de chaque décor. Certaines poursuites permettent d’éviter un combat. Terminer la dernière étape ouvre le décor suivant sur la ligne **Play**. En ville, bats aussi le roi pour atteindre les quais. Après les quais, six quartiers te séparent encore du bateau de Bram.
 
-**Entre deux vagues**, souffle autant que tu veux. Une seconde après le dernier danger, des chevrons ou un choix de parcours apparaissent. Tu peux revenir à gauche chercher une fiole. Quand tu es prêt, marche ou cours vers la **droite** jusqu’à remplir le trait doré. Si tu t’arrêtes avant, le trait se vide. Si les chevrons restent sombres, relâche d’abord la droite. Le roi attend lui aussi ton signal. Si le décor change, Bram poursuit sa marche hors de l’écran. Après le dialogue, il entre par la gauche. Tu reprends la main au milieu.
+**Entre deux vagues**, souffle autant que tu veux. Une seconde après le dernier danger, des chevrons ou un choix de parcours apparaissent. Tu peux revenir à gauche chercher une fiole. Quand tu es prêt, marche ou cours vers la **droite** jusqu’à remplir le trait doré. Si tu t’arrêtes avant, le trait se vide. Si les chevrons restent sombres, relâche d’abord la droite ou continue simplement de marcher, trois fois plus loin. Le roi attend lui aussi ton signal. Si le décor change, Bram poursuit sa marche hors de l’écran. Après le dialogue, il entre par la gauche. Tu reprends la main au milieu.
 
 ### Jouer au clavier
 

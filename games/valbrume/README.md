@@ -112,7 +112,7 @@ Use **I** to jump, **J/L** to move left/right and **K** to crouch. The first two
 
 **Story** takes Bram through the fields, the forest, the bridges and the city. Defeat the Goblin King, fight through the harbor and follow Eira's ship. The HUD names the area in Story. The first four stages have five encounters each. When you walk right to leave a stage, Bram walks off screen and enters the next scene from the left. Control returns at the center. The remaining 27 encounters span the docks (4), night market (4), shipyard (4), foundry (3), sea grotto (3), king’s lock (4) and lighthouse (5). Choose **Level** to replay any unlocked location.
 
-Take as long as you like between waves. One second after the last threat clears, gold chevrons appear. Walk or run right until the gold line fills to call the next wave. If the arrows are dim, let go of Right first. Stopping resets the line. You can walk back to a potion without calling the next wave.
+Take as long as you like between waves. One second after the last threat clears, gold chevrons appear. Walk or run right until the gold line fills to call the next wave. If the arrows are dim, let go of Right first, or simply keep walking three times as far. Stopping resets the line. You can walk back to a potion without calling the next wave.
 
 In the forest, rush the lone archer, parry his first arrow or hold **Up or I** to jump over it. Crouching leaves you exposed. On the bridges, watch for the second charge coming from behind. At the gate, two quick thrusts can make the guard raise his shield on Normal and Hard. Kick low to break his guard. At the docks, watch the sailor’s wrist. A lowered blade warns of a sweep.
 

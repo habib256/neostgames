@@ -112,7 +112,7 @@ EntreeRoi
     bsr DebutDuel
     move.w #1,Bande+VieG
     move.w #-1,Bande+DirG
-    bra Cible
+    jmp Cible
 
 GardeRoi
     clr.b Solo

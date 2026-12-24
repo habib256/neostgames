@@ -101,7 +101,8 @@ def repit(s)
   signal=a.index{|f|f[:AvanceRaid]>0}
   attente=s.zone=='us' ? 60 : 50
   raise "Wrong respite #{mort}..#{signal}" unless mort && signal && (signal-mort-attente).abs<=2
-  raise 'Held right accepted' unless a[signal..317].all?{|f|f[:AvanceRaid]==2 && f[:PasDroite]==0}
+  # Droite tenue depuis le combat : le trait avance trois fois moins vite.
+  raise 'Held right accepted too soon' unless a[signal..317].all?{|f|f[:AvanceRaid]==2 && f[:Vague]==1 && f[:PasDroite]<32}
   raise 'Left or idle advanced wave' unless a[325..709].all?{|f|f[:AvanceRaid]==1 && f[:PasDroite]==0}
   raise 'Standing pickup' unless a[320].values_at(:Mana,:Flacon)==[0,2]
   raise 'Short crouch picked up potion' unless a[404].values_at(:Mana,:Flacon)==[0,2]
@@ -116,6 +117,26 @@ def repit(s)
   ancre=course ? t+8 : t
   raise 'Wrong distance' unless (position[a[depart]]-position[a[ancre]]).between?(32,33)
   puts "#{s.machine} #{s.zone}: respite, release, pickup, cancelled walk and right start OK"
+end
+
+# Un joueur qui ne relâche jamais la droite doit trouver la vague
+# suivante. Un saut en chemin fait seulement reprendre la mesure.
+def droite_tenue(s)
+  [{},{270=>9,276=>8}].each do |saut|
+    gestes=RouteValbrume.gestes([[29,128,1,10],[89,128,7]]).merge(200=>8).merge(saut)
+    a=s.parcours(560,gestes,%i[Vague AvanceRaid PasDroite X CameraX Hauteur])
+    signal=a.index{|f|f[:AvanceRaid]>0}
+    depart=a.index{|f|f[:Vague]==2}
+    raise 'Held right never calls the next wave' unless signal && depart
+    raise 'Right was released' unless a[signal...depart].all?{|f|f[:AvanceRaid]==2}
+    raise 'Missing jump' if !saut.empty? && a[signal...depart].none?{|f|f[:Hauteur]>0}
+    position=->(f){f[:X]+f[:CameraX]}
+    marche=position[a[depart]]-position[a[signal]]
+    attendu=saut.empty? ? 96..98 : 97..260
+    raise "Wrong held distance #{marche}" unless attendu.cover?(marche)
+    raise 'Golden line stays empty' unless a[signal...depart].map{|f|f[:PasDroite]}.max==31
+  end
+  puts "#{s.machine} #{s.zone}: right held since the fight calls the next wave OK"
 end
 
 def voyage(s)
@@ -293,6 +314,7 @@ ENV.fetch('MACHINES','st ste').split.each do |machine|
     garde(s)
     titre(s)
     repit(s)
+    droite_tenue(s)
     voyage(s)
     vies(s)
     progression(s)
@@ -305,6 +327,7 @@ ENV.fetch('MACHINES','st ste').split.each do |machine|
   SondeValbrume.essai(machine,'us') do |s|
     garde(s)
     repit(s)
+    droite_tenue(s)
     delai(s)
     tour(s) if machine=='st'
   end

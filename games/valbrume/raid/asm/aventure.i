@@ -540,8 +540,11 @@ DepartVague
 .fin
     rts
 
-; Une direction conservée depuis le combat ne vaut pas un départ.
-; 0 = fin du répit, 2 = relâcher la droite, 1 = déplacement autorisé.
+; Une direction conservée depuis le combat ne vaut pas un départ
+; immédiat : elle demande 96 pixels de marche continue au lieu de 32.
+; Sans ce second seuil, un joueur qui ne relâche jamais la droite
+; marchait sans fin dans un décor vide.
+; 0 = fin du répit, 2 = droite déjà tenue, 1 = droite relâchée depuis.
 ; La distance est celle des bottes dans le monde, même si la caméra
 ; est fixe ou repasse de zéro à la dernière colonne du décor.
 ; Sortie Z tant que Bram reste dans la clairière. Détruit D0-D1.
@@ -551,8 +554,8 @@ DepartDroite
     add.l Camera,d1
     tst.b Droite
     beq.s .pret
-    cmp.w #1,AvanceRaid
-    bne.s .relache
+    tst.w AvanceRaid
+    beq.s .relache
     ; Ni recul, ni coup porté, ni saut, ni changement de garde.
     move.w Etat,d0
     subq.w #1,d0
@@ -565,12 +568,23 @@ DepartDroite
     add.l #73728,d0
 .mesure
     tst.l d0
-    bmi.s .pret
+    bmi.s .recul
+    cmp.w #2,AvanceRaid
+    bne.s .seuil
+    ; Le trait doré garde ses 32 pixels, trois fois plus lents à remplir.
+    divu #3,d0
+    and.l #$ffff,d0
+.seuil
     cmp.l #32,d0
     bhs.s .part
     move.w d0,PasDroite
     moveq #0,d0
     rts
+.recul
+    ; Un recul du décor ne vaut pas un relâchement.
+    cmp.w #2,AvanceRaid
+    beq.s .ancre
+    bra.s .pret
 .relache
     move.w #2,AvanceRaid
     bra.s .ancre
