@@ -123,7 +123,7 @@ class Trone
       return if g[:y]==0
       d=g[:x]-x
       face=mot('Regard')==0 ? 1 : -1
-      if mot('VagueDelai')==0 && mot('Protection')<8 && g[:y]==y && d*face>0 && ((d+g[:v]*10/16.0)*face).between?(20,38) && d.abs<44
+      if mot('VagueDelai')==0 && mot('Protection')<8 && g[:y]==y && d*face>0 && ((d+g[:v]*10/16.0)*face).between?(20,34) && d.abs<44
         joue('[DF]',8); joue('.',28)
       elsif d*face<0 && d.abs<60
         joue(d>0 ? 'R':'L')
@@ -157,18 +157,21 @@ class Trone
     va(281); libre(0,226); saute('L'); frappe(0)
     raise 'First wave still open' unless mot('VagueReste')==0 && mot('VagueNo')==1
     va(198); saute('L'); va(148); joue('L',4) while mot('Regard')==0; joue('F',6); joue('.',36); va(128)
-    # En sautant vers le coffre, Bram traverse déjà la gemme du dessus.
-    # Les deux prises se suivent : la troisième vague attend la deuxième.
-    gemme(7)
+    gemme(3)
     annonce(2,3)
     va(148); libre(0,200); saute('R'); frappe(0)
     raise 'Second wave closed early' unless mot('VagueReste')==2
+    # Prendre la dernière gemme d'en dessous, en pleine deuxième vague.
+    # La troisième doit attendre sans s'ouvrir ni se perdre.
+    va(208); joue('U',6); jusque(60,'landing'){mot('Sol')!=0 or (joue('.');false)}
+    gemme(7); joue('.',60)
+    raise 'Queued gem ignored' unless mot('VagueNo')==2 && mot('VagueReste')==2 && mot('Verrou')==1
     va(198); saute('L'); va(104); saute('L'); va(43); monte(92)
     va(108); libre(1,160); saute('R'); frappe(1)
     annonce(3,7)
     joue('.',10)
     capture('annonce') if ENV['TRACE']
-    va(206); libre(1,224,'D',20); tombe('R'); frappe(1)
+    va(206); libre(1,222,'D',26); tombe('R'); frappe(1)
     capture('combat') if ENV['TRACE']
     raise 'Archer or first beetle lost' unless mot('VagueReste')==5
     va(198); libre(0,146); saute('L'); frappe(0); va(104); saute('L'); va(43); monte(92)
