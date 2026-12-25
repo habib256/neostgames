@@ -58,6 +58,61 @@ class Reprises < Parcours
     verifie('Temps',temps)
     vue('pause')
   end
+  # Vallee comprend le fond, les calques du coffre et les dessins
+  # dépliés des archers et gardiens. Comparer avant/après la vraie touche R.
+  def paysage
+    n=SYM.fetch('TempsPlage')-SYM.fetch('Vallee')
+    debut=@base+SYM.fetch('Vallee')
+    (0...n).step(4096).map{|d|envoie("peek #{(debut+d).to_s(16)} #{[4096,n-d].min}")}
+  end
+
+  def relances
+    delais=20.times.map do |n|
+      n==0 ? pose('DepartCrique',1) : pose('Suite',n)
+      salle(n)
+      envoie('run 24')
+      avant=paysage
+      touche('19')
+      attend{mot('Suspendu')!=0}
+      touche('13')
+      # Depuis le relâchement de R jusqu'au premier pas de la reprise.
+      delai=(1..16).find do
+        envoie('run 1')
+        mot('Suspendu')==0 && mot('TempsPlage').between?(1,16)
+      end
+      raise "Slow retry in room #{n}" unless delai
+      verifie('Etape',n)
+      verifie('Butin',0)
+      raise "Stale graphics in room #{n}" unless paysage==avant
+      delai
+    end
+    puts "20 room retries in #{delais.min} to #{delais.max} frames, graphics OK"
+  end
+
+  # CADENCE=1 ajoute 384 trames PAL par salle. Course dans les deux
+  # sens, sauts, attaques et garde sollicitent les deux tracés de Bram.
+  def cadence_salles
+    ordres=%w[00 08 09 08 00 04 05 04 00 80 00 84 00 88 00 81 00 82 00 01 00 08 04 00]
+    nombre=20.times.sum do |n|
+      n==0 ? pose('DepartCrique',1) : pose('Suite',n)
+      salle(n)
+      attend{mot('TempsPlage')>10}
+      pages=ordres.flat_map do |code|
+        envoie("joy #{code}")
+        Array.new(16){envoie('run 1'); mot('Face',2)}
+      end
+      verifie('Etape',n)
+      verifie('Etat',4)
+      verifie('Suite',0)
+      # Les deux pages sont distantes de 32 000 octets. Ignorer les
+      # deux images éventuellement tronquées aux limites de la mesure.
+      durees=pages.chunk_while{|a,b|a==b}.map(&:size)[1...-1]
+      raise "Room #{n} frame pacing: #{durees.tally}" unless durees.size>=190 && durees.all?{|d|d==2}
+      durees.size
+    end
+    puts "20 rooms, #{nombre} frames at 25 fps"
+  end
+
   def confort
     code(1111)
     envoie('run 55')
@@ -117,6 +172,12 @@ class Reprises < Parcours
   end
   def joue
     envoie('save 2')
+    if ENV['CADENCE']=='1'
+      cadence_salles
+      envoie('load 2')
+    end
+    relances
+    envoie('load 2')
     confort
     envoie('load 2')
     envoie('run 10')

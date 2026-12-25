@@ -4,10 +4,11 @@
 ; chaque liste terminée par un zéro, puis trois coquillages en pixels.
 Debarque
     clr.w DepartCrique
-    st EauEcrasee
+    bsr PlanResident
+    bne.s .prete
     lea Crique,a0
-    bsr MusiqueCharge
     bsr OuvrePlan
+.prete
     bsr MusiqueJeu
     clr.w Trames
     move.w #4,Etat

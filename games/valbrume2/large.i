@@ -100,7 +100,7 @@ ChangementDePlan
     bsr DeplieHoule
     bsr CadreMer
     move.w #2,PlanMer
-    move.w #2,Reste
+    bsr NouveauBord
     move.w #7*256,d0
     bsr NouveauRepere
     clr.b DemiManche
@@ -145,8 +145,8 @@ RetourNef
     move.w #2,RetourPlage
     move.w #Rayon*256,d0
 NouveauRepere
-    ; Seules les coordonnées locales changent. Le cap, l'allure, le
-    ; butin et la distance déjà parcourue survivent au changement de plan.
+    ; Garder l’allure, le butin, la distance et la position horizontale
+    ; à l’écran. Recentrer ici ferait sauter la nef au changement de plan.
     move.w d0,Demi
     move.w d0,AncienDemi
     lea Poupe,a0
@@ -159,6 +159,11 @@ NouveauRepere
     clr.w Serie
     clr.w RafaleSurf
     clr.w Plongee
+    clr.w SautLibre
+    clr.w ChargeNef
+    clr.w DetenteNef
+    clr.w Planeur
+    clr.w AlerteSaut
     lea Balises,a0
     moveq #(FinMer-Balises)/4-1,d0
 .objets
@@ -192,6 +197,71 @@ DeplieHoule
     add.w d1,d0
     endr
     dbra d2,.troncon
+    ; A1 atteint DemiMasques. Déployer l’octet sur les quatre plans
+    ; une fois par chargement. À terre les gardiens réutilisent la zone.
+    moveq #0,d0
+    move.l #$01010101,d1
+    move.w #255,d2
+.masque
+    move.l d0,(a1)+
+    add.l d1,d0
+    dbra d2,.masque
+    rts
+
+Clairance equ 32*256
+; D6 = manche unifié. Vitesse signée en Q8.8. Sur l'eau, contrer
+; freine deux fois plus vite que pousser. En vol garder son élan au neutre.
+Manoeuvre
+    clr.w Accord
+    moveq #0,d2
+    move.b d6,d1
+    and.b #12,d1
+    cmp.b #8,d1
+    beq.s .avant
+    cmp.b #4,d1
+    bne.s .neutre
+    move.w #-768,d2
+    bra.s .pousse
+.avant
+    move.w #1024,d2
+.pousse
+    move.w Allure,d1
+    eor.w d2,d1
+    bmi.s .inverse
+    moveq #112,d1
+    bra.s .ecart
+.inverse
+    move.w #224,d1
+    bra.s .ecart
+.neutre
+    moveq #112,d1
+    tst.w Vol
+    beq.s .ecart
+    moveq #4,d1
+.ecart
+    sub.w Allure,d2
+    cmp.w d1,d2
+    ble.s .negatif
+    move.w d1,d2
+    bra.s .applique
+.negatif
+    neg.w d1
+    cmp.w d1,d2
+    bge.s .applique
+    move.w d1,d2
+.applique
+    add.w d2,Allure
+    ; Recul libre dans le cadre. Une fois la nef à gauche, limiter
+    ; le recul du champ à 1 px/pas, en deçà de la vitesse de la houle.
+    ; Au large la réduction au tiers assure déjà cette limite.
+    cmp.w #2,PlanMer
+    beq.s .fin
+    move.w #-Clairance-256,d1
+    sub.w VueFine,d1
+    cmp.w Allure,d1
+    ble.s .fin
+    move.w d1,Allure
+.fin
     rts
 
 ; Vitesse en Q8.8. D2 = cible du vent. La différence des immersions
@@ -202,6 +272,8 @@ DeplieHoule
 Glisse
     clr.w AppuiMer
     clr.w Voilure
+    tst.b d0
+    beq Manoeuvre
     cmp.w #1152,d2
     blo.s .cible
     st Voilure
@@ -233,7 +305,7 @@ Glisse
     cmp.w #3*256,d1
     blo.s .libre
     cmp.w #384,Allure
-    blo.s .libre
+    blt.s .libre
     moveq #9,d1
     tst.w d3
     bmi.s .surf
@@ -348,6 +420,10 @@ DessineLarge
     beq.s .ciel
     subq.w #1,Reste
     lea Vallee+BasLarge,a1
+    tst.w SurfAuto
+    beq.s .bandeau
+    lea 2240(a1),a1
+.bandeau
     lea 186*160(a6),a0
     moveq #13,d7
     bsr Copie
@@ -406,7 +482,7 @@ DessineLarge
 ; haute reste sous les flotteurs. Le pas est borné à cinq lignes.
 ContreJour
     moveq #0,d0
-    move.b Ecume,d0
+    move.b EcumeVue,d0
     add.w d0,d0
     lea Houle,a2
     adda.w d0,a2
@@ -504,6 +580,7 @@ Deferle
     add.w #120,d0
     mulu #160,d0
     lea 64(a6,d0.w),a3
+    adda.w BlocNef,a3
     move.w #$d280,d1
     move.w Temps,d3
     rol.w d3,d1
@@ -517,6 +594,7 @@ Deferle
     add.w #116,d0
     mulu #160,d0
     lea 72(a6,d0.w),a3
+    adda.w BlocNef,a3
     bsr Mouton
 .fin
     rts
@@ -541,6 +619,7 @@ OrDuLarge
     and.w #255,d5
     neg.w d5
     add.w #96,d5
+    add.w DecalageVue,d5
     tst.w d6
     bmi .suite
 .arc
@@ -573,6 +652,7 @@ OrDuLarge
     sub.w #12,d1
 .prise
     move.w d5,d0
+    sub.w DecalageVue,d0
     sub.w #130,d0
     cmp.w #28,d0
     bhi.s .dessine
@@ -612,6 +692,8 @@ OrDuLarge
 .suite
     add.w #256,d5
     addq.w #1,d6
+    cmp.w #256,d6
+    beq.s .fin
     cmp.b Onde,d6
     bls .arc
 .fin
@@ -629,6 +711,7 @@ Panache
     and.w #511,d5
     neg.w d5
     add.w #336,d5
+    add.w DecalageVue,d5
     cmp.w #-16,d5
     bge.s .bord
     add.w #512,d5

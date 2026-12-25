@@ -483,7 +483,7 @@ Entrelace
     move.l (sp)+,a0
     rts
 
-Zx0 incbin "out/zx0.bin"
+    include "zx0.i"
     even
     ifd DISQUEDUR
 NomMer dc.b "SEA.PAK",0

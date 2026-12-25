@@ -108,11 +108,17 @@ PortBilan
     lea RangTexte+36,a1
     moveq #1,d1
     bsr EcritNombre
-    lea 189*160(a6),a0
-    move.w #9*40-1,d0
+    ; Neuf lignes sous le bilan, cinq longs par écriture.
+    lea 198*160(a6),a0
+    moveq #0,d0
+    moveq #0,d1
+    moveq #0,d2
+    moveq #0,d3
+    moveq #0,d4
+    moveq #9*40/5-1,d5
 .noir
-    clr.l (a0)+
-    dbra d0,.noir
+    movem.l d0-d4,-(a0)
+    dbra d5,.noir
     lea 190*160(a6),a0
     bra EcritTexte
 TexteMerFin dc.b " SURF 000 PCT  HITS 000  BEST RUN 00",0

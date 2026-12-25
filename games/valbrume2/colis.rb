@@ -7,7 +7,6 @@ require_relative '../../sdk/tools/pack68/pack'
 require_relative '../../sdk/tools/prediction'
 require 'fileutils'
 FileUtils.mkdir_p('out/zx0')
-FileUtils.cp("#{Pack68::HOME}/zx0.bin",'out/zx0.bin')
 
 def flux(donnees)
   nom="out/zx0/#{Digest::SHA256.hexdigest(donnees)[0,24]}"

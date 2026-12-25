@@ -27,6 +27,7 @@ Signal
 ; Les jets naissent sur la même surface que les flotteurs. Le dernier
 ; remous reste dans la vague pendant que la quille s'en éloigne.
 Sillage
+    adda.w BlocNef,a6
     moveq #4,d5
     cmp.w #2,PlanMer
     beq .son
@@ -42,6 +43,9 @@ Sillage
     sub.w d0,d1
     and.w #$fffe,d1
     lea Cretes,a0
+    move.w BlocNef,d2
+    asr.w #2,d2
+    adda.w d2,a0
     move.w (a0,d1.w),d1
     add.w #125,d1
     mulu #160,d1
@@ -77,6 +81,7 @@ Sillage
     moveq #80,d2
     bsr Jet
 .son
+    suba.w BlocNef,a6
     ; Bruit du vent et de la mer sur la voix C. Chute plus sourde,
     ; d'attaque proportionnelle au choc, puis décroissance sur 400 ms.
     move.w Pluie,d0
@@ -143,6 +148,9 @@ Ombre
     lea 136(a4),a4
 .proche
     lea Cretes+14,a3
+    move.w BlocNef,d2
+    asr.w #2,d2
+    adda.w d2,a3
     lea 140*160+56(a6),a5
     moveq #3,d6
 .travee
@@ -248,12 +256,19 @@ Chronometre
     moveq #0,d0
     move.w Chrono,d0
     divu #5,d0
+    cmp.w (a5),d0
+    beq.s .fin
+    move.w d0,(a5)
     and.l #$ffff,d0
     divu #100,d0
+    move.l d0,d4
+    cmp.w 2(a5),d0
+    beq.s .unites
+    move.w d0,2(a5)
     lea 7*160+136(a6),a0
     lea Chiffres,a1
-    move.l d0,d4
     bsr.s Paire
+.unites
     lea 7*160+144(a6),a0
     lea Chiffres+70,a1
     swap d4
@@ -263,6 +278,7 @@ Chronometre
     or.w #$80,-160(a0)
     or.w #$80,-158(a0)
     or.w #$80,-156(a0)
+.fin
     rts
 
 ; D0.W = 0..99. A0 = groupe écran, A1 = police des unités.

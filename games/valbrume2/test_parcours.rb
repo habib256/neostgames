@@ -86,6 +86,7 @@ class Parcours < SondeMer
   def suis(script)
     ordres=script.split
     ordres.each_with_index do |ordre,i|
+      return if mot('Suite')!=0
       next rejoins(ordre) if ordre.start_with?('@')
       next guette(ordre[1..].to_i) if ordre.start_with?('~')
       next accalmie if ordre=='!'
@@ -93,6 +94,10 @@ class Parcours < SondeMer
       touche,duree=ordre.split('*')
       avant={'R'=>1,'L'=>-1}[touche]
       duree.to_i.times do
+        # Dès le franchissement, rendre la main aux contrôles de sortie.
+        # Les dernières trames d'un ordre peuvent désormais dépasser
+        # le chargement entier et masquer le passage à la salle suivante.
+        return if mot('Suite')!=0
         # Les mains prises par une clé, feu la poserait.
         if avant && mot('Geste')==0 && mot('PorteCle')==0
           sol=mot('Sol')
@@ -136,6 +141,13 @@ class Parcours < SondeMer
   # Depuis la planche voisine, le garde ne charge pas. L'attendre au bord
   # du vide, à portée de botte (42 pixels), puis frapper devant soi.
   def frappe_au_bord
+    # Une botte au bord peut toucher les deux gardes de la dernière
+    # vague. Dans ce cas, continuer vers le tireur sans attendre un
+    # adversaire déjà éliminé. Vérifier aussi les deux fiches du jeu.
+    if mot('VagueNo')==3 && (mot('VagueReste')&3)==0
+      raise 'Cleared guard still present' unless [8,20].all?{|i|mot('Crabes',i)==0}
+      return
+    end
     400.times do
       sens=mot('Regard')==0 ? 1 : -1
       a_portee=[0,12].any? do |i|
@@ -153,10 +165,12 @@ class Parcours < SondeMer
   def rejoins(repere)
     x=repere[2..].to_i*16
     12.times do
+      return if mot('Suite')!=0
       ecart=x-mot('BramX')
       break if ecart.abs<=24
       envoie("play #{ecart>0 ? 'R' : 'L'}*#{[ecart.abs/24,2].max} .*16")
     end
+    return if mot('Suite')!=0
     gauche=repere[1]=='<'
     envoie("play #{gauche ? 'L' : 'R'}*2 .*16") if gauche!=(mot('Regard')!=0)
   end

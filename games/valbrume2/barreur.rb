@@ -40,7 +40,10 @@ class Barreur
   # trajectoire depuis le même instant, sans l'appui sur bas.
   def traverse(attente,appui:,suite:,large: 34,queue: 700)
     temoins=[]
-    v=avance(attente)
+    # Surf est un choix explicite à gauche de Sail.
+    avance(attente-16)
+    tient('04');avance(8)
+    tient('00');avance(8)
     tient('81')
     apres=pique=0
     9500.times do
@@ -77,13 +80,58 @@ class Barreur
     @io.close
   end
 
+  # Un seul appui sur feu pour quitter le titre. Pour chaque rencontre,
+  # comparer depuis la même image avec une traversée sans saut.
+  def libre(attente)
+    avance(attente)
+    tient('80')
+    avance(12)
+    tient('08')
+    essais={}
+    6600.times do
+      v=avance(2)
+      return essais if v['Etat']==2
+      next unless v['Etat']==1 && v['Vol']<=8
+      if v['PlanMer']==2 && (900..960).cover?(v['Onde'])
+        type=:storm
+      else
+        next unless v['AlerteSaut']==31
+        type=v['ObstacleType']==0 ? :gold : v['ObstacleType']
+        next if type==:gold && essais.key?(type)
+      end
+      duree=type==:storm ? 152 : 78
+      _,sans=temoin('08',duree) unless essais.key?(type)
+      # Réagir aux deux indications à l'écran avec 200 ms de retard.
+      # Le témoin, lui, garde le même cap sans charger.
+      debut=@trace.size
+      avance(10)
+      tient('88')
+      if type==:storm
+        avance(20)
+      else
+        pret=24.times.any?{avance(2)['AlerteSaut']==32}
+        raise "No release cue for #{type}" unless pret
+        charge=avance(10)
+        raise "Lost charge for #{type}" unless charge['ChargeNef']>=8
+      end
+      tient('08')
+      fin=avance(duree-(@trace.size-debut))
+      next if essais.key?(type)
+      next if type.is_a?(Integer) && sans.last['Heurts']==v['Heurts']
+      essais[type]=[v,sans.last,fin,@trace.last(duree).map{|f|f['Vol']}.max]
+    end
+    raise 'Did not reach the pier with direct steering'
+  ensure
+    @io.close
+  end
+
   private
 
-  def temoin
+  def temoin(manche_temoin='88',duree=160)
     envoie('save 0')
     ici,gestes,manche=@trace.size,@gestes.dup,@manche
-    tient('88')
-    avance(160)
+    tient(manche_temoin)
+    avance(duree)
     [ici,@trace.slice!(ici..)]
   ensure
     envoie('load 0')

@@ -5,17 +5,32 @@
 ; Détruit D0-D7/A0-A3. Pas d'allocation dans le solveur.
 Pas
     addq.w #1,Temps
+    move.l Distance,-(sp)
     bsr Commandes
+    tst.w DetenteNef
+    beq.s .houle
+    subq.w #1,DetenteNef
+.houle
     bsr RegleHoule
-    moveq #0,d0
+    move.l Distance,d0
+    sub.l (sp)+,d0
+    ; Aux bornes, le dernier pas peut être plus court que l'allure.
+    ; La démo et la marche sous voile gardent leur train de houle.
+    cmp.w #1,Etat
+    bne.s .vent
+    tst.b SousVoile
+    beq.s .distance
+.vent
     move.w Allure,d0
+    ext.l d0
+.distance
     move.w #5*256,Immersion
     move.w #392,d1
     cmp.w #2,PlanMer
     bne.s .marche
     ; Allure et Distance restent en unités du fjord. Diviser seulement
     ; la translation de la caméra, le déferlement a sa propre vitesse.
-    divu #3,d0
+    divs #3,d0
     move.w #640,Immersion
     move.w #427,d1
 .marche
@@ -23,15 +38,31 @@ Pas
     add.w d1,Phase
     add.w d0,RetourMer
     sub.w #128,RetourMer
-    ; Un léger différentiel suffit à détacher le premier plan.
-    ; Au large, préserver la vitesse du contre-jour à l'échelle 1/3.
+    ; Le déplacement réel est absorbé sur 48 pixels avant que la
+    ; caméra suive. Ne jamais recentrer au neutre ni en changeant de sens.
+    cmp.w #1,Etat
+    bne.s .ecume
+    tst.w SurfAuto
+    bne.s .ecume
+    move.w VueFine,d2
+    add.w d0,d2
+    cmp.w #16*256,d2
+    ble.s .arriere
+    move.w #16*256,d2
+.arriere
+    cmp.w #-Clairance,d2
+    bge.s .vue
+    move.w #-Clairance,d2
+.vue
+    move.w d2,VueFine
+.ecume
+    ; Même train de vagues, un quart plus rapide au premier plan.
+    ; Inclure aussi la propagation propre, sinon le courant proche
+    ; s'inverse avant la lame porteuse lors d'un freinage.
+    add.w d1,d0
     add.w d0,Ecume
-    cmp.w #2,PlanMer
-    beq.s .courant
-    lsr.w #2,d0
-.courant
+    asr.w #2,d0
     add.w d0,Ecume
-    add.w #256,Ecume
     ; Déplier la phase sous la quille sur tout le trajet. Le front de
     ; chaque lame emporte son arc de pièces. Les balises suivent Distance.
     lea Houle,a2
@@ -42,6 +73,7 @@ Pas
     beq.s .mouillage
     add.b #144,d0
     sub.b Onde+1,d0
+    ext.w d0                 ; delta négatif en marche arrière
     add.w d0,Onde
     move.w Onde,d0
     sub.w #144,d0
@@ -88,7 +120,32 @@ Pas
     move.w Pente,d6
     asr.w #7,d6
     tst.w Vol
-    beq.s .appui
+    beq .appui
+    ; En vol manuel, droite règle la portée. La proue accompagne
+    ; la trajectoire, se remet à plat au sommet puis suit la descente.
+    tst.b SousVoile
+    bne.s .levier
+    tst.w Crete
+    beq.s .levier
+    move.w Hauteur,d1
+    sub.w AncienY,d1
+    move.w #7*256,d3
+    cmp.w #2,PlanMer
+    bne.s .vise
+    asr.w #1,d1
+    move.w #3*256,d3
+.vise
+    move.w Pente,d6
+    sub.w d1,d6
+    asr.w #4,d6
+    move.w Proue,d1
+    sub.w Proue+2,d1
+    sub.w Poupe,d1
+    add.w Poupe+2,d1
+    asr.w #4,d1
+    add.w d1,d6
+    bra .bras
+.levier
     ; Moins de rappel en l'air. Laisser à Bram la moitié du levier pour
     ; épouser la pente de la crête suivante. Le nez retombe après l'apogée.
     asr.w #2,d6
@@ -100,7 +157,7 @@ Pas
     blt.s .couple
     ; En planage, la voile maintient le nez face à la vague suivante.
     cmp.w #Planage,Allure
-    bhs.s .couple
+    bge.s .couple
     subq.w #6,d6
     bra.s .couple
 .appui
@@ -300,6 +357,16 @@ Pas
 .contact
     clr.w Plongee
     move.w Vol,d1
+    beq.s .bilan
+    ; Réarmer le saut manuel au premier contact après le vol.
+    ; Sous voile le réarmement dépend du passage de la crête.
+    cmp.w #1,Etat
+    bne.s .bilan
+    tst.b SousVoile
+    bne.s .bilan
+    clr.w Crete
+    clr.w Planeur
+.bilan
     jsr ConseilPose
     clr.w Vol
     cmp.w #8,d1
@@ -326,7 +393,7 @@ Pas
     cmp.w #6*256,d2
     bhi.s .ordinaire
     cmp.w #Planage,Allure
-    blo.s .ordinaire
+    blt.s .ordinaire
     cmp.w #2,PlanMer
     bne.s .faible
     cmp.w #192,d1
@@ -352,12 +419,84 @@ Pas
     ; L'étrave glisse sur la pente. Conserver le choc pour la gerbe,
     ; seule sa composante qui freine la translation est atténuée.
     cmp.w #Planage,Allure
-    blo.s .freine
+    blt.s .freine
     lsr.w #2,d1
 .freine
+    tst.w Allure
+    bmi.s .retour
     sub.w d1,Allure
     bpl.s .fin
     clr.w Allure
+    rts
+.retour
+    add.w d1,Allure
+    bmi.s .fin
+    clr.w Allure
+.fin
+    rts
+
+; À la rame, donner la vitesse de départ aux deux flotteurs, même
+; dans le creux. La poussée de l'eau, le poids et le piqué s'appliquent
+; ensuite normalement. D7 reste la demi-largeur pour Flotteur.
+BondLibre
+    tst.w SautLibre
+    beq .fin
+    ; Si la houle seule vient de soulever la coque, laisser encore
+    ; huit pas pour décoller. Ne jamais relancer un saut déjà commandé.
+    tst.w Vol
+    beq.s .eau
+    cmp.w #8,Vol
+    bhi .fin
+    tst.w Crete
+    bne .fin
+.eau
+    cmp.l #(Etendue-128)*256,Distance
+    bhs .fin
+    ; L'impulsion complète la poussée accumulée dans la carène.
+    ; Même une brève pression donne un petit bond contrôlable.
+    move.w ForceSaut,d1
+    mulu #23,d1
+    add.w #580,d1
+    cmp.w #2,PlanMer
+    beq.s .large
+    tst.w PlanMer
+    bne.s .lance
+    cmp.l #Grain*256,Distance
+    bhs .fin
+    bra.s .lance
+.large
+    cmp.l #RetourCote*256,Distance
+    bhs .fin
+    ; La gravité et les distances apparentes sont moindres au large.
+    move.w ForceSaut,d1
+    mulu #17,d1
+    add.w #460,d1
+.lance
+    ; Sur la rampe marquée d'écume, une charge d'au moins 240 ms
+    ; prend le vent. Ne pas décaler le départ pour attendre la crête.
+    clr.w Planeur
+    cmp.w #12,ForceSaut
+    blo.s .bond
+    cmp.w #640,Allure
+    blt.s .bond
+    move.w Onde,d2
+    and.w #511,d2
+    sub.w #112,d2
+    cmp.w #112,d2
+    bhi.s .bond
+    st Planeur
+    move.w #34,MessageMer
+    move.w #28,DureeMer
+.bond
+    move.w #5,DetenteNef
+    move.w Poupe,d0
+    add.w d1,d0
+    move.w d0,Poupe+2
+    move.w Proue,d0
+    add.w d1,d0
+    move.w d0,Proue+2
+    st Crete
+    clr.w SautLibre
 .fin
     rts
 
@@ -366,6 +505,11 @@ Pas
 ; la voile permet de relancer sur la grande houle dès la fin du choc.
 ; Les trois sondes restent actives pendant toute la trajectoire.
 Tremplin
+    cmp.w #1,Etat
+    bne.s .voile
+    tst.b SousVoile
+    beq BondLibre
+.voile
     cmp.w #2,PlanMer
     beq BondLarge
     ; Au seuil de l'orage, terminer le bond engagé avant le changement
@@ -385,7 +529,7 @@ Tremplin
     bgt .fin
     move.w Allure,d1
     cmp.w #640,d1
-    blo .fin
+    blt .fin
     ; Attendre que la quille remonte en appui sur la surface.
     move.w Hauteur,d2
     cmp.w AncienY,d2
@@ -485,7 +629,7 @@ Tremplin
     ; Le vent reprend une partie du coût du décollage en planage.
     lsr.w #2,d1
     cmp.w #Planage,Allure
-    blo.s .cout
+    blt.s .cout
     lsr.w #1,d1
 .cout
     tst.w Accord
@@ -497,7 +641,9 @@ Tremplin
 .fin
     rts
 
-Elans dc.w 852,876,828,888
+; Distinguer le troisième bond rasant du quatrième, même si le manche
+; est lu un pas plus tard. Le premier envol et le piqué restent inchangés.
+Elans dc.w 852,876,820,892
 
 ; La voile prend le vent sur la lèvre qui monte. L'impulsion agit
 ; sur les positions précédentes, jamais sur la hauteur dessinée.
@@ -517,7 +663,7 @@ BondLarge
     beq .fin
     move.w Allure,d1
     cmp.w #700,d1
-    blo .fin
+    blt .fin
     cmp.l #(RetourCote-480)*256,Distance
     bhs .fin
     cmp.b #171,Onde+1
@@ -623,8 +769,21 @@ Poussee
     moveq #40,d0
     tst.w Vol
     beq.s .sec
+    ; La poussée choisie au lâcher reste lisible même si le joueur
+    ; relâche la direction ou freine en l'air. Bas reste prioritaire.
+    tst.w Planeur
+    beq.s .ordinaire
+    moveq #22,d0
+    bra.s .sec
+.ordinaire
+    tst.w Crete
+    beq.s .vitesse
+    tst.b SousVoile
+    beq.s .porte
+.vitesse
     cmp.w #Planage,Allure
-    blo.s .sec
+    blt.s .sec
+.porte
     ; Portance de la voile sur les trois sondes sèches en planage.
     ; Ni déplacement forcé ni correction de trajectoire en plein saut.
     moveq #30,d0
@@ -641,6 +800,22 @@ Poussee
 .voile
     cmp.w #2,PlanMer
     beq.s .hauteMer
+    tst.w Planeur
+    beq.s .vent
+    ; Arrondir l'apogée avant que le mât ne bute contre le bandeau.
+    ; La poussée de la voile ralentit la descente sans figer la hauteur.
+    move.w AncienY,d2
+    sub.w Hauteur,d2
+    bgt.s .montee
+    moveq #16,d0
+    rts
+.montee
+    cmp.w #-39*256,Hauteur
+    bge .fin
+    asr.w #3,d2
+    add.w d2,d0
+    rts
+.vent
     ; À la côte, le vent faiblit au-dessus des très hautes crêtes.
     ; Freiner la montée sans déplacer la coque ni couper son élan.
     cmp.w #-58*256,Hauteur
@@ -653,6 +828,11 @@ Poussee
     rts
 .hauteMer
     lsr.w #1,d0
+    tst.w Planeur
+    beq.s .auto
+    moveq #7,d0
+    bra.s .pesant
+.auto
     tst.w Voilure
     beq.s .pesant
     tst.w Crete
@@ -686,10 +866,30 @@ Poussee
 .libre
     rts
 .eau
+    ; À l'appui, abaisser progressivement la position d'équilibre
+    ; des trois sondes. Le poids agit sur la physique, y compris dans
+    ; un creux. Au lâcher, laisser l'eau restituer la poussée.
+    tst.w DetenteNef
+    beq.s .mouille
+    tst.w d1
+    bpl.s .mouille
+    asr.w #2,d1
+.mouille
     ; Amortissement progressif pendant les quatre premiers pixels
     ; d'immersion. Éviter un coup de frein brutal à la reprise de contact.
     move.w Immersion,d2
     sub.w d0,d2
+    move.w ChargeNef,d3
+    beq.s .poids
+    cmp.w #2,PlanMer
+    bne.s .poidsPres
+    mulu #52,d3
+    bra.s .charge
+.poidsPres
+    lsl.w #7,d3
+.charge
+    add.w d3,d0
+.poids
     cmp.w #2,PlanMer
     bne.s .proche
     add.w d2,d2

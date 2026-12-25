@@ -2,7 +2,7 @@
 
 ## Repère et intégration
 
-Le bateau avance de profil. La caméra suit le milieu du segment poupe–proue à l'abscisse 144. L'ordonnée zéro correspond à la ligne 140 près des côtes et à la ligne 120 en haute mer. Les ordonnées et la demi-largeur horizontale sont des mots signés Q8.8. La distance parcourue est un long à huit bits de fraction.
+Le bateau avance de profil. Le milieu du segment poupe–proue est à l’abscisse 144 dans le repère du solveur. La caméra ajoute un décalage au dessin. L'ordonnée zéro correspond à la ligne 140 près des côtes et à la ligne 120 en haute mer. Les ordonnées et la demi-largeur horizontale sont des mots signés Q8.8. La distance parcourue est un long à huit bits de fraction.
 
 Dans [flottaison.i](flottaison.i), chaque point conserve sa position et la précédente. Le pas de Verlet ajoute à la position courante leur différence et l'accélération. Les entrées modifient la vitesse de défilement et appliquent un couple progressif. Les deux extrémités reçoivent des corrections opposées pour préserver la hauteur du centre. Le rappel et le frein de rotation limitent le tangage.
 
@@ -12,13 +12,25 @@ Comme dans DirtBike, la longueur est corrigée sans extraire de racine. Pour le 
 
     r ← r − r × (r·r − R²) / (2 R²)
 
-Le mouvement horizontal du centre suit l'allure imposée par le vent et la résistance de l'étrave. Le modèle est bidimensionnel. Il ne simule ni gouvernail ni propagation des vagues produites par la coque.
+Le mouvement horizontal du centre dépend de la direction choisie ou, sous voile, du vent et de la résistance de l'étrave. Le modèle est bidimensionnel. Il ne simule ni gouvernail ni propagation des vagues produites par la coque.
 
-## Commandes au joystick
+## Commandes au clavier et au joystick
 
-Le [jeu](mer.s) affiche 25 images par seconde et intègre deux pas de 20 ms par image. Auparavant, deux lectures successives du port 1 pouvaient manquer une impulsion pendant le dessin. La première interruption verticale garde maintenant le manche et le front de feu dans `DemiManche`. Son bit 6 distingue le neutre de l’absence de mesure. Le premier pas consomme cet échantillon, le second relit le port. Le menu et la démonstration restent en lecture directe. Les changements de plan et les chargements à terre effacent l’échantillon en attente.
+Le [jeu](mer.s) affiche 25 images par seconde et intègre deux pas de 20 ms par image. Au premier retour vertical, `DemiManche` mémorise le port 1 et les touches de navigation. Son bit 6 distingue le neutre de l’absence de mesure. Le premier pas consomme cet échantillon, le second relit le clavier et le port. Le menu et la démonstration restent en lecture directe. Les changements de plan et les chargements à terre effacent l’échantillon en attente.
 
-Une impulsion vers le haut avec feu enfoncé borde la voile et appelle un saut. L’appel reste valable 45 pas : la première crête de tremplin atteinte dans ce délai le consomme. Garder haut enfoncé ne compte qu’une fois, la nef passe alors les crêtes suivantes sans quitter l’eau. Tant que le joueur garde le bouton enfoncé, il peut revenir au centre, corriger la proue et piquer sans perdre la pleine voile. Lâcher feu annule ce réglage. Le clavier suit la même règle. Les traits turquoise du [bandeau](dessin.i) indiquent les commandes actives et le déplacement du poids de Bram.
+**Pilotage direct (Sail)** — Relâcher le bouton de départ pour armer le premier saut. Droite accélère jusqu’à 4 unités de route par pas. Gauche freine puis recule jusqu’à 3 unités par pas. Dans [large.i](large.i), `Manoeuvre` approche la consigne de 112/256 par pas, ou 224/256 en cas d’inversion. Au neutre, la vitesse revient à zéro de 112/256 sur l’eau et de 4/256 en vol. La jauge sous **L/R MOVE** indique la vitesse signée. Le recul s’arrête au début du tronçon actif, les données du précédent ayant déjà été remplacées.
+
+**Cadrage** — [Le solveur](flottaison.i) accumule en Q8.8 la translation réelle dans `VueFine`, entre −32 et +16 pixels. Au large, la translation est divisée par trois. La caméra suit le bateau quand il atteint une butée et conserve son cadrage au neutre. À gauche, le recul de la caméra est limité à un pixel par pas. La houle continue ainsi de défiler. L’écume du premier plan reprend les 5/4 du déplacement de la houle, propagation comprise. [CadreNef](dessin.i) arrondit la projection au pixel pour les vagues et les objets, et au multiple de huit le plus proche pour la coque, y compris pendant une gerbe ou un éclair.
+
+**Saut chargé** — Maintenir Feu au joystick, ou Espace, Ctrl, Entrée ou Haut au clavier. Une diagonale au joystick conserve la charge. La coque s’enfonce et le trait corail se remplit en 20 pas (400 ms). La charge reste pleine jusqu’au lâcher, même à l’arrêt ou en marche arrière. Bas permet de piquer en vol. On peut déjà préparer le prochain saut en l’air. Un lâcher juste avant la réception attend au plus huit pas supplémentaires (160 ms). Si la houle seule a soulevé la coque, le joueur garde huit pas pour décoller.
+
+**Manœuvres dans NeoST** — Au phare, au large et devant l’île sur ST, une inversion à pleine vitesse donne une allure négative après 120 ms contre 240 ms auparavant. En revenant au neutre après le recul, l’arrêt prend 80 ms à la côte et 160 ms au large contre 600 ms auparavant. Sur ces trois séquences, la houle principale et l’écume défilaient en sens opposés pendant respectivement 7, 8 et 7 images. Le même essai donne désormais zéro image en sens opposé.
+
+**Délai au lâcher** — Dans NeoST au phare, sur ST et STE, le joystick maintient Feu pendant 2, 10, 20, 34 ou 60 trames PAL. Chaque essai est rejoué une trame plus tard, en marche avant, en recul et à l’arrêt. Du relâchement simulé au premier relevé de `DetenteNef`, 30 essais prennent 40 ms et 30 prennent 60 ms. Les forces lues sont respectivement 2, 10, 20, 20 et 20. Cette mesure s’arrête à l’impulsion physique, avant l’affichage.
+
+**Pièces et obstacles** — [MomentSaut](chenal.i) indique **HOLD FIRE** puis **RELEASE!**. Pendant les trois premières leçons, à partir de trois unités par pas, charger à la phase 452 sur 1 024 pour le prochain arc haut et lâcher entre 568 et 672. Devant un récif, une épave ou un requin, le calcul utilise l’écart signé entre la quille et le danger. Le requin parcourt lui-même un pixel par pas. Lorsque l’écart diminue d’au moins deux pixels par pas, charger 56 pas avant le croisement des centres et lâcher à partir de 36 pas avant ce croisement. Le signal cesse douze pas avant la zone de contact de 24 pixels. Le calcul est symétrique en marche arrière. Le conseil ne modifie ni les commandes ni les collisions.
+
+**Sous voile (Surf)** — Au titre, pousser une fois à gauche depuis **Sail** et valider. Le choix reste fixe pour la traversée. Garder Feu enfoncé pour avancer. Une impulsion vers le haut borde la voile et appelle un saut. La première crête de tremplin atteinte dans les 45 pas consomme cet appel. Garder Haut enfoncé ne compte qu’une fois. Tant que le joueur garde le bouton enfoncé, il peut revenir au centre, corriger la proue et piquer sans perdre la pleine voile. Lâcher Feu annule ce réglage. Le clavier suit la même règle. Les traits turquoise du [bandeau](dessin.i) indiquent les commandes actives et le déplacement du poids de Bram.
 
 Le levier manuel évolue entre −16 et +16 par pas de deux. Le retour au centre avance de quatre unités par pas avant tout changement de sens. Depuis le neutre, atteindre la butée prend 160 ms. Le retour au neutre demande au plus 80 ms et l’inversion complète 240 ms contre 640 ms auparavant. Ces durées concernent le déplacement du poids. Le tangage conserve l’inertie du solveur de Verlet.
 
@@ -51,17 +63,21 @@ Les [quatre paires de vagues](chenal.rb) forment un cycle de 2 048 pixels. Chaqu
 | 3 | 240 px | 23 puis 18 px | 50 puis 33 px | Piquer brièvement au sommet du vol pour raccourcir le saut. |
 | 4 | 280 px | 26 puis 17 px | 52 puis 32 px | Porter le vol jusqu’à la pente la plus éloignée. |
 
-Les hauteurs sont mesurées au-dessus de la ligne moyenne, à pleine amplitude et hors clapot. En entrant dans le plan large, le clapot se décale de 80 pixels pour renforcer le versant de la dernière vague pendant l’accalmie. Le défilement propre des vagues vaut 392/256 pixel par pas près des côtes et 427/256 au large. La pente reste dans les 33 inclinaisons des motifs. Au premier plan, une onde plus sombre défile à sa propre vitesse sous la crête blanche qui porte la nef.
+Les hauteurs sont mesurées au-dessus de la ligne moyenne, à pleine amplitude et hors clapot. En entrant dans le plan large, le clapot se décale de 80 pixels pour renforcer le versant de la dernière vague pendant l’accalmie. Le défilement propre des vagues vaut 392/256 pixel par pas près des côtes et 427/256 au large. La pente reste dans les 33 inclinaisons des motifs. Au premier plan, une onde plus sombre défile un quart plus vite sous la crête blanche qui porte la nef.
 
-À chaque pas, `Glisse` compare le dénivelé de la coque à celui des deux sondes d'eau. Le calcul se ramène à la même échelle en multipliant l'écart par trois au large. Jusqu'à quatre pixels d'écart sur un versant d'au moins trois pixels, la coque lancée gagne 9/256 pixel par pas en montée ou 15/256 en descente, en plus de l'effet du vent. La poussée de la vague cesse dès que les trois sondes sont sèches. Au-delà de la tolérance, chaque pixel entier d'erreur coûte 1/256 pour une proue haute, 2/256 pour une proue enfoncée, dans la limite de quatorze pixels d'erreur supplémentaire.
+Sous voile, à chaque pas, `Glisse` compare le dénivelé de la coque à celui des deux sondes d'eau. Le calcul se ramène à la même échelle en multipliant l'écart par trois au large. Jusqu'à quatre pixels d'écart sur un versant d'au moins trois pixels, la coque lancée gagne 9/256 pixel par pas en montée ou 15/256 en descente, en plus de l'effet du vent. La poussée de la vague cesse dès que les trois sondes sont sèches. Au-delà de la tolérance, chaque pixel entier d'erreur coûte 1/256 pour une proue haute, 2/256 pour une proue enfoncée, dans la limite de quatorze pixels d'erreur supplémentaire.
 
 ## Décollage et réception
 
-Près des côtes, le dessin et l’écartement des flotteurs sont réduits à 22/32 de leur taille initiale. Pour décoller, la quille doit monter au contact de l’eau, sur une vague qui dépasse le niveau moyen d’au moins quatre pixels. Le passage de la surface sous le niveau moyen réarme le mécanisme. Aucune impulsion n’est possible en vol.
+Près des côtes, le dessin et l’écartement des flotteurs sont réduits à 22/32 de leur taille initiale. En pilotage direct, une charge de n pas abaisse le point d’équilibre des trois sondes de 128n/256 pixels à la côte et de 52n/256 au large. Au lâcher, [BondLibre](flottaison.i) donne aux deux flotteurs une vitesse ascendante de (580 + 23n)/256 pixels par pas à la côte et de (460 + 17n)/256 au large. Le solveur applique immédiatement ses forces. Pendant cinq pas, le frottement à la remontée dans l’eau est réduit au quart pour accompagner la détente. La manœuvre reste possible jusqu’aux 128 dernières unités avant le quai.
+
+**Franchir la vague suivante dans Sail** — À partir de 2,5 unités de route par pas et de 12 pas de charge (240 ms), **LET GO!** annonce la crête d’appel entre les phases 88 et 188 d’une paire de 512 pixels. Si le départ a lieu entre 112 et 224, autour du sommet à 192, **GLIDE!** confirme le plané. L’impulsion se produit dès le lâcher. Près des côtes, l’accélération de chute passe de 30/256 à 22/256 à la montée et 16/256 à la descente. Au-dessus de 39 pixels, le vent freine la montée pour dégager le mât du bandeau. Au large, la pesanteur en plané vaut 8/256. La portance dure jusqu’au contact avec l’eau. Bas reste prioritaire.
+
+Sous voile, pour décoller, la quille doit monter au contact de l’eau, sur une vague qui dépasse le niveau moyen d’au moins quatre pixels. Le passage de la surface sous le niveau moyen réarme le mécanisme. Aucune impulsion n’est possible en vol.
 
 Avec le bouton de tir seul, la vitesse visée est de 3 pixels par pas. À partir de 2,5 pixels par pas, la poupe doit se trouver sur une pente où la surface est au moins quatre pixels plus bas qu’au milieu et la proue doit avoir presque fini sa montée. L’impulsion dépend de la vitesse et de la pente. Une coque alignée conserve sa vitesse. Sinon, le coût usuel est un quart de l’impulsion. Ces sauts courts restent possibles jusqu’à 128 pixels du ponton.
 
-La pleine voile porte la vitesse visée à 4,5 pixels par pas. À partir de 3,25 pixels par pas, la nef peut planer jusqu’à la vague suivante. Sur les côtes, seules les grandes lames donnent l’impulsion de planage. La crête de réception, plus basse de quatre à neuf pixels à pleine amplitude, permet de reprendre de la vitesse. Les récifs et les épaves restent ancrés dans le monde pendant le saut. Le départ attend la phase 174 au moins, pour un sommet à 192, et une hauteur de neuf pixels sur la houle principale. La vitesse verticale visée vaut, dans l’ordre des quatre paires, 852, 876, 828 et 888 unités de 1/256 pixel par pas. Le troisième tremplin donne un vol rasant. Le quatrième porte plus haut. Au-delà de 58 pixels au-dessus de la ligne moyenne, un amortissement par pas d’un huitième de la vitesse ascendante limite la montée. Dans la forte houle, les durées des deux vols se rapprochent. On en retranche le quart de l’écart absolu entre l’allure et 4,5 pixels par pas pour éviter de sauter deux crêtes après une relance. On déduit la montée déjà acquise sur la vague avant de donner l’impulsion. Hors de l'axe, le coût en allure tombe à un huitième de l’impulsion. La voile se rabat à 320 pixels du ponton.
+La pleine voile porte la vitesse visée à 4,5 pixels par pas. À partir de 3,25 pixels par pas, la nef peut planer jusqu’à la vague suivante. Sur les côtes, seules les grandes lames donnent l’impulsion de planage. La crête de réception, plus basse de quatre à neuf pixels à pleine amplitude, permet de reprendre de la vitesse. Les récifs et les épaves restent ancrés dans le monde pendant le saut. Le départ attend la phase 174 au moins, pour un sommet à 192, et une hauteur de neuf pixels sur la houle principale. La vitesse verticale visée vaut, dans l’ordre des quatre paires, 852, 876, 820 et 892 unités de 1/256 pixel par pas. Le troisième tremplin donne un vol rasant. Le quatrième porte plus haut. Au-delà de 58 pixels au-dessus de la ligne moyenne, un amortissement par pas d’un huitième de la vitesse ascendante limite la montée. Dans la forte houle, les durées des deux vols se rapprochent. On en retranche le quart de l’écart absolu entre l’allure et 4,5 pixels par pas pour éviter de sauter deux crêtes après une relance. On déduit la montée déjà acquise sur la vague avant de donner l’impulsion. Hors de l'axe, le coût en allure tombe à un huitième de l’impulsion. La voile se rabat à 320 pixels du ponton.
 
 Au large, les sondes se dégagent à 2,5 pixels. La voile bordée agit entre les phases 171 et 201 de la lame. La montée visée combine 460/256 pixel par pas, un huitième de l’allure et un quart du coefficient d’amplitude. On déduit la montée déjà acquise. Après le décollage, l’accélération de chute en planage vaut 9/256 pixel par pas au carré. Elle tombe à 6/256 à plus de 54 pixels d’altitude au plus fort de l’orage. Le vent freine la montée au-dessus de 54 pixels, davantage au-delà de 78 pixels. Sur chaque lame, trois pièces sont placées à 16, 64 et 112 pixels après la crête. Le générateur extrait les huit sommets du profil de flottaison et s’en sert pour placer ces arcs en fonction de l’amplitude. À l'approche de l'île, la relance cesse à 5 664.
 
@@ -73,7 +89,7 @@ Après au moins huit pas de vol, la reprise de contact en descente déclenche un
 
 ## Le chenal
 
-[Les pièces du chenal](chenal.i) suivent la houle par groupes de cinq espacés de 256 pixels d’un début d’arc au suivant. Au large, chaque arc suit sa propre crête, décalage de réception compris. À chaque pas, `Onde` accumule le déplacement entier de la phase sous la quille, y compris au retour circulaire. Les pièces culminent à la ligne 80 sur une vague ordinaire et à la ligne 59 sur une grande lame. La dernière redescend vers le flanc suivant. Le chenal teste les collisions à 50 Hz avant les forces de flottaison. Au large, les prises sont testées au dessin à 25 Hz, avec une tolérance horizontale de quatorze pixels de chaque côté pour un déplacement maximal de sept pixels par image. Un bit par pièce évite les doubles prises.
+[Les pièces du chenal](chenal.i) suivent la houle par groupes de cinq espacés de 256 pixels d’un début d’arc au suivant. Au large, chaque arc suit sa propre crête, décalage de réception compris. À chaque pas, `Onde` accumule le déplacement entier de la phase sous la quille, y compris au retour circulaire. Les pièces culminent à la ligne 80 sur une vague ordinaire et à la ligne 59 sur une grande lame. La dernière redescend vers le flanc suivant. Le chenal teste les collisions à 50 Hz avant les forces de flottaison. Au large, les prises sont testées au dessin à 25 Hz, avec une tolérance horizontale de quatorze pixels de chaque côté pour un déplacement maximal de sept pixels par image. Un bit par pièce évite les doubles prises. Les 64 cases des prises sont recyclées à 32 vagues du bateau. Pendant le recul, seule la course libre de 48 pixels dans le cadre permet de remonter la houle. Au-delà, la propagation de la houle dépasse la vitesse de recul. Les prises déjà comptées restent donc mémorisées.
 
 Le passage d’une lame à la phase 50 annonce un obstacle à droite du champ. On mémorise une fois son abscisse dans le monde. À chaque pas, on en soustrait la partie entière de la distance parcourue. Les pièces utilisent seize décalages au pixel près. Les obstacles utilisent huit décalages espacés de deux pixels. La collision conserve la position exacte, le dessin peut s’en écarter d’un pixel. Les pièces peuvent quitter le champ sans déplacer le décor. Le sommet du récif reste à la ligne 124, celui de l’épave à la ligne 110. L’eau passe devant eux et une pointe submergée ne coûte aucune vitesse. Seul le tonneau suit le niveau local de la mer. Chaque obstacle possède son propre témoin de choc.
 
@@ -129,6 +145,28 @@ Le générateur prépare 17 orientations de −37 à +37 degrés en vue rapproch
 
 À bord, [le dessin](dessin.i) renouvelle la bande du mât et les lignes situées sous la plus haute vague. Chaque page dispose de 512 octets pour repérer les gouttes, les colonnes d'objets et les branches d'éclair à restaurer ailleurs. Les voiles, la pluie et les objets gardent leur ordre de dessin. Les gerbes, les ombres et les pièces utilisent un répertoire commun de groupes masqués. Les tonneaux, les récifs et les épaves ont leur propre répertoire de colonnes. Au premier plan, le clapot de 128 pixels se répète en seize décalages d’un pixel. Chaque ligne contient huit références et trois copies permettant des lectures de quatre motifs consécutifs en bout de période. Les quatre phases de texture de la mer conservent une lecture séquentielle des plans. La lecture du compteur vidéo par MOVEP permet de limiter les dernières gouttes du premier plan sans changer la simulation.
 
+### Coût du dessin en mer
+
+Depuis ce dossier, lancer `ruby banc_mer.rb` après la construction. Le [banc](banc_mer.rb) compare les quatre plans à un écran de référence calculé en Ruby, y compris les marges. La mesure de Pack68 isole les routines sur 68000, sans interruption ni contention. Le coût de la boucle témoin est soustrait. Les moyennes portent sur les 17 orientations près des côtes, les 15 orientations au large, 36 profils de houle près des côtes, 17 au large, les 128 phases du clapot et deux pages alternées pour les compteurs.
+
+| Dessin | Cycles avant | Cycles après |
+| --- | ---: | ---: |
+| Nef près des côtes, alignée | 51 132 | 48 108 |
+| Nef près des côtes, décalée de 8 pixels | 98 791 | 88 585 |
+| Nef au large, alignée | 10 033 | 9 350 |
+| Nef au large, décalée de 8 pixels | 18 359 | 16 102 |
+| Restauration près des côtes, mât bas | 72 580 | 61 706 |
+| Même restauration, mât haut | 72 580 | 72 598 |
+| Ligne d’eau près des côtes | 45 717 | 43 851 |
+| Ligne d’eau au large | 67 485 | 66 379 |
+| Clapot au premier plan | 18 930 | 15 874 |
+| Bandeau, deux premières images | 9 524 | 9 893 |
+| Bandeau, moyenne sur 1 024 images | 9 478 | 2 589 |
+
+Sur les poses décalées, le dessin traite séparément les moitiés transparentes et opaques de chaque groupe de 16 pixels. Le tampon de la vallée reçoit une table de 256 masques de quatre octets à la suite des 2 368 hauteurs. [DeplieHoule](large.i) la refait au chargement du plan. Une fois à terre, les gardiens réutilisent cette place.
+
+Sur chaque page vidéo, la dernière hauteur du mât détermine si la restauration reprend à la ligne 16 ou 46. Dans ce dernier cas, seul le conseil de sept lignes doit être recopié plus haut, en plus des traces de pluie et de foudre. Le bandeau conserve sept valeurs par page. [NouveauBord](dessin.i) invalide les deux séries au changement de décor. Les traits sous les commandes restent actualisés à chaque image.
+
 ## Mesures sur NeoST
 
 Sur ST PAL émulé, une trame vaut 160 256 cycles, soit 320 512 cycles disponibles par image à 25 images/s. Le premier ponton masqué demandait 32 000 octets et certaines images d'approche prenaient trois trames, soit 480 768 cycles de présentation. Le premier ponton précomposé occupait 131 200 octets. La réduction des phases redondantes de la mer économise 62 288 octets. À ce stade, le programme comprimé est passé de 284 712 à 305 312 octets. Les copies de transition se limitent ensuite aux zones du texte.
@@ -163,11 +201,15 @@ Pour compter un saut, [test.rb](test.rb) vérifie que les trois sondes passent �
 
 Le parcours à pleine voile mesure aussi le dégagement au-dessus des lames, le gain de vitesse à la réception, les huit éclairs, le changement de focale, la pause sur le pont, le bris d'un tonneau et la progression du compteur. Le trajet à allure normale vérifie les quatre types de collision et la reprise de vitesse.
 
+Avant la séparation des modes Sail et Surf, dans NeoST, avec la disquette et 1 Mio, `PARTIES=mer` mesure 275,70 s de traversée sur ST et 275,14 s sur STE. Sur l'ensemble du parcours, menus et plage compris, les 10 532 images mesurées sur ST et 10 517 sur STE tiennent les 25 images/s hors chargements. À pleine voile, `PARTIES=pilote` réussit les 79 réceptions sur ST et les 80 sur STE, sans choc et avec sept requins évités sur chaque machine.
+
 [Le barreur](barreur.rb) pilote directement la traversée. Il lit l’état du jeu toutes les deux trames, donne une impulsion vers le haut avant chaque crête d’appel, pousse la proue vers l’avant 14 pas après le décollage près des côtes et 34 au large, puis la maintient jusqu’après la gerbe. Toutes les sondes sont relevées pendant ce pilotage, sans rejeu. Au troisième tremplin de l’orage il pique. Un état sauvé à cet instant permet de rejouer le même saut sans piqué : celui-ci doit retomber plus loin.
 
 Le test compare la hauteur des deux vols dans chaque paire de surfs rapides sur les troisième et quatrième tremplins. Pour les paires qui restent sous le seuil du freinage et sans gain de vitesse entre les deux réceptions, le quatrième vol doit durer en moyenne au moins 120 ms de plus.
 
 Un second barreur corrige plus tard, 26 et 44 pas après le décollage. Les deux doivent finir la traversée sans choc, éviter au moins cinq requins, enchaîner dix réceptions au phare et devant l’île, deux dans l’orage, et garder une image toutes les deux trames.
+
+Depuis le dossier du jeu, `PARTIES=commandes ruby test.rb` vérifie les commandes au phare, y compris un second saut préparé en vol et le retour au menu avec la direction maintenue. `PARTIES=libre ruby test.rb` poursuit sur les trois plans en pilotage direct. Le test compare deux charges se terminant à la même phase de la houle. Il mesure le dégagement au-dessus de la crête suivante après un départ sur l’écume. Il contrôle la protection du bouton de départ, la charge en diagonale, la profondeur de la coque, la hauteur du bond, la marche arrière, le freinage, les sauts à l’arrêt et les touches fléchées. Les déplacements de la houle principale, du courant et de l’écume sont vérifiés par rapport au chemin parcouru et au mouvement de la caméra. Le pilote réagit aux deux conseils avec dix trames PAL (200 ms) de retard et rejoue les mêmes passages sans charger pour un arc de pièces, un récif, une épave et un requin. Sur la disquette de 720 Kio dans NeoST avec 1 Mio, le passage mesuré rapporte cinq pièces avec le saut sur les deux machines. Sans sauter, le pilote en ramasse une sur STE et aucune sur ST. Les 5 375 images contrôlées sur chaque machine durent chacune deux trames PAL, soit 25 images par seconde.
 
 Le test du joystick rejoue deux impulsions de deux trames PAL, décalées d’une demi-image l’une par rapport à l’autre. Il vérifie la pleine voile, le lâcher du bouton, l’inversion complète de l’assiette et le retour au neutre. À la crique, deux impulsions brèves déclenchent un premier saut en diagonale puis un second préparé avant la réception. Le parcours suivant vérifie les inversions en marche et au sprint, le remontant décalé, le saut en fin de geste et l’expiration du double appui en vol.
 
@@ -235,9 +277,9 @@ La traversée dure environ trois minutes en surf et un peu moins de cinq minutes
 
 Le requin occupe l’emplacement des récifs. Sa borne recule d’une unité par pas : il part 44 unités plus loin pour croiser la nef dans le creux, sous l’arc du saut. L’aileron se change en gueule ouverte à 236 pixels du bord gauche. Une morsure retire cinq pièces et la moitié de l’allure, un passage par-dessus en rapporte trois.
 
-Une impulsion vers le haut arme le prochain saut. Il faut relâcher la direction entre deux appels, même en gardant le feu enfoncé. L’équilibrage vient des barreurs automatiques et n’a pas encore été jugé manette en main.
+Sous voile, une impulsion vers le haut arme le prochain saut. Il faut relâcher la direction entre deux appels, même en gardant le feu enfoncé. L’équilibrage vient des barreurs automatiques et n’a pas encore été jugé manette en main.
 
-La table des prises garde 64 octets. Elle tourne et remet l’or huit vagues devant la nef. La pluie plafonne à 45 gouttes tant qu’un obstacle peut entrer dans le champ : à 59, une image prenait trois trames près de la dernière épave dans deux traversées sur sept. Aucune image en retard ensuite sur les huit traversées relevées.
+La table des prises garde 64 octets. Elle tourne et efface les prises à 32 vagues de la nef. La pluie plafonne à 45 gouttes tant qu’un obstacle peut entrer dans le champ : à 59, une image prenait trois trames près de la dernière épave dans deux traversées sur sept. Aucune image en retard ensuite sur les huit traversées relevées.
 
 Les fonds du titre, de la mer, de la crique et du col sont repeints, voir [les briefs](art/README.md). La banque des obstacles passe à 39 480 octets avec les deux poses du requin, adressée en déplacements signés depuis son milieu. Le programme passe de 950 792 à 968 244 octets en mémoire et de 726 538 à 726 648 octets comprimés. Il reste 2 048 octets libres sur la disquette.
 
@@ -247,21 +289,23 @@ La mer et les salles forment un programme, [la montée](montee/MONTEE.md) un sec
 
 | Fichier | Octets |
 | --- | ---: |
-| `SEA.PAK` | 473 167 |
-| `BRAM.PAK` | 141 551 |
-| `CLIMB.PAK` | 80 442 |
+| `SEA.PAK` | 474 676 |
+| `BRAM.PAK` | 142 050 |
+| `CLIMB.PAK` | 80 128 |
 
-Le programme de la mer et des salles occupe désormais 956 726 octets en mémoire, hors page de base et pile du TOS. Les 10 095 premiers motifs de Bram sont opaques. Les deux moteurs reconnaissent ces motifs à leur indice et ne stockent que les masques de contour. Les quatre poses du gardien actif occupent 6 400 octets après les profils de l'archer dans le tampon de mer. En mer et dans la tour, la pause conserve sept lignes sous le texte dans 1 120 octets. À terre, elle réutilise les 6 560 octets de la fenêtre des défis pour afficher aussi le temps de la salle et le seuil de l’étoile. Le lanceur garde les six records, le dernier point de reprise, les étoiles et les records des défis jusqu’au retour au TOS. À la lecture des paquets, chaque marque de la jauge correspond à un bloc de 64 Kio au maximum. Le premier bloc inclut les 28 octets d’en-tête pour que les lectures suivantes commencent en début de secteur.
+Le programme de la mer et des salles occupe désormais 956 964 octets en mémoire, hors page de base et pile du TOS. Les 10 117 premiers motifs de Bram sont opaques. Les deux moteurs reconnaissent ces motifs à leur indice et ne stockent que les masques de contour. Les quatre poses du gardien actif occupent 6 400 octets après les profils de l'archer dans le tampon de mer. En mer et dans la tour, la pause conserve sept lignes sous le texte dans 1 120 octets. À terre, elle réutilise les 6 560 octets de la fenêtre des défis pour afficher aussi le temps de la salle et le seuil de l’étoile. Le lanceur garde les six records, le dernier point de reprise, les étoiles et les records des défis jusqu’au retour au TOS. À la lecture des paquets, chaque marque de la jauge correspond à un bloc de 64 Kio au maximum. Le premier bloc inclut les 28 octets d’en-tête pour que les lectures suivantes commencent en début de secteur.
 
-Il reste 28 672 octets sur la disquette, contre 31 744 avant cette optimisation. Le lanceur sur disquette passe de 1 634 à 2 226 octets et sa réserve de 1 086 à 1 334 octets. La taille de `SEA.PAK` et de `BRAM.PAK` reste identique.
+Il reste 26 624 octets sur la disquette de 720 Kio. Le lanceur sur disquette passe de 2 226 à 2 376 octets et conserve sa réserve de 1 334 octets. Le premier acte passe de 956 726 à 956 856 octets en RAM. Les 1 672 octets de code supplémentaires sont en grande partie compensés par 1 536 octets de données et six octets de variables en moins. À ce stade, seul `SEA.PAK` grossit, de 47 octets. Le pilotage direct ajoute ensuite 514 octets de code et deux octets de variables, avec 78 octets de données en moins. Le premier acte atteint alors 957 294 octets et le paquet gagne 220 octets. Le cadrage mobile et la commande de saut au bouton ajoutent 1 794 octets en RAM, dont 1 024 pour les masques de huit pixels, et 1 039 octets sur disque.
+
+Le passage de 12 800 à 10 696 octets pour le clapot élimine le remplissage en fin de banque. Le tampon des embruns s'arrête au début des hauteurs. Avec la charge, le nouveau cadrage, les conseils, le cache du bandeau et les dessins de Bram régénérés, le premier acte passe de 959 088 à 956 152 octets. Le code diminue de 264 octets, les données augmentent de 444 et les réserves diminuent de 3 116. Le paquet de la mer passe de 474 473 à 474 676 octets. Les trois paquets tiennent toujours dans les mêmes blocs de la disquette au total. La séparation des commandes Sail et Surf, la caméra et le plané ajoutent ensuite 458 octets de code, 346 de données et 8 de variables. Le paquet atteint 475 157 octets (+481).
 
 ### Passage entre programmes
 
 Le lanceur demande un bloc à GEMDOS avec `Pexec 5` et conserve sa page de base initiale de 256 octets. Le bloc appartient au lanceur entre les appels à `Pexec 4`. À chaque départ il restaure la page, renseigne les sections et remet la réserve de l’enfant à zéro, sans dépasser le dernier mot. Il libère le bloc et l’environnement au retour au bureau.
 
-Les 226 256 octets de dessins restent en mémoire. Ils commencent à 627 574 octets de la base du texte dans la mer, à 230 376 dans la tour. À l’aller, le paquet de la tour se déplie sous les dessins avant leur déplacement. Au retour, le lanceur les range provisoirement en haut du bloc. La copie par groupes de huit longs avance vers les adresses croissantes, ce qui permet de redescendre les dessins même si les deux plages se chevauchent. Le générateur vérifie les tailles et les décalages. Les fiches de 28 octets font partie du lanceur pour détecter les versions incompatibles avant décompression.
+Les 226 552 octets de dessins restent en mémoire. Ils commencent à 630 624 octets de la base du texte dans la mer, à 230 036 dans la tour. À l’aller, le paquet de la tour se déplie sous les dessins avant leur déplacement. Au retour, le lanceur les range provisoirement en haut du bloc. La copie par groupes de huit longs avance vers les adresses croissantes, ce qui permet de redescendre les dessins même si les deux plages se chevauchent. Le générateur vérifie les tailles et les décalages. Les fiches de 28 octets font partie du lanceur pour détecter les versions incompatibles avant décompression.
 
-Si le bloc offre au moins 1 822 868 octets après la page de base, le lanceur place deux copies des programmes relogés après les 956 726 octets de jeu. Ces copies occupent 857 950 octets au total et laissent au moins 8 Kio pour la pile. Les copies restent intactes pendant le jeu. Au retour dans un programme déjà lancé, aucune lecture ni décompression n'est nécessaire. La première jauge compte onze marques. Sans cache, les suivantes en comptent deux pour la tour et huit pour la mer. La jauge disparaît quand les données sont déjà en mémoire.
+Si le bloc offre au moins 1 825 816 octets après la page de base, le lanceur place deux copies des programmes relogés après les 956 964 octets de jeu. Ces copies occupent 860 660 octets au total et laissent au moins 8 Kio pour la pile. Les copies restent intactes pendant le jeu. Au retour dans un programme déjà lancé, aucune lecture ni décompression n'est nécessaire. La première jauge compte onze marques. Sans cache, les suivantes en comptent deux pour la tour et huit pour la mer. La jauge disparaît quand les données sont déjà en mémoire.
 
 ## Ressorts, tapis et écu
 
@@ -289,7 +333,7 @@ Sur la deuxième échelle de la crique, la première version avec consigne de sa
 
 Avec cette modification, le programme passe de 956 506 à 956 594 octets et `SEA.PAK` de 473 118 à 473 114 octets. En amorçant la montée aux pas 60 et 310, NeoST affiche les 40 images complètes de chaque mesure en deux trames chacune sur ST et STE, soit 25 images par seconde. Sur la troisième échelle, deux sauts rapprochés amenaient les pieds à la ligne 55 sur ST. La limite haute de la caméra les garde à la ligne 72 sur les deux machines.
 
-Dans les salles fixes, [plage.i](plage.i) réserve aussi un mot par page pour les cœurs, le butin et la clé. Quand rien ne change, le jeu évite les deux boucles de copie, soit 2 816 cycles théoriques hors préparation. À Windmills, la mesure de 540 trames présentait une image de trois trames au pas 212 de la manche à air sur ST. La même séquence passe sans retard après ce changement. Avec le réveil différé des patrouilles, le programme atteint 956 726 octets et le paquet 473 167 octets.
+Dans les salles fixes, [plage.i](plage.i) réserve aussi un mot par page pour les cœurs, le butin et la clé. Quand rien ne change, le jeu évite les deux boucles de copie, soit 2 816 cycles théoriques hors préparation. À Windmills, la mesure de 540 trames présentait une image de trois trames au pas 212 de la manche à air sur ST. La même séquence passe sans retard après ce changement. Après le réveil différé des patrouilles et avant la refonte du dessin de Bram, le programme occupait 956 726 octets et le paquet 473 167 octets.
 
 [echelle.js](echelle.js) dessine Bram de dos sur le squelette des animations hybrides. Le bassin porte le torse, qui porte la tête, le marteau et les épaules. Les bras et les jambes rejoignent leurs prises par cinématique inverse : une main et la botte opposée tiennent leur barreau pendant que le corps monte de seize pixels, puis passent au suivant. [bram.rb](bram.rb) met ces poses à la place de celles du premier jeu, qui montrait un Bram de profil. Les poses du premier jeu ne changent pas.
 
@@ -311,18 +355,58 @@ La frise utilise les positions du jeu. Avant le tir d’un gardien, les pas de p
 
 [defis.i](defis.i) conserve les étoiles dans un octet par salle. Elles récompensent la sortie avec les trois trésors, le parcours sans choc et le temps de référence. La table `TempsEtoile` du menu et du bilan vise 10 % de marge sur les trajets de référence rejoués dans NeoST, avec arrondi à la demi-seconde supérieure. Les temps varient selon les combats. Lors du dernier contrôle, le pilote a franchi Kingsgate en 27,92 s sur ST et 28,42 s sur STE pour un objectif de 30 s. Les anciens objectifs plus généreux sont conservés. `RangReperes` reste réservé au calcul des points de l’aventure. Le mode chronométré conserve le meilleur temps de chaque salle. Les deux gardiens ont un chrono commun et le parcours expert a son propre score. Au bilan, Feu recommence le défi et Bas ramène à la sélection. Le score du voyage et sa reprise sont sauvegardés une seule fois à l’entrée du défi et restaurés à la sortie, y compris après plusieurs essais. [test_salles.rb](test_salles.rb) partage le démarrage du test du scarabée.
 
+## Reconstruction des banques
+
+Depuis la racine, `make valbrume-ii` réassemble les deux programmes, le lanceur et la disquette. [fabrique.rb](fabrique.rb) contrôle séparément les décors, les poses de Bram et la tour. Chaque lot dépend du contenu des sources et des images, des options et des versions des outils. Le cache vérifie aussi chaque fichier produit. Un lot manquant ou modifié est régénéré dans un dossier temporaire avant de remplacer les fichiers du lot précédent. `make FORCE=1 valbrume-ii` force les trois générations. Les flux déjà comprimés par [colis.rb](colis.rb) restent indexés par le contenu à comprimer.
+
+Sur le Mac de développement, une reconstruction sans modification, avec les flux ZX0 déjà présents, prenait 71,85 s. Deux nouvelles mesures donnent 2,37 et 2,55 s. La première construction depuis un dossier vide a pris 237,67 s, compression comprise. Les deux programmes, les deux variantes du lanceur et les trois paquets sont identiques octet pour octet entre construction complète et incrémentale. Ces temps dépendent de la charge de la machine hôte.
+
+## Dessin et reprise des salles
+
+[bram.i](bram.i) avance toujours de gauche à droite sur la page, par pas alternés de un et sept octets. Quand Bram se retourne, les motifs de chaque rangée sont lus en sens inverse. La table de couverture étend le masque sur les quatre plans. Un bloc transparent est sauté. Un bloc opaque aligné ne demande aucune lecture du fond.
+
+[banc_bram.rb](banc_bram.rb) compare les 576 poses dans les deux sens et aux seize décalages sur un fond à quatre plans. Depuis ce dossier, lancer `ruby banc_bram.rb` après la construction, avec le programme `probe` de Pack68 installé. Moyennes en cycles 68000, hors interruptions et arbitrage mémoire, après déduction de la boucle témoin.
+
+| Dessin | Avant | Après |
+| --- | ---: | ---: |
+| Aligné à droite | 72 503 | 41 617 |
+| Aligné à gauche | 97 262 | 65 785 |
+| Décalé de sept pixels à droite | 90 867 | 72 704 |
+| Décalé de sept pixels à gauche | 115 728 | 96 998 |
+| Ensemble des 18 432 dessins | 98 180 | 77 798 |
+
+Après la régénération des dessins de Bram avec 10 117 motifs opaques, le même banc contrôle les 18 432 dessins en 77 845 cycles par pose en moyenne.
+
+Sur ST et STE dans NeoST, une séquence de 384 trames PAL par salle alterne course, sauts, attaques et garde. Le relevé par changement de page comptait six images de trois trames au lieu de deux par machine. Désormais les 3 820 images complètes de chaque relevé durent deux trames. Pour rejouer la séquence depuis la disquette, lancer `CADENCE=1 ruby test_rang.rb` dans le dossier du jeu.
+
+À l’accostage, les deux pages portent déjà le ciel de l’île. [dessin.i](dessin.i) efface les traces des acteurs et renouvelle les compteurs et le bilan. Les deux premières images du bilan passent de trois à deux trames chacune sur ST dans NeoST.
+
+[campagne.i](campagne.i) réutilise 4 Kio de la page invisible après le décodage pour préparer les quatre positions de chaque paire de couleurs. Sur le 68000 du banc Pack68, la première optimisation de la conversion de 30 816 octets avait ramené son coût de 1 949 144 à 1 563 128 cycles. [NgPairs](../../sdk/asm/common/pairs.i) en mode large le ramène à 1 527 994 cycles, préparation incluse, soit de 154 à 158 Kio/s à 8 MHz. Pour 32 000 octets, le coût passe de 1 622 032 à 1 584 530 cycles. Les vingt décors correspondent à la référence planaire.
+
+Ces mesures isolent la conversion, sans interruptions ni contention. Le saut final vers NgPairs évite une adresse de retour supplémentaire. La pile augmente de 12 octets pour A3 à A5. Sur la version comparée, MER.PRG passe de 857 583 à 857 573 octets, BSS inchangée. SEA.PAK passe de 473 434 à 473 445 octets après ZX0, soit toujours 925 secteurs.
+
+**P puis R** conserve le paysage et les dessins des ennemis tant que la salle reste active. Les acteurs, les objets et les deux pages sont reconstruits. Dans les énigmes, les sols repartent du fond nu conservé lors de la première visite. Revenir depuis la mer ou le menu impose de déplier le décor.
+
+Sur les vingt tableaux, la durée moyenne entre la demande à la frontière d’un pas et le premier appel de `PasPlage` passe de 47,7 à 44,6 trames à la première entrée et à 5,05 trames lors d’une reprise (ST et STE, 50 Hz). [test_rang.rb](test_rang.rb) vérifie séparément le délai au clavier, du relâchement de R au premier pas, et compare le contenu de la réserve graphique. [test_enigmes.rb](test_enigmes.rb) demande aussi la reprise après inversion des sols.
+
 ## Durées de chargement
 
 [test_passage.rb](test_passage.rb) mesure dans NeoST à 50 Hz le temps écoulé jusqu’à la prise du vecteur vertical par chaque programme. La sonde relève le vecteur toutes les 25 trames, soit une précision de 0,5 s. Le premier titre inclut le démarrage du TOS. L’entrée dans la tour compte aussi, pour les deux versions, les 60 trames précédant la capture du chargement. L’ancienne mesure les omettait.
 
+La comparaison part de la version qui conserve déjà Bram entre les deux actes. Les chiffres ci-dessous viennent de NeoST. Il reste à les confirmer sur matériel réel.
+
 | Configuration | Premier titre avant → après | Première montée avant → après | Retour au titre avant → après | Reprise au seuil après |
 | --- | ---: | ---: | ---: | ---: |
-| ST, TOS 1.04, disquette, 1 Mio | 72,5 → 71,5 s | 41,2 → 15,7 s | 70 → 51 s | 17 s |
-| STE, TOS 1.62, disquette, 1 Mio | 82,5 → 81,5 s | 41,2 → 15,7 s | 70 → 51 s | 17 s |
-| ST, TOS 1.04, disque dur GEMDOS, 2 Mio | 48 → 47,5 s | 16,7 → 6,7 s | 10 → 1,5 s | 5 s |
-| STE, TOS 1.62, disque dur GEMDOS, 2 Mio | 38,5 → 38 s | 16,7 → 6,7 s | 10 → 1,5 s | 5 s |
+| ST, TOS 1.04, disquette, 1 Mio | 71,5 → 70,5 s | 15,7 → 15,2 s | 51 → 50 s | 16,5 s |
+| STE, TOS 1.62, disquette, 1 Mio | 81,5 → 80,5 s | 15,7 → 15,2 s | 51 → 50 s | 16,5 s |
+| ST, TOS 1.04, disque dur GEMDOS, 2 Mio | 47,5 → 46 s | 6,7 → 6,2 s | 1,5 → 1,5 s | 5 s |
+| STE, TOS 1.62, disque dur GEMDOS, 2 Mio | 38 → 36 s | 6,7 → 6,2 s | 1,5 → 1,5 s | 5 s |
 
-Sur disquette, l’entrée dans la tour lit 80 442 octets au lieu de 220 057. À 160 256 cycles par trame, le temps total sur ST passe d’environ 330 à 126 millions de cycles, attente du disque comprise. Le retour lit 473 167 octets au lieu de 614 718, soit environ 561 puis 409 millions de cycles écoulés. Sur disque dur avec les deux programmes en mémoire, le retour passe de 80 à 12 millions de cycles sans relire de paquet. Le [redémarrage local de la tour](montee/MONTEE.md#mesures) dure 0,16 s avant la première neige et 3,44 s après, sur les quatre configurations.
+Entre la version précédant la charge et la première version avec charge, les deux titres sur disquette passent de 70 et 80 secondes à 70,5 et 80,5. La montée passe de 15,7 à 15,2 secondes. L'écart de 0,5 seconde correspond à l'intervalle de sondage.
+
+Le [lecteur ZX0](zx0.i) traite deux paires de bits par tour de boucle et copie les longues plages littérales par seize octets. Sur le 68000 du [banc de Pack68](../../tools/pack68/probe.cpp), la lecture des trois paquets passe de 65 358 014 à 50 698 286 cycles, soit de 130 à 168 Kio dépliés par seconde à 8 MHz. Le banc mesure le décodage seul. Au premier lancement, seuls les paquets de la mer et de Bram sont lus.
+
+Sur disquette, l’entrée dans la tour lit 80 128 octets et le retour 475 157 octets. Sur disque dur avec les deux programmes en mémoire, le retour ne relit aucun paquet. Le [redémarrage local de la tour](montee/MONTEE.md#mesures) dure 0,16 s avant la première neige et 3,44 s après, sur les quatre configurations.
 
 Le test compare les animations de Bram après chaque changement de programme, puis le décor et les motifs en miroir après une nouvelle ascension. Il vérifie aussi la reprise à la porte du neuvième étage, la pénalité de 75 points pour un rappel, le déverrouillage des défis et le retour au bureau.
 

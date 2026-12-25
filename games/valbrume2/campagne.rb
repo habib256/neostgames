@@ -523,9 +523,6 @@ module Voyage
     mecanismes(motifs)
     enigmes
     rouages
-    # Une paire de pixels en quatre octets, un par plan du Shifter.
-    table=256.times.map{|x|4.times.reduce(0){|v,b|(v<<8)|x[b+4]*2|x[b]}}
-    File.binwrite('out/paires.bin',table.pack('N*'))
   end
 end
 

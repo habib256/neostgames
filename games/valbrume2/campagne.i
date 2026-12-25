@@ -28,9 +28,25 @@ RazTerre
     dbra d0,.raz
     rts
 
-ChargeEtape
+; En pause, R demande la salle active (Suite = Etape = 0 pour la
+; crique). Seul l'état 4 garantit que Vallee contient encore ce décor.
+; Les deux pages et les acteurs seront réinitialisés comme à l'entrée.
+PlanResident
     st EauEcrasee
     bsr MusiqueCharge
+    clr.b MemeSalle
+    cmp.w #4,Etat
+    bne.s .fin
+    move.w Suite,d0
+    cmp.w Etape,d0
+    seq MemeSalle
+.fin
+    tst.b MemeSalle
+    rts
+
+ChargeEtape
+    bsr.s PlanResident
+    bne EtapePrete
     move.w Suite,d0
     subq.w #1,d0
     lsl.w #2,d0
@@ -49,34 +65,19 @@ ChargeEtape
     bsr Convertit
     bra EtapePrete
 
-; D7+1 groupes de seize pixels, sur place dans le tampon de paysage.
+NG_PAIRS_WIDE equ 1
+    include "../../sdk/asm/common/pairs.i"
+
+; D7.W+1 groupes de seize pixels, sur place dans Vallee (adresse paire).
+; Dos est invisible et pair. Réutiliser ses 4096 premiers octets après
+; Decompacte. Détruit D0-D3/D7 et A0-A3. NgPairs sauve A3-A5 sur la pile.
 Convertit
+    move.l Dos,a2
+    bsr NgPairsInit
     lea Vallee,a0
     move.l a0,a1
-    lea Paires,a2
-.plans
-    ; Lire les seize couleurs avant d'écrire les huit octets de plans.
-    moveq #0,d1
-    rept 4
-    moveq #0,d0
-    move.b (a0)+,d0
-    lsl.w #2,d0
-    lsl.l #2,d1
-    or.l (a2,d0.w),d1
-    endr
-    moveq #0,d2
-    rept 4
-    moveq #0,d0
-    move.b (a0)+,d0
-    lsl.w #2,d0
-    lsl.l #2,d2
-    or.l (a2,d0.w),d2
-    endr
-    movep.l d1,0(a1)
-    movep.l d2,1(a1)
-    addq.l #8,a1
-    dbra d7,.plans
-    rts
+    bra NgPairs
+
 EtapePrete
     bsr RazTerre
     clr.w Trames
@@ -130,6 +131,8 @@ EtapePrete
     move.w Archer,Archer+4
     move.w Archer,Archer+6
     bsr OrienteArc
+    tst.b MemeSalle
+    bne.s .pret
     ; Les 187 lignes et les deux calques du coffre occupent 30816 octets.
     ; Charger les poses du profil gauche à leur suite.
     move.l a0,-(sp)

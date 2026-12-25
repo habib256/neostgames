@@ -10,6 +10,8 @@
     include "../../sdk/asm/common/systeme.i"
 
 Rayon equ 22
+CielBas equ 46              ; première ligne possible d’un éclat de pièce
+ChargeMax equ 20            ; 400 ms au rythme PAL
 Planage equ 832              ; 3,25 pixels par pas, au-delà de l'allure normale
 Troncon equ 7*2048            ; mêmes unités de route aux deux échelles
 Grain equ Troncon            ; éclair de passage au large
@@ -20,6 +22,9 @@ Approche equ Etendue-320
     include "out/pleins.i"
     include "out/large.i"
     include "out/archers.i"
+TailleRelief equ 2368*2
+TailleMasques equ 256*4
+ReserveVallee equ Relief+TailleRelief+TailleMasques
 BaseArc equ 187*160+16*(24+32)
 TableArc equ 10*43*4*2
 
@@ -132,7 +137,7 @@ Boucle
     beq.s .trois
     cmp.w #5,Etat
     beq.s .quatre
-    bsr RangNeuf
+    jsr RangNeuf
     move.w #3000,Maximum
     bra.s .grimpe
 .quatre
@@ -146,7 +151,7 @@ Boucle
     ; Au col la touche 3 poursuit la partie, ailleurs elle en ouvre une.
     cmp.w #5,Etat
     beq.s .mines
-    bsr RangNeuf
+    jsr RangNeuf
     move.w #5500,Maximum
 .mines
     move.w #10,Suite
@@ -174,7 +179,7 @@ Boucle
     cmp.w #180,d0
     blo.s .mer
 .accoste
-    bsr RangRivage
+    jsr RangRivage
     bsr Debarque
 .plage
     bsr PasPlage
@@ -192,6 +197,7 @@ Boucle
     bne.s .montre
     bsr Pas
     bsr Pas
+    bsr CadreNef
     cmp.w #2,PlanMer
     bne.s .proche
     bsr DessineLarge
@@ -311,6 +317,10 @@ Echantillonne
 .prend
     move.l d6,-(sp)
     NgLisManche Manche,Appui
+    cmp.w #1,Etat
+    bne.s .note
+    bsr ClavierMer
+.note
     bset #6,d6
     move.b d6,DemiManche
     move.l (sp)+,d6
@@ -328,9 +338,58 @@ LisManche
     NgLisManche Manche,Appui
     rts
 
-; Au mouillage le vent fait déjà travailler la coque. Feu largue
-; l'amarre. La proue enfournée perd de la vitesse dans les embruns.
+; Ajouter les touches au port 1. D6.B contient les directions et le bouton.
+; Appelé aussi à la VBL intermédiaire, ne touche à aucun autre registre.
+ClavierMer
+    tst.b Touches+$4b
+    beq.s .est
+    bset #2,d6
+.est
+    tst.b Touches+$4d
+    beq.s .haut
+    bset #3,d6
+.haut
+    tst.b Touches+$48
+    beq.s .bas
+    bset #0,d6
+.bas
+    tst.b Touches+$50
+    beq.s .bouton
+    bset #1,d6
+.bouton
+    tst.b Touches+$39
+    bne.s .feu
+    tst.b Touches+$1d
+    bne.s .feu
+    tst.b Touches+$1c
+    bne.s .feu
+    tst.b Touches+$10
+    bne.s .feu
+    tst.w SurfAuto
+    bne.s .fin
+    tst.b Touches+$48
+    beq.s .fin
+.feu
+    bset #7,d6
+.fin
+    rts
+
 Commandes
+    cmp.w #1,Etat
+    bne.s .menu
+    tst.b DemiManche
+    beq.s .entree
+    bsr LisManche
+    bra.s .etat
+.entree
+    bsr LisManche
+    bsr ClavierMer
+.etat
+    move.b d6,d0
+    and.b #$80,d0
+    move.b d0,Feu
+    bra .route
+.menu
     bsr LisManche
     move.b d6,d0
     or.b Touches+$39,d0
@@ -340,8 +399,6 @@ Commandes
     and.b #$80,d0
     move.b Feu,d1
     move.b d0,Feu
-    cmp.w #1,Etat
-    beq .route
     cmp.w #3,Etat
     beq .demo
     tst.w Etat
@@ -365,10 +422,12 @@ Commandes
     tst.w d2
     beq.s .patiente
     clr.w Attente
-    cmp.w AxeMenu,d2
-    beq.s .valide
-    move.w d2,AxeMenu
+    tst.b AxeMenu
+    bne.s .valide
+    st AxeMenu
     add.w Choix,d2
+    cmp.w #-1,d2
+    beq.s .retient
     cmp.w #4,d2
     bls.s .retient
     cmp.w #5,d2
@@ -379,7 +438,7 @@ Commandes
     move.w d2,Choix
     bra.s .valide
 .patiente
-    clr.w AxeMenu
+    clr.b AxeMenu
     addq.w #1,Attente
     cmp.w #600,Attente
     bhs .lanceDemo
@@ -389,7 +448,7 @@ Commandes
     tst.b d1
     bne .neutre
     tst.w Choix
-    beq .lance
+    ble .lance
     cmp.w #2,Choix
     blo.s .crique
     beq.s .puits
@@ -411,12 +470,12 @@ Commandes
     move.w #1,DepartCrique
     bra .neutre
 .puits
-    bsr RangNeuf
+    jsr RangNeuf
     move.w #5500,Maximum
     move.w #10,Suite
     bra .neutre
 .montee
-    bsr RangNeuf
+    jsr RangNeuf
     move.w #3000,Maximum
     move.w #21,Suite
     bra .neutre
@@ -461,14 +520,50 @@ Commandes
     bsr NouvelleMer
     move.w #1,Etat
     clr.w Chrono
+    ; Le choix du menu détermine les commandes pour toute la traversée.
+    ; Une diagonale en jeu ne doit jamais changer la fonction de Feu.
+    tst.w Choix
+    bmi.s .surf
+    st VerrouFeu
+    bra.s .lis
+.surf
+    move.w #1,SurfAuto
+.lis
+    bsr ClavierMer
 .route
+    ; On peut rester sur place. Borner l'affichage à 999,9 secondes.
+    cmp.w #49999,Chrono
+    bhs.s .temps
     addq.w #1,Chrono
+.temps
+    moveq #0,d1
+    cmp.w #3,Etat
+    beq.s .assiste
+    tst.w SurfAuto
+    bne.s .assiste
+    ; Pilotage direct. Le bouton du départ ne charge jamais un saut.
+    tst.b d0
+    beq.s .arme
+    tst.w VerrouFeu
+    bne.s .direct
+    st d1
+    bra.s .direct
+.arme
+    clr.w VerrouFeu
+.direct
+    moveq #0,d0
+    bra.s .mode
+.assiste
+    btst #0,d6
+    sne d1
+.mode
+    move.b d0,SousVoile
     move.w #192,d2
     tst.b d0
     beq.s .glisse
     move.w #768,d2
 .glisse
-    ; Une impulsion haut + feu borde la voile. Tant que le bouton reste
+    ; En mode Surf, une impulsion haut + feu borde la voile. Tant que le bouton reste
     ; enfoncé, le manche est libre pour l'assiette et le piqué. La même
     ; impulsion appelle un saut : la crête suivante le déclenche si elle
     ; arrive dans les 45 pas. Garder haut enfoncé ne sert qu'une fois.
@@ -476,11 +571,10 @@ Commandes
     beq.s .geste
     subq.w #1,Appel
 .geste
-    btst #0,d6
-    sne d1
-    or.b Touches+$48,d1
     tst.b d0
     beq.s .largue
+    clr.w SautLibre
+    clr.w ChargeNef
     tst.b d1
     beq .hautLu
     move.w #1,VoileTenue
@@ -491,6 +585,26 @@ Commandes
 .largue
     clr.w VoileTenue
     clr.w Appel
+    tst.w SurfAuto
+    bne.s .hautLu
+    ; Une pression en l'air prépare le prochain bond. Seul le lâcher
+    ; demande le saut, une fois, avec huit pas de tolérance à la réception.
+    tst.w SautLibre
+    beq.s .appui
+    subq.w #1,SautLibre
+.appui
+    tst.b d1
+    beq.s .lache
+    cmp.w #ChargeMax,ChargeNef
+    bhs.s .hautLu
+    addq.w #1,ChargeNef
+    bra.s .hautLu
+.lache
+    tst.w ChargeNef
+    beq.s .hautLu
+    move.w ChargeNef,ForceSaut
+    clr.w ChargeNef
+    move.w #9,SautLibre
 .hautLu
     move.b d1,HautMer
 
@@ -501,10 +615,7 @@ Commandes
     cmp.w #4,Vol
     blo.s .bond
     btst #1,d6
-    bne.s .pique
-    tst.b Touches+$50
     beq.s .bond
-.pique
     st Plongee
     tst.b d0
     beq.s .etrave
@@ -520,8 +631,6 @@ Commandes
     tst.w VoileTenue
     bne.s .voile
     btst #0,d6
-    bne.s .voile
-    tst.b Touches+$48
     beq.s .etrave
 .voile
     move.w #1152,d2
@@ -538,9 +647,27 @@ Commandes
     add.w #256,d2
 .nez
     bsr Glisse
-    moveq #0,d1
     move.w Allure,d1
+    ext.l d1
     add.l d1,Distance
+    tst.w d1
+    bpl.s .avance
+    ; On peut revenir jusqu'au début du plan chargé. Le précédent a
+    ; déjà cédé sa mémoire à la vue courante et à ses tables de houle.
+    moveq #0,d2
+    tst.w PlanMer
+    beq.s .depart
+    move.l #Grain*256,d2
+    cmp.w #2,PlanMer
+    beq.s .depart
+    move.l #RetourCote*256,d2
+.depart
+    cmp.l Distance,d2
+    blt.s .navigation
+    move.l d2,Distance
+    clr.w Allure
+    bra.s .navigation
+.avance
     ; Chaque plan se termine exactement à sa borne, même si la dernière
     ; enjambée la dépasse. Garder l'allure pendant le changement de caméra.
     move.l #Grain*256,d2
@@ -589,17 +716,11 @@ Commandes
 .manuel
     moveq #0,d2
     btst #2,d6
-    bne.s .arriere
-    tst.b Touches+$4b
     beq.s .droite
-.arriere
     moveq #16,d2
 .droite
     btst #3,d6
-    bne.s .avant
-    tst.b Touches+$4d
     beq.s .barre
-.avant
     moveq #-16,d2
 .barre
     ; À pleine barre en huit pas. Au lâcher ou en contre-braquage,
@@ -665,7 +786,8 @@ Accueil
     clr.w DepartCrique
     clr.w Etape
     clr.w Suite
-    clr.w AxeMenu
+    ; Une direction gardée en quittant la mer ne choisit ni Surf ni Beach.
+    st AxeMenu
     clr.w Choix
     clr.w Attente
     clr.w Chrono
@@ -707,7 +829,6 @@ TaillePage equ 32
     section data
     include "out/cartes.i"
 Atlas   incbin "out/cartes.bin"
-Paires  incbin "out/paires.bin"
 Mine    incbin "out/mines.bin"
 Coeurs  incbin "out/coeurs.bin"
 Guetteurs incbin "out/archers.bin"
@@ -756,13 +877,6 @@ Herse   incbin "out/herse.bin"
 NomsGestes incbin "out/gestes.bin"
 Petites incbin "out/petites.bin"
     even
-Endroit
-octet set 0
-    rept 256
-    dc.b octet
-octet set octet+1
-    endr
-Miroir  incbin "out/miroir.bin"
 Nacres  incbin "out/coquilles.bin"
 Icones incbin "out/butin.bin"
     even
@@ -787,6 +901,7 @@ DemiManche ds.b 1
 Touches ds.b 128
 Feu ds.b 1
 Echap ds.b 1
+MemeSalle ds.b 1
     even
 Trames ds.w 1
 Temps ds.w 1
@@ -803,11 +918,14 @@ VueMer ds.l 1
 Tableau ds.w 1
 Reste ds.w 1
 Etat ds.w 1             ; 0 menu, 1 jeu, 2 quai, 3 démo, 4 à pied, 5 col
-Choix ds.w 1            ; 0 mer, 1 crique, 2 mines, 3 montée, 4 démo, 5 continuer
-AxeMenu ds.w 1
+Choix ds.w 1            ; -1 surf, 0 mer, 1 crique, 2 mines, 3 montée, 4 démo, 5 continuer
+AxeMenu ds.b 1              ; non nul jusqu'au retour de l'axe au neutre
+    even
 DepartCrique ds.w 1
 Attente ds.w 1
 Courant ds.l 1
+PageBord ds.l 1             ; adresse de la première page au changement de plan
+CacheBord ds.w 2*7          ; sept valeurs déjà dessinées sur chaque page
 PageCiel ds.w 1
 Traces ds.l 1
 Ciels ds.b 2*512
@@ -817,7 +935,21 @@ PauseMer ds.w 1
 Ampleur ds.w 1
 AppuiMer ds.w 1
 Appel ds.w 1                ; pas restants pour prendre la prochaine crête
-HautMer ds.w 1
+HautMer ds.b 1
+SousVoile ds.b 1            ; voile effectivement tendue
+SurfAuto ds.w 1             ; choix explicite au menu
+VerrouFeu ds.w 1            ; ignorer le bouton de validation jusqu'au neutre
+VueFine ds.w 1              ; zone de débattement de la nef en Q8.8
+Planeur ds.w 1              ; envol depuis la lèvre, jusqu'au premier contact
+DecalageVue ds.w 1          ; vue commune aux vagues et objets, au pixel
+EcumeVue ds.w 1             ; premier plan après parallaxe, en Q8.8
+DecalageNef ds.w 1          ; arrondi du sprite seul, en pixels
+BlocNef ds.w 1              ; décalage arrondi en octets pour les effets
+SautLibre ds.w 1            ; pas restants pour le saut direct
+ChargeNef ds.w 1            ; appui maintenu, en pas de 20 ms
+ForceSaut ds.w 1            ; charge au lâcher, y compris au saut tamponné
+DetenteNef ds.w 1           ; frein réduit pendant la sortie de l'eau
+AlerteSaut ds.w 1           ; conseil de saut direct, zéro hors de la fenêtre
 Accord ds.w 1
 Voilure ds.w 1
 VoileTenue ds.w 1
@@ -857,7 +989,7 @@ FinMer
 RecordSurf ds.w 1
 Chrono ds.w 1
 Arrivee ds.w 1
-Allure ds.w 1
+Allure ds.w 1               ; déplacement signé par pas en Q8.8
 Assiette ds.w 1
 Phase ds.w 1
 RetourMer ds.w 1
@@ -893,13 +1025,13 @@ PlaceCoffre ds.w 1
 PlaceGrille ds.w 1
 EauEcrasee ds.w 1
 Vallee
-Clapot ds.b 12800
+Clapot ds.b TailleClapot
 Menu ds.b 10560
 Cap ds.b 6720
-Embruns ds.b 4000+Supplement
-    ifgt BaseArc+TableArc+2*ProfilArc-32000-Supplement
-    ds.b BaseArc+TableArc+2*ProfilArc-32000-Supplement
-    endc
+Embruns ds.b Relief-(Embruns-Vallee)
+    ; 2 048 hauteurs, 320 points de garde puis les masques de huit pixels.
+    ds.b TailleRelief
+DemiMasques ds.b TailleMasques
 TempsPlage ds.w 1
 ManetteAide ds.w 1
 TempsAide ds.w 1               ; jauge de combat de la frise, hors simulation
@@ -955,9 +1087,7 @@ Duree ds.w 1
 FinPlage ds.w 1
 Camera ds.w 1
 Pose ds.w 1
-LectureBram ds.l 1
 DepartBram ds.w 1
-PasBloc ds.w 1
 LignesBram ds.w 1
 Direction ds.w 1
 Front ds.w 1
