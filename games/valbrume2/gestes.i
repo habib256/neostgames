@@ -67,16 +67,55 @@ CommandesBram
 .geste
     tst.w Geste
     beq .libre
-    ; En fin de frappe, mémoriser le saut sans couper le geste ni
-    ; transformer un haut + feu en saut. Un choc interdit la préparation.
+    ; Après un retour au palier, laisser voir le choc pendant quatre
+    ; images. Seul un nouvel appui permet alors de repartir tout de
+    ; suite. Garder la protection et le coût de la chute.
     cmp.w #208,Geste
-    beq.s .tempo
+    bne.s .retourMarteau
+    cmp.w #32,FinGeste
+    bne.s .blesse
+    cmp.w #8,TempsGeste
+    blo .tempo
+    move.w Front,d0
+    and.w #$cf,d0
+    beq .tempo
+    clr.w Geste
+    bra .libre
+.blesse
+    ; Un coup ordinaire garde ses seize pas de recul. Comme à la fin
+    ; d'une frappe, accepter le saut dans les six derniers pas.
+    cmp.w #10,TempsGeste
+    blo .tempo
+    bra.s .prepareSaut
+.retourMarteau
+    ; Après la dernière pose de contact du marteau, autoriser une
+    ; garde immédiate. Ni les autres coups ni les chocs ne sont coupés.
+    cmp.w #25,TempsGeste
+    blo.s .prepareSaut
+    bsr GardeEnRetour
+    beq.s .prepareSaut
+    clr.w Geste
+    clr.w FeuRetenu
+    clr.w DoublePas
+    bra .libre
+.prepareSaut
     move.w Front,d0
     and.w #$41,d0
-    beq.s .tempo
+    beq .tempo
     btst #7,Direction+1
     bne.s .tempo
     move.w #6,Demande
+    clr.w FeuRetenu           ; dernière intention, un seul geste
+    ; Annuler seulement les dernières poses de retour du marteau.
+    ; L'uppercut et la botte gardent leur fenêtre de contact entière.
+    cmp.w #64,Geste
+    bne.s .tempo
+    move.w FinGeste,d0
+    sub.w TempsGeste,d0
+    cmp.w #5,d0
+    bhi.s .tempo
+    clr.w Geste
+    bra .libre
 .tempo
     ; Un feu donné pendant la fin d'un coup part dès que Bram est libre.
     btst #7,Front+1
@@ -85,7 +124,12 @@ CommandesBram
     sub.w TempsGeste,d0
     cmp.w #14,d0
     bhi.s .botteBasse
-    st FeuRetenu
+    ; Conserver le sens du manche au moment de l'appui. Une botte
+    ; brève reste une botte même si le manche revient au neutre.
+    move.w Direction,d0
+    and.w #$8f,d0
+    move.w d0,FeuRetenu
+    clr.w Demande
 .botteBasse
     ; Tempo de la botte basse de Valbrume : préparation et retour
     ; rapides, semelle au contact pendant les phases 8 à 11.
@@ -106,14 +150,22 @@ CommandesBram
 .libre
     move.w Direction,d6
     move.w Front,d7
-    tst.w FeuRetenu
+    move.w FeuRetenu,d0
     beq.s .pose
     clr.w FeuRetenu
     tst.w Sol
     beq.s .pose
+    bset #7,d7
+    move.w d6,d1
+    and.w #$30,d1             ; Maj et le catalogue restent prioritaires
+    bne.s .pose
+    and.w #15,d0
+    beq.s .simple
+    move.w d0,d6              ; la direction réelle reste disponible au pas suivant
+    bra .nouveau
+.simple
     btst #7,d6
     beq .coup
-    bset #7,d7
 .pose
     tst.w Sol
     beq .air
@@ -228,6 +280,10 @@ CommandesBram
     ; Écu déjà levé, un nouveau feu donne le revers.
     btst #7,d7
     bne .revers
+    ; Bas après la levée de l'écu, jamais sur le même appui que
+    ; bas + feu. Rester de face et garder la protection frontale.
+    btst #1,d7
+    bne RetraitEcu
     ; Chaque nouvelle direction choisit le côté défendu.
     move.w d7,d0
     and.w #12,d0
@@ -390,6 +446,8 @@ AllureBram
     beq.s .rush
     cmp.w #368,Geste
     bne .fin
+    tst.w Garde
+    bne ReculeAbri
     moveq #-16,d0
     bra.s .oriente
 .rush
@@ -444,8 +502,8 @@ AllureBram
 .fin
     rts
 
-; Le chemin de la caméra dépend des appuis. Les sauts ne déplacent
-; pas le décor. La marge basse protège l'affichage en cas de chute.
+; La caméra suit les appuis. En vol, ne déplacer le décor que si
+; Bram sort de la zone sûre, en chute ou après deux bonds sur l'échelle.
 SuiviBram
     move.w RaccordX,d0
     beq.s .repos
@@ -479,6 +537,17 @@ SuiviBram
     asr.w #4,d0
     move.w Camera,d1
     add.w d0,d1
+    ; En reprenant un barreau près du sommet d'un saut, Bram peut
+    ; repartir avant que le décor ait rattrapé le palier précédent.
+    cmp.w #72,d1
+    bge.s .bas
+    moveq #72,d1
+    sub.w d0,d1
+    cmp.w #88,d1
+    ble.s .borne
+    moveq #88,d1
+    bra.s .borne
+.bas
     cmp.w #178,d1
     ble.s .appui
     move.w #178,d1
@@ -525,19 +594,80 @@ CibleCamera
 .fin
     rts
 
+; Z=0 pour Maj ou un nouvel arrière + feu à la fin d'un coup de
+; marteau. Le geste défensif remplace la commande en attente.
+GardeEnRetour
+    tst.w Sol
+    beq.s .non
+    move.w Geste,d0
+    cmp.w #64,d0
+    beq.s .teste
+    cmp.w #320,d0
+    beq.s .teste
+    cmp.w #336,d0
+    bne.s .non
+.teste
+    btst #4,Direction+1
+    bne.s .fin
+    btst #7,Front+1
+    beq.s .non
+    move.w Direction,d0
+    and.w #15,d0
+    tst.w Regard
+    bne.s .gauche
+    cmp.w #4,d0
+    bra.s .sens
+.gauche
+    cmp.w #8,d0
+.sens
+    bne.s .non
+    moveq #1,d0
+.fin
+    rts
+.non
+    moveq #0,d0
+    rts
+
+; Huit images de retrait. La parade précise ne se recharge pas et
+; les attaques dans le dos restent dangereuses. Aucun pas automatique
+; au relâchement du bouton, aucun rebond d'inertie en bout de planche.
+RetraitEcu
+    move.w #368,d0
+    bsr Court
+    st Garde
+    clr.w Elan
+    clr.w DoublePas
+    clr.w ReversBref
+    clr.w EcuPrecis
+    rts
+
+; D0 est déjà nul. Trois, deux puis un pixel par pas, quatre pas
+; à chaque vitesse puis quatre pas sur place, soit 24 pixels au plus.
+ReculeAbri
+    move.w TempsGeste,d2
+    lsr.w #2,d2
+    moveq #-3,d1
+    add.w d2,d1
+    beq.s .fin
+    lsl.w #4,d1
+    bra.s PasOriente
+.fin
+    rts
+
 ; La poussée de la masse dure six pas. Garder les semelles de Bram
 ; sur sa planche même si l'attaque part du bord, dans les deux sens.
 Fente
     tst.w Puissance
-    beq.s .fin
+    beq.s FinPoussee
     cmp.w #13,TempsGeste
-    blo.s .fin
+    blo.s FinPoussee
     cmp.w #18,TempsGeste
-    bhi.s .fin
+    bhi.s FinPoussee
     move.w Puissance,d1
     lsr.w #4,d1
     addq.w #1,d1
     lsl.w #4,d1
+PasOriente
     tst.w Regard
     beq.s .cible
     neg.w d1
@@ -560,6 +690,7 @@ Fente
     lea 6(a0),a0
     bra.s .troncon
 .fin
+FinPoussee
     rts
 
 ; Fenêtres de frappe actives au milieu des cycles. L'écu protège
@@ -634,8 +765,41 @@ ContactBram
 .plonge
     cmp.w #416,Geste
     bne.s .fin
-    move.w #-40,Chute
+    bsr RebondBram
     clr.w Geste
+.fin
+    rts
+; Appel bref dans les huit derniers pas ou haut tenu au contact.
+; Sommet à 44 pixels, suffisamment bas pour ne pas sortir du cadre.
+RebondBram
+    ; Ne pas traverser le bandeau en plongeant sur une sentinelle.
+    move.w BramY,d0
+    asr.w #4,d0
+    add.w Camera,d0
+    cmp.w #78,d0
+    bhs.s .normal
+    move.w #-24,Chute
+    rts
+.normal
+    move.w #-40,Chute
+    move.w Direction,d0
+    and.w #$41,d0
+    or.w Demande,d0
+    beq.s .fin
+    move.w BramY,d0
+    asr.w #4,d0
+    add.w Camera,d0
+    cmp.w #103,d0
+    bhs.s .haut
+    cmp.w #80,d0
+    blo.s .fin
+    move.w #-46,Chute
+    bra.s .efface
+.haut
+    move.w #-66,Chute
+.efface
+    clr.w Demande
+    clr.w BordSaut
 .fin
     rts
 ; Un crabe touché se retire quatre secondes. Un archer tombe pour de bon.
@@ -862,6 +1026,18 @@ ChoixPose
 ; La frise conseille le joueur sur la corniche et au portail. Le
 ; catalogue a priorité. Chaque page vidéo restaure ensuite son aide.
 AfficheGeste
+    clr.w ManetteAide
+    clr.w TempsAide
+    ; A4 et A5 restent libres dans TexteFrise. La copie du fond
+    ; en défilement s'arrête au-dessus de la frise. Sur chaque page,
+    ; réutiliser seulement les douze lettres des consignes immuables.
+    lea LibellesPage,a4
+    tst.w PagePlage
+    beq.s .page
+    addq.l #4,a4
+.page
+    move.l (a4),a5
+    clr.l (a4)
     tst.w Catalogue
     beq.s .corniche
     bsr ChoixPose
@@ -872,6 +1048,20 @@ AfficheGeste
 .corniche
     bsr TexteFrise
     beq.s .conseils
+    cmpa.l #CapTexte,a1
+    bne.s .court
+    lea 190*160+48(a6),a2
+    moveq #15,d6
+    bra .dessine
+.court
+    tst.w TempsAide
+    bne.s .compose
+    move.l a1,(a4)
+    cmpa.l a1,a5
+    bne.s .compose
+    move.w #2,RestaureAide
+    bra .manche              ; le manche, lui, reste animé
+.compose
     lea 190*160+56(a6),a2
     moveq #11,d6
     bra .dessine
@@ -945,23 +1135,30 @@ AfficheGeste
 .dessine
     move.w #2,RestaureAide
     lea 190*160(a6),a0
-    moveq #6,d7
-.efface
-    moveq #39,d0
+    ; 7 lignes de 40 longs. Sur 68000, MOVE évite la lecture de CLR.
+    moveq #0,d0
+    moveq #13,d7
 .ligne
-    clr.l (a0)+
-    dbra d0,.ligne
-    dbra d7,.efface
+    rept 20
+    move.l d0,(a0)+
+    endr
+    dbra d7,.ligne
     move.w d6,d7
 .lettre
     moveq #0,d0
     move.b (a1)+,d0
     cmp.b #32,d0
     beq.s .suivante
+    cmp.b #'+',d0
+    bne.s .az
+    lea PlusGlyph(pc),a0
+    bra.s .copie
+.az
     sub.w #65,d0
     lsl.w #3,d0
     lea Petites,a0
     adda.w d0,a0
+.copie
     move.l a2,a3
     moveq #6,d1
 .trait
@@ -977,5 +1174,172 @@ AfficheGeste
     addq.l #6,a2
 .paire
     dbra d7,.lettre
+    tst.w TempsAide
+    beq.s .manche
+    bsr JaugeCombat
+.manche
+    tst.w ManetteAide
+    bne AnimeManche
 .fin
     rts
+
+PlusGlyph dc.b 0,16,16,124,16,16,0,0
+
+; Jauge à droite des douze lettres. La bande est déjà effacée
+; sur chaque page. Or avant l'action, ivoire durant la riposte.
+; D0-D4/A0 détruits. Les 48 pixels couvrent 48 pas d'alerte ou
+; 96 pas de riposte. Un trait discret marque les portions vides.
+JaugeCombat
+    lea 192*160+112(a6),a0
+    move.w TempsAide,d0
+    moveq #0,d4
+    tst.w d0
+    bpl.s .debut
+    neg.w d0
+    addq.w #1,d0
+    lsr.w #1,d0
+    moveq #-1,d4
+.debut
+    moveq #2,d3
+.mot
+    moveq #-1,d1
+    sub.w #16,d0
+    bpl.s .plein
+    move.w d0,d2
+    neg.w d2
+    lsl.w d2,d1
+.plein
+    and.w #$fffe,d1
+    move.w d1,d2
+    and.w d4,d2
+    move.w d1,(a0)
+    move.w d2,2(a0)
+    move.w d1,4(a0)
+    move.w #$fffe,160(a0)
+    move.w d1,160+4(a0)
+    not.w d1
+    or.w d2,d1
+    and.w #$fffe,d1
+    move.w d1,160+2(a0)
+    move.l (a0),320(a0)
+    move.w 4(a0),320+4(a0)
+    addq.l #8,a0
+    dbra d3,.mot
+    rts
+
+; Exemple au manche dans la frise. Attendre la fin du bilan précédent.
+; Un enregistrement donne la salle, la position du manche et le texte.
+LeconManche
+    tst.w RangMontre
+    bne.s .non
+    move.w Etape,d0
+    bne.s .salles
+    cmp.w #35,TempsPlage
+    blo.s .non
+    lea LeconsBram(pc),a0
+    cmp.w #155,TempsPlage
+    blo.s .trouve
+    lea 14(a0),a0
+    cmp.w #270,TempsPlage
+    blo.s .trouve
+    bra.s .non
+.salles
+    cmp.w #11,d0
+    bne.s .debut
+    tst.w PorteCle
+    beq.s .non
+    bra.s .cherche
+.debut
+    cmp.w #340,TempsPlage
+    bhi.s .non
+    cmp.w #2,d0
+    bne.s .cherche
+    tst.w Archer+8
+    beq.s .non
+.cherche
+    lea LeconsBram+28(pc),a0
+.compare
+    tst.b (a0)
+    beq.s .non
+    cmp.b (a0),d0
+    beq.s .trouve
+    lea 14(a0),a0
+    bra.s .compare
+.non
+    moveq #0,d0
+    rts
+.trouve
+    lea 2(a0),a1
+    move.b 1(a0),ManetteAide+1
+    rts
+LeconsBram
+    dc.b 0,1," UP TO JUMP "
+    dc.b 0,4,"FIRE HAMMER "
+    dc.b 1,1,"HOLD UP HOP "
+    dc.b 2,7,"BACK+FIRE   "
+    dc.b 3,3,"TAP TWICE R "
+    dc.b 4,4," HOLD FIRE  "
+    dc.b 10,6," DOWN+FIRE  "
+    dc.b 11,5,"UP+FIRE TOSS"
+    dc.w 0
+; Le point à droite représente le bouton. Deux impulsions rapprochées
+; pour la course et une longue pression pour les gestes chargés.
+AnimeManche
+    move.w ManetteAide,d0
+    tst.w RoiVie
+    bne.s .active
+    tst.w TempsAide
+    bne.s .active
+    move.w TempsPlage,d1
+    and.w #63,d1
+    cmp.w #3,d0
+    bne.s .pose
+    cmp.w #32,d1
+    bhs.s .repos
+    and.w #8,d1
+    bne.s .repos
+    bra.s .active
+.pose
+    cmp.w #18,d1
+    bhs.s .active
+.repos
+    moveq #0,d0
+.active
+    moveq #0,d2
+    btst #2,d0
+    beq.s .direction
+    moveq #14,d2
+.direction
+    and.w #3,d0
+    cmp.w #7,ManetteAide
+    bne.s .icone
+    tst.w d0
+    beq.s .icone
+    tst.w Regard
+    bne.s .icone
+    moveq #4,d0
+.icone
+    mulu #14,d0
+    lea PosesManche(pc),a1
+    adda.w d0,a1
+    lea 190*160+40(a6),a0
+    moveq #6,d7
+.trace
+    move.w (a1)+,d1
+    cmp.w #3,d7
+    bhi.s .dessine
+    cmp.w #1,d7
+    blo.s .dessine
+    or.w d2,d1
+.dessine
+    move.w d1,2(a0)
+    move.w d1,4(a0)
+    lea 160(a0),a0
+    dbra d7,.trace
+    rts
+PosesManche
+    dc.w $0000,$0e00,$0e00,$0400,$0400,$1f00,$3f80
+    dc.w $0e00,$0e00,$0400,$0400,$0400,$1f00,$3f80
+    dc.w $0000,$0000,$0000,$0e00,$0e00,$1f00,$3f80
+    dc.w $00e0,$00e0,$0100,$0200,$0400,$1f00,$3f80
+    dc.w $e000,$e000,$1000,$0800,$0400,$1f00,$3f80

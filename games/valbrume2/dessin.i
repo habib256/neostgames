@@ -81,6 +81,12 @@ Peint
     bsr Copie
     move.w Etat,d0
     beq.s .navire
+    cmp.w #2,d0
+    bne.s .cap
+    movem.l d0-d7/a0-a5,-(sp)
+    jsr PortBilan
+    movem.l (sp)+,d0-d7/a0-a5
+    bra.s .navire
 .cap
     lea 189*160(a6),a0
     subq.w #1,d0
@@ -527,30 +533,16 @@ Route
     bne.s .jeu
     lea Menu,a1
     lea 173*160(a6),a0
-    moveq #13,d7
+    moveq #15,d7
     bsr Copie
     move.w Choix,d0
-    cmp.w #4,d0
-    bne.s .choisi
-    moveq #0,d0
-.choisi
-    mulu #13*160,d0
+    mulu #8*160,d0
     adda.w d0,a1
-    moveq #12,d7
+    moveq #7,d7
     bsr Copie
-    cmp.w #4,Choix
-    bne MenuSuite
-    ; Sans sélection à gauche : prendre les 80 premiers pixels de la
-    ; rangée de la montée, où Set Sail et Coral Cove sont au repos.
-    lea Menu+(14+2*13)*160,a1
-    lea 187*160(a6),a0
-    moveq #12,d7
-.repos
-    movem.l (a1),d0-d6/a2-a4
-    movem.l d0-d6/a2-a4,(a0)
-    lea 160(a1),a1
-    lea 160(a0),a0
-    dbra d7,.repos
+    lea Menu+13*160,a1
+    moveq #2,d7
+    bsr Copie
     bra MenuSuite
 .jeu
     bsr Chronometre
@@ -565,6 +557,15 @@ Route
     move.w d4,d0
     lea 7*160+16(a6),a0
     lea Chiffres,a1
+    bsr Paire
+    ; La série et le record encadrent la jauge. Deux chiffres chacun.
+    move.w Chaine,d0
+    lea Chiffres,a1
+    lea 7*160+32(a6),a0
+    bsr Paire
+    move.w RecordSurf,d0
+    lea Chiffres,a1
+    lea 7*160+112(a6),a0
     bsr Paire
     lea 187*160+16(a6),a0
     move.l Distance,d1
@@ -627,6 +628,12 @@ Route
     move.w d0,56(a0)
     move.w d0,64(a0)
     move.w d0,72(a0)
+    ; Les deux barres au-dessus du soulignement signalent un appel armé.
+    tst.w Appel
+    sne d0
+    ext.w d0
+    move.w d0,46(a0)
+    move.w d0,54(a0)
     tst.w Plongee
     sne d0
     ext.w d0

@@ -2,6 +2,7 @@
 # La seule écriture est le saut initial vers la salle, depuis la crique.
 # MACHINES=st ou ste. TRACE=1 affiche les entrées retenues par le pilote.
 require 'open3'
+require_relative 'test_parcours'
 require 'tmpdir'
 require 'fileutils'
 Dir.chdir(__dir__)
@@ -12,6 +13,8 @@ SYM=File.read('out/mer.lst').scan(/^(\w+) +0([012]):(\h{8})$/).to_h do |nom,sect
 end
 
 class Trone
+  include Duel
+  def commande_duel(j,n=2) = joue(j,n)
   attr_reader :base
   def initialize(cmd,base,etat)
     @base,@journal,@images=base,[],[]
@@ -180,8 +183,9 @@ class Trone
     raise 'Archer or first beetle lost' unless mot('VagueReste')==5
     va(198); libre(0,146); saute('L'); frappe(0); va(104); saute('L'); va(43); monte(92)
     joue('R',2); frappe(2)
-    raise 'Final wave not over' unless mot('VagueReste')==0 && mot('Verrou')==0 && mot('VagueFete')>0
+    raise 'Final wave not over' unless mot('VagueReste')==0 && mot('Verrou')==1 && mot('RoiVie')==4
     va(108); saute('R'); va(205); saute('R')
+    duel
     capture('victoire') if ENV['TRACE']
     jusque(80,'gate'){mot('Suite')==21 or (joue(x<280 ? 'R':'.');false)}
   rescue RuntimeError=>e

@@ -125,6 +125,7 @@ class Contre
       trait(regard==0 ? 110 : 130,regard,manche,38)
       attend("reflected arrow #{manche} #{regard}",30){mot('Renvoi')!=0}
       baisse
+      verifie('Missing parry cue',mot('AvisParade')>0)
       verifie('Shield parry hurt',mot('Blessures')==0)
       attend('archer down',120){mot('Archer',Y)==0}
       verifie('Arrow kept flying',mot('FlecheX')==0)
@@ -182,8 +183,17 @@ class Contre
     pose('BramX',mot('Crabes'))
     pose('BramY',150*16)
     pose('Sol',0)
+    pose('BordSaut',0)
+    envoie('save 1')
     attend('finishing stomp',40){mot('Crabes',Y)==0}
-    verifie('Missing bounce',signe('Chute')<0 && mot('Blessures')==0)
+    verifie('Missing bounce',signe('Chute').between?(-40,-34) && mot('Blessures')==0)
+    cadence('short bounce')
+    envoie('load 1')
+    envoie('joy 01')
+    attend('high stomp',40){mot('Crabes',Y)==0}
+    verifie('Missing high bounce',signe('Chute')<=-60 && mot('Blessures')==0)
+    envoie('joy 00')
+    cadence('high bounce')
     retourne.call(:clavier)
     place(x,176)
     avance(90)
@@ -206,6 +216,22 @@ class Contre
     frappe
     attend('simple hit',40){mot('Crabes',TEMPS)>0}
     verifie('Simple hit changed',mot('Crabes',TEMPS).between?(198,200) && mot('Crabes',Y)!=0)
+    # Reproduire la réception de Twin Falls au dernier pas du retrait.
+    # Le contact ne redevient dangereux qu'après avoir quitté la zone.
+    avance(34)
+    place(x+18,172)
+    pose('Sol',0)
+    pose('Chute',48)
+    pose('Crabes',2,TEMPS)
+    avance(18)
+    verifie('respawn under Bram',mot('Sol')==176*16 && mot('Crabes',TEMPS)==1 &&
+      mot('RangChocs')==0 && mot('Protection')==0)
+    envoie('joy 08')
+    attend('patrol restart',32){mot('Crabes',TEMPS)==0}
+    verifie('safe clearance',mot('BramX')-mot('Crabes')>24*16 && mot('Blessures')==0)
+    envoie('joy 04')
+    attend('contact after restart',30){mot('Blessures')==1}
+    cadence('patrol restart')
     envoie('load 0')
     place(x,176)
     crabe(x+36,0)
@@ -258,6 +284,177 @@ class Contre
     puts "#{@machine}: shield tapping, precise #{ouvert} frames out of 96"
   end
 
+  def vue(nom)
+    return unless ENV['VUES']
+    envoie("shot #{File.join(File.expand_path(ENV['VUES']),"#{@machine}-#{nom}.png")}")
+  end
+
+  def appui(manche,pas)
+    envoie("joy #{manche}")
+    avance(pas)
+  end
+
+  def enchainements
+    salle(1)
+    pose('Crabes',0,Y)
+    place(160,176)
+    avance(6)
+    envoie('save 0')
+    # La direction du coup doit survivre au relâchement du manche.
+    appui('80',4)
+    envoie('joy 00')
+    attend('hammer contact',30){mot('Geste')==64 && mot('TempsGeste')>=19}
+    envoie('save 1')
+    {'82'=>288,'81'=>304,'88'=>392,'80'=>424}.each do |j,geste|
+      envoie('load 1')
+      @pages.clear
+      appui(j,4)
+      envoie('joy 00')
+      verifie("early cancel #{j}",mot('Geste')==64)
+      attend("buffered move #{j}",20){mot('Geste')==geste}
+      verifie("consumed once #{j}",mot('FeuRetenu')==0 && mot('Sol')!=0)
+      avance(36)
+      verifie("stale command #{j}",mot('Geste')==0 && mot('Charge')==0)
+      cadence("chain #{j}")
+    end
+    # Un choc reçu dans le dos annule le geste déjà commandé.
+    envoie('load 1')
+    appui('82',4)
+    envoie('joy 00')
+    pose('Crabes',150*16)
+    pose('Crabes',176*16,Y)
+    attend('interrupted swing',6){mot('Geste')==208}
+    verifie('stale attack after a hit',mot('FeuRetenu')==0 && mot('RangChocs')==1)
+    avance(20)
+    verifie('no delayed kick',mot('Geste')==0)
+    envoie('load 1')
+    appui('82',4)
+    appui('00',4)
+    appui('01',4)
+    verifie('jump replaces kick',mot('Sol')==0 && mot('Geste')==0 && mot('FeuRetenu')==0)
+    # La défense peut remplacer le retour mais pas le contact.
+    envoie('load 1')
+    envoie('key make 2a')
+    avance(3)
+    verifie('kept hammer contact',mot('Geste')==64 && mot('Garde')==0)
+    attend('early keyboard guard',6){mot('Garde')!=0}
+    verifie('guard after contact',mot('TempsGeste').between?(25,27) && mot('EcuPrecis')>0)
+    envoie('key break 2a')
+    envoie('load 1')
+    avance(7)
+    appui('84',4)
+    verifie('early stick guard',mot('Garde')!=0 && mot('Geste')==0 && mot('EcuPrecis')>0 && mot('Regard')==0)
+    puts "#{@machine}: buffered kick, uppercut, thrust, combo, jump and recovery guard OK"
+  end
+
+  def retrait
+    # Le même recul près du centre et à deux pas de chaque bord.
+    [[160,0,136],[160,1,184],[127,0,121],[199,1,205]].each do |x,sens,fin|
+      envoie('load 0')
+      place(x,176,sens)
+      @pages.clear
+      appui(sens==0 ? '84' : '88',4)
+      verifie('raised guard',mot('Garde')!=0)
+      appui('82',6)
+      verifie('shield retreat',mot('Geste')==368 && mot('Garde')!=0 && mot('Regard')==sens)
+      verifie('no free parry',mot('EcuPrecis')==0 && mot('Protection')==0)
+      vue("retreat-#{sens}") if x==160
+      appui('80',18)
+      verifie("stop at #{fin}",mot('BramX')==fin*16 && mot('Sol')==176*16 && mot('Elan')==0)
+      verifie('hold guard',mot('Geste')==0 && mot('Garde')!=0 && mot('EcuPrecis')==0)
+      appui('00',8)
+      verifie('no automatic bash',mot('Garde')==0 && mot('Geste')==0)
+      cadence('shield retreat')
+    end
+    # Le bouclier reste orienté. Aucun passe-droit contre une attaque
+    # dans le dos pendant le déplacement.
+    [1,-1].each do |cote|
+      envoie('load 0')
+      appui('84',4)
+      appui('82',4)
+      attend('guard step'){mot('Trames')==0}
+      pose('Crabes',mot('BramX')+10*16*cote)
+      pose('Crabes',176*16,Y)
+      pose('Crabes',-8*cote,2)
+      avance(4)
+      verifie("shield side #{cote}",mot('RangChocs')==(cote>0 ? 0 : 1) && mot('Protection')>0)
+    end
+    envoie('load 0')
+    appui('82',6)
+    verifie('simultaneous kick',mot('Geste')==288 && mot('Garde')==0)
+    puts "#{@machine}: retreat both ways, guard, edges and kick OK"
+  end
+
+  # Utiliser les indications réellement envoyées au dessin. Laisser
+  # quatre pas de réaction avant de répondre au manche.
+  def avertissements
+    salle(2)
+    pose('Crabes',0,Y)
+    pose('Crabes',0,12+Y)
+    place(110,134)
+    attend('archer timer',120){mot('TempsAide').between?(30,48)}
+    avance(4)
+    vue('incoming')
+    attend('duck signal',60){mot('ManetteAide')==2 && mot('TempsAide').between?(1,18)}
+    avance(4)
+    vue('duck')
+    appui('02',38)
+    verifie('avoided arrow',mot('RangChocs')==0 && mot('TempsAide')==0)
+    cadence('archer timer')
+    [9,19].each do |n|
+      salle(n)
+      pose('Crabes',0,Y)
+      pose('Crabes',0,12+Y)
+      place(252,92)
+      pose('VagueNo',3)
+      pose('Butin',7)
+      attend('guardian',20){mot('RoiVie')>0}
+      if n==9
+        # À 52 pixels de plus, le signal doit attendre que le projectile
+        # soit en vol, puis donner le temps de sauter depuis l'autre sol.
+        envoie('save 2')
+        place(200,92)
+        attend('distant wave',110){mot('ManetteAide')==1}
+        verifie('cue adjusted for distance',mot('RoiPose')==2 && mot('RoiOnde').between?(262,268))
+        avance(4)
+        appui('01',6)
+        envoie('joy 00')
+        avance(36)
+        verifie('distant jump',mot('Sol')==92*16 && mot('RangChocs')==0)
+        envoie('load 2')
+      else
+        pose('RoiVie',1)
+      end
+      @pages.clear
+      attend('attack announced',80){mot('TempsAide').between?(22,40)}
+      avance(6)
+      verifie('wait for the signal',mot('ManetteAide')==0)
+      vue("warning-#{n}")
+      if n==19
+        attend('high bolt',60){mot('ManetteAide')==2}
+        avance(4)
+        appui('02',32)
+        envoie('joy 00')
+      end
+      attend("jump signal #{n}",120){mot('ManetteAide')==1}
+      verifie('action window',mot('RoiTemps').between?(6,10) && mot('TempsAide')==0)
+      avance(4)
+      vue("jump-#{n}")
+      appui('01',6)
+      envoie('joy 00')
+      attend('opening',50){signe('TempsAide')<0 && mot('Sol')==92*16}
+      avance(4)
+      vue("opening-#{n}")
+      verifie('clean dodge',mot('RangChocs')==0 && mot('RoiOuvert')!=0)
+      avant=mot('RoiVie')
+      appui('80',4)
+      envoie('joy 00')
+      attend('counter hit',20){mot('RoiVie')==avant-1}
+      cadence("guardian #{n}")
+    end
+    puts "#{@machine}: arrow warning, timed jump, high then low, safe counters OK"
+  end
+
   def joue
     envoie('key make 03')
     envoie('run 6')
@@ -265,9 +462,13 @@ class Contre
     400.times{envoie('run 1');break if mot('Etat')==4 && mot('TempsPlage')>40}
     defilement
     archer
-    crabes(2,118)
+    # La passerelle de l'épave cède pendant le test de récupération.
+    crabes(1,132)
     crabes(10,143)
     cadence_ecu
+    enchainements
+    retrait
+    avertissements
   ensure
     @io.close
   end

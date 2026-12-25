@@ -251,11 +251,11 @@ module Chenal
     File.binwrite('out/foudre.bin',indexe(eclairs))
     FONT['!']||=[4,4,4,4,4,0,4]
     FONT[':']||=[0,4,4,0,4,4,0]
-    mots=['PERFECT','REEF','WRECK','SMASH','BIG WAVE','BARREL',*(2..6).map{|n|"SURF +#{n}"},'DIVE',
+    mots=['PERFECT','REEF','WRECK','BOOST +3','BIG WAVE','BARREL',*(2..6).map{|n|"SURF +#{n}"},'DIVE',
           'SHARK!','SHARK -5','DODGED +3',
           # Conseils des leçons, à partir du numéro 16.
-          'HOLD FIRE','UP TO JUMP','LEAN RIGHT','RAM BARREL','LEAP REEFS','DIVE: DOWN',
-          'GIANT WAVE','CALM SEA','LEAP SHARK','SHARK PACK','LAND AHEAD','TAP UP NOW']
+          'HOLD FIRE','TAP UP','LEAN RIGHT','RAM BARREL','LEAP REEFS','DIVE: DOWN',
+          'GIANT WAVE','CALM SEA','LEAP SHARK','SHARK PACK','LAND AHEAD','TAP UP NOW','TOO EARLY','TOO LATE','SURGE']
     File.open('out/avis.bin','wb') do |f|
       mots.each do |s|
         t=Gravure.new(64,7,0)
@@ -311,8 +311,8 @@ module Chenal
     # porte son ordonnée initiale, sa hauteur et un mot par ligne.
     roches={}
     blocs=[baril,recif,epave,aileron,gueule].flat_map do |t|
-      16.times.flat_map do |dx|
-        decale.call(t,dx).map do |col|
+      8.times.flat_map do |phase|
+        decale.call(t,phase*2).map do |col|
           a=col.index{|c|c[0]!=65535}
           next [0,0].pack('n*') unless a
           b=col.rindex{|c|c[0]!=65535}

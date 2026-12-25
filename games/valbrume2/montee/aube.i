@@ -1,8 +1,8 @@
 ; Au sommet, Bram sort dans la neige et retrouve Eira. Une fanfare, les
 ; trois coups de bracelet, puis la ballade. Chaque gemme de la tour ajoute
-; 50 points au total du voyage.
+; 150 points au total du voyage.
 SolAube equ 172
-PointsGemme equ 50
+PointsGemme equ 150
 
 OuvreAube
     move.w #1,FinPas
@@ -15,10 +15,19 @@ OuvreAube
     move.l Partage,a0
     move.w Butin,d0
     mulu #PointsGemme,d0
+    ; 1 200 pour le sommet, 450 pour une ascension sans chute.
+    add.w #1200,d0
+    move.w Chutes,d1
+    cmp.w #6,d1
+    bhs.s .somme
+    mulu #75,d1
+    add.w #450,d0
+    sub.w d1,d0
+.somme
     add.w 2(a0),d0
-    cmp.w #9999,d0
+    cmp.w #10000,d0
     bls.s .total
-    move.w #9999,d0
+    move.w #10000,d0
 .total
     move.w d0,Total
     move.w d0,2(a0)
@@ -26,6 +35,32 @@ OuvreAube
     bls.s .record
     move.w d0,4(a0)
 .record
+    ; Un classement distinct pour chaque point de départ.
+    move.w 8(a0),d1
+    bne.s .mode
+    move.w #3000,d1
+.mode
+    move.w d1,Plafond
+    move.w d0,RecordTour
+    lea Departs(pc),a1
+    lea 10(a0),a2
+.cherche
+    cmp.w (a1)+,d1
+    beq.s .recordLocal
+    addq.l #2,a2
+    cmpi.w #0,(a1)
+    bne.s .cherche
+    bra.s .fini
+.recordLocal
+    cmp.w (a2),d0
+    bhi.s .nouveau
+    move.w (a2),RecordTour
+    bra.s .fini
+.nouveau
+    move.w d0,(a2)
+.fini
+    st 342(a0)             ; modes bonus accessibles pour la session
+    clr.w 22(a0)
     clr.w 6(a0)
     clr.w Regard
     moveq #1,d7
@@ -40,8 +75,8 @@ OuvreAube
     dbra d6,.copie
     move.l Dos,a0
     lea 3*160+8(a0),a0
-    lea Consignes+DitFin*37,a1
-    bsr Ecrit
+    moveq #DitFin,d0
+    bsr TraceConsigne
     bsr ComposeFin
     lea Entete,a1
     move.l Dos,a0
@@ -59,6 +94,28 @@ Aube
     bpl.s .compte
     move.w #$4000,FinPas
 .compte
+    ; Après les retrouvailles, afficher le record du même départ
+    ; sur les deux pages. Le score de la partie reste en bas.
+    cmp.w #301,FinPas
+    blo.s .dessin
+    cmp.w #305,FinPas
+    bhs.s .dessin
+    lea GabaritRecord(pc),a0
+    lea Entete,a1
+.copie
+    move.b (a0)+,(a1)+
+    bne.s .copie
+    lea Entete+10,a1
+    move.w RecordTour,d0
+    bsr CinqChiffres
+    lea Entete+24,a1
+    move.w Plafond,d0
+    bsr CinqChiffres
+    lea Entete,a1
+    move.l Dos,a0
+    lea 3*160+8(a0),a0
+    bsr Ecrit
+.dessin
     ; Rendre le fond de Bram : cinq groupes sur soixante lignes.
     move.l Dos,a0
     lea (SolAube-56)*160+64(a0),a0
@@ -125,7 +182,7 @@ Aube
     rts
 AirAube dc.w 213,169,142,126,142,106
 
-; Rang de tout le voyage. Sans lanceur, seules les gemmes comptent.
+; Rang de tout le voyage. Sans lanceur, noter la montée seule.
 ComposeFin
     lea Entete,a1
     lea GabaritFin(pc),a0
@@ -135,26 +192,22 @@ ComposeFin
     lea Entete,a1
     moveq #'S',d1
     move.w Total,d0
-    cmp.w #5500,d0
+    mulu #100,d0
+    divu Plafond,d0
+    cmp.w #85,d0
     bhs.s .rang
     moveq #'A',d1
-    cmp.w #4000,d0
+    cmp.w #65,d0
     bhs.s .rang
     moveq #'B',d1
-    cmp.w #2500,d0
+    cmp.w #45,d0
     bhs.s .rang
     moveq #'C',d1
 .rang
     move.b d1,5(a1)
-    and.l #$ffff,d0
-    divu #100,d0
-    move.l d0,d2
     lea 7(a1),a1
-    bsr DeuxChiffres
-    swap d2
-    move.w d2,d0
-    addq.l #2,a1
-    bsr DeuxChiffres
+    move.w Total,d0
+    bsr.s CinqChiffres
     lea Entete,a1
     move.w Butin,d0
     add.b #'0',d0
@@ -170,12 +223,32 @@ ComposeFin
     move.w d2,d0
     addq.l #3,a1
     bra DeuxChiffres
-GabaritFin dc.b "RANK A 0000   GEMS 0/9   CLIMB 00:00",0
+CinqChiffres
+    and.l #$ffff,d0
+    cmp.w #10000,d0
+    blo.s .quatre
+    move.b #'1',(a1)
+    moveq #0,d0
+.quatre
+    divu #100,d0
+    move.l d0,d2
+    addq.l #1,a1
+    bsr DeuxChiffres
+    swap d2
+    move.w d2,d0
+    addq.l #2,a1
+    bra DeuxChiffres
+GabaritRecord dc.b "     BEST  0000  OUT OF  0000       ",0
+    even
+Departs dc.w 10000,8000,6750,5500,4250,3000,0
+GabaritFin dc.b "RANK A  0000  GEMS 0/9   CLIMB 00:00",0
     even
 
     section data
 AubeVue incbin "out/aube.bin"
     section bss
+RecordTour ds.w 1
+Plafond ds.w 1
 FinPas ds.w 1
 Total ds.w 1
 PaletteAube ds.w 16

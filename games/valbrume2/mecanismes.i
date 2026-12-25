@@ -209,11 +209,17 @@ MecaAdherence
 .fin
     rts
 
-; Une dérive freinée s'arrête au bord. Bram ne tombe que si le joueur
-; continue d'avancer. Détruit D0-D1/A0.
+; Freiner sur la glace ou avancer accroupi permet d'atteindre le bord
+; sans le franchir. Le tapis et le courant gardent leur poussée, les
+; planches cassées restent traversables. Détruit D0-D1/A0.
 MecaRebord
     tst.w Derape
+    bne.s .verifie
+    tst.w Accroupi
     beq.s .fin
+    tst.w Elan
+    beq.s .fin
+.verifie
     move.l Solides,a0
     move.w BramX,d0
 .troncon

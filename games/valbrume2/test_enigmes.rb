@@ -37,9 +37,11 @@ class Scarabee
     verifie('Lever stuck',mot('Couleur')==0)
 
     # Porteur : ni coup, ni échelle. Feu pose la clé, qui rentre seule.
+    vide=icones(288,1,12,16)
     bram(cx,cy)
     avance(6)
     verifie('Key not taken',mot('PorteCle')!=0)
+    verifie('Missing key icon',icones(288,1,12,16)!=vide)
     ech=plan.echelles.find{|x,b,h|plan.sols.any?{|a,c,y,_|y==b && x.between?(a,c)}}
     bram(ech[0],ech[1])
     envoie('joy 01')
@@ -50,6 +52,7 @@ class Scarabee
     coup('80',4)
     avance(4)
     verifie('Key not dropped',mot('PorteCle')==0 && mot('Geste')==0 && mot('RestaureCle')>480)
+    verifie('Stale key icon',icones(288,1,12,16)==vide)
     verifie('Key lost its place',(cle[0]-mot('BramX')/16).abs<=2 && cle[1]==mot('Sol')/16-27)
     avance(30)
     verifie('Taken back at once',mot('PorteCle')==0)

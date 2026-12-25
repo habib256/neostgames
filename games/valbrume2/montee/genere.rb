@@ -70,9 +70,83 @@ teintes=160.times.map do |x|
   4.times.map{|y|16.times.map{|n|pierre((0.12+0.88*n/15)*lumiere,x,y)}}
 end
 tours=angles.map{|a|(a*TOUR/(2*Math::PI)).floor}
-File.binwrite('out/roche.bin',64.times.flat_map{|u|(2*ETAGE).times.map{|y|gris[y][u]*8}}.pack('C*'))
-File.binwrite('out/teintes.bin',teintes.flatten.pack('C*'))
-File.binwrite('out/tours.bin',tours.map{|u|u&63}.pack('C*'))
+# Huit colonnes par MOVEP. Chaque paire prélève deux colonnes de la
+# texture, dont l'écart dépend de la projection. Une seule suite de
+# nuances par écart suffit pour tous les angles et toutes les lignes.
+def texture(nom,motifs,lumieres,crans)
+  largeur=motifs.first.first.size
+  haut=motifs.first.size
+  phases=lumieres.first.size
+  octets=lumieres.size/8
+  raise 'Invalid texture layout' unless octets.even? && [2,4].include?(phases) && haut%phases==0
+  ecarts=[]
+  adresses=octets.times.flat_map do |b|
+    crans.times.flat_map do |cran|
+      4.times.map do |paire|
+        x=b*8+paire*2
+        u=yield(x,cran)%largeur
+        ecart=(yield(x+1,cran)-u)%largeur
+        ecarts<<ecart unless ecarts.include?(ecart)
+        (ecarts.index(ecart)*largeur+u)*haut*2
+      end
+    end
+  end
+  pas=ecarts.size*largeur*haut*2
+  raise 'Pair table too large' if pas*motifs.size>30720
+  # Prolonger la texture pour éviter le modulo dans la boucle 68000.
+  taille=(largeur+ecarts.max)*haut
+  sources=motifs.each_index.flat_map do |i|
+    ecarts.flat_map{|e|[i*taille,i*taille+e*haut]}
+  end
+  pixels=motifs.flat_map do |m|
+    (largeur+ecarts.max).times.flat_map{|x|m.map{|ligne|ligne[x%largeur]}}
+  end
+  # La table du pixel droit est utilisée seize fois par pixel gauche.
+  tons=lumieres.each_slice(2).flat_map do |g,d|
+    phases.times.flat_map{|y|d[y]+g[y]}
+  end
+  fiche=[sources.size/2-1,largeur*haut-1,(phases-1)*1024,octets-1,
+         phases-1,haut-1,octets*4,crans-1,motifs.size-1,pas]
+  raise 'Texture offset overflow' unless (fiche+sources+adresses).all?{|v|v.between?(0,32767)}
+  File.binwrite("out/#{nom}.bin",(fiche+sources).pack('n*')+pixels.pack('C*'))
+  File.binwrite("out/#{nom}_tons.bin",tons.map{|t|4*t}.pack('C*'))
+  # Le fût avance d'une colonne par cran. Ne conserver que le départ
+  # et la borne de chaque paire, les autres crans se déduisent sur ST.
+  if nom=='roche'
+    raise 'Unexpected pillar geometry' unless [octets,crans,largeur,haut]==[20,64,64,48]
+    tour=largeur*haut*2
+    adresses=adresses.each_slice(crans*4).flat_map do |bloc|
+      bloc.each_slice(4).to_a.transpose.flat_map do |suite|
+        base=suite.first/tour*tour
+        suite.each_with_index do |v,i|
+          raise 'Irregular pillar rotation' unless v==base+(suite.first+i*haut*2)%tour
+        end
+        [suite.first,base+tour]
+      end
+    end
+  end
+  File.binwrite("out/#{nom}_angles.bin",adresses.pack('n*'))
+end
+# Chacun des quatre octets d'un long alimente un plan vidéo.
+bits=8.times.flat_map{|x|16.times.flat_map{|c|4.times.map{|p|c[p]<<(7-x)}}}
+File.binwrite('out/bits.bin',bits.pack('C*'))
+texture('roche',[gris],teintes,64){|x,cran|tours[x]+cran}
+# Pour les 16 pixels d'un mot vidéo, grouper les colonnes qui lisent
+# la même fenêtre de 16 bits décalée dans la ligne de neige circulaire.
+# Au centre du fût une seule lecture suffit, aux bords la vue s'incurve.
+File.open('out/givre.i','w') do |f|
+  tours.each_slice(16) do |colonnes|
+    masques=Hash.new(0)
+    colonnes.each_with_index{|u,i|masques[(u-i)%64]|=0x8000>>i}
+    masques.each_with_index do |(u,masque),k|
+      reg=k.zero? ? 'd0' : 'd1'
+      f.puts "    move.w #{2*u}(a1),#{reg}"
+      f.puts "    and.w #$%04x,#{reg}"%masque unless masque==65535
+      f.puts "    or.w d1,d0" unless k.zero?
+    end
+    f.puts "    GivreMot"
+  end
+end
 # La neige : quatre lots de passes, puis deux tons sur quatre lignes.
 require_relative 'neige'
 lumieres=160.times.map{|x|0.10+0.86*[Math.cos(angles[x]+0.45),0].max**0.8}
@@ -109,9 +183,11 @@ end
 # La banque écrite ici sert au test.
 require_relative 'dalles'
 raise 'Bad ledge tiles' unless Dalles::MOTIFS.all?{|m|m.size==Dalles::HAUT && m.all?{|l|l.size==Dalles::LARGE}}
-File.binwrite('out/motifs_dalles.bin',Dalles::MOTIFS.flat_map{|m|Dalles::LARGE.times.flat_map{|x|m.map{|l|l[x].hex*8}}}.pack('C*'))
-File.binwrite('out/colonnes.bin',Dalles.colonnes(SAILLIE).flat_map{|p,a,b|a==255 ? [0,255,255] : [p,a*16,b*16]}.pack('C*'))
-File.binwrite('out/tons_dalles.bin',Dalles.tons.flatten.pack('C*'))
+colonnes=Dalles.colonnes(SAILLIE)
+tons_dalles=Dalles.tons
+lumiere=colonnes.map{|_,a,b|[a,b].map{|n|n==255 ? [0]*16 : tons_dalles.fetch(n)}}
+motifs=Dalles::MOTIFS.map{|m|m.map{|l|l.chars.map(&:hex)}}
+texture('nez',motifs,lumiere,16){|x,cran|(colonnes[x].first+cran*5)/4}
 File.binwrite('out/dalles.bin',Dalles.banque(SAILLIE))
 
 # Embrasures des portes, vues sous tous les angles. Cinq lignes types par
@@ -172,16 +248,16 @@ t=Toile.new(320,200,0)
 t.l[14,172]=Paysage.fondu(flux,aube)
 eira=compagne(1).l
 bas=eira.rindex{|l|l.max>=0}
+# Profil lointain, même silhouette que sur la corniche, sous la neige.
+gauche,droite=eira.flat_map{|l|l.each_index.select{|x|l[x]>=0}}.minmax
+haut=eira.index{|l|l.max>=0}
+ombre=eira[haut..bas].each_slice(2).map do |lignes|
+  (0...16).reduce(0){|m,i|m*2+(lignes.any?{|l|l[droite-i*(droite-gauche)/15]>=0} ? 1 : 0)}
+end
+File.binwrite('out/silhouette.bin',([ombre.size-1]+ombre).pack('n*'))
 habits=[0,1,8,2,3,10,6,7,15,5,14,13,4,6,11,12]
 eira.each_with_index{|l,y|l.each_with_index{|c,x|t.p(226-x,SOL_AUBE-1-bas+y,habits.fetch(c)) if c>=0}}
 File.open('out/aube.bin','wb'){|f|f.write(aube.map{|s|s.to_i(16)}.pack('n*'));t.export(f)}
-
-# bram.rb range les motifs par silhouette : les pleins ouvrent la banque
-# et se passent de masque.
-masques=File.binread('../out/masques.bin').bytes
-pleins=masques.index{|m|m!=0}
-raise 'Solid patterns must come first' if masques.drop(pleins).include?(0)
-File.write('out/motifs.i',"MotifsPleins equ #{pleins}\n")
 
 # Petits objets, 16 x 12, masque et quatre plans par ligne.
 def lutin(lignes)
@@ -220,14 +296,69 @@ CONSIGNES={Niveau1:'1  THE FORGE',Niveau2:'2  THE FIRST FROST',Niveau3:'3  THE Q
   Serrure:'LOCKED! FIND THE RUNE KEY',Passage:'UP TO WALK THROUGH THE PILLAR',
   Portee:'KEY IN HAND  UP+FIRE THROWS IT UP',Levier:'STRIKE THE LEVER TO SWAP THE RUNES',
   Mains:'HANDS FULL! FIRE PUTS THE KEY DOWN',Carapace:'STUNNED! STRIKE IT AGAIN',
-  Monte:'STAND ON THE LIFT AND LET IT RISE',Rafale:'HERE COMES THE GUST! STAY DOWN',
-  Fin:'BRAM AND EIRA  TOGETHER AGAIN',Ecu:'HOLD FIRE THEN PUSH  SHIELD UP'}
+  Monte:'STAND ON THE LIFT AND LET IT RISE',VentG:'WIND LEFT   STAY ON THE LEDGE',VentD:'WIND RIGHT  STAY ON THE LEDGE',
+  Sauve:'DOOR SAVED',Fin:'BRAM AND EIRA  TOGETHER AGAIN',Ecu:'HOLD FIRE THEN PUSH  SHIELD UP',
+  Palier:'REST POINT SAVED   FLOOR 25',Gauche:'RUNE KEY  LEFT',Droite:'RUNE KEY  RIGHT',
+  PlusHaut:'RUNE KEY  ABOVE',Calme:'THE WIND IS STILL   EIRA IS NEAR',
+  Depart:'WALK RIGHT  JUMP TO THE FIRST LEDGE',SautD:'JUMP RIGHT',SautG:'JUMP LEFT',
+  CleForge:'JUMP RIGHT  KEY ON FLOOR 08',RetourForge:'DROP LEFT TO THE DOOR ON FLOOR 05',
+  PassageG:'GO LEFT TO THE DOOR  THEN PRESS UP',
+  PassageD:'GO RIGHT TO THE DOOR  THEN PRESS UP',Ascenseur:'JUMP LEFT ONTO THE LIFT',
+  Detour:'JUMP LEFT BACK TO THE DOOR',Descends:'DROP BACK TO THE DOOR BELOW',Fourche:'RIGHT TO CLIMB  LEFT FOR A GEM',
+  Braise:'JUMP RIGHT ON EMBER FOR THE KEY',Quartz:'CARRY THE KEY LEFT OVER QUARTZ',
+  Change:'HIT THE LEVER TO LIGHT EMBER',Inverse:'HIT THE LEVER TO LIGHT QUARTZ',
+  Depose:'FIRE TO DROP THE KEY BY THE LEVER',Reprends:'STEP AWAY THEN TAKE THE KEY BACK',
+  Dessous:'RUNE KEY  BELOW',CleBasse:'GET THE KEY FIRST  FLOOR 13',
+  CleHaute:'GET THE KEY FIRST  FLOOR 27',Sommet:'UP AT THE DOOR TO REACH EIRA',
+  FissureG:'CRACKING! JUMP LEFT',FissureD:'CRACKING! JUMP RIGHT',Arme:'RELEASE FIRE FOR A HEAVY BLOW'}
 raise 'Message too long' if CONSIGNES.values.any?{|c|c.size>36}
-File.write('out/consignes.i',CONSIGNES.each_with_index.map{|(n,c),i|"Dit#{n} equ #{i}\n"}.join+
-  "Consignes\n"+CONSIGNES.values.map{|c|"    dc.b \"#{c.center(36)}\",0\n"}.join+"    even\n")
+File.write('out/consignes.i',CONSIGNES.keys.each_with_index.map{|n,i|"Dit#{n} equ #{i}\n"}.join)
 
 lettres=(' '..'Z').flat_map{|c|(FONT[c]||(c=='!' ? [4,4,4,4,4,0,4] : FONT[' '])).then{|g|g+[0]*(8-g.size)}.map{|n|(n<<2)&255}}
-{'5'=>[31,16,30,1,1,17,14],'6'=>[14,16,16,30,17,17,14],'7'=>[31,1,2,4,8,8,8],
+{'+'=>[0,4,4,31,4,4,0],'5'=>[31,16,30,1,1,17,14],'6'=>[14,16,16,30,17,17,14],'7'=>[31,1,2,4,8,8,8],
  '8'=>[14,17,17,14,17,17,14],'9'=>[14,17,17,15,1,1,14],':'=>[0,4,0,0,0,4,0]}.each{|c,g|lettres[(c.ord-32)*8,8]=(g.map{|n|n<<2}+[0])}
 File.binwrite('out/lettres.bin',lettres.pack('C*'))
+# Préparer les sept lignes des textes fixes pour les copier par paires
+# de lettres. Ainsi, même une alerte très brève se lit dès son apparition.
+bandeaux=CONSIGNES.values.flat_map do |message|
+  colonnes=message.center(36).bytes.map{|c|lettres[(c-32)*8,7]}
+  colonnes.transpose.flatten
+end
+File.binwrite('out/bandeaux.bin',bandeaux.pack('C*'))
 require_relative 'tour'
+
+# Une ligne de quatre octets par tronçon de Plan. Selon la clé de ce
+# tronçon, garder le chemin aller, celui du retour ou celui de la porte
+# ouverte. Les deux balcons à levier dépendent aussi de la couleur en jeu.
+pistes={
+  [0,0]=>:Depart, [1,4]=>:SautD, [2,8]=>:SautD, [2,1]=>:SautD,
+  [3,12]=>:SautD, [4,21]=>:SautD,
+  [5,25]=>[0,:CleForge,:PassageD,:PassageD], [6,0]=>:SautG,
+  [7,29]=>:SautG, [8,27]=>[0,:Droite,:RetourForge,:RetourForge],
+  [5,11]=>:SautD, [6,17]=>:SautG, [7,13]=>:SautG, [8,9]=>:SautG,
+  [9,2]=>:PassageG, [9,18]=>:Ascenseur, [10,24]=>:Detour,
+  [12,10]=>[1,:Braise,:Quartz,:SautG],
+  [13,15]=>[1,:SautD,:SautG,:SautG], [13,19]=>[1,:Droite,:SautG,:SautG],
+  [13,6]=>[1,:CleBasse,:SautG,:SautG], [14,1]=>[1,:CleBasse,:SautD,:SautD],
+  [15,6]=>[1,:CleBasse,:PassageD,:PassageD], [15,24]=>:SautG,
+  [16,30]=>:Detour, [16,20]=>:SautG, [17,14]=>:Ascenseur, [20,7]=>:SautG,
+  [21,1]=>:PassageG, [21,17]=>:Fourche, [22,14]=>:SautD, [23,17]=>:Descends,
+  [22,23]=>:SautD, [23,27]=>:SautD, [24,30]=>:SautD,
+  [25,2]=>[2,:Braise,:Quartz,:SautG],
+  [26,10]=>[2,:SautD,:SautG,:SautG], [27,12]=>[2,:Droite,:SautG,:SautG],
+  [26,30]=>[2,:CleHaute,:SautG,:SautG], [27,26]=>[2,:CleHaute,:SautG,:SautG],
+  [28,22]=>[2,:CleHaute,:SautD,:SautD], [29,26]=>[2,:CleHaute,:SautD,:SautD],
+  [30,30]=>[2,:CleHaute,:Sommet,:Sommet]
+}
+File.open('out/consignes.i','a') do |f|
+  f.puts 'Pistes'
+  Tour::ETAGES.times do |r|
+    lignes=Tour::DALLES.select{|d|d[0]==r}.map do |_,a|
+      p=pistes.fetch([r,a])
+      k,*avis=p.is_a?(Array) ? p : [nil,p,p,p]
+      raise "Bad key route #{p}" unless avis.size==3 && (!k || Tour::CLES[k])
+      [k ? 10+14*k : 0,*avis.map{|nom|CONSIGNES.keys.index(nom) || raise("Missing hint #{nom}")}]
+    end
+    f.puts "    dc.b "+(lignes.flatten+[0]*((4-lignes.size)*4)).join(',')
+  end
+end

@@ -11,12 +11,13 @@
 
 Rayon equ 22
 Planage equ 832              ; 3,25 pixels par pas, au-delà de l'allure normale
-Troncon equ 20480            ; mêmes unités de route aux deux échelles
+Troncon equ 7*2048            ; mêmes unités de route aux deux échelles
 Grain equ Troncon            ; éclair de passage au large
 RetourCote equ 2*Troncon
 Accalmie equ RetourCote-1024
 Etendue equ 3*Troncon
 Approche equ Etendue-320
+    include "out/pleins.i"
     include "out/large.i"
     include "out/archers.i"
 BaseArc equ 187*160+16*(24+32)
@@ -51,6 +52,7 @@ Demarre
     move.l Partage,a0
     move.l 2(a0),RangTotal   ; total, puis meilleur total
     move.w 6(a0),Reprise
+    move.w 8(a0),Maximum
     clr.w Trames
     move.w #Rayon*256,Demi
     move.w #Rayon*256,AncienDemi
@@ -62,6 +64,25 @@ NG_IKBD_ETAT equ 1
 NG_IKBD_COMPACT equ 1
     NgBrancheIkbd Vecteur,Masque,Reception
 Boucle
+    tst.b Touches+$19
+    beq.s .escape
+    cmp.w #1,Etat
+    beq.s .pause
+    cmp.w #4,Etat
+    bne.s .escape
+    tst.w Suite
+    bne.s .escape
+.pause
+    jsr PauseJeu
+    tst.w d0
+    beq.s .escape
+    cmp.w #4,Etat
+    bne.s .escape
+    clr.w RangMontre
+    move.w Etape,Suite
+    bne.s .escape
+    move.w #1,DepartCrique
+.escape
     tst.b Touches+1
     beq.s .relache
     tst.b Echap
@@ -75,7 +96,7 @@ Boucle
     clr.b Echap
 .action
     tst.w Suite
-    bne.s .charge
+    bne .charge
     tst.w DepartCrique
     bne .accoste
     tst.w Etat
@@ -83,8 +104,27 @@ Boucle
     cmp.w #3,Etat
     beq.s .chapitre
     cmp.w #5,Etat
-    blo.s .normal
+    blo .normal
 .chapitre
+    tst.w Etat
+    bne.s .codes
+    tst.b Touches+$32
+    bne.s .modes
+    btst #1,Manche
+    beq.s .codes
+.modes
+    jsr TableauDefis
+    st Echap
+    bra Boucle
+.codes
+    tst.b Touches+$2e
+    beq.s .raccourci
+    cmp.w #5,Etat
+    beq.s .raccourci
+    jsr EntreCode
+    st Echap
+    bra Boucle
+.raccourci
     tst.b Touches+$03
     bne .accoste
     ; La touche 4 mène au pied de la montée.
@@ -93,9 +133,13 @@ Boucle
     cmp.w #5,Etat
     beq.s .quatre
     bsr RangNeuf
+    move.w #3000,Maximum
+    bra.s .grimpe
 .quatre
+    sub.w #2500,Maximum
+.grimpe
     move.w #21,Suite
-    bra.s .charge
+    bra .charge
 .trois
     tst.b Touches+$04
     beq.s .normal
@@ -103,14 +147,19 @@ Boucle
     cmp.w #5,Etat
     beq.s .mines
     bsr RangNeuf
+    move.w #5500,Maximum
 .mines
     move.w #10,Suite
 .charge
     ; Après Deep Throne, la montée est un autre programme.
+    cmp.w #22,Suite
+    bne.s .tour
+    jmp BilanDefi
+.tour
     cmp.w #21,Suite
     beq VersMontee
     bsr ChargeEtape
-    bsr MusiqueJeu
+    jsr MusiqueJeu
     cmp.w #4,Etat
     bne.s .plage
     bsr PrepareSalle
@@ -122,7 +171,7 @@ Boucle
     bne.s .mer
     move.w Temps,d0
     sub.w Arrivee,d0
-    cmp.w #60,d0
+    cmp.w #180,d0
     blo.s .mer
 .accoste
     bsr RangRivage
@@ -151,7 +200,7 @@ Boucle
     bsr Peint
 .montre
     bsr Presente
-    bsr Musique
+    jsr Musique
     bra Boucle
 
 Presente
@@ -217,7 +266,7 @@ Presente
 Vertical
     addq.w #1,Trames
     bsr Echantillonne
-    bsr MusiqueVbl
+    jsr MusiqueVbl
     tst.l Couleurs
     beq.s .fin
     movem.l d0-d7/a0,-(sp)
@@ -232,7 +281,8 @@ VersMontee
     move.l Partage,a0
     move.w #1,(a0)+
     move.l RangTotal,(a0)+
-    move.w #22,(a0)
+    move.w #22,(a0)+
+    move.w Maximum,(a0)
 Fin
     move.w #$2700,sr
     NgDebrancheIkbd Vecteur,Masque
@@ -319,9 +369,9 @@ Commandes
     beq.s .valide
     move.w d2,AxeMenu
     add.w Choix,d2
-    cmp.w #3,d2
-    bls.s .retient
     cmp.w #4,d2
+    bls.s .retient
+    cmp.w #5,d2
     bne.s .valide
     tst.w Reprise
     beq.s .valide
@@ -332,7 +382,7 @@ Commandes
     clr.w AxeMenu
     addq.w #1,Attente
     cmp.w #600,Attente
-    bhs.s .lanceDemo
+    bhs .lanceDemo
 .valide
     tst.b d0
     beq .neutre
@@ -342,18 +392,32 @@ Commandes
     beq .lance
     cmp.w #2,Choix
     blo.s .crique
-    beq.s .montee
+    beq.s .puits
     cmp.w #3,Choix
+    beq.s .montee
+    cmp.w #4,Choix
     beq.s .lanceDemo
     ; Continuer. La crique a son propre chargement.
     move.w Reprise,d0
     subq.w #1,d0
     move.w d0,Suite
+    cmp.w #21,d0
+    bne.s .reprise
+    move.l Partage,a0
+    st 22(a0)
+.reprise
+    tst.w d0
     bne .neutre
     move.w #1,DepartCrique
     bra .neutre
+.puits
+    bsr RangNeuf
+    move.w #5500,Maximum
+    move.w #10,Suite
+    bra .neutre
 .montee
     bsr RangNeuf
+    move.w #3000,Maximum
     move.w #21,Suite
     bra .neutre
 .crique
@@ -378,6 +442,13 @@ Commandes
     ; Après la prise de vitesse, la démo borde la voile comme le joueur.
     cmp.w #140,Chrono
     blo.s .route
+    ; La démo donne les mêmes impulsions que le joueur.
+    and.b #$f0,d6
+    move.w Onde,d1
+    and.w #255,d1
+    sub.w #100,d1
+    cmp.w #80,d1
+    bhi.s .route
     bset #0,d6
     bra.s .route
 .lance
@@ -422,10 +493,7 @@ Commandes
     clr.w Appel
 .hautLu
     move.b d1,HautMer
-    ; La démo appelle toutes les vagues.
-    cmp.w #3,Etat
-    bne.s .vol
-    move.w #45,Appel
+
 .vol
     ; En vol, bas réduit la portance. Avec feu, convertir la chute
     ; en vitesse. Le même geste à quai ou sur l'eau n'a aucun effet.
@@ -464,6 +532,10 @@ Commandes
     tst.b d0
     beq.s .nez
     add.w #160,d2
+    tst.w RafaleSurf
+    beq.s .nez
+    subq.w #1,RafaleSurf
+    add.w #256,d2
 .nez
     bsr Glisse
     moveq #0,d1
@@ -577,6 +649,7 @@ Commandes
     rts
 
 Accueil
+    jsr QuitteDefi
     cmp.w #4,Etat
     blo.s .verifie
     ; Le même appui qui ferme le col ne doit pas valider le menu.
@@ -605,6 +678,7 @@ Accueil
     include "grain.i"
     include "dessin.i"
     include "signal.i"
+TaillePage equ 32
     include "plage.i"
     include "bram.i"
     include "gestes.i"
@@ -617,12 +691,19 @@ Accueil
     include "mecanismes.i"
     include "rouages.i"
     include "vagues.i"
+    include "gardiens.i"
+    include "magma.i"
+    include "salles.i"
     include "retour.i"
     include "musique.i"
     include "scarabee.i"
     include "eira.i"
+    include "cap.i"
     include "enigmes.i"
     include "partage.i"
+    include "pause.i"
+    include "defis.i"
+    include "pilotage.i"
     section data
     include "out/cartes.i"
 Atlas   incbin "out/cartes.bin"
@@ -643,6 +724,7 @@ Decor   incbin "out/decor.bin"
 Teintes incbin "out/teintes.bin"
 Furie   incbin "out/furie.bin"
 CielDense incbin "out/large.bin"
+IconeCle incbin "out/cle.bin"
 Vagues  incbin "out/vagues.bin"
 Mousse  incbin "out/mousse.bin"
 ObjetsMer incbin "out/chenal.bin"
@@ -721,7 +803,7 @@ VueMer ds.l 1
 Tableau ds.w 1
 Reste ds.w 1
 Etat ds.w 1             ; 0 menu, 1 jeu, 2 quai, 3 démo, 4 à pied, 5 col
-Choix ds.w 1            ; 0 mer, 1 crique, 2 montée, 3 démo, 4 continuer
+Choix ds.w 1            ; 0 mer, 1 crique, 2 mines, 3 montée, 4 démo, 5 continuer
 AxeMenu ds.w 1
 DepartCrique ds.w 1
 Attente ds.w 1
@@ -748,7 +830,11 @@ Pieces ds.w 1
 Parfaits ds.w 1
 Surfs ds.w 1
 Serie ds.w 1
+Chaine ds.w 1
 ProchainSurf ds.w 1
+RecordRoute ds.w 1
+RafaleSurf ds.w 1
+EssaisSurf ds.w 1
 Plongee ds.w 1
 DepartVol ds.w 1
 BarreVol ds.w 1              ; gestes de ce vol, bits 1 et 3 du manche
@@ -768,6 +854,7 @@ Scintille ds.w 1
 Balises ds.w 2*5            ; type, borne, x, y, contact pour le bois et la roche
 Prises ds.b 64
 FinMer
+RecordSurf ds.w 1
 Chrono ds.w 1
 Arrivee ds.w 1
 Allure ds.w 1
@@ -814,6 +901,26 @@ Embruns ds.b 4000+Supplement
     ds.b BaseArc+TableArc+2*ProfilArc-32000-Supplement
     endc
 TempsPlage ds.w 1
+ManetteAide ds.w 1
+TempsAide ds.w 1               ; jauge de combat de la frise, hors simulation
+TempsPiege ds.w 1
+PontCasse ds.l 1
+VanneBasse ds.w 1
+VerrouVanne ds.w 1
+TempsLave ds.w 1
+Lave ds.w 1
+LigneLave ds.w 2
+RoiVie ds.w 1
+RoiTemps ds.w 1
+RoiPose ds.w 1
+RoiOnde ds.w 1
+RoiHaut ds.w 1
+RoiType ds.w 1
+RoiSuite ds.w 1
+RoiChute ds.w 1
+RoiRetour ds.w 1
+RoiOuvert ds.w 1
+AvisParade ds.w 1
 BramX ds.w 1
 BramY ds.w 1
 RaccordX ds.w 1
@@ -829,6 +936,7 @@ BordSaut ds.w 1
 Demande ds.w 1
 Protection ds.w 1
 Blessures ds.w 1
+Abri ds.w 1
 Accoste ds.w 1
 Butin ds.w 1
 CoffreOuvert ds.w 1
@@ -867,7 +975,7 @@ Garde ds.w 1
 ReversBref ds.w 1            ; pas pendant lesquels lâcher l'écu frappe
 Combo ds.w 1                 ; rang du prochain coup, fois quatre
 DelaiCombo ds.w 1
-FeuRetenu ds.w 1
+FeuRetenu ds.w 1             ; feu et direction au moment de la commande
 Geste ds.w 1
 TempsGeste ds.w 1
 FinGeste ds.w 1
@@ -876,9 +984,11 @@ Catalogue ds.w 1
 Combat ds.w 1
 SautArme ds.w 1
 RestaureAide ds.w 1
+LibellesPage ds.l 2          ; adresse de la consigne fixe de chaque page
+EtatIcones ds.w 2            ; cœurs, trésors et clé de chaque page
 PagePlage ds.w 1
 Efface ds.l 1
 CopieFond ds.w 1
-; Caméra, Bram, trois trésors, deux patrouilles, archer, flèche, fin.
-Empreintes ds.w 2*10
+; Caméra, Bram, trésors, ennemis, projectiles, pièges, fin.
+Empreintes ds.b 2*TaillePage
 Pixels ds.b 32256

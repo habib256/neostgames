@@ -4,10 +4,10 @@
 ; Pénalité : une par palier de temps dépassé (2, 3 et 5 fois le trajet
 ; de référence), une par choc ou chute. Deux contres au plus en rachètent
 ; chacun une. Une blessure interdit le S.
-; Le total tient sur quatre chiffres : 20 x (300+50+100) + 5 x l'or.
+; Chaque salle vaut au plus 250 points, primes comprises.
 ContresMax equ 5
 BonusMax equ 400               ; trois vagues à 100 et une course à 100
-TotalMax equ 9999
+TotalMax equ 10000
 
 RangDebut
     clr.w RangTemps
@@ -57,7 +57,7 @@ RangBonus
 ; Suite vient d'être choisie. Compter la salle une seule fois et viser
 ; la suivante, même si le joueur quitte depuis le col.
 RangSortie
-    movem.l d0-d2/a0,-(sp)
+    movem.l d0-d2/a0-a1,-(sp)
     move.w Etape,d0
     add.w d0,d0
     lea RangReperes(pc),a0
@@ -98,6 +98,7 @@ RangSortie
     moveq #1,d2
 .note
     move.w d2,RangSalle
+    jsr Medailles
     move.w RangTemps,RangDuree
     move.w RangChocs,RangCoups
     st RangMontre
@@ -107,7 +108,35 @@ RangSortie
     move.w RangContres,d1
     mulu #10,d1
     add.w d1,d0
-    add.w RangPrime,d0
+    ; Transformer la prime de retour en 0..50. Les trois vagues
+    ; comptent dans le rang du gardien, à ne pas additionner trois fois.
+    move.w RangPrime,d1
+    cmp.w #19,Etape
+    bne.s .course
+    sub.w #300,d1
+    bcc.s .course
+    clr.w d1
+.course
+    lsr.w #1,d1
+    add.w d1,d0
+    ; Un S très rapide peut aussi atteindre le maximum dans les
+    ; salles sans course. Le temps de référence admet 25 % de marge.
+    tst.w RangSalle
+    bne.s .borne
+    lea RangReperes(pc),a0
+    move.w Etape,d1
+    add.w d1,d1
+    move.w (a0,d1.w),d1
+    mulu #5,d1
+    lsr.l #2,d1
+    cmp.w RangTemps,d1
+    blo.s .borne
+    move.w #250,d0
+.borne
+    cmp.w #250,d0
+    bls.s .ajoute
+    move.w #250,d0
+.ajoute
     add.w RangTotal,d0
     cmp.w #TotalMax,d0
     bls.s .total
@@ -126,7 +155,8 @@ RangSortie
     moveq #11,d1
 .reprise
     move.w d1,Reprise
-    movem.l (sp)+,d0-d2/a0
+    jsr SortieDefi
+    movem.l (sp)+,d0-d2/a0-a1
     rts
 
 ; Avant Debarque. L'or n'est acquis qu'en arrivant par la mer (Etat 2).
@@ -137,17 +167,29 @@ RangRivage
     bsr.s RangNeuf
     cmp.w #2,Etat
     bne.s RangFin
-    move.l d0,-(sp)
+    movem.l d0-d1,-(sp)
     move.w Pieces,d0
-    mulu #5,d0
-    cmp.l #TotalMax,d0
+    ; Or, maîtrise des réceptions et temps. Le pire trajet ne
+    ; coûte jamais de points dans les chapitres suivants.
+    move.w #10000,Maximum
+    move.w Surfs,d1
+    mulu #10,d1
+    add.w d1,d0
+    move.w #10000,d1
+    sub.w Chrono,d1
+    bcs.s .plafond
+    lsr.w #2,d1
+    add.w d1,d0
+.plafond
+    cmp.w #2000,d0
     bls.s .or
-    move.w #TotalMax,d0
+    move.w #2000,d0
 .or
     move.w d0,RangTotal
-    move.l (sp)+,d0
+    movem.l (sp)+,d0-d1
     rts
 RangNeuf
+    move.w #8000,Maximum
     clr.w RangTotal
     clr.w RangMontre
 RangFin
@@ -156,11 +198,11 @@ RangFin
 ; Durée en pas de 20 ms du trajet rejoué par test_parcours.rb.
 RangReperes
     dc.w 940
-    dc.w 465,685,570,855,1400,470,765,1380,735
-    dc.w 670,1480,635,785,695,925,1540,1180,685,1990
-RangPoints dc.w 300,200,100,50
+    dc.w 465,685,570,855,1400,470,765,1380,1100
+    dc.w 670,1480,635,785,695,925,1540,1180,685,2400
+RangPoints dc.w 210,155,100,45
 RangLettres dc.b 'SABC'
-Bilan dc.b 'RANK A   TIME 000   HITS 00   TOTAL 0000',0
+Bilan dc.b 'RANK A      T 000   HITS 00   TOTAL 0000',0
     even
 
 ; Le bilan de la salle quittée s'inscrit pendant que la vue suivante est
@@ -203,6 +245,9 @@ AfficheRang
     lea RangTexte+40,a1
     moveq #3,d1
     bsr EcritNombre
+    lea RangTexte+7,a1
+    move.w Insignes,d0
+    jsr ChiffreInsignes
     lea 190*160(a6),a0
     move.w #6*160+152,d0
 .efface
@@ -240,6 +285,12 @@ EcritTexte
     beq.s .fin
     cmp.b #' ',d0
     beq.s .suivante
+    cmp.b #'*',d0
+    bne.s .chiffre
+    lea EtoileTexte,a2
+    moveq #0,d0
+    bra.s .dessine
+.chiffre
     cmp.b #'9',d0
     bhi.s .alphabet
     sub.b #'0',d0
@@ -286,7 +337,7 @@ MenuSuite
     bra.s .dessine
 .active
     moveq #-1,d3
-    cmp.w #4,Choix
+    cmp.w #5,Choix
     bne.s .dessine
     lea 70(a1),a1
     moveq #-1,d2
@@ -329,6 +380,7 @@ RangCoups ds.w 1
 RangMontre ds.w 1
 RangTotal ds.w 1
 RangMeilleur ds.w 1
+Maximum ds.w 1
 RangTexte ds.b 42
     even
     section text

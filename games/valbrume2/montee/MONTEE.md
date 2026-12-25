@@ -6,32 +6,50 @@ Troisième et dernière partie de Valbrume II, à la façon de Nebulus. Bram res
 
 ## Passage de la mer à la montée
 
-[`../lanceur.s`](../lanceur.s) reste en mémoire et enchaîne les deux programmes. Il garde la demande suivante, le total, le meilleur total et la reprise. Les dessins de Bram ne sont qu'une fois sur la disquette, dans `BRAM.PAK` : [`../colis.rb`](../colis.rb) les retire des deux programmes et le lanceur les remet à leur place avant le départ. Une somme de contrôle suit chaque dépliage. Échap ramène au menu du jeu, ou au bureau si la montée est lancée seule.
+[`../lanceur.s`](../lanceur.s) reste en mémoire et enchaîne les deux programmes. Il garde la demande suivante, le total, le meilleur total et la reprise. [`../colis.rb`](../colis.rb) retire les dessins de Bram des deux programmes. Le lanceur déplie `BRAM.PAK` au premier départ et déplace ensuite les dessins d’un programme à l’autre. Il contrôle l’en-tête de chaque paquet avant le dépliage et la somme des longs après. Les [mesures de chargement](../FLOTTAISON.md#durées-de-chargement) distinguent la machine à 1 Mio sur disquette de celle à 2 Mio sur disque dur. Pendant la montée, Échap ouvre un menu local. Un second appui ramène au port ou au bureau si la montée est lancée seule. Feu ou Espace reprend le jeu, R ramène au dernier point de reprise et N reconstruit la tour depuis la base en mémoire.
 
 ## Règles
 
 - Mêmes vitesses, même saut et mêmes tolérances que Bram à terre. Haut saute, deux appuis courts font courir.
-- Les coups sont ceux des salles : marteau, charge, enchaînement de trois feux, botte, remontant. Feu tenu puis une direction lève l'écu, qui arrête tout de face.
-- Haut devant une porte traverse le pilier. Une porte franchie devient le point de reprise.
+- Bas avec gauche ou droite avance à petits pas et arrête Bram au bord, même avec une clé ou sur un monte-charge. La dalle peut toujours céder sous ses pieds. Relâcher Bas permet de se laisser tomber.
+- Le marteau, la charge, les trois coups enchaînés, la botte et le remontant fonctionnent comme dans les salles. La direction du prochain coup reste celle donnée au moment de l’appui. Feu tenu puis une direction lève l'écu, qui arrête tout de face.
+- Haut seul devant une porte traverse le pilier. Une diagonale haute ou Espace fait sauter Bram sur place ou en mouvement. Une porte franchie devient le point de reprise. Le lanceur conserve les objets, les serrures, le niveau de neige et le total à ce seuil. **Continue** les rétablit après le retour au port. Les clés inutilisées reviennent à leur emplacement initial. Le temps et les chutes restent comptés jusqu’au retour au menu.
+- **P** suspend la partie. **R** pendant la pause rappelle Bram à la porte au prix d’une chute. Le code **5963** lance une montée neuve depuis le menu.
+- Pour rebondir sur un scarabée, tenir haut pendant la descente.
 - Trois clés ouvrent les trois portes fermées. Feu pose la clé, haut et feu la lancent un étage plus haut, jusqu'à 48 pixels devant Bram. Un levier échange les dalles de braise et de quartz.
 - Une dalle fissurée tremble 40 pas de 20 ms, tombe, puis revient 150 pas plus tard.
-- Une chute de plus de trois étages ramène à la dernière porte. En dessous, Bram se rattrape où il tombe.
-- Près du sommet, la rafale pousse Bram. Le vent se voit avant de souffler.
-- La porte du dernier étage mène aux retrouvailles, puis au menu du jeu.
+- Au 21ᵉ, le détour par la gauche permet de rejoindre la gemme sur la corniche du 23ᵉ puis de retomber sur le balcon de départ. Le premier appui au 25ᵉ donne un point de reprise supplémentaire près du levier. Une chute de plus de trois étages ramène au dernier point de reprise. En dessous, Bram se rattrape où il tombe. Après quatre images du rappel, un nouvel appui sur gauche, droite, saut ou feu recadre le seuil et rend la main. Le manche maintenu pendant la chute conserve la seconde de répit.
+- Entre les étages 21 et 27, la rafale pousse Bram en l’air. Le bandeau donne le sens du vent. La jauge dorée décompte la seconde de préavis et la jauge rouge les 1,8 seconde de rafale. Sur une dalle fissurée, la jauge rouge indique le délai avant la chute et la consigne indique de quel côté sauter. Ailleurs, la charge du marteau apparaît après dix pas et blanchit à pleine puissance.
+- Tenir **H** ou rester immobile deux secondes pour obtenir un conseil sur la suite du parcours. Les alertes passent en premier. Les conseils distinguent les deux faces du pilier, le trajet aller et le retour avec la clé, les leviers et les monte-charges. Si Bram dépasse la porte, le sens indiqué s’inverse.
+- Les fissures s’allongent avant la chute de la dalle. Le vent se calme dès le 28ᵉ et la dernière dalle fragile est au 29ᵉ. Au sommet, le score de la tour compte 1 200 points, 150 par gemme et une prime de 450 réduite de 75 par chute, sans descendre sous zéro. Le rang et le record dépendent du chapitre de départ.
 
 ## Plan
 
 [tour.rb](tour.rb) décrit la tour, 32 dalles par étage. Une porte débouche toujours 16 dalles plus loin. Un étage a quatre tronçons au plus, chacun de neuf dalles au plus, sauf l'anneau du départ.
 
-La construction parcourt les 19 344 états possibles de la tour : place de Bram, clés, couleur des dalles, serrures et reprise. Elle refuse une tour sans issue, un cul-de-sac, une clé, un levier ou une pose que l'on peut éviter. Les sauts exigés laissent au moins 0,6 dalle de marge et ne demandent jamais de courir. Le pilote de `test.rb` joue ensuite toute la tour au manche.
+La construction parcourt les 23 041 états possibles de la tour : place de Bram, clés, couleur des dalles, serrures et reprise. Elle refuse une tour sans issue, un cul-de-sac, une clé, un levier ou une pose que l'on peut éviter. Les sauts exigés laissent au moins 0,6 dalle de marge et ne demandent jamais de courir. Le pilote de `test.rb` joue ensuite toute la tour au manche.
+
+[genere.rb](genere.rb) associe à chaque tronçon du plan un conseil selon l’état de sa clé. Les balcons des étages 12 et 25 tiennent aussi compte de la couleur active. La position des clés posées vient de leur fiche en jeu. La marche prudente vérifie les deux pieds dans les mêmes coordonnées circulaires que les collisions. Le fichier [test.rb](test.rb) accepte `ESSAIS_TOUR=aides` pour rejouer uniquement les contrôles de ces commandes et du bandeau.
 
 ## Neige
 
-[neige.rb](neige.rb) couvre le pilier en cinq niveaux, un par porte franchie. Les congères s'épaississent, les glaçons descendent et la paroi blanchit. [givre.i](givre.i) applique ces passes sur place pendant la traversée d'une porte : les images du fût ne sont pas gardées en cinq exemplaires.
+[neige.rb](neige.rb) couvre le pilier en cinq niveaux. Les dalles changent pendant le demi-tour. Le givre du pilier peut continuer à se déposer une fois Bram sorti. Le joueur retrouve les commandes après les 88 pas de la traversée. Une reprise à la porte reconstruit tout le niveau de neige avant la première image.
+
+[givre.i](givre.i) prépare les 64 fenêtres circulaires de seize bits d’une ligne dans `Etalon`. [genere.rb](genere.rb) regroupe les colonnes d’un même mot vidéo qui lisent la même fenêtre. Au centre, un mot donne directement le masque des seize pixels. Aux bords, plusieurs morceaux forment le masque selon la courbure du fût.
+
+Après chaque série de quatre vues, `TempsNeige` vérifie le temps restant avant la présentation. En deuxième trame, il compare l’octet médian du compteur vidéo à celui de la page affichée, alignée sur 256 octets. À partir de 120 blocs de 256 octets, soit 192 lignes PAL de 160 octets, il reporte la suite à l’image suivante. La fin de l’écran et la bordure basse laissent le temps d’achever la série en cours. Les 64 vues sont mises à jour en place. `VueNeige` conserve le prochain cran et `PasseSuite` la ligne à traiter.
 
 ## Rendu
 
-Le champ de 320 × 170 est recomposé à chaque image : paroi, fût, portes, dalles, flocons, Bram. La paroi défile moins vite que le pilier. Les 64 images du fût sont calculées sur l'hôte. `BramFixe` ne traite que le centre de l'écran et ne découpe pas : la caméra doit garder Bram dans le champ.
+Le fût, les portes, les dalles, les objets et Bram occupent les 224 pixels du milieu du champ de 320 × 170. La paroi défile plus lentement que le fût. Tant que la même ligne de paroi reste en haut d’une page, `Decor` reprend ses marges de 48 pixels et recopie seulement 19 040 octets au lieu de 27 200. Pour chaque page, `Flocons` sauvegarde au plus 24 groupes de quatre plans. La restauration en ordre inverse efface aussi les flocons superposés. Une fissure dans la marge ou l’apparition d’Eira impose une copie intégrale au passage suivant sur cette page.
+
+### Préparation du décor
+
+Au chargement, [pilier.i](pilier.i) construit les 64 vues du fût puis les 16 vues de chaque famille de dalles. [genere.rb](genere.rb) regroupe les colonnes voisines par paires. Pour le fût, une paire avance d’une colonne par cran dans la texture de 64 × 48. Deux mots par paire suffisent pour ranger le départ et la limite du tour. Les 320 octets ainsi produits donnent 10 240 octets de positions en mémoire de travail.
+
+Le 68000 associe deux tons de quatre bits et la phase de la trame à un déplacement dans une table d’éclairage. Pour chaque ligne, quatre lectures et trois `OR.L` donnent les huit pixels, que `MOVEP.L` répartit sur les quatre plans. Chaque octet est écrit en entier. La touche N peut donc refaire la pierre, même sous la neige, sans commencer par effacer 353 280 octets.
+
+Les tables de paires, d’éclairage et d’angles occupent au plus 57 408 octets dans les 62 520 octets de `MotifsG`. L’assembleur vérifie cette limite. `PrepareEnvers` rétablit ensuite les dessins de Bram tourné vers la gauche. [Le test de passage](../test_passage.rb) contrôle les trois banques après un nouveau départ.
 
 ## Dalles
 
@@ -39,7 +57,7 @@ Le champ de 320 × 170 est recomposé à chaque image : paroi, fût, portes, dal
 
 ## Mesures
 
-NeoST, `BANC=1 sh build.sh` puis `ruby banc.rb`. Budget de 320 512 cycles pour 25 images par seconde. Deux cents appels par routine, à 800 cycles près. L'endroit le plus chargé est l'étage 5, juste avant la porte de la forge.
+NeoST, `BANC=1 sh build.sh` puis `ruby banc.rb`. Budget de 320 512 cycles pour 25 images par seconde. Deux cents appels par routine, à 800 cycles près. Les mesures historiques ci-dessous précèdent le réemploi des marges. L’endroit le plus chargé est l’étage 5, juste avant la porte de la forge.
 
 | Endroit | Décor | Dalles | Portes | Objets | Bram | Total |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -54,8 +72,25 @@ NeoST, `BANC=1 sh build.sh` puis `ruby banc.rb`. Budget de 320 512 cycles pour 2
 
 Le total compte aussi les flocons, deux pas de jeu et la musique. Le STE donne les mêmes chiffres : la tour ne se sert ni du Blitter ni du défilement matériel.
 
-L'écriture d'un quart de ligne de texte y ajoute 4 500 cycles. Un titre qui change se compose sur une image et s'écrit sur les huit suivantes : tout faire à l'atterrissage coûtait une troisième trame. Le test complet vérifie la cadence de toute l'ascension.
+Le titre variable s’écrit par quarts de ligne de 4 500 cycles environ, sur les deux pages en alternance. Les consignes fixes ont priorité. [genere.rb](genere.rb) prépare leurs sept lignes de 36 octets. Le 68000 copie deux lettres à la fois sur les deux plans de l’encre ivoire, en une image par page. La jauge de 64 pixels lit directement les compteurs du vent, de la dalle et de la charge. Le test complet vérifie la cadence de l’ascension.
 
-Mémoire du programme : 937 472 octets, écrans compris. `CLIMB.PAK` occupe 73 728 octets, sans les dessins de Bram. Le pilier et les dalles sont calculés au chargement et occupent 245 760 et 107 520 octets.
+### Coût du défilement et des portes
+
+Sur ST et STE avec 1 Mio dans NeoST, au cran de la forge choisi par le banc, le décor à hauteur constante passe de 127 403 à 96 954 cycles. Le total de l’image passe de 307 689 à 277 241 cycles. La marge sur les 320 512 cycles disponibles passe ainsi de 12 823 à 43 271 cycles.
+
+Mesures sur ST à chaque porte, du lancement du demi-tour avec `Porte` à 1 à la sortie, avec la caméra à 44 pixels sous les pieds. Les temps comprennent l’entrée et la sortie de Bram. Le test relève la durée de chaque image présentée à 50 Hz.
+
+| Étage | Trames avant → après | Durée avant → après |
+| --- | ---: | ---: |
+| 5 | 104 → 88 | 2,08 → 1,76 s |
+| 9 | 147 → 88 | 2,94 → 1,76 s |
+| 15 | 187 → 88 | 3,74 → 1,76 s |
+| 21 | 202 → 88 | 4,04 → 1,76 s |
+
+Les quatre passages passent de 640 à 352 trames, soit de 102,6 à 56,4 millions de cycles écoulés. Le pilote de [test.rb](test.rb) inclut désormais les portes dans le contrôle des 25 images/s. Le parcours des trente étages avec trois gemmes passe de 97 à 91 s sur les deux machines.
+
+Le programme passe de 944 880 à 946 450 octets, écrans compris, sous les 956 726 octets de la mer. Les deux piles et le pointeur de paroi prennent 596 octets. Le traitement de la neige ajoute 130 octets de réserve. Sans les dessins de Bram, `CLIMB.PAK` passe de 80 125 à 80 443 octets. Le pilier et les dalles sont calculés au chargement et occupent 245 760 et 107 520 octets.
+
+Le redémarrage local avec N passe de 480 à 172 trames PAL sur ST dans NeoST, soit de 9,60 à 3,44 s. À 160 256 cycles par trame, cela représente environ 76,9 puis 27,6 millions de cycles écoulés. Le débit de reconstruction des 353 280 octets de décor passe de 36 800 à environ 102 700 octets/s. Cette mesure inclut la reprise du jeu et les dessins en miroir. Le pilote conserve 25 images/s sur les trente étages.
 
 Rien n'a encore été essayé sur machine réelle.

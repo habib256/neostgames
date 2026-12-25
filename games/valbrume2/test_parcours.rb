@@ -1,11 +1,52 @@
 require_relative 'etapes'
 
+# Observer le geste du gardien depuis la dernière plateforme. Le pilote
+# ne modifie aucun registre du jeu et n'utilise que le manche.
+module Duel
+  def duel
+    vies=mot('Etape')==9 ? 3 : 4
+    raise "Missing guardian #{mot('RoiVie')}" unless mot('RoiVie')==vies && mot('Verrou')==1
+    raise "Short jump #{mot('BramX')/16}" if mot('BramX')<240*16
+    coups=mot('RangChocs')
+    if ENV['CAPTURES']
+      envoie("shot #{File.expand_path("guardian-#{mot('Etape')}.png",ENV['CAPTURES'])}")
+    end
+    500.times do
+      break if mot('RoiVie')==0
+      vertical=[1,3].include?(mot('RoiType'))
+      if vertical && mot('RoiPose')==1 && mot('BramX')>=234*16
+        commande_duel('[UL]',6)
+        commande_duel('L',28)
+        commande_duel('.',10)
+      elsif vertical && mot('RoiOuvert')!=0 && mot('BramX')<234*16
+        commande_duel('[UR]',6)
+        commande_duel('R',38)
+        commande_duel('.',4)
+      elsif mot('RoiPose')==2 && mot('RoiOnde')>0 && mot('RoiOnde')>=mot('BramX')/16-12
+        commande_duel(mot('RoiHaut')!=0 ? 'D' : '.')
+      elsif mot('RoiPose')==2 && mot('RoiOuvert')!=0 && mot('Geste')==0 && mot('Sol')!=0
+        commande_duel('F',6)
+        commande_duel('.',22)
+      elsif !vertical && mot('RoiPose')==1 && mot('RoiTemps')<=14
+        commande_duel(mot('RoiHaut')!=0 ? 'D' : 'U',20)
+      else
+        commande_duel('.')
+      end
+    end
+    raise "Guardian stuck #{%w[RoiVie RoiPose BramX BramY Regard].map{|k|mot(k)}}" unless mot('RoiVie')==0 && mot('Verrou')==0
+    raise 'Wave not avoided' unless mot('RangChocs')==coups
+    puts "Guardian: #{vies} openings, clean victory"
+  end
+end
+
 # Une traversée complète au joystick, sans écriture mémoire. Chaque ligne
 # indique la trame du départ local et une suite d'entrées de neost-headless.
 # @>52 rejoint l'abscisse 52, tourné vers la droite, après un arrêt.
 # ~212 attend que le premier adversaire s'éloigne vers la gauche de 212.
 # On se recale sur les pas de la salle après chaque décompression.
 class Parcours
+  include Duel
+  def commande_duel(j,n=2) = envoie("play #{j}*#{n}")
   TRAJETS=[
     [12, 'R*32 [UR]*6 R*80 [UR]*6 R*36 .*20 @>259 U*48 .*12 @>257 L*28 [UL]*6 L*44 .*20 @<140 R*28 [UR]*6 R*60 .*20'],
     [3, 'L*40 [UL]*6 L*76 [UL]*6 L*36 .*20 @<55 U*44 .*12 @<52 R*28 .*20 @>93 D*50 .*4 @>93 F*6 .*36 @>93 R*24 [UR]*6 R*52 .*20 @>216 U*44 .*12 @>213 L*76 [UL]*6 L*36 .*20'],
@@ -17,15 +58,15 @@ class Parcours
     [10, 'R*24 [UR]*6 R*56 [UR]*6 R*68 .*20 @>285 D*44 .*12 @>284 L*8 [UL]*6 L*48 [UL]*6 L*88 .*20 @<50 R*60 .*20 @>140 D*44 .*12 @>137 R*44 [UR]*6 R*40 .*20 @>254 L*20 [UL]*6 L*68 [UL]*6 L*32 .*20 L*14 .*20'],
     [13, 'R*24 [UR]*6 R*80 [UR]*6 R*56 .*20 @>252 U*4 .*66 @>258 L*4 [UL]*6 L*52 .*20 @<156 F*6 .*36 @<156 .*16 L*16 [UL]*6 L*52 .*20 @<45 U*44 .*12 @<46 R*12 [UR]*6 R*52 [UR]*6 R*48 [UR]*6 R*32 .*20'],
     [14, 'R*40 [UR]*6 R*56 [UR]*6 R*48 .*20 @>280 U*44 .*12 @>279 L*64 [UL]*6 L*52 [UL]*6 L*44 .*20 @<46 U*44 .*12 @<47 R*48 [UR]*6 R*60 [UR]*6 R*36 .*20'],
-    [10, '@>282 U*48 .*12 @<281 [DF]*8 .*28 L*20 .*20 @>282 D*48 .*12 @<240 L*18 [UL]*6 L*34 .*20 @<146 [UL]*6 L*32 .*20 @<40 .*10 [UF]*4 .*60 @>72 U*48 .*12 @<62 F*6 .*36 @<30 @>84 [UR]*6 R*28 .*20 @>164 R*4 [UR]*6 R*30 .*20 @>240 @<208 L*4 [UL]*6 L*30 .*20 @<122 [UL]*6 L*24 .*20 L*24 .*20'],
+    [10, '@>282 U*48 .*12 @<281 [DF]*8 .*28 L*20 .*20 @>282 D*48 .*12 @<240 L*18 [UL]*6 L*34 .*20 @<144 [UL]*6 L*36 .*20 @<40 .*10 [UF]*4 .*60 @>72 U*48 .*12 @<62 F*6 .*36 @<36 @>84 [UR]*6 R*28 .*20 @>164 R*4 [UR]*6 R*30 .*20 @>240 @<208 L*4 [UL]*6 L*30 .*20 @<122 [UL]*6 L*24 .*20 L*24 .*20'],
     [14, 'R*28 [UR]*6 R*56 ~236 .*44 [UR]*6 R*28 D*84 .*6 L*12 [UL]*6 L*56 [UL]*6 L*64 .*20 @<49 D*48 .*12 @<52 R*28 [UR]*6 R*48 [UR]*6 R*64 .*20'],
     [3, 'L*64 [UL]*6 L*56 [UL]*6 L*44 .*20 @<41 U*48 .*12 @<44 R*76 [UR]*6 R*36 .*20 @>196 F*6 .*36 @>196 R*16 [UR]*6 R*36 .*20 @>283 U*44 .*12 @>282 L*6 .*6 [DF]*8 .*28 @<273 L*34 [UL]*6 L*84 [UL]*6 L*48 .*20'],
     [10, 'R*20 [UR]*6 R*48 [UR]*6 R*72 [UR]*6 R*24 .*20 @>287 U*6 .*36 @>287 L*20 [UL]*6 L*36 .*30 @<194 L*4 [UL]*6 L*36 L*8 [UL]*6 L*40 .*20 @<44 R*20 [UR]*6 R*48 [UR]*6 R*36 .*32 @>218 R*4 [UR]*6 R*32 .*20'],
-    [11, 'L*28 [UL]*6 L*44 [UL]*6 L*44 .*20 @<85 R*20 [UR]*6 R*44 [UR]*6 R*28 .*20 @>243 D*44 .*12 @>242 L*12 .*20 @<224 F*6 .*36 @<224 ~150 L*14 [UL]*6 L*52 [UL]*6 L*18 D*90 .*12 R*24 [UR]*6 R*48 [UR]*6 R*48 .*20 @>258 L*32 [UL]*6 L*52 [UL]*6 L*36 .*20 L*14 .*20'],
+    [11, 'L*40 [UL]*6 L*40 [UL]*6 L*32 .*20 @<87 U*46 .*12 @<89 R*6 [UR]*6 R*42 [UR]*6 R*24 .*20 @>224 F*6 .*36 @>242 U*46 .*12 @>242 R*16 .*12 @>263 L*34 [UL]*6 L*42 [UL]*6 L*40 .*18'],
     [10, '@>68 F*6 .*36 @>80 R*4 [UR]*6 R*36 .*20 @>180 R*6 [UR]*6 R*24 .*20 @>236 F*6 .*36 @>282 U*48 .*12 @<240 L*4 [UL]*6 L*34 .*20 @<140 L*4 [UL]*6 L*24 .*20 @<72 U*48 .*12 @<71 [DF]*8 .*28 @<40 @>74 R*16 .*30 @>118 [UR]*6 R*24 .*20 @>180 R*6 [UR]*6 R*30 .*20 @>262 F*4 .*10 @>282 D*48 .*12 @<268 F*6 .*36 @>282 U*48 .*12 @>264 @<232 U*6 .*40 @>234 [UR]*6 R*16 .*20 @>282 .*20'],
     [3, '.*50 R*8 [UR]*6 R*48 [UR]*6 R*64 [UR]*6 R*36 .*20 @>282 U*44 .*12 @>281 L*6 .*6 [DF]*8 .*28 @<272 L*32 [UL]*6 L*50 .*20 @<140 F*6 .*36 @<140 L*22 [UL]*6 L*32 .*20 @<50 U*44 .*12 @<56 .*18 R*20 [UR]*6 R*48 [UR]*6 R*88 .*20 @>283 L*50 [UL]*6 L*44 [UL]*6 L*50 .*20 L*14 .*20'],
     [15, '.*16 R*12 [UR]*6 R*52 [UR]*6 R*44 [UR]*6 R*32 .*20 @>279 D*44 .*12 @>281 L*24 [UL]*6 L*48 F*6 .*26 L*20 [UL]*6 L*48 .*20 @<71 D*44 .*12 @<70 R*12 [UR]*6 R*48 [UR]*6 R*68 .*20'],
-    [11, 'R*20 [UR]*6 R*52 .*10 [UR]*6 R*42 .*20 R*6 .*10 [UR]*6 R*32 .*10 U*44 .*8 L*6 .*38 [UL]*6 L*32 .*6 [DF]*8 .*28 L*18 .*10 [UL]*6 L*32 R*10 .*10 L*4 F*6 .*36 L*14 .*20 R*18 .*156 [UR]*6 R*32 [DF]*8 .*38 U*6 .*92 L*10 .*10 [UL]*6 L*56 .*10 [UL]*6 L*34 .*10 U*44 .*8 R*46 .*10 [UR]*6 R*32 [DF]*8 .*40 R*28 .*10 D*40 .*12 R*10 .*30 L*4 .*2 [DF]*8 .*28 @<191 ? [UL]*6 L*32 .*10 L*24 .*10 [UL]*6 L*34 .*10 U*44 .*8 R*4 .*2 [DF]*8 .*28 R*42 .*10 [UR]*6 R*58 .*10 [UR]*6 R*42']
+    [11, 'R*20 [UR]*6 R*52 .*10 [UR]*6 R*42 .*20 R*6 .*10 [UR]*6 R*32 .*10 U*44 .*8 L*6 .*38 [UL]*6 L*32 .*6 [DF]*8 .*28 L*18 .*10 [UL]*6 L*32 R*10 .*10 L*4 F*6 .*36 L*14 .*20 R*18 .*156 [UR]*6 R*32 [DF]*8 .*38 U*6 .*92 L*10 .*10 [UL]*6 L*56 .*10 [UL]*6 L*34 .*10 U*44 .*8 R*46 .*10 [UR]*6 R*32 [DF]*8 .*40 R*28 .*10 D*40 .*12 R*10 .*30 L*4 .*2 [DF]*8 .*28 @<191 ? [UL]*6 L*32 .*10 L*24 .*10 [UL]*6 L*34 .*10 U*44 .*8 R*4 .*2 [DF]*8 .*28 R*42 .*10 [UR]*6 R*58 .*10 @>205 ! [UR]*6 R*46']
   ]
   def initialize(cmd,base,etat)
     @base=base
@@ -90,6 +131,16 @@ class Parcours
   # À Windmills, partir au début d'un cycle : la rafale ne souffle qu'à
   # partir du pas 176 et la manche à air l'annonce dès le pas 128.
   def accalmie
+    # Avant le dernier saut, laisser passer le trait haut, puis
+    # sauter la vague basse en même temps que le vide.
+    if mot('Etape')==19
+      return if mot('RoiVie')==0
+      340.times do
+        return if mot('RoiHaut')==0 && mot('RoiPose')==1 && mot('RoiTemps').between?(9,13)
+        envoie(mot('RoiHaut')==0 ? 'play .*2' : 'play D*2')
+      end
+      raise 'Missing low wave'
+    end
     260.times do
       return if (mot('TempsMeca')&255)<16
       envoie('play .*1')
@@ -196,6 +247,9 @@ class Parcours
         envoie('play F*6 .*6')
       end
       attend{mot('Etat')==4 && mot('Etape')==i+1 && mot('Suite')==0 && mot('TempsPlage')>0}
+      # Au premier passage, la crique vient de se terminer. Son bilan
+      # est encore présent dans la salle suivante.
+      raise 'Cove time star missed' if i==0 && mot('Insignes')&4==0
       instant=mot('TempsPlage')+mot('Trames')
       raise "Late start #{instant}" if instant>depart
       envoie("run #{depart-instant}") if instant<depart
@@ -209,9 +263,17 @@ class Parcours
         poste.last<salle.depart.last && mot('FlecheX')==0
       tir(script) if i==1
       suis(script)
+      if [8,18].include?(i)
+        duel
+        40.times do
+          break if mot('BramX')>=276*16 || mot('Suite')!=0
+          envoie('play R*2')
+        end
+      end
       envoie('joy 00')
       attend{mot('Suite')!=0}
       (@temps||=[])<<mot('RangTemps')
+      raise "Time star missed in #{salle.nom} (#{@temps.last} steps)" if mot('Insignes')&4==0
       suite=[9,19].include?(i+1) ? (i==8 ? 20 : 21) : i+2
       raise "Bad exit: #{salle.nom}" unless mot('Suite')==suite && mot('Butin')==7 && mot('Levee')==32
     end
