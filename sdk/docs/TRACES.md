@@ -92,14 +92,14 @@ Ce contrôle porte sur le bloc mesuré, sans dessin ni attente de VBL.
 
 | Machine | 68000 direct | Copie bloquante puis préparation | Lancement, préparation, attente |
 | --- | ---: | ---: | ---: |
-| ST (repli) | 22 126,2 / 22 704 | 22 302 / 22 876 | 22 302,5 / 22 880 |
-| STE (matériel demandé) | 22 126 / 22 700 | 19 272,8 / 19 284 | 15 490,2 / 15 564 |
+| ST (repli) | 22 003 / 22 584 | 22 219,5 / 22 756 | 22 178,2 / 22 756 |
+| STE (matériel demandé) | 22 002,5 / 22 580 | 19 189 / 19 804 | 15 419,8 / 15 704 |
 
-Sur STE, le lancement prend 844 cycles, la préparation 7 153 et
-l'attente résiduelle 7 493,2 en moyenne. Le partage du bus ralentit la
-préparation (4 248 cycles seule). Le chevauchement réduit tout de même
+Sur STE, le lancement prend 844 cycles, la préparation 7 060,5 et
+l'attente résiduelle 7 515,2 en moyenne. Le partage du bus ralentit la
+préparation. Le chevauchement réduit tout de même
 le temps total de 20 % face à l'attente immédiate et de 30 % face au
-68000 seul. Le débit du bloc complet passe de 0,072 à 0,103 octet par
+68000 seul. Le débit du bloc complet passe de 0,073 à 0,104 octet par
 cycle. Les mesures incluent les interruptions éventuelles.
 
 ### Choix par opération
@@ -117,7 +117,7 @@ Les dimensions sont en groupes de seize pixels × lignes.
 | 1 × 200 | 17 796 | 15 024 | 14 468 |
 | 16 × 2 | 1 932 | 2 928 | 2 372 |
 | 7 × 32 | 12 996 | 16 752 | 16 196 |
-| Liste saturée, page entière | 151 260 | 290 892 | 290 340 |
+| Liste saturée, page entière | 150 884 | 290 880 | 290 328 |
 
 La sélection automatique coûte 108 cycles supplémentaires sur la colonne
 de 64 lignes. Elle absorbe donc le petit gain observé à 32 lignes.
@@ -129,15 +129,15 @@ aux pixels. Une copie de page entière en mode partagé dépasse une trame.
 Sur la diagonale, les seize phases donnent en moyenne 4 669,2 cycles
 avec le Blitter (1 786,2 hors transfert et attente, maximum total de copie
 5 080), contre 4 361 avec le 68000 sous interruptions. En ajoutant les
-4 304 cycles d'enregistrement de la référence, on estime le total Blitter
-à 8 973,2 cycles contre 8 665 pour la référence sans IRQ (4 361 de copie).
+4 180 cycles d'enregistrement de la référence, on estime le total Blitter
+à 8 849,2 cycles contre 8 541 pour la référence sans IRQ (4 361 de copie).
 
 Les [essais séparés](../benchmarks/blitter_ops.i) restent hors du pilote.
-L'effacement de page prend 79 104 cycles par MOVEM et 145 268 au Blitter.
+L'effacement de page prend 79 108 cycles par MOVEM et 145 268 au Blitter.
 Un sprite aligné de 16 × 16, masque étendu aux quatre plans, demande
 2 376 cycles sur 68000 contre 3 952 en deux passes matérielles AND et OR.
 
-Le PRG minimal avec NG_RESTORE et NG_TRACES passe de 924 à 1 330 octets
-avec NG_BLITTER, de 851 à 1 223 après RaidPack. La BSS passe de 64 468
+Le PRG minimal avec NG_RESTORE et NG_TRACES passe de 912 à 1 318 octets
+avec NG_BLITTER, de 852 à 1 223 après RaidPack. La BSS passe de 64 468
 à 64 504 octets, pages incluses. Tous ces chiffres concernent NeoST
 avec 1 Mio. Les seuils restent à vérifier sur matériel physique.
