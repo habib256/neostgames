@@ -53,6 +53,22 @@ The optional disk test requires mtools. `make test` exercises the assembly profi
 
 ### Pack a TOS program
 
+For a new game, compare complete executables. Use the first command for
+the smallest file, the second for a disk with 512-byte allocation units,
+or the third to limit the search to the original and fast RaidPack.
+
+```sh
+ruby tools/pack.rb "$VASM" out/GAME.PRG out/BOOT.PRG --best
+ruby tools/pack.rb "$VASM" out/GAME.PRG out/BOOT.PRG --best --sector=512
+ruby tools/pack.rb "$VASM" out/GAME.PRG out/BOOT.PRG --best --sector=512 --fast-raid
+```
+
+`--best` includes the automatic filters, optimal RaidPack and deep Dense
+when the BSS allows them. It keeps the original if packing saves no space.
+Sector ties favor faster loaders using a fixed preference order. Use the
+[boot benchmark](#measuring-boot-time) to measure the actual result.
+See [selection and timings](docs/PREDICTION.md#sélection-du-programme).
+
 The default packer and its `--lazy` option use RaidPack. For a relocatable PRG with enough spare BSS, try the optional dense format. It runs a C99 encoder on the host (`HOSTCC`, default `cc`) and embeds a standalone 68000 decoder. Each 16 KiB block uses either raw bytes or length-limited canonical Huffman codes over LZ matches. The build verifies the output byte for byte and checks the in-place unpacking margin.
 
 ```sh
@@ -80,7 +96,7 @@ unpack on the ST.
 
 `--fast-raid` adds 106 bytes to the internal RaidPack decoder. It jumps
 into a sequence of sixteen byte moves and handles four-byte matches directly.
-The PRG loader spends another 62 bytes to move the stream and clear BSS
+The PRG loader spends another 50 bytes to move the stream and clear BSS
 in 32-byte blocks. It retains the original memory allocation. For a separate
 assembly program set `NG_PACK_FAST` with
 `NG_PACK`. For embedded streams, see the [in-place buffer calculation](docs/PREDICTION.md#raidpack-optimal).
@@ -162,13 +178,16 @@ game's actual budgets. The selector fails if no combination fits.
 | `--report FILE` | Write all candidates and the selection as JSON |
 | `--reuse FILE` | Reuse timings from a previous report for identical decoder and stream bytes |
 
-The RaidPack encoders are `raid`, `lazy` and `optimal`. Append `-fast` to
-select the faster decoder for the same stream. The other codec is `dense`.
+The RaidPack encoders are `raid`, `lazy` and `optimal`. Append `-direct` for
+the smaller, faster unrolled reader or `-fast` to pin the original unrolled
+reader. All three readers accept the same stream. The other codec is `dense`.
 Layout names are `plain`, `pairs` (1 KiB table), `pairs-wide` (4 KiB table),
 `split-2048`, `split-8192` and `delta-N` for each stride. The optional
 `delta-N+bytes` layout groups the byte positions of N-byte records after
 prediction. It needs complete records, at most 128 KiB of input and a
-scratch buffer as large as the output. With `--columns 160`, the
+scratch buffer as large as the output. For a smaller buffer, try
+`delta-N+split-2048` (1 KiB) or `delta-N+split-8192` (4 KiB). They split
+high and low bytes in complete blocks after prediction. With `--columns 160`, the
 additional names are `columns-160`, `pairs+columns-160` and
 `pairs-wide+columns-160`. Layouts must fit the input dimensions.
 
@@ -447,15 +466,32 @@ See the [measurements](docs/TRACES.md).
 
 The optional `make test-compiled` and `make bench-compiled ANIM=out/walk.nga FRAME=0`
 targets compare prototype code generation with generic renderers for
-masked 16-shift banks. See [benchmark constraints](docs/CONTRATS.md#poses-compilées).
+masked 8- and 16-shift banks. Generate a bank with `ngtool anim --shifts 8`
+when the sprite's left edge can snap to even pixels. The compiler reads
+the shift count from the bank. Use `NG_SPRITE_PAIRS` with that bank for
+edge clipping. See [benchmark constraints](docs/CONTRATS.md#poses-compilées).
 Use `INSIDE=1` with `bench-compiled` to measure a standalone version that
 skips the entire sprite if any edge of its cell falls outside the page.
-Generate it with `ruby benchmarks/pose_compiler.rb --inside walk.nga 0 Hero > hero.i`.
+Generate it with `ruby tools/pose_compiler.rb --inside walk.nga 0 Hero > hero.i`.
 This version needs neither the masked data nor Silhouette in the game.
 Add `PHASES=1` to `bench-anim` or `bench-compiled` to print the group
 counts alongside measured cycles per shift on emulated ST and STE.
 The three-renderer comparison uses the central positions. Its byte
-column describes the input masked bank. See [sample results](docs/RESERVOIR.md#masques-et-coût-des-décalages).
+column describes the input masked bank. See [sprite timings and sizes](docs/CONTRATS.md#poses-compilées).
+
+Save a report to compare both machines across builds. The second command
+also shows how much memory the standalone version saves for this pose.
+
+```sh
+make bench-compiled ANIM=out/walk.nga FRAME=0 POSE_REPORT=out/before.json
+make bench-compiled ANIM=out/walk.nga FRAME=0 INSIDE=1 \
+  POSE_BASELINE=out/before.json POSE_REPORT=out/after.json
+```
+
+The comparison requires the same bank contents and frame. Deltas are
+current minus baseline for resident bytes, RaidPack bytes and mean and
+peak cycles at the center. Each report also includes the peak share of
+a 50 Hz PAL frame and separate edge timings when clipping is supported.
 
 ### Preview and replay on Atari
 

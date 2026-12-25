@@ -212,6 +212,7 @@ tools/pack68/pack.rb
 tools/pack68/setup.sh
 tools/pack68/test.rb
 tools/pose.js
+tools/pose_compiler.rb
 tools/prediction.rb
 tools/profile.rb
 tools/profile_diff.rb

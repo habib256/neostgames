@@ -4,16 +4,15 @@
 ; L'argument est le nombre pair d'octets, bourrage compris. A0 et A1
 ; reviennent aux débuts des deux zones. Détruit D0-D1 et CCR.
 NgPackMove macro
-    move.l #(\1)/2,d0
-    moveq #15,d1
-    and.w d0,d1
-    beq.s .blocks\@
-    subq.w #1,d1
+    ; Le reliquat et le nombre de blocs sont connus à l'assemblage.
+    ; DBRA teste avant la première copie, y compris pour zéro mot.
+    move.w #(((\1)/2)&15),d1
+    bra.s .test\@
 .tail\@
     move.w -(a0),-(a1)
+.test\@
     dbra d1,.tail\@
-.blocks\@
-    lsr.l #4,d0
+    move.l #(\1)/32,d0
     beq.s .end\@
 .copy\@
     rept 8

@@ -9,11 +9,12 @@ NgSparse
     moveq #0,d7
 .phase
     endc
-    move.w d0,d3
     ifd NG_SPRITE_PAIRS
-    and.w #14,d3
+    moveq #14,d3
+    and.w d0,d3
     else
-    and.w #15,d3
+    moveq #15,d3
+    and.w d0,d3
     add.w d3,d3
     endc
     moveq #0,d4
@@ -26,8 +27,8 @@ NgSparse
     lsr.w #4,d3
     add.w d3,d3
     adda.w d3,a1
-    asr.w #4,d0
-    lsl.w #3,d0
+    and.w #$fff0,d0
+    asr.w #1,d0
     ; La sentinelle sort dans X au rechargement. MOVE préserve X.
     ifd NG_CLIP
     move.w d5,d2
@@ -39,24 +40,23 @@ NgSparse
 .draw
     endc
     subq.w #1,d2
-    move.w d1,d3
-    lsl.w #3,d3
-    move.w #160,d7
-    sub.w d3,d7
-    bmi .ligne
+    moveq #20,d7
+    sub.w d1,d7
+    bmi.s .ligne
+    lsl.w #3,d7
     cmp.w d7,d0
-    bhi .ligne
+    bhi.s .ligne
     adda.w d0,a0
     subq.w #1,d1
 .rapide
     move.w d1,d3
 .bloc
+    ; Une sentinelle seule donne zéro ET une retenue. Un groupe vide
+    ; ordinaire n'a donc besoin que du premier branchement.
     add.w d5,d5
-    bne.s .present
-    move.w (a2)+,d5
-    addx.w d5,d5
-.present
     bcc.s .vide
+    beq.s .reload
+.present
     move.w (a1)+,d4
     beq.s .opaque
     move.w d4,d6
@@ -75,6 +75,10 @@ NgSparse
     move.l (a1)+,(a0)+
     dbra d3,.bloc
     bra.s .avance
+.reload
+    move.w (a2)+,d5
+    addx.w d5,d5
+    bcs.s .present
 .vide
     addq.l #8,a0
     dbra d3,.bloc
@@ -89,11 +93,9 @@ NgSparse
 .groupe
     ; Les bits de présence se suivent sans remplissage entre lignes.
     add.w d5,d5
-    bne.s .bit
-    move.w (a2)+,d5
-    addx.w d5,d5
-.bit
     bcc.s .suite
+    beq.s .reloadEdge
+.bit
     cmp.w #160,d7
     bhs.s .hors
     lea (a0,d7.w),a3
@@ -122,6 +124,11 @@ NgSparse
     dbra d2,.ligne
 .fin
     rts
+.reloadEdge
+    move.w (a2)+,d5
+    addx.w d5,d5
+    bcs.s .bit
+    bra.s .suite
 
     ifd NG_CLIP
 ; Comme NgSparse, avec A0 = page entière et Y signé dans D3.W.

@@ -62,5 +62,32 @@ Dir.mktmpdir do |w|
     raise 'Dense header mismatch' unless [magic,d,s,opt,abs]==[0x601a,0,0,1,0] &&
       jeu.size==t+32 && t+b==original.size+bss && jeu.end_with?("\0"*4)
   end
+  # Choix sur le PRG complet, y compris le cas où l'original est le
+  # plus petit. La taille des secteurs ne doit ajouter aucun bourrage.
+  pack=lambda do |data,bss,*options|
+    raw=[0x601a,0,data.size,bss,0,0,1,0].pack('nN6n')+data+"\0"*4
+    File.binwrite(src,raw)
+    log,err,ok=Open3.capture3(RbConfig.ruby,outil,ENV.fetch('VASM','vasmm68k_mot'),src,cible,*options)
+    raise err unless ok.success?
+    prg=File.binread(cible)
+    raise 'Unexpected RAM or flags' unless prg.unpack('@2N3').sum==data.size+bss && prg.unpack1('@22N')==1
+    [log,prg,raw]
+  end
+  random=Random.new(68000)
+  noise=random.bytes(8192)
+  log,prg,raw=pack.call(noise,32768,'--best')
+  raise 'Expanded executable' unless log.include?('Selected codec: raw') && prg==raw
+  log,prg,raw=pack.call("abcd"*2048,1024,'--best')
+  raise 'Unsafe BSS candidate' unless prg==raw && !log.include?('Filter ')
+  small=Array.new(8192){random.rand(6)}.pack('C*')
+  log,prg=pack.call(small,32768,'--best')
+  raise 'Missing Dense winner' unless log.include?('Selected codec: dense-deep') &&
+    prg.size==log.scan(/^Filter \S+ \S+: (\d+)/).flatten.map(&:to_i).min
+  sequence=Array.new(4096){|n|n*129}.pack('n*')
+  log,compact=pack.call(sequence,8192,'--best')
+  raise 'Bad low-memory choice' if log.include?('dense') || !log.include?("Selected codec: optimal\n")
+  log,quick=pack.call(sequence,8192,'--best','--sector=512')
+  raise 'Expected fast reader in the same sector' unless log.include?('Selected codec: optimal-fast') &&
+    compact.size<quick.size && quick.size<512 && quick==pack.call(sequence,8192,'--best','--fast-raid')[1]
 end
 puts 'Dense: raw and coded slices, shared history, padding, malformed streams and TOS header OK'

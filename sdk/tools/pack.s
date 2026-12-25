@@ -6,28 +6,36 @@ ReserveDense equ 0
     endc
 Debut
     lea Debut(pc),a6
+    ifd NG_PACK_FAST
+    include "pack_move.i"
+    movea.l a6,a0
+    adda.l #Fin-Debut,a0
+    movea.l a6,a1
+    adda.l #Memoire-1024-ReserveDense,a1
+    lea Lance-Fin(a1),a5
+    NgPackMove Fin-Flux
+    movea.l a1,a0
+    movea.l a6,a1
+    ; Dense lit la longueur de chaque tranche dans le flux.
+    ifnd DENSE
+    move.l #TailleFlux,d0
+    endc
+    else
     move.l a6,a1
     adda.l #Fin-Debut,a1
     move.l a6,a2
     adda.l #Memoire-1024-ReserveDense,a2
     move.l a2,a5
     suba.l #Fin-Lance,a5
-    ifd NG_PACK_FAST
-    include "pack_move.i"
-    movea.l a1,a0
-    movea.l a2,a1
-    NgPackMove Fin-Flux
-    movea.l a1,a0
-    else
     move.l #(Fin-Flux)/2,d0
 .haut
     move.w -(a1),-(a2)
     subq.l #1,d0
     bne.s .haut
     move.l a2,a0
-    endc
     move.l a6,a1
     move.l #TailleFlux,d0
+    endc
     jmp (a5)
 Flux
     incbin "flux.bin"
@@ -61,11 +69,6 @@ Lance
     else
     bsr Decompacte
     endc
-    ifd PREDICTION
-    lea TablePrediction(pc),a0
-    move.l a6,a1
-    bsr NgRestaurePredictions
-    endc
     ifd LAYOUT
     ; Après les relogements stockés, dans la BSS que .nettoie va effacer.
     ifd PAIRS
@@ -77,6 +80,42 @@ Lance
     adda.l #LayoutWork,a1
     endc
     include "layout.i"
+    endc
+    ; Rétablir l'ordre des mots avant toute somme cumulée.
+    ifd DeltaWords
+    ; Cas courant d'une seule région. Les constantes remplacent la
+    ; table et la sélection du prédicteur général.
+    movea.l a6,a2
+    adda.l #DeltaStart,a2
+    ifeq DeltaStride-2
+    move.w -2(a2),d0
+    else
+    movea.l a2,a3
+    suba.l #DeltaStride,a3
+    endc
+NgDeltaWord macro
+    ifeq DeltaStride-2
+    add.w (a2),d0
+    move.w d0,(a2)+
+    else
+    move.w (a3)+,d0
+    add.w d0,(a2)+
+    endc
+    endm
+    move.w #DeltaWords/DeltaStep-1,d3
+.delta
+    rept DeltaStep
+    NgDeltaWord
+    endr
+    dbra d3,.delta
+    rept DeltaWords&(DeltaStep-1)
+    NgDeltaWord
+    endr
+    endc
+    ifd PREDICTION
+    lea TablePrediction(pc),a0
+    move.l a6,a1
+    bsr NgRestaurePredictions
     endc
     move.l a6,a0
     adda.l #TailleImage,a0

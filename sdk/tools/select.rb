@@ -76,6 +76,19 @@ module NgSelect
     Layout.new("columns-#{pitch}",packed,inverse,block)
   end
 
+  # Le pas et la taille sont connus. Garder la table dans la description
+  # Ruby et ne lier qu'une seule boucle pour toute la banque sur le ST.
+  def delta_inverse(n,stride)
+    code = stride<32768 ? "    lea #{stride}(a0),a2\n" : "    movea.l a0,a2\n    adda.l ##{stride},a2\n"
+    words = (n-stride)/2
+    while words>0
+      count = [words,4*65536].min
+      code << "    move.w ##{(count-1)/4},d3\n    bsr NgDelta4+#{(-count%4)*4}\n"
+      words -= count
+    end
+    code
+  end
+
   def layouts(data,strides,pitch,filters:nil)
     wanted = ->(name){!filters || filters.include?(name)}
     list = []
@@ -104,27 +117,38 @@ module NgSelect
         end
       end
     end
-    [2048,8192].each do |block|
-      next if data.size<block || !wanted.call("split-#{block}")
-      code = <<-ASM
+    # L'inverse fait avancer A0 de la longueur des blocs complets.
+    # Le prédicteur éventuel doit repartir de l'origine, queue comprise.
+    blocks=[2048,8192].select{|block|data.size>=block}
+    interleave=lambda do |block|
+      <<-ASM
             movea.l a6,a1
             move.w ##{block/32-1},d6
             move.w ##{data.size/block-1},d7
             bsr NgInterleave
       ASM
-      list << Layout.new("split-#{block}",Prediction.split_words(data,block:block),code,block/2)
+    end
+    blocks.each do |block|
+      next unless wanted.call("split-#{block}")
+      list << Layout.new("split-#{block}",Prediction.split_words(data,block:block),interleave.call(block),block/2)
     end
     strides.uniq.each do |stride|
       raise ArgumentError,'Invalid word stride' unless stride.even? && stride.between?(2,65534)
       n=data.size-data.size%2
       tag="delta-#{stride}+bytes"
       split=data.size%stride==0 && data.size<=131072 && stride<=32766 && wanted.call(tag)
-      next unless n>stride && (wanted.call("delta-#{stride}") || split)
+      combined=blocks.select{|b|wanted.call("delta-#{stride}+split-#{b}")}
+      next unless n>stride && (wanted.call("delta-#{stride}") || split || !combined.empty?)
       filter=Prediction.new(data)
       filter.ajouter(0,n,stride,0)
-      code="    movea.l a0,a1\n    lea .PredictionTable(pc),a0\n    bsr NgRestaurePredictions\n"
+      code=delta_inverse(n,stride)
       delta=filter.encoder
       list << Layout.new("delta-#{stride}",delta,code,0,filter.table) if wanted.call("delta-#{stride}")
+      combined.each do |block|
+        inverse=interleave.call(block)+"    suba.l ##{data.size-data.size%block},a0\n"+code
+        list << Layout.new("delta-#{stride}+split-#{block}",Prediction.split_words(delta,block:block),
+                           inverse,block/2,filter.table)
+      end
       next unless split
       # Désentrelacer avant les sommes cumulées. Les compteurs DBRA
       # portent au plus sur 65536 mots et les adresses restent en 32 bits.
@@ -158,19 +182,26 @@ module NgSelect
   PARTS={
     raid:  ['pack',%w[NG_PACK_SAFE_ONLY],%w[DecompacteSur]],
     fast:  ['pack',%w[NG_PACK_SAFE_ONLY NG_PACK_FAST],%w[DecompacteSur]],
+    direct:['pack',%w[NG_PACK NG_PACK_SAFE_ONLY NG_PACK_FAST],%w[DecompacteSur]],
     dense: ['dense_safe',[],%w[NgDenseSafe]],
     pairs: ['pairs',[],%w[NgPairsInit NgPairs]],
     wide:  ['pairs',%w[NG_PAIRS_WIDE],%w[NgPairsInit NgPairs]],
     split: ['interleave',[],%w[NgInterleave]],
-    delta: ['prediction',[],%w[NgRestaurePredictions]]
+    delta: ['prediction',%w[NG_DELTA4_ONLY],%w[NgDelta4]]
   }.freeze
 
   def parts(layout,codec)
-    decoder=codec=='dense' ? :dense : (codec.end_with?('-fast') ? :fast : :raid)
+    decoder=case codec
+    when 'dense' then :dense
+    when /-direct\z/ then :direct
+    when /-fast\z/ then :fast
+    else :raid
+    end
     inverse=case layout.name
     when /^pairs-wide/ then :wide
     when /^pairs/ then :pairs
     when /^split/ then :split
+    when /^delta-\d+\+split-/ then return [decoder,:split,:delta]
     when /^delta/ then :delta
     end
     [decoder,inverse].compact
@@ -182,7 +213,6 @@ module NgSelect
   end
 
   def entry(layout,codec,stored,length,label='Load')
-    table=layout.table ? ".PredictionTable\n"+words(layout.table) : ''
     # A0/D0 source et longueur physique, A1/A4 sortie exacte, A6 réserve.
     # Le programme ne suit aucune instruction ou adresse lue dans le fichier.
     <<~ASM
@@ -208,7 +238,6 @@ module NgSelect
       .BadSize
           moveq #-1,d0
           rts
-      #{table}
     ASM
   end
 
@@ -228,7 +257,7 @@ module NgSelect
     encoders={'raid'=>->(raw){RaidPack.compresse(raw)},
               'lazy'=>->(raw){RaidPack.compresse(raw,lazy:true,depth:256)}}
     run=lambda do |dense|
-      if codecs && (codecs & %w[optimal optimal-fast]).empty?
+      if codecs && (codecs & %w[optimal optimal-fast optimal-direct]).empty?
         block.call(encoders.merge('dense'=>dense))
       else
         RaidPack.with_optimal{|optimal|block.call(encoders.merge('optimal'=>optimal,'dense'=>dense))}
@@ -247,7 +276,9 @@ module NgSelect
         candidates(data,sector:sector,strides:strides,pitch:pitch,codecs:codecs,filters:filters,encoders:set)
       end
     end
-    variants=encoders.compact.keys.flat_map{|k|k=='dense' ? [k] : [k,k+'-fast']}
+    # Un chargeur déjà publié peut imposer le lecteur historique -fast.
+    # Les trois lecteurs consomment exactement le même flux RaidPack.
+    variants=encoders.compact.keys.flat_map{|k|k=='dense' ? [k] : [k,k+'-fast',k+'-direct']}
     raise ArgumentError,'Unknown codec' if codecs && !(codecs-variants).empty?
     variants &= codecs if codecs
     streams={}
@@ -257,7 +288,7 @@ module NgSelect
         choices=streams[layout.data] ||= {}
         readers={}
         variants.each do |codec|
-          format=codec.delete_suffix('-fast')
+          format=codec.delete_suffix('-fast').delete_suffix('-direct')
           stream=choices[format] ||= encoders.fetch(format).call(layout.data)
           stored=stream.size+(-stream.size%sector)
           work=[layout.work,codec=='dense' ? NgDense::WORKSPACE : 0].max

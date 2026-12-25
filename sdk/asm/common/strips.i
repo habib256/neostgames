@@ -3,6 +3,9 @@
     fail "Choose NG_STRIPS_FULL or NG_STRIPS_UNROLL"
     endc
 NgStripsHeight equ NG_STRIPS_FULL
+    ifd NG_STRIPS_SAVE
+NgStripsStep equ 152
+    endc
     else
     ifd NG_STRIPS_UNROLL
 NgStripsHeight equ NG_STRIPS_UNROLL
@@ -166,10 +169,15 @@ NgStripsFetch
     moveq #0,d1
     move.b (a2)+,d1
     ifd NG_STRIPS_FULL
-    ; Préparer directement l'indice de saut. Garder -1 pour le vide.
+    ; Avec sauvegarde, une ligne occupe 8 octets de code au retour
+    ; et 24 au dessin. Le même indice sert donc aux deux sauts.
     moveq #NgStripsHeight,d2
     sub.w d1,d2
+    ifd NG_STRIPS_SAVE
+    lsl.w #3,d2
+    else
     add.w d2,d2
+    endc
     subq.w #1,d1
     bpl.s .span
     moveq #-1,d2
@@ -250,7 +258,11 @@ NgStripsRow macro
     or.l (a2)+,d4
     move.l d4,(a3)+
     endr
+    ifd NgStripsStep
+    adda.w d5,a3
+    else
     lea 152(a3),a3
+    endc
     endm
 
 ; A0 = ligne de destination, A1 = banque initialisée. D0.W = X signé,
@@ -266,14 +278,15 @@ NgStrips
     else
     moveq #0,d2
     move.w d1,d2
-    move.w d0,d3
     ifd NG_SPRITE_PAIRS
     lsl.l #5,d2
-    and.w #14,d3
+    moveq #14,d3
+    and.w d0,d3
     add.w d3,d3
     else
     lsl.l #6,d2
-    and.w #15,d3
+    moveq #15,d3
+    and.w d0,d3
     lsl.w #2,d3
     endc
     add.w d3,d2
@@ -287,6 +300,9 @@ NgStrips
     move.w 2(a1),d1
     and.w #$fff0,d0
     asr.w #1,d0
+    ifd NgStripsStep
+    move.w #NgStripsStep,d5
+    endc
 .column
     move.w (a2)+,d2
     bmi .next
@@ -294,10 +310,13 @@ NgStrips
     bhs .skip
     lea (a0,d0.w),a3
     adda.w (a2)+,a3
-    ifd NG_STRIPS_SAVE
-    move.w d2,d5
-    endc
     ifd NG_STRIPS_FULL
+    ifd NG_STRIPS_SAVE
+    move.w d2,d3
+    add.w d3,d3
+    add.w d2,d3
+    jmp .rows(pc,d3.w)
+    else
     move.w .jumps(pc,d2.w),d3
     jmp .rows(pc,d3.w)
 .jumps
@@ -306,13 +325,22 @@ NgStripsCount set 0
     dc.w NgStripsCount*(.second-.rows)
 NgStripsCount set NgStripsCount+1
     endr
+    endc
 .rows
     NgStripsRow
 .second
+    ifd NG_STRIPS_SAVE
+    ifne .second-.rows-24
+    fail "Strip drawing row must be 24 bytes"
+    endc
+    endc
     rept NgStripsHeight-1
     NgStripsRow
     endr
     else
+    ifd NG_STRIPS_SAVE
+    move.w d2,d5
+    endc
     ifd NG_STRIPS_UNROLL
     ; Entrer à la bonne hauteur. Les colonnes plus grandes gardent
     ; la boucle courte, sans imposer de limite aux données du jeu.
@@ -343,7 +371,11 @@ NgStripsCount set NgStripsCount-1
     endc
     ifd NG_STRIPS_SAVE
     move.l a3,(a4)+
+    ifd NG_STRIPS_FULL
+    move.w d2,(a4)+
+    else
     move.w d5,(a4)+
+    endc
     endc
 .next
     addq.w #8,d0
@@ -352,7 +384,12 @@ NgStripsCount set NgStripsCount-1
     rts
 .skip
     ifd NG_STRIPS_FULL
+    ifd NG_STRIPS_SAVE
+    suba.w d2,a2
+    lsr.w #1,d2
+    else
     mulu #6,d2
+    endc
     suba.w d2,a2
     lea 2+12*NgStripsHeight(a2),a2
     else
@@ -379,7 +416,6 @@ NgStripsRestore
 .column
     movea.l -(a4),a3
     ifd NG_STRIPS_FULL
-    lsl.w #2,d0
     jmp .rows(pc,d0.w)
     else
     ifd NG_STRIPS_UNROLL

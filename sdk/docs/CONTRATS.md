@@ -1448,11 +1448,19 @@ ces traces des mesures physiques qui restent à faire.
 
 ## Poses compilées
 
-Le générateur expérimental [pose_compiler.rb](../benchmarks/pose_compiler.rb) prend une
-NGA1 masquée de 16 phases, une pose à partir de zéro et un nom de routine
-VASM unique. Largeur de 16 à 112 pixels par multiples de 16. Inclure
-le résultat en section texte hors du chemin normal, après neost.i avec
-NG_SPRITE et sans NG_SPRITE_PAIRS. NG_SPRITE_GAUCHE doit couvrir la largeur.
+Le générateur [pose_compiler.rb](../tools/pose_compiler.rb) reprend
+l'idée des [sprites compilés de GODLIB](RESERVOIR.md) pour les quatre plans
+du ST. Il prend une NGA1 masquée, une pose à partir de zéro et un nom de
+routine VASM unique. Largeur de 16 à 112 pixels par multiples de 16.
+Inclure le résultat en section texte hors du chemin normal, après neost.i
+avec NG_SPRITE. NG_SPRITE_GAUCHE doit couvrir la largeur.
+
+Le nombre de phases vient de la banque. Avec 16 phases, conserver la
+précision au pixel et laisser NG_SPRITE_PAIRS indéfini. Avec 8 phases
+(`ngtool anim --shifts 8`), définir NG_SPRITE_PAIRS pour le cadrage.
+La routine arrondit le bord gauche au pixel pair inférieur après retrait
+du pivot, même pour un X négatif. Appliquer le même arrondi au décor
+à restaurer. Le mode à huit phases convient aux pas de deux pixels.
 
 - A0 pointe sur la page paire 320 × 200 de 32000 octets. A1 désigne la
   première phase de la pose masquée correspondante, paire et résidente.
@@ -1462,12 +1470,14 @@ NG_SPRITE et sans NG_SPRITE_PAIRS. NG_SPRITE_GAUCHE doit couvrir la largeur.
   soustrait le pivot de la banque et rejette les poses entièrement hors
   écran. Aucune répétition à X=512. D0–D5, D7, A0, A1 et CCR libres.
   Quatre octets de pile pour le retour, hors interruptions.
-- À l'intérieur, une table de seize déplacements sur un mot signé ou
+- À l'intérieur, une table de huit ou seize déplacements sur un mot signé ou
   un long, selon la taille majorée par le générateur, sélectionne le
   code de phase. Les groupes vides ne génèrent aucune instruction. Un
   groupe opaque écrit directement deux longs. Les masques partiels
-  utilisent AND et OR en omettant les opérations inutiles. Chaque phase
-  peut garder sept constantes réutilisées dans D0–D5 et D7.
+  utilisent AND et OR en omettant les opérations inutiles. Une séquence
+  contiguë avance par (A0)+ après la dernière opération sur chaque long.
+  Le générateur réserve D0–D5 et D7 aux constantes qui économisent des
+  octets et réattribue chaque registre après sa dernière lecture.
 - Au bord, la routine sélectionne la phase originale avant de rogner les
   lignes du haut ou du bas. Elle aligne ensuite X sur le groupe de seize
   et passe à Silhouette pour le cadrage horizontal. L'appelant garde la
@@ -1481,13 +1491,53 @@ NG_SPRITE et sans NG_SPRITE_PAIRS. NG_SPRITE_GAUCHE doit couvrir la largeur.
 `make test-compiled` contrôle les masques, la forme sparse de NGTool,
 les pivots et le rendu sur ST et STE émulés. `make bench-compiled ANIM=pose.nga FRAME=0`
 mesure une pose sur la même machine de 1 Mio. Les trois chemins partagent
-50 positions, dont les seize phases au centre et des deux côtés.
+50 positions, dont seize abscisses au centre et sur chacun des deux côtés.
 Huit cas supplémentaires vérifient le cadrage de la routine compilée.
 Le test répète ces contrôles avec `INSIDE=1` pour la variante autonome.
 L'oracle reconstruit les pixels à partir de la phase zéro sur un fond
 non uniforme. Chaque moteur dispose d'une page avec gardes. La mémoire
 du banc doit contenir simultanément les trois moteurs, leurs données,
 les références par position et quatre pages.
+
+Sur la pose de 32 × 13 du test, mesures des seize positions centrales
+avant et après optimisation des boucles et du générateur. NeoST PAL,
+ST et STE 1 Mio donnent les mêmes valeurs. La RAM de chaque variante
+comprend le code et les données de dessin, hors page et pile. RaidPack
+porte sur ces mêmes octets. Les cycles incluent le placement du pivot.
+
+| Variante | RAM avant → après | RaidPack avant → après | Cycles moyens | Maximum |
+|---|---:|---:|---:|---:|
+| NG_SPRITE | 6 392 → 6 394 | 2 276 → 2 278 | 5 864 → 5 513 | 6 244 → 5 860 |
+| NG_SPARSE | 4 110 → 4 108 | 2 151 → 2 150 | 5 362 → 5 110 | 5 792 → 5 568 |
+| Compilée avec bords | 14 564 → 12 660 | 7 360 → 5 605 | 2 410 → 2 168 | 2 696 → 2 416 |
+| Compilée avec `--inside` | 8 092 → 6 186 | 5 077 → 3 321 | 2 410 → 2 168 | 2 696 → 2 416 |
+
+Le maximum de la version compilée représente 1,51 % des 160 256 cycles
+d'une trame PAL au centre. Au bord la version complète passe de 3 666 à
+3 517 cycles en moyenne. L'inclusion directe de silhouette.i sans
+NG_SPRITE ni NG_CLIP conserve la boucle historique.
+
+Avec huit phases, la même pose compilée occupe 6 448 octets de RAM et
+3 257 après RaidPack avec cadrage, ou 3 096 et 1 897 avec `--inside`.
+Les seize abscisses du test donnent alors huit positions distinctes.
+Les deux variantes prennent 2 151 cycles en moyenne au centre et 2 420
+au maximum. Le cadrage coûte en moyenne 3 501 cycles aux bords.
+
+Ajouter `POSE_REPORT=out/avant.json` à `make bench-compiled`, puis
+`POSE_BASELINE=out/avant.json POSE_REPORT=out/apres.json` au second
+passage. Les écarts comparent la RAM, RaidPack et les cycles au centre
+pour une même banque, pose, machine et méthode de dessin. Les bords sont
+mesurés séparément. `max_frame_pct` exprime la part des 160 256 cycles
+PAL consommée par le dessin central le plus lent, hors restauration.
+
+Le [test des colonnes](../tests/sparse.rb) utilise une autre pose.
+À seize phases, NgColumns passe de 4 073 à 4 057 cycles moyens à taille
+constante (108 octets, 106 comprimés). Avec NG_STRIPS_FULL à 13 lignes,
+NG_STRIPS_COMPACT et NG_STRIPS_SAVE, l'indice de restauration désigne
+directement une ligne de huit octets de code. Le tripler donne l'entrée
+du dessin. Le module passe de 832 à 780 octets, de 396 à 368 comprimés,
+sans changer la réserve. Le dessin avec sauvegarde passe de 3 947 à
+3 928 cycles en moyenne, l'initialisation de 125 800 à 126 568 cycles.
 
 Le banc mesure aussi l'enregistrement et la copie des rectangles, des
 bandes de lignes identiques et des colonnes par groupe écran. Les

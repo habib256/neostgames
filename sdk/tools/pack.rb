@@ -150,7 +150,14 @@ if __FILE__==$PROGRAM_NAME
   charge=original.byteslice(28..)
   # Les littéraux ajoutent au plus un octet pour 255, plus un jeton.
   # Pour une suite de petites copies, chacune récupère au moins un octet.
-  raise 'Unsafe BSS margin' unless image.even? && bss.even? && memoire-charge.size>4096+charge.size/255
+  best=zones.delete('--best')
+  sector=1
+  if option=zones.find{|v|v.start_with?('--sector=')}
+    sector=Integer(zones.delete(option).split('=',2).last,10)
+    raise 'Expected --best with --sector=1..65536' unless best && sector.between?(1,65536)
+  end
+  raid_ok=memoire-charge.size>4096+charge.size/255
+  raise 'Unsafe BSS margin' unless image.even? && bss.even? && (raid_ok || best)
   raise 'Truncated TOS program' if charge.size<image+4
   dense=zones.delete('--dense')
   deep=zones.delete('--dense-deep')
@@ -158,17 +165,18 @@ if __FILE__==$PROGRAM_NAME
   rasters=zones.delete('--rasters')
   optimal=zones.delete('--optimal')
   fast=zones.delete('--fast-raid')
-  auto=zones.delete('--auto-filters')
+  auto=zones.delete('--auto-filters') || best
   lazy=zones.delete('--lazy')
-  raise 'Select one of --dense, --optimal or --lazy' if [dense,optimal,lazy].compact.size>1
+  raise 'Select one of --best, --dense, --optimal or --lazy' if [best,dense,optimal,lazy].compact.size>1
   raise 'Raster loading requires dense mode' if rasters && !dense
   raise 'Fast RaidPack requires a RaidPack stream' if fast && dense
-  if dense
+  if dense || best
     require_relative 'dense'
     # Même dans le pire cas, la fin de la tranche courante ne rattrape
     # pas la source. Une tranche brute occupe 16 Kio et un mot d'entête.
     marge=NgDense::WORKSPACE+NgDense::BLOCK+4096+2*(charge.size/NgDense::BLOCK)
-    raise 'Unsafe dense margin' unless memoire-charge.size>marge
+    dense_ok=memoire-charge.size>marge
+    raise 'Unsafe dense margin' if dense && !dense_ok
   end
   require_relative 'prediction'
   ranges=zones.map do |zone|
@@ -180,8 +188,7 @@ if __FILE__==$PROGRAM_NAME
   # Après restitution du flux, l'espace avant le décodeur est libre.
   # Laisser 1 Kio pour le chargeur et 1 Kio de marge en fin de mémoire.
   scratch=charge.size+charge.size%2
-  workspace=memoire-scratch-2048-(dense ? NgDense::WORKSPACE : 0)
-  build=lambda do |w,flux,table,layout|
+  build=lambda do |w,flux,table,layout,dense:,fast:,wide:|
     File.binwrite("#{w}/flux.bin",flux)
     File.write("#{w}/tailles.i","Memoire equ #{memoire}\nTailleImage equ #{image}\nTailleFlux equ #{flux.size}\n")
     File.open("#{w}/tailles.i",'a'){|f|f.puts 'NG_PACK_FAST equ 1'} if fast
@@ -189,7 +196,14 @@ if __FILE__==$PROGRAM_NAME
       File.open("#{w}/tailles.i",'a'){|f|f.puts "DENSE equ 1", "ReserveDense equ #{NgDense::WORKSPACE}"}
     end
     File.open("#{w}/tailles.i",'a'){|f|f.puts 'RASTERS equ 1'} if rasters
-    if table
+    if auto && table && table.size==14 && table.unpack1('@6n').zero?
+      start,stride,_,last=table.unpack('Nnnn')
+      step=fast && last>=3 ? 4 : 1
+      File.open("#{w}/tailles.i",'a') do |f|
+        f.puts "DeltaStart equ #{start}","DeltaStride equ #{stride}",
+               "DeltaWords equ #{last+1}","DeltaStep equ #{step}"
+      end
+    elsif table
       File.binwrite("#{w}/prediction.bin",table)
       File.open("#{w}/tailles.i",'a') { |f| f.puts 'PREDICTION equ 1' }
     end
@@ -198,6 +212,7 @@ if __FILE__==$PROGRAM_NAME
       pairs=unit==8
       File.open("#{w}/tailles.i",'a') do |f|
         f.puts 'LAYOUT equ 1',"LayoutWork equ #{scratch}",(pairs ? 'PAIRS equ 1' : 'SPLIT equ 1')
+        f.puts 'NG_PAIRS_WIDE equ 1' if wide
       end
       File.open("#{w}/layout.i",'w') do |f|
         f.puts "    move.w ##{unit/32-1},d6" unless pairs
@@ -220,32 +235,62 @@ if __FILE__==$PROGRAM_NAME
     entete=[magic,stub.size,0,memoire-stub.size,0,0,options,0].pack('nN6n')
     entete+stub+"\0"*4
   end
-  choose=lambda do |encode|
+  # Ne jamais agrandir un programme en mode automatique. À occupation
+  # disque égale, préférer le programme natif, puis le décodeur rapide.
+  order=%w[raw optimal-fast optimal dense-deep-fast dense-deep]
+  result=best ? original : nil
+  selected='raw'
+  name='plain'
+  score=lambda do |prg,codec,filter|
+    # Sur la même variante, éviter un inverse à espace disque égal.
+    # Les paires larges ne sont essayées que si leur coût est amorti.
+    priority={'plain'=>0,'pairs-wide'=>2,'pairs'=>3}.fetch(filter,1)
+    [(prg.size+sector-1)/sector,order.index(codec) || 0,priority,prg.size]
+  end
+  consider=lambda do |encode,codec|
+    use_dense=codec.start_with?('dense')
+    workspace=memoire-scratch-2048-(use_dense ? NgDense::WORKSPACE : 0)
+    # Deux lecteurs possibles pour le même flux, sans refaire l'analyse.
+    readers=best && !fast && sector>1 ? [false,true] : [!!fast]
     Dir.mktmpdir do |w|
+      trial=lambda do |stream,tag,table,layout|
+        readers.each do |quick|
+          kind=quick ? "#{codec}-fast" : codec
+          prg=build.call(w,stream,table,layout,dense:use_dense,fast:quick,wide:tag=='pairs-wide')
+          next unless prg
+          puts "Filter #{best ? kind+' ' : ''}#{tag}: #{prg.size}" if auto
+          if !result || (score.call(prg,kind,tag)<=>score.call(result,selected,name))<0
+            result,selected,name=prg,kind,tag
+          end
+        end
+      end
       flux=encode.call(charge)
-      best=build.call(w,flux,nil,nil) or raise 'Unexpected stub length'
-      name='plain'
-      puts "Filter plain: #{best.size}" if auto
+      trial.call(flux,'plain',nil,nil)
+      raise 'Unexpected stub length' unless result
       Prediction.each_layout(charge,ranges,texte,donnees,auto:auto,workspace:workspace) do |tag,data,table,layout|
         # Conserver le seuil et le parseur des anciennes constructions.
-        legacy=!auto && !dense && !optimal
-        trial=legacy ? RaidPack.compresse(data) : encode.call(data)
-        next if legacy && trial.size+table.size+128>=flux.size
-        prg=build.call(w,trial,table,layout)
-        next unless prg
-        puts "Filter #{tag}: #{prg.size}" if auto
-        best,name=prg,tag if prg.size<best.size
+        legacy=!auto && !use_dense && !optimal
+        stream=legacy ? RaidPack.compresse(data) : encode.call(data)
+        next if legacy && stream.size+table.size+128>=flux.size
+        trial.call(stream,tag,table,layout)
+        if best && sector>1 && tag=='pairs' && workspace>=4096 && layout[:groups].sum(&:last)>=4096
+          trial.call(stream,'pairs-wide',table,layout)
+        end
       end
-      puts "Selected filter: #{name}" if auto
-      File.binwrite(cible,best)
     end
   end
-  if dense
-    NgDense.with_encoder(deep:!!deep,&choose)
+  if best
+    RaidPack.with_optimal{|encode|consider.call(encode,'optimal')} if raid_ok
+    NgDense.with_encoder(deep:true){|encode|consider.call(encode,'dense-deep')} if dense_ok && !fast
+    puts "Selected codec: #{selected}"
+  elsif dense
+    NgDense.with_encoder(deep:!!deep){|encode|consider.call(encode,deep ? 'dense-deep' : 'dense')}
   elsif optimal
-    RaidPack.with_optimal(&choose)
+    RaidPack.with_optimal{|encode|consider.call(encode,'optimal')}
   else
-    choose.call(->(bytes){RaidPack.compresse(bytes,lazy: !!lazy)})
+    consider.call(->(bytes){RaidPack.compresse(bytes,lazy: !!lazy)},lazy ? 'lazy' : 'raid')
   end
+  puts "Selected filter: #{name}" if auto
+  File.binwrite(cible,result)
   puts "Packed #{source}: #{original.size} -> #{File.size(cible)} bytes"
 end

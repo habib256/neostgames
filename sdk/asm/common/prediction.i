@@ -1,3 +1,18 @@
+    ifd NG_DELTA4_ONLY
+; Lecteurs externes à pas constant. A0 = source, A2 = A0 + pas pair.
+; D3.W = nombre de tours moins un. Entrer à +0/+4/+8/+12 pour
+; restituer 4/3/2/1 mots au premier tour. Modifie A0/A2/D0/D3 et CCR.
+NgDelta4
+    rept 4
+    move.w (a0)+,d0
+    add.w d0,(a2)+
+    endr
+    ifne *-NgDelta4-16
+    fail "Delta loop must be 16 bytes"
+    endc
+    dbra d3,NgDelta4
+    rts
+    else
 ; Inverse de Prediction#encoder. A0 table générée par l'hôte, A1 base
 ; de la zone paire, flux déjà déplié, avant relogement. Pas de tampon.
 ; Détruit A0/A2-A4 et D0-D3. Les références précèdent le mot produit.
@@ -40,3 +55,4 @@ NgRestaurePredictions
     bra.s .bloc
 .fin
     rts
+    endc

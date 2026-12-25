@@ -41,16 +41,24 @@ Restore macro
     ifc '\2','Columns'
     move.w (a6),d0
     sub.w #Px,d0
+    ifd NG_SPRITE_PAIRS
+    and.w #14,d0
+    else
     and.w #15,d0
+    endc
     add.w d0,d0
     adda.w (a4,d0.w),a4
     endc
     move.w (a4)+,d7
     subq.w #1,d7
 .loop\@
-    move.w (a4)+,d0
-    add.w (a6),d0
+    move.w (a6),d0
     sub.w #Px,d0
+    ifd NG_SPRITE_PAIRS
+    ; Arrondir l'origine avant d'ajouter un décalage de bande impair.
+    and.w #-2,d0
+    endc
+    add.w (a4)+,d0
     move.w (a4)+,d1
     add.w 2(a6),d1
     sub.w #Py,d1

@@ -30,7 +30,16 @@ class Prediction
       seen[zones] = true
       filter = new(bytes)
       zones.each{|args|filter.ajouter(*args)}
-      yield name,filter.encoder,filter.table,nil
+      delta = filter.encoder
+      yield name,delta,filter.table,nil
+      # Coordonnées et trajectoires en mots. Si les écarts sont petits,
+      # séparer les octets de signe du reste après la prédiction.
+      next unless auto && %w[requested delta-2 delta-8 delta-160].include?(name)
+      block = [8192,2048].find{|b|b/2<=workspace && zones.any?{|_,n|n>=b}}
+      next unless block
+      split_layout(delta,zones,block) do |tag,data,layout|
+        yield "#{name}+#{tag}",data,filter.table,layout
+      end
     end
     return unless auto
     aligned = areas.filter_map{|o,n|[o,n-n%8] if n>=8}
@@ -40,12 +49,16 @@ class Prediction
     yield 'pairs',paired,nil,{groups:aligned,unit:8}
     [2048,8192,16384].each do |block|
       next if block/2>workspace
-      groups = areas.filter_map{|o,n|[o,n-n%block] if n>=block}
-      next if groups.empty?
-      filtered = bytes.dup
-      groups.each{|o,n|filtered[o,n]=split_words(bytes.byteslice(o,n),block:block)}
-      yield "split-#{block}",filtered,nil,{groups:groups,unit:block}
+      split_layout(bytes,areas,block){|tag,data,layout|yield tag,data,nil,layout}
     end
+  end
+
+  def self.split_layout(bytes,areas,block)
+    groups = areas.filter_map{|o,n|[o,n-n%block] if n>=block}
+    return if groups.empty?
+    filtered = bytes.dup
+    groups.each{|o,n|filtered[o,n]=split_words(bytes.byteslice(o,n),block:block)}
+    yield "split-#{block}",filtered,{groups:groups,unit:block}
   end
 
   # Rapprocher les octets de même poids. Conserver telle quelle toute

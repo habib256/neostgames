@@ -4,15 +4,28 @@
     ifd NG_PACK_FAST
 ; D0.L est strictement positif. Garder les accès par octet pour les
 ; adresses impaires et pour les copies qui se recouvrent dès le 2e octet.
-; Traiter les grandes suites par seize avant de passer au compteur 16 bits.
+; Après contrôle des bornes, sauter les (-longueur) modulo 16 premiers
+; MOVE.B. SUB.L/BHI traite les tours restants même au-delà de 64 Kio.
 NgRaidBytes macro
+    ifd NG_PACK
+    move.w d0,d3
+    neg.w d3
+    and.w #15,d3
+    add.w d3,d3
+    jmp .bulk\@(pc,d3.w)
+    else
+    ; Conserver le binaire des inclusions directes sans NG_PACK.
     cmp.l #16,d0
     blo.s .short\@
+    endc
 .bulk\@
     rept 16
     move.b (\1)+,(a1)+
     endr
     sub.l #16,d0
+    ifd NG_PACK
+    bhi.s .bulk\@
+    else
     beq.s .done\@
     cmp.l #16,d0
     bhs.s .bulk\@
@@ -22,6 +35,7 @@ NgRaidBytes macro
     move.b (\1)+,(a1)+
     dbra d0,.run\@
 .done\@
+    endc
     endm
 
 ; Flux interne. D0.L contient la longueur du jeton hors les quatre
@@ -160,8 +174,13 @@ DecompacteSur
     sub.l a0,d3
     ifd NG_PACK_FAST
     beq .dernier
+    ifd NG_PACK
+    subq.l #2,d3
+    bcs .erreur
+    else
     cmp.l #2,d3
     blo .erreur
+    endc
     else
     beq.s .dernier
     cmp.l #2,d3
@@ -205,11 +224,21 @@ DecompacteSur
     bhi.s .erreur
 .copie
     ifd NG_PACK_FAST
+    ifd NG_PACK
+    subq.l #4,d0
+    beq.s .quatre
+    NgRaidBytes a2
+.quatre
+    rept 4
+    move.b (a2)+,(a1)+
+    endr
+    else
     rept 3
     move.b (a2)+,(a1)+
     endr
     subq.l #3,d0
     NgRaidBytes a2
+    endc
     else
     move.b (a2)+,(a1)+
     subq.l #1,d0
