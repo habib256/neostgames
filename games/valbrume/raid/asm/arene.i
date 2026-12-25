@@ -470,5 +470,5 @@ MontreCoup
 NomsCoups
     dc.b '  THRUST  ','  COMBO   ','JUMP SMASH',' UPPERCUT ',' LOW KICK '
     dc.b '  SHIELD  ','  CHARGE  ','KICK GUARD',' COUNTER  ','KICK BOMB '
-    dc.b '   LEAP   ',' BACKHAND ','  STORM   ',' SHOULDER '
+    dc.b '   LEAP   ',' BACKHAND ','  STORM   ',' SHOULDER ',' HOME RUN '
     even

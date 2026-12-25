@@ -39,7 +39,7 @@ export NEOST_ROOT="$(cd ../neost && pwd)"
 make play-valbrume
 ```
 
-In any other emulator, or on a real machine, boot a **writable copy** in drive A on a color ST or STE with 1 MiB. The game saves your progress on the disk. Version 1.1 fits a standard 80-track disk (720 KiB) and leaves 36 KiB free before saving. To keep your progress, copy any `VALBRM1.SAV` and `VALBRM2.SAV` files from the old disk to the new copy. Testing covered emulated ST and STE systems. Physical hardware remains untested.
+In any other emulator, or on a real machine, boot a **writable copy** in drive A on a color ST or STE with 1 MiB. The game saves your progress on the disk. Version 1.1 fits a standard 80-track disk (720 KiB) and leaves 33 KiB free before saving. To keep your progress, copy any `VALBRM1.SAV` and `VALBRM2.SAV` files from the old disk to the new copy. Testing covered emulated ST and STE systems. Physical hardware remains untested.
 
 ## In development
 

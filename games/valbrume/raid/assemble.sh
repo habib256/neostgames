@@ -8,6 +8,7 @@ ruby raid/generators/aventure.rb
 ruby raid/generators/chargement.rb
 ruby raid/generators/impacts.rb
 ruby raid/generators/archer.rb
+ruby raid/generators/renvoi.rb
 ruby raid/generators/colonnes.rb
 ruby raid/generators/partition.rb
 ruby raid/generators/hache.rb

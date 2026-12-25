@@ -207,7 +207,7 @@ Sur **Arena**, la touche **2** ou le bouton du port 0 lance le duel. `EnArene` v
 
 Dans raid/asm/deux.i, `ManettesDuo` lit les deux ports et les touches physiques avant leur fusion. À la manche paire, J2 reçoit Bram. `PiloteDuo` remplace la décision de l’adversaire au repos. Les temps d’armé, les impacts, les parades et les projections restent ceux du jeu. Avant + Feu allonge l’estoc de vingt pixels au plus, Arrière + Feu recule de vingt-huit pixels si le cadre le permet. Le bandeau et le verdict comptent les victoires de chaque joueur, sans alimenter les meilleurs temps du solo.
 
-`ruby raid/deux.rb` pilote les deux ports de NeoST. Ajouter `out/Continent.st` pour démarrer sur la disquette de développement en lecture seule.
+`ruby raid/deux.rb` pilote les deux ports de NeoST. Ajouter `out/Continent.st` pour démarrer sur une copie de la disquette en lecture seule.
 
 Lancé depuis le bureau GEM avec 1 Mo, le programme de développement ne disposait plus que d’environ 400 octets à la RC29. Les trois raccords du second acte, jamais affichés sur ce disque, ne sont plus embarqués, et l’école est retirée. Le bourrage de la banque du roi n’est pas libre : la visite s’en sert, et y loger des tables a déréglé le ciel du phare pendant la démo. raid/memoire.rb mesure les marges à chaque construction et l’arrête si le programme d’essai dépasse son plafond ou si les quatre grappes libres de la disquette manquent. Le programme de la disquette, lancé depuis AUTO, a plus de place : à 957 526 octets il lui reste 11 604 octets de pile sur TOS 1.62, et son plafond garde 4 096 octets de pile. Après les corrections de la RC30, le programme d’essai n’a plus que quelques dizaines d’octets sous son propre plafond : tout ajout de code doit d’abord en libérer.
 
@@ -340,6 +340,7 @@ après une blessure.
 | Estoc au poignard | Feu bref au neutre | Ctrl bref |
 | Estoc haut, estoc bas, balayage | Trois impulsions de Feu au neutre | Ctrl |
 | Remontant | Haut + Feu | ↑ + Ctrl |
+| Home Run à la descente du remontant | Feu bref au neutre ou vers la cible en vol | Ctrl bref, seul ou avec la flèche vers la cible |
 | Coup de pied vers le bas | Bas + Feu | ↓ + Ctrl |
 | Coup d'épaule | Feu pendant la course | Ctrl pendant la course |
 | Frappe chargée | Maintenir Feu au neutre, relâcher | Maintenir puis relâcher Ctrl |

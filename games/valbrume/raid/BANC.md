@@ -2,22 +2,22 @@
 
 ## Version 1.1 · transport et composition des décors
 
-Construire avec `make valbrume-i`. Mesures sur l’image de 720 Kio. Le marquage de la version ajoute 62 octets au lanceur. Le programme du jeu et les deux banques sont identiques aux fichiers mesurés avant ce marquage. Les tailles des banques incluent le remplissage des secteurs. L’espace libre provient de la FAT avant la première sauvegarde.
+Construire avec `make valbrume-i`. Les deux images de la version 1.1 occupent 720 Kio. Depuis la première publication, la taille du code en mémoire a augmenté de 992 octets. Le lanceur et les deux banques conservent leur taille. Les tailles des banques incluent le remplissage des secteurs. L’espace libre provient de la FAT avant la première sauvegarde.
 
-| Octets | Deuxième série | Version 1.1 |
-| --- | ---: | ---: |
-| BRAM.PRG | 23 050 | 23 112 |
-| RAID.PRG comprimé | 392 480 | 393 120 |
-| VAL.PAK | 57 856 | 53 760 |
-| PORT.PAK | 243 200 | 223 232 |
-| Libres | 12 288 | 36 864 |
-| Texte | 86 996 | 87 068 |
-| Données | 726 022 | 725 484 |
-| BSS | 148 966 | 148 966 |
-| Total en RAM | 961 984 | 961 518 |
-| Marge sous le plafond de 965 034 octets | 3 050 | 3 516 |
+| Octets | Deuxième série | 1.1 initiale | 1.1 avec duel et Home Run |
+| --- | ---: | ---: | ---: |
+| BRAM.PRG | 23 050 | 23 112 | 23 112 |
+| RAID.PRG comprimé | 392 480 | 393 120 | 395 338 |
+| VAL.PAK | 57 856 | 53 760 | 53 760 |
+| PORT.PAK | 243 200 | 223 232 | 223 232 |
+| Libres | 12 288 | 36 864 | 33 792 |
+| Texte | 86 996 | 87 068 | 88 060 |
+| Données | 726 022 | 725 484 | 725 484 |
+| BSS | 148 966 | 148 966 | 148 966 |
+| Total en RAM | 961 984 | 961 518 | 962 510 |
+| Marge sous le plafond de 965 034 octets | 3 050 | 3 516 | 2 524 |
 
-Les quatre lots du port prennent respectivement 90 624, 41 472, 15 360 et 75 776 octets. La réserve du roi passe de 25 726 à 25 188 octets malgré l'agrandissement de la grotte. Les trois fragments du marché occupent 2 480, 898 et 10 274 octets. Le nouveau programme de la disquette prend 962 494 octets sans optimisation VASM. Autoriser les branches courtes et les formes immédiates courtes dans les zones sélectionnées économise 976 octets. Le démarrage, la VBL, la musique, le prologue et la décompression restent assemblés avec les optimisations désactivées.
+Les quatre lots du port prennent respectivement 90 624, 41 472, 15 360 et 75 776 octets. La réserve du roi passe de 25 726 à 25 188 octets malgré l'agrandissement de la grotte. Les trois fragments du marché occupent 2 480, 898 et 10 274 octets. Le programme de la 1.1 initiale prend 962 494 octets sans optimisation VASM. Autoriser les branches courtes et les formes immédiates courtes dans les zones sélectionnées économise 976 octets. Le démarrage, la VBL, la musique, le prologue et la décompression restent assemblés avec les optimisations désactivées.
 
 ### Mesure du rendu sur NeoST, PAL, 1 Mio
 

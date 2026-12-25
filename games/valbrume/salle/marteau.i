@@ -309,17 +309,22 @@ Armer
     moveq #19,d1
     bra .lance
 .depart
+    ifd CONTINENT
+    ; La magie et les frappes verticales ont déjà eu la priorité.
+    move.w MancheAvant,d0
+    beq .charge
+    jsr TenteRenvoi
+    bne .fin
+    tst.w ArriereRecent
+    beq.s .devant
+    jmp GardeRapide
+.devant
+    else
     move.b Droite,d0
     sub.b Gauche,d0
     beq.s .charge
     ext.w d0
     neg.w d0
-    ifd CONTINENT
-    ; La magie et les frappes verticales ont déjà eu la priorité.
-    tst.w ArriereRecent
-    beq.s .devant
-    jmp GardeRapide
-.devant
     endc
     tst.b Solo
     beq.s .direction
@@ -429,6 +434,12 @@ Armer
     bne .bas
     bra .haut
 .rapide
+    ifd CONTINENT
+    ; Au neutre, attendre le relâchement pour laisser le choix de charger.
+    move.w MancheAvant,d0
+    jsr TenteRenvoi
+    bne.s .fin
+    endc
     moveq #27,d1
     tst.w Fenetre
     beq.s .lance
@@ -459,6 +470,7 @@ Armer
 Lance
     ifd CONTINENT
     clr.w RiposteArc
+    clr.w RenvoiActif
     endc
     ifd RAID
     cmp.w #24,d1
@@ -557,6 +569,19 @@ Tempo
 
 ; Avancée du bassin lors de la détente, limitée par les corps et les murs.
 Fente
+    ifd CONTINENT
+    cmp.w #4,Etat
+    bne.s .charge
+    tst.w RenvoiActif
+    beq .fin
+    tst.b Touche
+    bne .fin
+    cmp.w #19,Temps
+    bhi .fin
+    move.w PasRenvoi,d0
+    jmp Limites
+.charge
+    endc
     cmp.w #20,Etat
     bne .fin
     tst.w Charge

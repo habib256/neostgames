@@ -65,7 +65,11 @@ DessineHorde
 PeintG
     ifd CONTINENT
     cmp.w #VolG,ModeG(a5)
-    bhs.s .poseVisible
+    blo.s .auSol
+    tst.w Port
+    bne.s .poseVisible
+    jmp PeintVolG
+.auSol
     endc
     tst.w VieG(a5)
     bne.s .visible

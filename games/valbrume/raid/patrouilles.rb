@@ -173,11 +173,30 @@ ENV.fetch('MACHINES','st ste').split.each do |machine|
     raise 'Cannot charge during flight' unless vol.last[:Charge]>0
     raise 'Missing landing' unless a.any?{|r|r[:Mode]==6 && r[:PV]>0}
     raise 'Charged follow-up missed' unless a.any?{|r|r.values_at(:PV,:PV2)==[0,2]}
-    b=s.parcours(85,{1=>129,7=>0,30=>128,35=>0},%i[Mode PV PV2 Points])
-    raise 'Air follow-up missed' unless b.any?{|r|r[:Mode]==12 && r[:PV]==0}
-    raise 'Duplicate collision or score' unless b.last.values_at(:PV2,:Points)==[2,1450]
-    puts "#{machine}: uppercut, collision, landing and charged follow-up OK"
+    b=s.parcours(85,{1=>129,7=>0,30=>128,35=>0},%i[Mode PV PV2 Carambolages Points])
+    raise 'Air follow-up missed' unless b.any?{|r|r.values_at(:Mode,:PV,:PV2,:Points)==[14,0,2,1450]}
+    raise 'Wrong collision count or score' unless b.last.values_at(:Mode,:PV2,:Carambolages,:Points)==[0,1,2,1950]
+    puts "#{machine}: uppercut, collision, neutral volley and charged follow-up OK"
   end
+  [[43,1,136,132],[44,-1,132,136]].each do |banc,sens,feu,arriere|
+    SondeValbrume.essai(machine,'uk',banc) do |s|
+      champs=%i[Mode PV PV2 PV4 Carambolages Points CoupArene SensFleche A X Sens Action]
+      a=s.parcours(90,{1=>129,7=>0,30=>feu,35=>0},champs)
+      raise 'Missing airborne KO' unless a.any?{|r|r.values_at(:Mode,:PV,:Points)==[9,0,450]}
+      vol=a.select{|r|r[:Mode]==14}
+      raise 'Wrong volley or KO score' unless vol.first&.values_at(:Sens,:CoupArene,:Points)==[sens&0xffff,15,850]
+      raise 'Volley crossed Bram' unless vol.all?{|r|(r[:A]-r[:X])*sens>0} &&
+        (vol.last[:A]-vol.first[:A])*sens>0
+      attendu=sens<0 ? [3,0,1,1600] : [2,1,1,1350]
+      raise 'Wrong volley target or score' unless a.last.values_at(:PV2,:PV4,:Carambolages,:Points)==attendu
+      raise 'Wrong arrow outcome' unless a.any?{|r|r[:SensFleche]!=0}==(sens>0)
+      # L'ancienne visée permettait de renvoyer le corps à travers Bram.
+      garde=s.parcours(60,{1=>129,7=>0,30=>arriere,35=>0},champs)
+      raise 'Back + Fire hijacked by volley' unless garde.any?{|r|r[:Action]==6} &&
+        garde.none?{|r|r[:Mode]==14} && garde.last[:Points]==450
+    end
+  end
+  puts "#{machine}: volleys follow the hammer both ways, rear guard and archer interruption OK"
   SondeValbrume.essai(machine,'uk',4) do |s|
     n,minimum=embuscade(s)
     puts "#{machine}: four entries, #{n} impacts, #{minimum} ticks minimum, three precise blocks and counter OK"

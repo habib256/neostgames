@@ -1,4 +1,4 @@
-; Un seul choc par vol. Après le choc, suivre la même parabole.
+; Un seul choc par vol. Seule une nouvelle frappe peut relancer le corps.
 ; Le dernier coup peut aussi lancer un corps déjà vaincu.
 ; Un coup plein accélère le vol horizontal des cibles légères.
 ; Les adversaires lourds restent au sol et le roi conserve sa parade.
@@ -80,6 +80,60 @@ ProjetteG
 .normal
     jmp CompteTouche
 
+; D0 = côté de la frappe, zéro au neutre. Z si le geste ordinaire
+; reste disponible. Au neutre, Bram se tourne vers le corps en vol.
+; Une commande vers l'autre côté reste disponible pour la garde.
+RenvoiActif dc.w 0
+PasRenvoi dc.w 0
+TenteRenvoi
+    lea Bande,a1
+    moveq #2,d2
+.cherche
+    move.w ModeG(a1),d1
+    sub.w #VolG,d1
+    cmp.w #RebondG-VolG,d1
+    bhi.s .suite
+    move.w TempsG(a1),d1
+    ; Le fer passe devant Bram trois à huit tops après l'impulsion.
+    sub.w #16,d1
+    cmp.w #11,d1
+    bhi.s .suite
+    moveq #1,d4
+    move.w (a1),d1
+    sub.w X,d1
+    bpl.s .distance
+    neg.w d1
+    neg.w d4
+.distance
+    cmp.w #64,d1
+    bhi.s .suite
+    tst.w d0
+    beq.s .arme
+    cmp.w d4,d0
+    beq.s .arme
+.suite
+    lea TailleG(a1),a1
+    dbra d2,.cherche
+    moveq #0,d1
+    rts
+.arme
+    move.w d4,Sens
+    ; Rapprocher le fer sur les six premiers appuis, sans dépasser
+    ; le corps si la première collision l'a déjà immobilisé tout près.
+    sub.w #24,d1
+    bpl.s .pas
+    moveq #0,d1
+.pas
+    lsr.w #3,d1
+    muls d4,d1
+    move.w d1,PasRenvoi
+    clr.w Puissance
+    moveq #4,d1
+    jsr Lance
+    move.w #1,RenvoiActif
+    move.w #12,Temps
+    rts
+
 ; t(32-t)/8 pixels au-dessus du sol. Le rectangle de restauration
 ; est calculé depuis la même origine sur chacune des pages.
 HauteurVolG
@@ -89,6 +143,8 @@ HauteurVolG
     mulu d4,d0
     cmp.w #EnclumeG,ModeG(a5)
     blo.s .arc
+    cmp.w #RenvoiG,ModeG(a5)
+    bhs.s .arc
     lsr.w #1,d0
 .arc
     lsr.w #3,d0
@@ -96,39 +152,106 @@ HauteurVolG
     suba.w d0,a3
     rts
 
+; A5 = fiche du gobelin. Comme pour une cabriole, le profil de 64 pixels
+; est décalé à l'abscisse exacte. Borner les cinq groupes à restaurer
+; même si la caméra continue après une collision au bord de l'écran.
+PeintVolG
+    move.w (a5),d0
+    cmp.w #32,d0
+    bge.s .droite
+    moveq #32,d0
+.droite
+    cmp.w #287,d0
+    ble.s .ancre
+    move.w #287,d0
+.ancre
+    move.w d0,d6
+    and.w #15,d6
+    lsr.w #4,d0
+    lsl.w #3,d0
+    move.l Dos,a3
+    adda.w d0,a3
+    lea 140*160-16(a3),a3
+    bsr HauteurVolG
+    move.l a3,a0
+    move.l a0,d0
+    sub.l Dos,d0
+    move.l a5,a6
+    jsr MarqueArcher
+    moveq #0,d5
+    tst.w DirG(a5)
+    bmi.s .pose
+    moveq #24,d5
+.pose
+    ; Genoux repliés au remontant et après le choc. Le coup chargé
+    ; et la reprise étendent les jambes dans le sillage du casque.
+    move.w ModeG(a5),d0
+    cmp.w #EnclumeG,d0
+    beq.s .tendu
+    cmp.w #RelaisG,d0
+    beq.s .tendu
+    cmp.w #RenvoiG,d0
+    beq.s .tendu
+    moveq #0,d0
+    bra.s .liste
+.tendu
+    moveq #2,d0
+.liste
+    lea PosesVolG+6,a4
+    move.l a4,a1
+    adda.w -6(a4,d0.w),a1
+    jsr PeintVol
+    ; PeintVol conserve l'ancre A0, le dictionnaire A4 et D5-D6.
+    move.l a4,a1
+    adda.w -2(a4),a1
+    jmp PeintVol
+
 AvanceVolG
-    ; Une reprise sur la descente exige un autre coup actif.
-    ; Le corps repart en trajectoire basse, sans seconde collision.
+    ; Seule la descente du remontant accepte une reprise. La phase
+    ; vient du marteau actuel, même sans autre adversaire au sol.
     cmp.w #EnclumeG,ModeG(a5)
     bhs .avance
     cmp.w #20,TempsG(a5)
-    blo.s .avance
-    tst.w VieG(a5)
-    beq.s .avance
+    blo .avance
+    tst.w RenvoiActif
+    beq .avance
     tst.b Touche
-    bne.s .avance
-    move.w Etat,d0
-    sub.w #27,d0
-    cmp.w #2,d0
-    bhi.s .avance
+    bne .avance
+    cmp.w #4,Etat
+    bne .avance
+    move.w Pose,d0
+    and.w #15,d0
+    move.w d0,PhaseCoup
     jsr DistanceG
     cmp.w Sens,d2
     beq.s .avance
-    cmp.w #54,d1
-    bhi.s .avance
     jsr Contact
     tst.b Touche
     beq.s .avance
+    clr.w Poussee
     jsr ChocEnnemi
     sub.w #14,ChocY
     bsr PrimeAdresse
+    ; Repartir de la même hauteur sur la branche montante de la parabole.
+    moveq #32,d0
+    sub.w TempsG(a5),d0
+    move.w d0,-(sp)
+    ; Ne payer le KO et ne déposer la fiole qu'une seule fois.
+    tst.w VieG(a5)
+    beq.s .renvoi
     moveq #2,d0
     jsr CompteTouche
-    move.w #ChuteG,ModeG(a5)
-    move.w #16,TempsG(a5)
+.renvoi
+    move.w (sp)+,TempsG(a5)
+    move.w #RenvoiG,ModeG(a5)
+    ; Le corps suit le marteau. Le déplacement soustrait DirG à X.
+    move.w Sens,DirG(a5)
+    neg.w DirG(a5)
+    move.w #13,PoseG(a5)
     move.w #7,Gel
-    move.w #4,Bruit
-    rts
+    move.w #27,Bruit
+    moveq #15,d0
+    jmp NommeCoup
 .avance
     addq.w #1,TempsG(a5)
     move.w TempsG(a5),d0
@@ -143,7 +266,10 @@ AvanceVolG
 .tourne
     move.w d0,PoseG(a5)
     cmp.w #ChuteG,ModeG(a5)
+    beq.s .glisse
+    cmp.w #RetombeG,ModeG(a5)
     bne.s .libre
+.glisse
     ; L'élan ne cesse pas net au contact de la deuxième cible.
     cmp.w #23,TempsG(a5)
     bhi .fin
@@ -154,12 +280,20 @@ AvanceVolG
     cmp.w #RebondG,ModeG(a5)
     beq .fin
     move.w DirG(a5),d2
+    cmp.w #RenvoiG,ModeG(a5)
+    bne.s .ordinaire
+    move.w d2,d0
+    lsl.w #3,d0
+    sub.w d0,(a5)
+    bra.s .pont
+.ordinaire
     cmp.w #EnclumeG,ModeG(a5)
     blo.s .pas
     sub.w d2,(a5)
     sub.w d2,(a5)
 .pas
     sub.w d2,(a5)
+.pont
     ; Sur le pont, la rambarde ne retient pas un fantassin léger.
     ; Les bords suivent le cadre du combat. Ne jamais repayer un KO.
     tst.w Port
@@ -201,7 +335,7 @@ AvanceVolG
     ble.s .borne
 .mur
     neg.w DirG(a5)
-    move.w #ChuteG,ModeG(a5)
+    bsr .retombe
     jsr ChocEnnemi
     move.w #3,Gel
     move.w #4,Bruit
@@ -246,12 +380,20 @@ AvanceVolG
     move.w #6,ModeG(a5)
     move.w #12,PoseG(a5)
     rts
+.retombe
+    ; Conserver la hauteur du vol, sans autre collision ni reprise.
+    cmp.w #RenvoiG,ModeG(a5)
+    bne.s .bas
+    move.w #RetombeG,ModeG(a5)
+    rts
+.bas
+    move.w #ChuteG,ModeG(a5)
+    rts
 .choc
     move.w ModeG(a5),-(sp)
-    ; Conserver la hauteur de la trajectoire basse après collision.
     cmp.w #EnclumeG,ModeG(a5)
     blo.s .rebond
-    move.w #ChuteG,ModeG(a5)
+    bsr.s .retombe
     bra.s .cible
 .rebond
     move.w #RebondG,ModeG(a5)

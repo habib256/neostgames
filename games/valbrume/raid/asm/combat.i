@@ -41,6 +41,8 @@ RebondG equ 10
 EnclumeG equ 11
 ChuteG equ 12
 RelaisG equ 13
+RenvoiG equ 14
+RetombeG equ 15
     endc
 
 Relance

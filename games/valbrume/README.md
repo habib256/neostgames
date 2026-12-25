@@ -4,9 +4,9 @@
 
 Run `make valbrume-i` to build the disk or `make run-valbrume-i` to play. The released disk is [`releases/Valbrume.st`](../../releases/Valbrume.st). The screenshots below show the forest, the bridges, the city gate and the new sailors captured in NeoST.
 
-Version 1.1 fits all 47 encounters and the complete ending on an 80-track disk (720 KiB). It leaves 36 KiB free before saving. Keep the launcher, `RAID.PRG`, `PORT.PAK` and `VAL.PAK` from the same build. The game expects `VBPC` for the harbor and `VBV2` for the valley. The version appears at the bottom right of the [loading screen](../../docs/releases/valbrume-loading.png).
+Version 1.1 fits all 47 encounters and the complete ending on an 80-track disk (720 KiB). It leaves 33 KiB free before saving. Keep the launcher, `RAID.PRG`, `PORT.PAK` and `VAL.PAK` from the same build. The game expects `VBPC` for the harbor and `VBV2` for the valley. The version appears at the bottom right of the [loading screen](../../docs/releases/valbrume-loading.png).
 
-**Upgrading from 1.0**
+**Keeping your saves**
 
 Copy any `VALBRM1.SAV` and `VALBRM2.SAV` files from your previous disk to the root of a fresh, writable copy of `Valbrume.st`. Choose **Quit** in the game to save before closing the emulator.
 
@@ -24,9 +24,13 @@ Boot a writable copy on a 1 MB color Atari ST or STE. The game follows the TOS v
 
 [Two ways to interrupt the captain](../../docs/valbrume-rc24.png) · Run `VALBRUME_I=1 ruby tools/disks.rb check` from the repository root to compare the first disk with `releases/Valbrume.st`. Any difference is an error.
 
+## Home Run
+
+Line up a light enemy between Bram and an archer. Launch the enemy with **Up + Fire**, then release. As they start to fall, tap **Fire** at neutral or press **Fire** toward them. The goblin flies in the direction of Bram’s swing, even after a knockout. The hit earns 400 extra points and can cause one more collision worth another 400.
+
 ## Arena
 
-In the development build, highlight **Arena** in the main menu, press **Left** or **Right** to choose any of the eleven locations and press **Fire** to fight. Your **Play** stage stays selected. The game draws opponents at random for each match. Only one shooter can join a pair. The Goblin King and the captain fight alone.
+Highlight **Arena** in the main menu, press **Left** or **Right** to choose any of the eleven locations and press **Fire** to fight. Your **Play** stage stays selected. The game draws opponents at random for each match. Only one shooter can join a pair. The Goblin King and the captain fight alone.
 
 Win two rounds to take the match. The verdict shows your time and your best time against that pair. **Fire** starts a new draw at the same location. **Esc** returns to the Arena row. The Goblin King keeps his single duel. Switching between the valley and the coast reads the disk.
 

@@ -37,9 +37,9 @@ Pour revoir la page de titre depuis le menu, place-toi sur **Quit**, choisis **T
 
 Sur l’écran titre, tape **TRAINER** en majuscules ou minuscules. Le menu s’ouvre automatiquement. Sur **Play**, utilise gauche ou droite pour parcourir les onze niveaux. Le mode reste actif jusqu’à la fermeture du jeu. Quitter dans ce mode laisse la sauvegarde et le record sur disque intacts.
 
-### Jouer en arène dans la version de développement
+### Jouer en arène
 
-Sur la disquette construite avec `make valbrume-i`, place-toi sur **Arena**, choisis le lieu avec **gauche** ou **droite**, puis appuie sur **Feu**. Les onze lieux sont disponibles dès le début. Ton niveau de départ sur **Play** reste le même. Dans **Options**, tu peux toujours régler le mode de campagne, la difficulté et la rune.
+Au menu principal, place-toi sur **Arena**, choisis le lieu avec **gauche** ou **droite**, puis appuie sur **Feu**. Les onze lieux sont disponibles dès le début. Ton niveau de départ sur **Play** reste le même. Dans **Options**, tu peux toujours régler le mode de campagne, la difficulté et la rune.
 
 Le jeu tire les adversaires au sort à chaque match. Dans la vallée, tu rencontres des sabreurs, lanciers, vétérans, archers et artificiers. Sur la côte, les marins, les crabes et les mousses remplacent les trois premiers. Un seul tireur peut entrer à la fois. Le capitaine et le Roi gobelin combattent seuls.
 
@@ -47,7 +47,7 @@ Il faut gagner deux manches. Ta vie revient au maximum à chaque manche et tu re
 
 Passer de la vallée à la côte ou revenir dans la vallée demande une lecture de la disquette. Les meilleurs temps d’arène ne sont pas sauvegardés.
 
-### Duel à deux dans la version de développement
+### Duel à deux
 
 Choisissez le lieu sur **Arena**, puis appuyez sur **2** ou sur **Feu du port 0** (la prise souris). J1 joue Bram avec le joystick du port 1 ou les flèches et Ctrl. J2 joue le gobelin avec le port 0 ou I, J, K, L et Espace. Chacun garde sa manette ou ses touches pendant tout le match.
 
@@ -245,12 +245,15 @@ Attends que les ennemis soient entrés dans l’arène pour frapper toute la ban
 
 **Pour projeter un ennemi**, aligne un mousse ou un gobelin affaibli devant un autre adversaire et frappe avec **Haut + Feu**. Le premier peut blesser le second en vol. Maintiens Feu pendant la chute pour préparer le coup chargé.
 
+**Home Run** · Place le gobelin entre Bram et l’archer. Relâche le bouton après le remontant. Dès que le gobelin redescend à portée, donne un coup bref sur **Feu**, au neutre ou en poussant vers lui. Même KO, il repart dans le sens du coup de marteau et peut percuter l’archer avant qu’il décoche sa flèche.
+
 **Contre un vétéran**, surveille la cinquième vague des ponts et les vagues 1, 4 et 5 de la ville, et tout premier sabre en Normal ou Hard. Après deux estocs rapprochés, il lève son petit bouclier. Quand il se protège, passe sous la garde avec Bas + Feu, donne un remontant avec Haut + Feu ou frappe dans son dos.
 
 **Aux quais**, garde les jambes du crabe à portée de ton coup de pied. Sur les deux dernières vagues, repère l’archer avant de t’engager face au boucanier. Le tireur change de rive.
 
 ## Marquer des points
 
+- Un **Home Run** rapporte **400 points** et permet un nouveau choc à **400 points**. Un gobelin déjà vaincu ne rapporte pas une deuxième prime de KO.
 - Hors duel royal, tes armes rapportent **100 points par point de vie retiré**. Le bonus de série compte, les dégâts excédentaires sont ignorés.
 - **Skill +400** récompense une riposte en vol contre l’archer, une première rupture de garde, un coup porté à un adversaire déstabilisé ou une interruption de frappe lourde. Une première rupture reste payée si tu as déjà obtenu la prime en interrompant le même garde.
 - **Perfect** rapporte 500 points si tu termines la vague sans encaisser de coup. Te soigner ne rétablit pas la prime.

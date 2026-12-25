@@ -70,6 +70,34 @@
     move.w #60,FlecheX
     move.w #182,FlecheY
     endc
+    ifge BENCH-43
+    ifle BENCH-44
+    ; Le remontant suffit à vaincre le premier sabreur. Le placer
+    ; entre Bram et sa cible, sabreur à droite ou archer à gauche.
+    move.w #Arene,Epreuve
+    move.w #1,EnArene
+    ifeq BENCH-43
+    move.w #130,X
+    move.w #1,Sens
+    move.w #166,Bande
+    else
+    move.w #189,X
+    move.w #-1,Sens
+    move.w #153,Bande
+    endc
+    move.w #2,Bande+VieG
+    clr.l Bande+ModeG
+    move.w #276,Bande+TailleG
+    move.w #3,Bande+TailleG+VieG
+    clr.w Bande+TailleG+ModeG
+    move.w #180,Bande+TailleG+TempsG
+    move.w #1,Archer+VieG
+    move.w #1,Archer+DirG
+    move.w #5,Archer+ModeG
+    move.w #8,Archer+TempsG
+    clr.w Assauts
+    endc
+    endc
     ifeq BENCH-37
     ; Une flamme entre le premier adversaire et Bram.
     move.w #160,X

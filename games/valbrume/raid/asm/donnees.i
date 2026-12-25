@@ -125,6 +125,9 @@ FerVolant incbin "out/hache.dat"
     ; RetourVal restaure ce bloc avant de réafficher le titre.
 TablesRideau incbin "out/val.rideaux"
 FinRideaux
+    ; Les gobelins ne sont présents que dans la vallée. Le chargement
+    ; des quais peut donc écraser leurs poses en vol avec les calques.
+PosesVolG incbin "out/renvoi.dat"
     ifgt *-Couronnebas-StockRoi
     fail "Effects exceed king bank"
     endc
