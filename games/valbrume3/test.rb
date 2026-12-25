@@ -2,6 +2,7 @@
 # relire la disquette pour chaque essai ; les essais tournent ensemble.
 require 'open3'
 require_relative 'paysages'
+require_relative 'encres'
 require 'tmpdir'
 require 'fileutils'
 Dir.chdir(__dir__)
@@ -14,6 +15,20 @@ EQU=File.read('out/glisse.lst').scan(/^(\w+) +E:(\h{8})$/).to_h{|n,v|[n,v.hex]}
 LONGS=%w[Metres PivotX PivotY Avalanche Altitude Noeud Score CordeP+96 CordeP+100 Voulu]
 MOTS=%w[Etat Images Mesure Temps Runes Saltos Culbutes Monture Chute Appui Tour Elan AxeX AxeY Front Sens Figure Combo Schuss CordeN SurCorde CordeTemps Niveau Vol Zone ButRunes Dir Tenu PoseVue Plante Cap Vie Deferle Souffles Super]
 MOTS.concat(%w[Course PasNiveau SignalSaut Allure Fenetre Reprises Lueur Reussis Accalmie Voile Epargne])
+# Les quatre palettes partagent le même ciel. Vérifier aussi la jonction
+# du dernier éclairage au premier, avec un cran au plus par composante ST.
+raise 'Invalid lighting clock' unless EQU.fetch('FIN_PISTE')==PAS_PISTE &&
+  PAS_PISTE%PAS_LUMIERE==0 && PAS_PISTE/PAS_LUMIERE<NB_LUMIERES
+cycles=File.binread('out/lumieres.bin').unpack('n*').each_slice(32).each_slice(NB_LUMIERES).to_a
+ciels=cycles.map{|cycle|cycle.map{|palette|palette[16,15]}}.uniq
+raise 'Inconsistent skies' unless cycles.size==4 && ciels.size==1 && ciels.first.uniq.size==NB_LUMIERES
+cycles.each do |cycle|
+  (cycle+[cycle.first]).each_cons(2) do |a,b|
+    raise 'Abrupt lighting change' unless a.zip(b).all?{|u,v|
+      [8,4,0].all?{|bit|(((u>>bit)&7)-((v>>bit)&7)).abs<=1}
+    }
+  end
+end
 # Après la première VBL du titre avec le lecteur accéléré,
 # avant le point de synchronisation Temps=150 utilisé par controles.
 DEPART={'st'=>1195,'ste'=>1695}
@@ -552,8 +567,19 @@ def relief(m,base,ordre,lire,jeu,poser)
     verifies[i] ||= octets(ordre,lire.('ReserveFond',4),EQU.fetch('TAILLE_VUE'))==
       File.binread("out/#{PAYSAGES.fetch(i).first}.bin")
   end
+  # Contrôler le pointeur réellement lu en VBL, hors du fondu. Le jeu
+  # actualise la lumière tous les trois pas, l'atlas à l'instant demandé.
+  lumiere=lambda do |rang,vue|
+    pas=lire.('PasNiveau')
+    bloc=PAYSAGES.fetch(vue)[2]*NB_LUMIERES
+    adresse=lire.('Lumiere',4)-base-SYM.fetch('Lumieres')
+    FAUTES << "#{m}: lighting at level #{rang+1}, step #{pas}" unless (0..2).any?{|retard|
+      adresse==64*(bloc+heure_vue(rang,pas-retard))
+    }
+  end
   EQU.fetch('NbNiveaux').times do |rang|
     versant,vallee,col=ITINERAIRES.fetch(rang)
+    lumiere.(rang,versant)
     FAUTES << "#{m}: landscape #{rang+1}" unless lire.('DecorActif')==versant &&
       lire.('PrepReste').between?(0,EQU.fetch('H_PAYS'))
     avant=intervalle
@@ -575,6 +601,7 @@ def relief(m,base,ordre,lire,jeu,poser)
     FAUTES << "#{m}: wrong valley #{rang+1}" unless lire.('DecorActif')==vallee && lire.('Brume')==0 &&
       lire.('Voile')==0 && lire.('Zone')==rang%3 && lire.('Accalmie')==0 &&
       reserve.(col)
+    lumiere.(rang,vallee)
     poser.('PasNiveau',4770)
     jeu.('00',15)
     FAUTES << "#{m}: premature pass #{rang+1}" unless lire.('Zone')==rang%3 && lire.('Voile')==0 && lire.('Niveau')==rang+1
@@ -595,6 +622,7 @@ def relief(m,base,ordre,lire,jeu,poser)
       ordre.('load 8')
     end
     jeu.('00',30)
+    lumiere.(rang,col)
     poser.('PasNiveau',5385)
     jeu.('00',90)
     if rang==49
@@ -876,6 +904,7 @@ def ski_libre(m,ordre,lire,jeu,poser)
   FAUTES << "#{m}: previous level" unless lire.('DepartLibre')==50
   jeu.('00',75)
   FAUTES << "#{m}: preview of last level" unless lire.('DecorActif')==ITINERAIRES.last.first && lire.('Etat')==0
+  apercu=lire.('Lumiere',4)
   tap.('08')
   FAUTES << "#{m}: next level" unless lire.('DepartLibre')==1
   jeu.('08',55)
@@ -886,6 +915,7 @@ def ski_libre(m,ordre,lire,jeu,poser)
   tap.('02')
   tap.('04')
   tap.('80')
+  FAUTES << "#{m}: free ski preview lighting" unless lire.('Lumiere',4)==apercu
   jeu.('00',150)
   FAUTES << "#{m}: last slope start" unless lire.('Niveau')==50 && lire.('Famille')==7 && lire.('Etat')==1 &&
     lire.('Zone')==1 && lire.('DecorActif')==ITINERAIRES.last.first && lire.('Vies')==3 &&
@@ -898,6 +928,7 @@ def ski_libre(m,ordre,lire,jeu,poser)
     lire.('Metres')>0 && lire.('Record',4)==0 && lire.('RecordMetres')==0
   tap.('80')
   FAUTES << "#{m}: free ski checkpoint" unless lire.('Niveau')==50 && lire.('Vies')==2 && lire.('Etat')==1
+  FAUTES << "#{m}: checkpoint lighting" unless lire.('Lumiere',4)==apercu
   ordre.('load 8')
   poser.('PasNiveau',5385)
   jeu.('00',95)

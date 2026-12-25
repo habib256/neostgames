@@ -74,7 +74,7 @@ Press **Up** or **I** in Free Ski to ski from the chosen level through level 50.
 
 Press **P** to see where you are. **P** or **Fire** resumes the descent. **Left + Fire** while paused returns to the title. Finishing level 50 takes you back to the Free Ski selector. Scenic runs leave campaign progress and personal bests untouched.
 
-To browse the scenery without the foreground slope, run `ruby games/valbrume3/atlas.rb` from the repository root after building the disk. Open `games/valbrume3/out/atlas.html` in a browser. Use the arrow keys to change levels and **1**, **2** or **3** to view the start, halfway point or pass. The atlas reads the ST bitplanes and lighting tables and works offline.
+To browse the scenery without the foreground slope, run `ruby games/valbrume3/atlas.rb` from the repository root after building the disk. Open `games/valbrume3/out/atlas.html` in a browser. Drag **Descent** to see how the light changes over 108 seconds. The three thumbnails jump to the start, second slope and pass. Use the level selector to compare different routes at the same point in the descent. The atlas reads the ST bitplanes and lighting tables and works offline.
 
 ## Practice
 
@@ -175,9 +175,9 @@ The shield follows the slope on the snow. During a flip, the camera follows the 
 
 ## The view downhill
 
-The first six levels take Bram past high peaks, a glacier, an alpine lake, a valley of larches, an icefall and a fjord. This sequence repeats across the 50 levels. The last stretch of each level alternates between a sea of clouds and granite spires. Free Ski uses the same views as the campaign.
+Each of the 50 levels pairs two different views for 48 seconds each, then crosses one of four high passes for 12 seconds. No pair repeats. The first run starts below the peaks, follows the larch valley and climbs above a sea of clouds. The glacier on level 2 opens under the same pink sky that lit the pass.
 
-The sky changes slowly with time on the slope. The peaks drift with the distance skied. A brief veil of snow softens the transition at the pass. Hold **H** at the title for help or press **P** during play to review progress. The two small displays in the upper corners leave the skyline open.
+The peaks drift with distance. Sunlight follows the clock, warming the ridges at sunset and cooling the shadows through the blue hour. The cycle continues across level boundaries and stops when you pause. The Free Ski preview, a Scenic start and a checkpoint retry all use the same light as the campaign at that level.
 
 ## How it works
 
@@ -196,7 +196,7 @@ The sky changes slowly with time on the slope. The peaks drift with the distance
 - [geants.js](geants.js) builds the three giants, with six strides or wing beats at three angles and seven riderless poses per species. The saddle carries Bram and his scarf through the same rotation. The `--apercu` command also writes `out/geants.gif`. [geants.i](geants.i) schedules the encounters and steers the dragon by adjusting vertical acceleration from the height above the slope and its rate of change.
 - [glisse.s](glisse.s) keeps short button presses from both joystick ports between pictures. If a joystick packet is already arriving at input time, interrupts stay enabled for a bounded wait of about one byte. Short taps on P and Space are also latched.
 - The two screen pages keep separate copies of the last values drawn on the status bar. Only changes require a redraw. Starting a run or restoring a checkpoint invalidates both copies.
-- [encres.rb](encres.rb) uses four landscape palettes and 48 lighting steps from morning to late afternoon. The sky and distant ridges change colour while the snow, skier and flags keep their contrast.
+- [encres.rb](encres.rb) precomputes a 48-step loop for each of four landscape palettes. Each step lasts four seconds. A level advances the loop by 27 steps, giving 16 distinct starting times. The 68000 reads one starting byte per route. The palette bank still occupies 12,288 bytes.
 - [air.rb](air.rb) writes the two original tunes, 96 seconds for the slopes and 13 for the passes, as YM registers played at 50 Hz from the VBL. Sound effects only borrow the third voice.
 
 The [source paintings](art/README.md) were generated with OpenAI ImageGen. [bram.js](bram.js) adds indexed pixel art for the costumes, faces and shields.
@@ -205,7 +205,9 @@ The [source paintings](art/README.md) were generated with OpenAI ImageGen. [bram
 
 The descent targets 25 pictures per second on a PAL ST or STE with 1 MiB. The title and results stay at three frames per picture. The standard tests check that at least 95% of the pictures in each measured descent take two PAL frames and that the physics clock stays within three steps of elapsed time. The tests check the transitions on all 50 levels by moving the clock to just before each one. They compare the unpacked views with the original bitplanes and check the first pixel shift. These measurements come from NeoST. Testing on physical hardware is still needed.
 
-Across the standard skiing, stunt and demo sequences, 13,415 of 13,437 pictures on ST and 13,285 of 13,311 on STE took two PAL frames. The rest took three. Both machines averaged 24.98 pictures per second. Both neutral and full-tuck runs reached level 2 within two PAL frames of 108 seconds.
+With the first Scenic build, 13,415 of 13,437 pictures on ST and 13,285 of 13,311 on STE took two PAL frames across the standard skiing, stunt and demo sequences. The rest took three. Both machines averaged 24.98 pictures per second. Both neutral and full-tuck runs reached level 2 within two PAL frames of 108 seconds.
+
+With continuous lighting, an uninterrupted Scenic run from level 1 rendered 2,800 pictures in 5,600 PAL frames on each machine. Both reached level 2 after 107.98 seconds. The 50-level test also checks the active palette on both slopes and at every pass.
 
 In a separate level 1 run with the Giants build, both machines rendered all 374 pictures on the polar bear and all 374 on the dragon in two PAL frames each. From the title snapshot used by [test.rb](test.rb), the joystick sent Fire on frames 20–23, Down on 1460–1469 and 3145–3152, then Fire on 3160–3799. Both rides ended with Bram back on his shield.
 
@@ -232,15 +234,17 @@ The compressed build puts 83,316 bytes of track, lighting, interface, physics an
 | Separate panorama streams | — | — | 205,652 | 180,934 | 180,934 |
 | Panorama work buffers | 151,680 | 50,560 | 75,840 | 75,840 | 75,840 |
 
-The [boot benchmark](../../sdk/benchmarks/boot.rb) uses normal floppy timing and checks all 473,496 unpacked bytes in memory. With the same 18 views, compression cut time to install the vertical blank handler from 48.46 to 41.14 seconds on ST and from 58.50 to 51.08 seconds on STE. The build with Scenic measured 40.96 seconds on ST and 50.96 seconds on STE. The disk has 338,944 bytes free.
+The [boot benchmark](../../sdk/benchmarks/boot.rb) uses normal floppy timing and checks all 473,496 unpacked bytes in memory. With the same 18 views, compression cut time to install the vertical blank handler from 48.46 to 41.14 seconds on ST and from 58.50 to 51.08 seconds on STE. The first Scenic build measured 40.96 seconds on ST and 50.96 seconds on STE.
+
+Continuous lighting adds 88 bytes of RAM (856,538 total) and 706 bytes to SNOW.PRG (390,217 total). The packed bank occupies 163,472 bytes. Boot took 41.00 seconds on ST and 51.00 seconds on STE. The disk has 337,920 bytes free.
 
 Run `CYCLES=1 make test-valbrume-iii` to measure the current build. Each sample covers 24 complete pictures from input polling through drawing, including interrupt time and excluding the final wait for display. The table shows 68000 cycles on the emulated ST.
 
-| Scene | First 18 views mean / peak | Compressed mean / peak | With Scenic mean / peak |
-| --- | ---: | ---: | ---: |
-| Skiing | 251,123 / 258,736 | 251,132 / 258,740 | 251,346 / 258,952 |
-| Jump | 247,736 / 259,368 | 247,737 / 259,372 | 247,968 / 259,580 |
-| Demo | 255,246 / 265,876 | 255,237 / 265,868 | 255,450 / 266,100 |
+| Scene | First 18 views mean / peak | Compressed mean / peak | Scenic mean / peak | Continuous light mean / peak |
+| --- | ---: | ---: | ---: | ---: |
+| Skiing | 251,123 / 258,736 | 251,132 / 258,740 | 251,346 / 258,952 | 251,389 / 259,012 |
+| Jump | 247,736 / 259,368 | 247,737 / 259,372 | 247,968 / 259,580 | 248,004 / 259,664 |
+| Demo | 255,246 / 265,876 | 255,237 / 265,868 | 255,450 / 266,100 | 255,450 / 266,112 |
 
 The raster can still shift the left edge of a sky band by a few pixels depending on when the interrupt runs.
 

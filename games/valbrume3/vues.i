@@ -70,7 +70,10 @@ OuvreVue
     ; Même montagne après une chute : recaler le défilement sur le
     ; nouveau départ, même si le tampon n'a pas changé.
     move.w #1,NouveauFond
+    lea HeuresDepart(pc),a0
+    move.w Etage,d2
     moveq #0,d0
+    move.b (a0,d2.w),d0
     bsr PaletteVue
     move.l a0,Lumiere
     move.l a0,Source
@@ -109,6 +112,10 @@ Suite
     beq.s .route
     subq.w #1,d2
 .route
+    ; Même lumière au sélecteur, en campagne et au retour au refuge.
+    lea HeuresDepart(pc),a1
+    moveq #0,d3
+    move.b (a1,d2.w),d3
     lsl.w #2,d2
     lea Itineraires,a1
     adda.w d2,a1
@@ -117,14 +124,20 @@ Suite
     cmp.w #AIR_LIBRE,d0
     blo.s .pente
     addq.l #2,a1
-    moveq #NbLumieres-1,d0
-    bra.s .etape
+    bra.s .heure
 .pente
     cmp.w #AIR_LIBRE/2,d0
     blo.s .heure
     addq.l #1,a1
 .heure
-    divu #100,d0
+    ; L'horloge avance aussi pendant les douze secondes du col.
+    ; Une piste dure moins d'un cycle, un seul retour à zéro suffit.
+    add.w #PasLumiere/2,d0
+    divu #PasLumiere,d0
+    add.w d3,d0
+    cmp.w #NbLumieres,d0
+    blo.s .etape
+    sub.w #NbLumieres,d0
 .etape
     move.b (a1)+,d4
     move.b (a1),d5
