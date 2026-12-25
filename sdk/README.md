@@ -78,10 +78,10 @@ or 16,384 bytes when the program has enough temporary storage.
 The search takes longer on the host. A smaller file can take longer to
 unpack on the ST.
 
-`--fast-raid` adds 134 bytes to the RaidPack decoder. It skips calls for
-short lengths and expands long runs sixteen bytes at a time. The PRG
-loader spends another 62 bytes to move the stream and clear BSS in
-32-byte blocks. It retains the original memory allocation. For a separate
+`--fast-raid` adds 106 bytes to the internal RaidPack decoder. It jumps
+into a sequence of sixteen byte moves and handles four-byte matches directly.
+The PRG loader spends another 62 bytes to move the stream and clear BSS
+in 32-byte blocks. It retains the original memory allocation. For a separate
 assembly program set `NG_PACK_FAST` with
 `NG_PACK`. For embedded streams, see the [in-place buffer calculation](docs/PREDICTION.md#raidpack-optimal).
 

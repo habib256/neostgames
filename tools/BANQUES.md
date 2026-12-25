@@ -329,6 +329,27 @@ gain net à 44 701 octets. Il faut 278 octets résidents supplémentaires.
 Le banc compare les 486 102 octets restitués à la banque d'origine sur
 chaque machine. Le gain de 202 et 201 trames représente 4,04 s et 4,02 s.
 
+### Gain du décodeur RaidPack interne et de la remise en ordre
+
+Sur les mêmes sources de jeux que dans `578f80a`, le [saut selon la
+longueur](../sdk/docs/PREDICTION.md#raidpack-optimal) dans RaidPack
+et les déplacements fixes de MOVEP dans NgInterleave réduisent encore
+le temps de démarrage. Les flux sont identiques. Les valeurs de cette
+table incluent le coût des deux routines, sans additionner de gains
+théoriques de compression.
+
+| Programme | AUTO avant → après | RAM avant → après | Trame ST | Trame STE |
+|---|---:|---:|---:|---:|
+| Montée autonome | 270 418 → 270 386 | 946 450 → 946 450 | 1 704 → 1 687 | 2 204 → 2 188 |
+| Valbrume III | 324 083 → 324 050 | 868 028 → 867 996 | 1 824 → 1 804 | 2 325 → 2 305 |
+
+Sur les deux machines, la banque de 486 102 octets est identique après
+dépliage et remise en ordre. En prenant les versions avec anticipation
+comme référence, la montée gagne 14 326 octets et 2,56 s. Valbrume III
+gagne 44 734 octets et 4,44 s sur ST, 4,42 s sur STE, pour 246 octets
+résidents supplémentaires. Les tailles évoluent avec les contenus des
+jeux. Comparer les variantes à partir du même programme ou de la même banque.
+
 À la racine du dépôt, `make bench-boot` reconstruit ces trois disquettes
 et lance les mesures. Prévoir un compilateur C99 sur l’hôte et les deux
 ROM locales. Pour mesurer un seul jeu déjà construit, exporter les chemins

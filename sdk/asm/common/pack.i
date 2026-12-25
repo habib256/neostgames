@@ -23,6 +23,28 @@ NgRaidBytes macro
     dbra d0,.run\@
 .done\@
     endm
+
+; Flux interne. D0.L contient la longueur du jeton hors les quatre
+; octets obligatoires d'une copie. Pour les longueurs de 0 à 14,
+; entrer directement dans la suite de MOVE.B. D3 compte les tours
+; complets des suites étendues, y compris au-delà de 64 Kio.
+NgRaidRun macro
+    moveq #0,d3
+    cmp.w #15,d0
+    blo.s .short\@
+    bsr .taille
+.short\@
+    neg.w d0
+    add.w d0,d0
+    jmp .end\@(pc,d0.w)
+.bulk\@
+    rept 16
+    move.b (\1)+,(a1)+
+    endr
+.end\@
+    subq.l #1,d3
+    bpl.s .bulk\@
+    endm
     endc
 
     ifnd NG_PACK_SAFE_ONLY
@@ -36,11 +58,7 @@ Decompacte
     lsr.w #4,d0
     beq.s .distance
     ifd NG_PACK_FAST
-    cmp.w #15,d0
-    blo.s .brut
-    bsr .taille
-.brut
-    NgRaidBytes a0
+    NgRaidRun a0
     else
     bsr.s .taille
 .brut
@@ -50,11 +68,7 @@ Decompacte
     endc
 .distance
     cmpa.l a3,a0
-    ifd NG_PACK_FAST
-    beq .fin
-    else
     beq.s .fin
-    endc
     moveq #0,d2
     move.b (a0)+,d2
     lsl.w #8,d2
@@ -64,15 +78,12 @@ Decompacte
     moveq #15,d0
     and.w d1,d0
     ifd NG_PACK_FAST
-    cmp.w #15,d0
-    blo.s .copie
-    bsr.s .taille
-.copie
-    rept 3
+    beq.s .four
+    NgRaidRun a2
+.four
+    rept 4
     move.b (a2)+,(a1)+
     endr
-    addq.l #1,d0
-    NgRaidBytes a2
     bra .jeton
 .taille
     else
@@ -85,13 +96,18 @@ Decompacte
 .taille
     cmp.w #15,d0
     bne.s .fin
-    endc
     moveq #0,d3
+    endc
 .suite
     move.b (a0)+,d3
     add.l d3,d0
     cmp.b #255,d3
     beq.s .suite
+    ifd NG_PACK_FAST
+    move.l d0,d3
+    lsr.l #4,d3
+    and.w #15,d0
+    endc
 .fin
     rts
     endc

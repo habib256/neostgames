@@ -153,6 +153,7 @@ tests/optimal.rb
 tests/preview.rb
 tests/probe.rb
 tests/profile.rb
+tests/raid_fast.rb
 tests/restore.rb
 tests/restore.s
 tests/sample.rb

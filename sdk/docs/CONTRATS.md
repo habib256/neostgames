@@ -295,7 +295,11 @@ Ne pas appeler la routine sans bloc entier. Les derniers octets restent
 en place. A0 avance après les blocs, A1 et D6 sont préservés. Détruit
 D0–D1, D5, D7, A2–A3 et CCR. La première moitié est mise de côté pour
 entrelacer les deux suites par MOVEP sans écraser un octet à lire.
-Sur ST et STE émulés, deux blocs de 2 048 octets prennent 54 392 cycles.
+Les huit MOVEP de chaque groupe de 32 octets utilisent des déplacements
+fixes. La routine avance A2 une fois par groupe. Sur ST et STE émulés,
+le [test](../tests/dense_safe.rb) de deux blocs de 2 048 octets passe de
+54 392 à 51 320 cycles. Le code passe de 88 à 84 octets, sans réserve
+supplémentaire.
 
 ## NG_CLIP
 
