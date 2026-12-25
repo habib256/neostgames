@@ -582,6 +582,13 @@ Affrontement
     or.w SouffleBombe,d0
     endc
     bne .fin
+    ifd CONTINENT
+    cmp.w #DeuxJoueurs,EnArene
+    bne.s .repos
+    cmp.w #1,RangDuo
+    beq ReleveDuo
+.repos
+    endc
     clr.w TirMine
     tst.w AvanceRaid
     bne .marche
@@ -1003,6 +1010,10 @@ Rival
     tst.w ModeG(a5)
     bne .lame
     move.w d2,DirG(a5)
+    ifd CONTINENT
+    cmp.w #DeuxJoueurs,EnArene
+    beq PiloteDuo
+    endc
     move.w HorlogeRoute+2,d0
     lsr.w #4,d0
     and.w #1,d0
@@ -1319,6 +1330,8 @@ Degats
     sub.w d0,VieG(a5)
     ifd CONTINENT
     ble.s .mort
+    cmp.w #DeuxJoueurs,EnArene
+    beq.s BorneG
     jsr ObserveBram
     bra.s BorneG
 .mort

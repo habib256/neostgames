@@ -103,6 +103,11 @@ Commandes
     lea Touches,a0
     ifd RAID
     ifd CONTINENT
+    cmp.w #DeuxJoueurs,EnArene
+    bne.s .seul
+    jsr ManettesDuo
+    bra .directions
+.seul
     ; Après la parade, l'IKBD peut avoir reçu le relâchement et le
     ; nouvel appui entre deux lectures. Livrer d'abord la direction
     ; du bond, puis laisser NgLisManche consommer Feu au top suivant.
@@ -135,6 +140,7 @@ Commandes
     else
     NgLisManche Manche
     endc
+.directions
     btst #0,d6
     sne Haut
     btst #1,d6

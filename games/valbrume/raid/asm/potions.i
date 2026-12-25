@@ -314,6 +314,10 @@ AfficheReserve
 ; Z = laisser le geste normal suivre son cours. Bas + Feu immédiat
 ; reste le coup de pied. Bas seul puis arrière + Feu appelle l'orage.
 EssaieMagie
+    ; En duo, le port souris et Espace appartiennent à J2.
+    ; Bram garde la commande au manche, quel que soit son pilote.
+    cmp.w #DeuxJoueurs,EnArene
+    beq.s .attente
     move.b ToucheMagie,d0
     move.b MancheZero,d1
     and.b #$80,d1

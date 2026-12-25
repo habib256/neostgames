@@ -47,6 +47,25 @@ Il faut gagner deux manches. Ta vie revient au maximum à chaque manche et tu re
 
 Passer de la vallée à la côte ou revenir dans la vallée demande une lecture de la disquette. Les meilleurs temps d’arène ne sont pas sauvegardés.
 
+### Duel à deux dans la version de développement
+
+Choisissez le lieu sur **Arena**, puis appuyez sur **2** ou sur **Feu du port 0** (la prise souris). J1 joue Bram avec le joystick du port 1 ou les flèches et Ctrl. J2 joue le gobelin avec le port 0 ou I, J, K, L et Espace. Chacun garde sa manette ou ses touches pendant tout le match.
+
+Bram doit vaincre les deux gobelins à la suite avec la même barre de vie. Si le premier tombe, son joueur prend le suivant dès son entrée. Sur la côte, un marin et un mousse prennent le relais. Le bandeau indique qui joue Bram, le score de chacun et le combattant en jeu, **1/2** ou **2/2**. À chaque manche, les rôles s’inversent. Le premier à deux victoires gagne le match.
+
+| Avec le gobelin ou le marin | Geste |
+| --- | --- |
+| Gauche ou droite | Marcher en restant face à Bram |
+| Feu | Estoc |
+| Avant + Feu | Fente |
+| Bas + Feu | Balayage |
+| Haut + Feu | Coup lourd, deux dégâts |
+| Arrière + Feu | Bond en arrière, sans invulnérabilité |
+
+Si Bram arme son marteau, recule au moment où il le lâche et reviens avec une fente. Pour appeler l’orage avec Bram, fais Bas puis Arrière + Feu. En duel, Espace et le bouton du port 0 servent à J2.
+
+Au verdict, **Feu** sur l’une ou l’autre manette relance le duel. **Échap** revient sur **Arena**. Pour jouer seul, valide alors avec le port 1 ou Ctrl.
+
 ### Démo et visite
 
 Au titre, appuie sur **D** ou attends **30 secondes** sans toucher aux commandes. La démo dure environ **six minutes** avant le générique. Dans les quatre décors de la vallée, la course commence comme l’écran titre, les deux gobelins s’affolent et fuient à droite, puis Bram affronte trois vagues d’adversaires, seize fois de suite. Chaque combat montre une de ses techniques, nommée dans le bandeau : estoc, enchaînement, coup plongeant, remontant, coup de pied bas, bouclier, hache chargée, rupture de garde, contre, renvoi de bombe, bond, revers et orage. Appuie sur **V** au titre pour parcourir les **onze décors en deux minutes**, transitions comprises, puis laisse défiler les remerciements avant le retour au titre. Le même générique suit la fin de l’aventure. Feu permet de le passer. Pousse le manche pour retrouver le titre ou appuie sur **Feu** pour ouvrir le menu.

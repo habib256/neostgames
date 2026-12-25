@@ -293,6 +293,10 @@ Palmares
 .ruban
     lea AncienRuban,a1
     adda.w Page,a1
+    ifd CONTINENT
+    cmp.w #DeuxJoueurs,EnArene
+    beq RubanDuo
+    endc
     move.w Ruban,d0
     ifd CONTINENT
     ; La lame en travers donne déjà le signal.

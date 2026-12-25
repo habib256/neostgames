@@ -1124,6 +1124,9 @@ Retour
     include "raid/asm/nain.i"
     include "raid/asm/envol.i"
     include "raid/asm/legende.i"
+    ifd CONTINENT
+    include "raid/asm/deux.i"
+    endc
     ifd FiltresDisque
     opt o-
     endc

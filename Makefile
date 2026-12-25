@@ -132,6 +132,7 @@ test-valbrume-i: valbrume-i
 	ruby $(V)/raid/manette.rb
 	ruby $(V)/raid/clavier.rb
 	ruby $(V)/raid/arene.rb
+	ruby $(V)/raid/deux.rb
 	ruby $(V)/raid/objets.rb
 	ruby $(V)/raid/rythme.rb
 	ruby $(V)/raid/raccord.rb

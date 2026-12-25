@@ -30,6 +30,19 @@ In the development build, highlight **Arena** in the main menu, press **Left** o
 
 Win two rounds to take the match. The verdict shows your time and your best time against that pair. **Fire** starts a new draw at the same location. **Esc** returns to the Arena row. The Goblin King keeps his single duel. Switching between the valley and the coast reads the disk.
 
+### Two-player duel
+
+On **Arena**, press **2** or **Fire on joystick 0** (the mouse port). P1 starts as Bram. P2 plays one goblin at a time, taking over the second on the first knockout. On the coast, the two fighters are a sailor and a deckhand. Defeat both with Bram or knock him out with either fighter to win a round. You swap roles every round and keep your own score. First to two wins.
+
+| Player | Joystick port | Keyboard |
+| --- | --- | --- |
+| P1 | 1 | Arrow keys and Ctrl |
+| P2 | 0 | I, J, K, L and Space |
+
+As a goblin or sailor, move left or right to close in or retreat. Tap **Fire** to thrust, **Forward + Fire** to lunge, **Down + Fire** to sweep or **Up + Fire** for a heavy strike. **Back + Fire** gives you a quick backstep. Try it as Bram releases his hammer, then close in while he recovers.
+
+Bram keeps his one-button controls. In a duel, use **Down**, then **Back + Fire** to cast a storm. Either joystick can start a rematch. **Esc** returns to Arena and **Fire on joystick 1** starts a solo match.
+
 ## RC30
 
 **Arena** replaced Combat School. Coins wait off screen at jump height until you walk towards them. The market thief is gone. When a move lands in the arena, the HUD names it for a second in place of the round: thrust, combo, uppercut, low kick, kick guard, counter and more. With one hammer lit, the storm now throws a bolt at every engaged foe. With two, the hammers land on the foes around Bram and lightning runs along the ground. The harbor water has been redrawn in perspective, and a coin taken while an arrow or a bomb is in flight no longer leaves a copy behind.
