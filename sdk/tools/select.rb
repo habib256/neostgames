@@ -76,6 +76,19 @@ module NgSelect
     Layout.new("columns-#{pitch}",packed,inverse,block)
   end
 
+  # Le pas et la taille sont connus. Garder la table dans la description
+  # Ruby et ne lier qu'une seule boucle pour toute la banque sur le ST.
+  def delta_inverse(n,stride)
+    code = stride<32768 ? "    lea #{stride}(a0),a2\n" : "    movea.l a0,a2\n    adda.l ##{stride},a2\n"
+    words = (n-stride)/2
+    while words>0
+      count = [words,4*65536].min
+      code << "    move.w ##{(count-1)/4},d3\n    bsr NgDelta4+#{(-count%4)*4}\n"
+      words -= count
+    end
+    code
+  end
+
   def layouts(data,strides,pitch,filters:nil)
     wanted = ->(name){!filters || filters.include?(name)}
     list = []
@@ -128,7 +141,7 @@ module NgSelect
       next unless n>stride && (wanted.call("delta-#{stride}") || split || !combined.empty?)
       filter=Prediction.new(data)
       filter.ajouter(0,n,stride,0)
-      code="    movea.l a0,a1\n    lea .PredictionTable(pc),a0\n    bsr NgRestaurePredictions\n"
+      code=delta_inverse(n,stride)
       delta=filter.encoder
       list << Layout.new("delta-#{stride}",delta,code,0,filter.table) if wanted.call("delta-#{stride}")
       combined.each do |block|
@@ -174,7 +187,7 @@ module NgSelect
     pairs: ['pairs',[],%w[NgPairsInit NgPairs]],
     wide:  ['pairs',%w[NG_PAIRS_WIDE],%w[NgPairsInit NgPairs]],
     split: ['interleave',[],%w[NgInterleave]],
-    delta: ['prediction',%w[NG_DELTA_ONLY],%w[NgRestaurePredictions]]
+    delta: ['prediction',%w[NG_DELTA4_ONLY],%w[NgDelta4]]
   }.freeze
 
   def parts(layout,codec)
@@ -200,7 +213,6 @@ module NgSelect
   end
 
   def entry(layout,codec,stored,length,label='Load')
-    table=layout.table ? ".PredictionTable\n"+words(layout.table) : ''
     # A0/D0 source et longueur physique, A1/A4 sortie exacte, A6 réserve.
     # Le programme ne suit aucune instruction ou adresse lue dans le fichier.
     <<~ASM
@@ -226,7 +238,6 @@ module NgSelect
       .BadSize
           moveq #-1,d0
           rts
-      #{table}
     ASM
   end
 

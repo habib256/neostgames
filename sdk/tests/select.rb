@@ -19,9 +19,15 @@ raise 'Incomplete codec set' unless list.map(&:codec).uniq.sort==
 %w[plain pairs pairs-wide delta-2 delta-2+bytes columns-128 pairs+columns-128 split-2048 delta-2+split-2048].each do |filter|
   raise 'Missing layout' unless list.any?{|c|c.layout.name==filter}
 end
-combined=NgSelect.candidates(odd,codecs:['optimal-direct'],filters:['delta-8+split-2048'])
-raise 'Combined filter budget' unless combined.size==1 && combined.first.work==1024 &&
-  combined.first.layout.data[-7..]==Prediction.new(odd).tap{|f|f.ajouter(0,4102,8,0)}.encoder[-7..]
+strides=[2,4,6,8]
+combined=NgSelect.candidates(odd,codecs:['optimal-direct'],strides:strides,
+                             filters:strides.map{|s|"delta-#{s}+split-2048"})
+raise 'Combined filter budget' unless combined.size==4 && combined.all?{|c|c.work==1024} &&
+  combined.last.layout.data[-7..]==Prediction.new(odd).tap{|f|f.ajouter(0,4102,8,0)}.encoder[-7..]
+# Au-delà de 65 536 tours, les deux adresses avancent en parallèle.
+large=NgSelect.delta_inverse(65534+524288+2,65534)
+raise 'Delta counter overflow' unless large.include?('adda.l #65534') &&
+  large.scan(/move.w #(\d+),d3\s+bsr NgDelta4\+(\d+)/)==[%w[65535 0],%w[0 12]]
 list.each do |c|
   raise 'Bad sector count' unless c.stored%512==0 && (c.stored-c.stream.size).between?(0,511)
   raise 'Bad memory count' unless c.ram==c.total+data.size+c.work+c.stack

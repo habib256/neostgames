@@ -254,9 +254,13 @@ Avec `delta-8+split-2048` ou `delta-8+split-8192`, le même pas de huit
 octets précède la séparation des poids forts et faibles. Tous les pas de
 `--stride` sont admis. La réserve de l'inverse est limitée à 1 ou 4 Kio
 et peut réutiliser celle de Dense. Le dernier octet impair est conservé.
-Les chargeurs produits lient NgInterleave et la partie arithmétique de
-NgRestaurePredictions (`NG_DELTA_ONLY`, voisins tous nuls) une seule fois
-par banque. Le contrôle des bornes du décodeur reste obligatoire.
+Les chargeurs produits lient NgInterleave et NgDelta4 une seule fois
+par banque. Le pas et la longueur figurent dans les instructions de
+chaque entrée. La table de prédiction reste sur l'hôte. NgDelta4
+(`NG_DELTA4_ONLY`) ajoute quatre mots par tour, dans l'ordre pour
+conserver les recouvrements. Le premier tour traite un à quatre mots,
+puis le chargeur relance la boucle au-delà de 65 536 tours.
+Le contrôle des bornes du décodeur reste obligatoire.
 
 Sur les premiers 16 384 octets de la trajectoire à quatre champs de
 [dense_tos.rb](../tests/dense_tos.rb), le [banc du sélecteur](../benchmarks/select.rb)
@@ -266,12 +270,14 @@ alignement un octet. La RAM comprend flux, code, sortie, réserve et pile.
 | Filtre | Flux | Code | Réserve | RAM totale | Cycles |
 |---|---:|---:|---:|---:|---:|
 | Sans filtre | 16 450 | 360 | 0 | 33 214 | 229 760 |
-| delta-8 | 15 708 | 416 | 0 | 32 528 | 745 244 |
-| delta-8+bytes | 8 269 | 460 | 16 384 | 41 518 | 1 281 240 |
-| delta-8+split-8192 | 8 266 | 520 | 4 096 | 29 286 | 698 004 |
+| delta-8 | 15 708 | 394 | 0 | 32 506 | 671 448 |
+| delta-8+bytes | 8 269 | 438 | 16 384 | 41 496 | 1 207 444 |
+| delta-8+split-8192 | 8 266 | 498 | 4 096 | 29 264 | 624 208 |
 
-Le rangement complet gagne encore 57 octets avec son lecteur. Le
+Avec son lecteur, le rangement complet gagne encore 57 octets. Le
 découpage économise 12 232 octets de RAM et 583 236 cycles de chargement.
+Sur chacun de ces trois flux différentiels, le passage de la boucle
+arithmétique à table à NgDelta4 retire 22 octets et 73 796 cycles.
 
 `Prediction.masked_pairs` sépare les masques des groupes de dix octets
 avant de transformer les quatre plans en couples de pixels.
