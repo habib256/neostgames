@@ -4,7 +4,11 @@ ChoisitEtape
     moveq #0,d0
     tst.w Epreuve
     beq.s .recit
-    ; L'arène montre le lieu choisi, comme le récit.
+    ; Le roi tiré en arène porte DefiRois mais garde le lieu choisi.
+    ifd CONTINENT
+    tst.w EnArene
+    bne.s .recit
+    endc
     cmp.w #Arene,Epreuve
     bne.s .choix
 .recit

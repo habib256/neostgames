@@ -1,12 +1,7 @@
-;  Arène du menu, à la place de l'ancienne école.
-; LieuArene : numéro du lieu, de 1 (champs) à 11 (phare). À partir de 5,
-;   la côte et son équipage remplacent la vallée et ses gobelins.
-; FoesArene : les deux choix, un octet chacun. 0 à 5 désignent une fiche,
-;   6 le hasard pour le premier, personne pour le second, 7 le hasard
-;   pour le second. TirageArene reçoit la paire réellement jouée.
-; VieArene : 0 normale, 1 doublée, 2 un seul point.
+; LieuArene : 1 (champs) à 11 (phare). À partir de 5, l'équipage de
+; la côte remplace les gobelins. TirageArene garde les deux fiches du
+; match (0 à 5), ou 6 en seconde position quand le chef entre seul.
 PersonneArene equ 6
-HasardArene equ 7
 VeteranArene dc.w 0
 TirageArene dc.b 0,0
 ; Manche en cours, manches de Bram, manches des adversaires.
@@ -69,13 +64,8 @@ PlaceArene
     lea -TailleG(a5),a5
 .libre
     move.b (a0)+,d1
-    move.b VieArene(pc),d0
+    tst.b VieDoubleDemo
     beq.s .vie
-    subq.b #1,d0
-    beq.s .double
-    moveq #1,d1
-    bra.s .vie
-.double
     add.b d1,d1
 .vie
     move.w d1,VieG(a5)
@@ -121,31 +111,35 @@ OuvreMatch
     clr.w (a0)
     lea TirageArene(pc),a2
 .essai
-    move.w FoesArene(pc),(a2)
-    cmp.b #PersonneArene,(a2)
-    bne.s .second
     bsr.s .hasard
     move.b d0,(a2)
-.second
-    cmp.b #HasardArene,1(a2)
-    bne.s .juge
-    bsr.s .hasard
-    move.b d0,1(a2)
-.juge
-    ; Un chef tiré en premier se bat seul. En second, on retire.
-    cmp.b #5,(a2)
-    bne.s .paire
+    cmp.b #5,d0
+    bne.s .second
+    ; Le capitaine combat seul, le roi garde son duel dans la vallée.
     move.b #PersonneArene,1(a2)
-.paire
-    bsr PaireArene
-    bne.s .essai
-    moveq #Arene,d0
-    cmp.b #5,LieuArene
-    bhs.s .fin
-    cmp.b #5,(a2)
-    bne.s .fin
+    cmp.w #5,LieuArene
+    bhs.s .match
     moveq #DefiRois,d0
-.fin
+    rts
+.second
+    bsr.s .hasard
+    cmp.b #5,d0
+    beq.s .essai
+    move.b d0,1(a2)
+    ; Une clé par fiche. Deux clés qui partagent un bit réclament
+    ; le même poste, notamment les deux tireurs.
+    lea ClesArene(pc),a1
+    cmp.w #5,LieuArene
+    blo.s .val
+    addq.l #5,a1
+.val
+    moveq #0,d4
+    move.b (a2),d4
+    move.b (a1,d0.w),d0
+    and.b (a1,d4.w),d0
+    bne.s .essai
+.match
+    moveq #Arene,d0
     rts
 ; D0 = 0 à 5, d'après l'horloge et les tirages précédents.
 .hasard
@@ -192,9 +186,6 @@ FinManche
 .verdict
     tst.w d1
     bne.s .panneau
-    ; Un match contre des adversaires à un point ne marque pas de temps.
-    cmp.b #2,VieArene
-    beq.s .panneau
     ; Garder le meilleur temps de la paire, plafonné à 255 secondes.
     bsr.s SecondesArene
     bsr.s CaseArene
@@ -230,7 +221,7 @@ SecondesArene
 ; A1 = case du meilleur temps de la paire tirée. Détruit D4.
 CaseArene
     lea MeilleursArene(pc),a1
-    cmp.b #5,LieuArene
+    cmp.w #5,LieuArene
     blo.s .val
     lea 48(a1),a1
 .val
@@ -242,7 +233,7 @@ CaseArene
     rts
 
 ; Verdict : le mot, les manches, le temps et le meilleur temps de la
-; paire. Feu relance le match, Échap rend la page des choix.
+; paire. Feu relance le match, Échap revient sur Arena.
 FicheArene
     lea .texte(pc),a2
     lea .mots(pc),a0
@@ -293,151 +284,13 @@ FicheArene
 .texte
     dc.b '        VICTORY  0 - 0  '
     dc.b '  TIME 000   BEST 000   '
-    dc.b ' FIRE REMATCH  ESC FOES '
+    dc.b ' FIRE REMATCH  ESC MENU '
 
-; Deux adversaires dont les clés se recouvrent se disputent un poste.
-; Le sixième de chaque lieu est un chef, qui se bat toujours seul.
+; Sabreur, lancier, vétéran, archer, artificier, puis leurs équivalents
+; de la côte. Les deux premiers gobelins peuvent partager les deux postes.
 ClesArene
-    dc.b 0,0,1,2,2,0, 1,2,4,8,8,0
+    dc.b 0,0,1,2,2, 1,2,4,8,8
 
-; A2 = paire à juger. Z si elle peut entrer ensemble. Le hasard convient
-; toujours : le tirage le résout. Détruit D0/D4/A1.
-PaireArene
-    lea ClesArene(pc),a1
-    cmp.b #5,LieuArene
-    blo.s .val
-    addq.l #6,a1
-.val
-    moveq #0,d0
-    moveq #0,d4
-    move.b (a2),d4
-    move.b 1(a2),d0
-    cmp.w #PersonneArene,d0
-    bhs.s .oui
-    cmp.w #5,d0
-    beq.s .non
-    cmp.w #PersonneArene,d4
-    beq.s .oui
-    cmp.w #5,d4
-    beq.s .non
-    move.b (a1,d0.w),d0
-    and.b (a1,d4.w),d0
-    rts
-.non
-    moveq #1,d0
-    rts
-.oui
-    cmp.w d0,d0
-    rts
-
-; D1 = ligne 0 à 3, D2 = pas signé : lieu, adversaires, puis leur vie.
-; L'appelant repeint le menu. Détruit D0-D1/D3-D4/A0-A2.
-ChoixArene
-    lea FoesArene(pc),a2
-    move.l a2,a0
-    tst.w d1
-    bne.s .adversaire
-    lea LieuArene(pc),a0
-    moveq #10,d3
-    subq.b #1,(a0)
-    bsr.s .tourne
-    addq.b #1,(a0)
-    bra.s .accorde
-.adversaire
-    cmp.w #3,d1
-    bne.s .choix
-    lea VieArene(pc),a0
-    moveq #2,d3
-.tourne
-    add.b d2,(a0)
-    bpl.s .haut
-    move.b d3,(a0)
-.haut
-    cmp.b (a0),d3
-    bhs.s .fin
-    clr.b (a0)
-.fin
-    rts
-.choix
-    subq.w #1,d1
-    adda.w d1,a0
-    moveq #PersonneArene,d3
-    add.w d1,d3
-.autre
-    bsr.s .tourne
-    tst.w d1
-    beq.s .accorde
-    bsr PaireArene
-    bne.s .autre
-    rts
-    ; Le premier choix ou le lieu a changé : avancer le second
-    ; jusqu'à une paire possible. Personne convient toujours.
-.accorde
-    bsr PaireArene
-    beq.s .fin
-    addq.b #1,1(a2)
-    bra.s .accorde
-
-; D4 = ligne 0 à 3. Sortie A2 = libellé de 14 lettres. Détruit D0-D1/A0.
-ValeurArene
-    lea ValeursMenu(pc),a2
-    moveq #0,d0
-    move.b LieuArene(pc),d0
-    tst.w d4
-    bne.s .suite
-    bsr IndexNiveau
-    bra.s .texte
-.suite
-    cmp.w #3,d4
-    bne.s .nom
-    ; Vie 0 normale, 1 doublée, 2 réduite : NORMAL, HARD puis EASY
-    ; dans l'ordre des libellés de difficulté.
-    moveq #7,d0
-    add.b VieArene(pc),d0
-    cmp.w #9,d0
-    bne.s .texte
-    moveq #6,d0
-    bra.s .texte
-.nom
-    lea NomsArene(pc),a2
-    lea FoesArene-1(pc),a0
-    moveq #0,d1
-    move.b (a0,d4.w),d1
-    ; Six noms par côté, puis personne et le hasard. Le premier
-    ; choix ne connaît que le hasard.
-    cmp.w #5,d0
-    shs d0
-    and.w #6,d0
-    add.w d1,d0
-    cmp.w #PersonneArene,d1
-    blo.s .texte
-    moveq #12,d0
-    cmp.w #2,d4
-    bne.s .hasard
-    cmp.w #PersonneArene,d1
-    beq.s .texte
-.hasard
-    moveq #13,d0
-.texte
-    mulu #14,d0
-    adda.w d0,a2
-    rts
-NomsArene
-    dc.b 'SWORDSMAN     '
-    dc.b 'LANCER        '
-    dc.b 'VETERAN       '
-    dc.b 'ARCHER        '
-    dc.b 'BOMBER        '
-    dc.b 'GOBLIN KING   '
-    dc.b 'SAILOR        '
-    dc.b 'CRAB          '
-    dc.b 'CABIN BOY     '
-    dc.b 'ARCHER        '
-    dc.b 'BOMBER        '
-    dc.b 'CAPTAIN       '
-    dc.b 'NOBODY        '
-    dc.b 'RANDOM        '
-    even
 ; Le bandeau annonce la manche à la place du nom du lieu.
 NomManche
     ; En démo, le cartel nomme la technique montrée.

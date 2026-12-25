@@ -14,18 +14,6 @@ EchoPhare dc.w 0
 SecondeGarde
     ; D'abord seul, puis quatre gemmes sous la couverture de l’artificier.
     moveq #4,d0
-    ifd CONTINENT
-    ; Dans l'arène, le réglage de vie vaut aussi pour sa seconde garde.
-    cmp.w #Arene,Epreuve
-    bne.s .vie
-    tst.b VieArene
-    beq.s .vie
-    moveq #8,d0
-    cmp.b #1,VieArene
-    beq.s .vie
-    moveq #1,d0
-.vie
-    endc
     move.w d0,VieG(a5)
     bsr LeveRondache
     move.w #2,Capitaine

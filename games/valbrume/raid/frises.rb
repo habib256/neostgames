@@ -123,11 +123,28 @@ Dir.mktmpdir do |w|
         move.l (sp)+,a0
         bra.s CasSuivant
     FinFrises
+        ; Le sentier des champs est déjà prêt. En arène, les dernières
+        ; arches peuvent le recouvrir en une fois ou par tranches de deux
+        ; lignes. Revenir en forêt après chaque type d'écriture.
+        move.l #1<<13,PontManquant
+        moveq #13,d2
+        jsr PhasePont
+        bsr VerifieSentier
+        move.l #1<<15,d1
+        move.l d1,PontManquant
+        jsr AnticipePont
+        bsr VerifieSentier
         move.w CanalFrises,-(sp)
         move.w #$3e,-(sp)
         trap #1
         clr.w -(sp)
         trap #1
+    VerifieSentier
+        moveq #2,d0
+        jsr FondEtape
+        lea CacheChemin,a0
+        move.l #16*512,d0
+        bra EcritZone
     EcritFrises
         lea Ecran,a0
     EcritZone
@@ -182,7 +199,14 @@ Dir.mktmpdir do |w|
         raise "Layer mismatch: scenery #{i}, x=#{x}" unless f.read(image.size)==image
       end
     end
+    sentier=File.binread('out/champs.dat',640,16640)
+    %w[full incremental].each do |mode|
+      16.times do |phase|
+        lignes=16.times.map{|y|decale(sentier[y*40,32],phase)}.join
+        raise "Corrupt path after #{mode} bridge update, phase #{phase}" unless f.read(512)==lignes
+      end
+    end
     raise 'Unexpected strip output' unless f.eof?
   end
-  puts 'ST: 4 views, 256 offsets, 14 masked rows, 16 full phases and composed layers OK'
+  puts 'ST: 4 views, 256 offsets, 14 masked rows, 16 full phases, composed layers and bridge to forest OK'
 end

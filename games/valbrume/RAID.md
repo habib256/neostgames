@@ -78,8 +78,8 @@ développement `out/AVENTURE.PRG` suit ce parcours, tandis que
 ## Du menu au titre
 
 Sur l’accueil du menu, **Quit** réglé sur **Title** ou **Échap** réaffiche le
-titre sans rejouer le prologue. Sur les pages Arena et Options, Échap
-referme seulement la page. Depuis les quais, le jeu relit les décors de la vallée et
+titre sans rejouer le prologue. Dans **Options**, Échap referme seulement la page.
+En arène, Échap revient sur la ligne **Arena** du menu. Depuis les quais, le jeu relit les décors de la vallée et
 conserve le niveau choisi, les niveaux ouverts et les réglages. Après une
 partie, le jeu peut relire les deux banques pour réinstaller les images de
 la visite dans les pages vidéo libérées. Pendant la boucle, les onze plans
@@ -115,15 +115,16 @@ Une partie commence avec trois reprises en plus de la jauge courante. Une repris
 
 ## Menu
 
-Trois pages de quatre ou cinq lignes, même gabarit et même pilote (`PageCourante`, raid/asm/menu.i).
+L’accueil et les options ont chacun quatre lignes. La barre ambre marque le choix actif et les flèches encadrent les valeurs réglables.
 
-| Page | Lignes |
-| --- | --- |
-| Accueil | Play (gauche et droite : niveau), Arena, Options, Quit (gauche et droite : bureau ou écran titre) |
-| Options | Mode, Difficulty, Rune, Back |
-| Arena | Place, First Foe, Second Foe, Foe Life, Back |
+| Ligne | Gauche et droite | Feu |
+| --- | --- | --- |
+| Play | Niveau débloqué, retour au mode Story | Lance le niveau ou le défi sélectionné |
+| Arena | L’un des onze lieux, indépendamment de Play | Tire les adversaires au sort et lance le match |
+| Options | | Ouvre Mode, Difficulty, Rune et Back |
+| Quit | Écran titre ou bureau | Sauvegarde le profil et quitte |
 
-Feu lance la partie sur Play, ouvre une page sur Arena et Options, et vaut la droite sur un réglage. Une flèche de chaque côté signale les valeurs qui se règlent (`ReglagesMenu`). La ligne active porte une barre ambre, encre 12, avec des lettres sombres. Une seule aide occupe le bas de page. Sur Play en mode Story, le meilleur rang du niveau la remplace. Changer de niveau ramène le mode à Story. Les valeurs réglables tiennent en onze caractères, la flèche droite occupant la douzième case. Le choix de Quit suit le relais du lanceur.
+Dans **Options**, Feu avance d’un cran comme la droite. **Back** et Échap reviennent à l’accueil. L’aide sous **Play** en mode Story indique le meilleur rang du niveau. Le choix de **Quit** suit le relais du lanceur.
 
 ## Équilibrage de la RC30
 
@@ -145,7 +146,7 @@ Une revue adverse des règles a précédé la RC30. Le bouclier de face reste sa
 | Adversaire acculé au bord | Reculait sur place sans jamais armer | Frappe | raid/asm/combat.i, `Rival` |
 | Capitaine et marin en arène | Seulement l’estoc, l’arène restant à la vague 1 | Coup lourd comme en campagne | raid/asm/escrime.i |
 | Magie en arène | Cristaux et foudre gardés d’une manche à l’autre | Remis à zéro à chaque manche | raid/asm/arene.i, `FinManche` |
-| Meilleur temps en arène | Noté aussi contre des adversaires à un point | Pas de temps noté avec Foe Life sur Easy | raid/asm/arene.i |
+| Meilleur temps en arène | Noté même avec la vie réduite à un point | Les temps obtenus avec ce réglage étaient exclus en RC30. Le réglage a depuis été retiré. | raid/asm/arene.i |
 | Record et arène | Le duel du roi lancé depuis l’arène alimentait le record | Aucun point d’arène dans le record | raid/asm/legende.i, `Renom` |
 | Survie | Les adversaires plafonnaient à 5 points dès le troisième tour | 7 points, la montée dure jusqu’au cinquième tour | raid/asm/serments.i |
 
@@ -183,30 +184,22 @@ Le chronomètre du siège, le ciel et la pluie comparent encore le numéro de l�
 
 ## Arène
 
-**Arena** remplace l’ancienne école de combat, dont les neuf leçons ne sont plus embarquées. Sa page compte cinq lignes.
-
-| Ligne | Choix |
-| --- | --- |
-| Place | les onze lieux, des champs au phare. À partir des quais, l’équipage de la côte remplace les gobelins |
-| First Foe | six adversaires du côté choisi, ou **Random** |
-| Second Foe | les mêmes, **Nobody** pour un duel, ou **Random** |
-| Foe Life | Normal, Hard (vie doublée) ou Easy (un seul point). Ce réglage est distinct de la difficulté |
-| Back | retour à l’accueil |
+**Arena** se lance directement depuis l’accueil. Seul le lieu se règle. Les adversaires gardent les points de vie de leur fiche. La difficulté et la rune choisies dans **Options** restent actives.
 
 | Côté | Adversaires |
 | --- | --- |
 | Vallée | sabreur, lancier, vétéran, archer, artificier, Roi gobelin |
 | Côte | marin, crabe, mousse, archer, artificier, capitaine |
 
-Le moteur garde ses quatre postes. Le poste de tir n’accueille qu’un arc ou un tonnelet, et sur la côte chaque espèce a son poste : le menu saute les paires impossibles. Le roi et le capitaine entrent seuls. Le premier adversaire entre à droite, le second à gauche 44 tops plus tard. `OuvreMatch` tire au sort les choix **Random** parmi les paires possibles, à chaque match.
+`OuvreMatch` tire le premier adversaire au sort. Le roi et le capitaine entrent seuls. Pour les autres, le jeu tire un second adversaire et recommence si la paire contient un chef ou réclame deux fois le même poste. Les masques de `ClesArene` empêchent notamment deux tireurs de partager le poste de tir. Le premier entre à droite, le second à gauche 44 tops plus tard. `TirageArene` conserve cette paire pendant tout le match.
 
-Un match se joue en deux manches gagnantes, sans reprise. Le bandeau affiche `ROUND 1` à `ROUND 3`. Bram retrouve toute sa vie à chaque manche. Le verdict donne **VICTORY** ou **DEFEAT**, les manches, la durée du match et le meilleur temps de la paire. Feu relance le match, Échap rend la page. Le roi de la vallée garde son duel unique et son propre écran de fin.
+Il faut gagner deux manches, sans reprise. Le bandeau affiche `ROUND 1` à `ROUND 3`. Bram retrouve toute sa vie à chaque manche. Le verdict donne **VICTORY** ou **DEFEAT**, les manches, la durée du match et le meilleur temps de la paire. Feu relance un tirage au même endroit. Échap revient sur **Arena**. Le roi de la vallée garde son duel unique et son propre écran de fin.
 
-La durée ne compte ni la pause ni la fréquence de la machine : `PauseRaid` recule `DebutArene` d’un top par top suspendu, et `SecondesArene` divise par 50 ou par 60. `PlaceArene` efface `Capitaine` et `Salut`, qu’une revanche tirée au hasard ne remet pas à zéro par le menu. La seconde garde du capitaine suit **Foe Life** : quatre gemmes, huit en Hard, une en Easy. La jauge adverse plafonne à cinq gemmes pour ne pas couvrir `ROUND n`. Les points de l’arène ne touchent pas au record enregistré.
+`PauseRaid` décale `DebutArene` d’un top par top suspendu, et `SecondesArene` divise par 50 ou par 60. `PlaceArene` efface `Capitaine` et `Salut` à chaque manche. La seconde garde du capitaine vaut quatre gemmes. La jauge adverse plafonne à cinq gemmes. Seule la démo peut doubler la vie des adversaires avec `VieDoubleDemo`. Elle utilise `LieuDemo` pour préserver le lieu choisi sur **Arena**.
 
-`PageArene`, `LieuArene`, `FoesArene` et `VieArene` gardent la page affichée, le lieu, les deux choix et la vie. Le relais du lanceur les transporte, le premier mot à la place de l’ancien `Lecon`, les deux suivants aux octets 206 à 209, avant l’entête du programme. Il ne transporte pas `MeilleursArene` : sur disquette, quitter la côte pour la vallée efface les meilleurs temps. L’épreuve `Arene` vaut 5. Le code est dans raid/asm/arene.i, l’essai dans raid/arene.rb.
+Le relais du lanceur conserve `EnArene`, `LieuArene` et `SortieChoix`. Il ne transporte pas `MeilleursArene`. Sur disquette, quitter la côte pour la vallée efface les meilleurs temps. L’épreuve `Arene` vaut 5. `EnArene` empêche aussi le duel du roi de toucher au record. Le code est dans raid/asm/arene.i et l’essai dans raid/arene.rb.
 
-Sur la côte, l’arène installe le quartier choisi par `InstalleQuartier`. Revenir aux quais depuis un quartier relit la banque. Dans la vallée, `DepartVague` donne le lieu à `Secteur` et `ChoisitEtape` montre son décor comme en récit.
+Sur la côte, l’arène installe le quartier choisi par `InstalleQuartier`. Revenir aux quais depuis un quartier relit la banque. Dans la vallée, `DepartVague` donne le lieu à `Secteur` et `ChoisitEtape` montre son décor comme en récit. Si le tirage donne le roi, `EntreeRoi` conserve ce décor même si l’épreuve devient `DefiRois`.
 
 Lancé depuis le bureau GEM avec 1 Mo, le programme de développement ne disposait plus que d’environ 400 octets à la RC29. Les trois raccords du second acte, jamais affichés sur ce disque, ne sont plus embarqués, et l’école est retirée. Le bourrage de la banque du roi n’est pas libre : la visite s’en sert, et y loger des tables a déréglé le ciel du phare pendant la démo. raid/memoire.rb mesure les marges à chaque construction et l’arrête si le programme d’essai dépasse son plafond ou si les quatre grappes libres de la disquette manquent. Le programme de la disquette, lancé depuis AUTO, a plus de place : à 957 526 octets il lui reste 11 604 octets de pile sur TOS 1.62, et son plafond garde 4 096 octets de pile. Après les corrections de la RC30, le programme d’essai n’a plus que quelques dizaines d’octets sous son propre plafond : tout ajout de code doit d’abord en libérer.
 
@@ -500,6 +493,8 @@ Le jeu charge les banques du val, du port, des quartiers et du phare avec `Decom
 Chaque décor de 8 000 octets réserve les octets 7 820 et 7 821 aux lignes entièrement opaques des deux frises. Le bit de poids faible représente la dernière ligne. Ce classement reste valable après tout décalage circulaire. Le moteur copie directement les quatre plans de ces lignes. Il traite les raccords tous les seize groupes et inverse le décalage à partir de la phase 9. Le [test de rendu](raid/frises.rb) exerce le code 68000 avec les quatre décors.
 
 En combat, la crête composée occupe 960 octets des arches, après les deux masques. La clé de deux octets compare la position du plan médian modulo 256. Changer de source invalide cette clé. Le plan médian se termine avant les lignes opaques du premier plan. Le test reconstruit ces superpositions à la main, y compris au retour en arrière et au changement de décor.
+
+Le sentier des champs et de la forêt occupe les 8 192 derniers octets des arches du pont. `LignesArche` invalide `CheminPret` dès la première écriture, même pendant le calcul anticipé de deux lignes. Au retour en forêt, `CheminChamps` rétablit les seize décalages avant de dessiner le sol. Le test de rendu les compare au motif d’origine après une arche entière et après un calcul interrompu.
 
 La banque `VBV2` code en paires les trois premiers paysages de la vallée. Dans `VBPC`, les listes des marins et les chutes du port sont rangées en quatre colonnes après soustraction du mot situé quatre octets plus tôt, modulo 65 536. Les deux premiers mots restent intacts. Le dictionnaire des marins sépare les masques des couleurs en paires. Le port réutilise 5 228 octets de poses de Bram et 6 500 octets de motifs déjà présents dans le val. Le premier mot de l'index indique si les poses doivent être déplacées au premier passage. Le [test de transport](raid/transport.rb) rejoue deux chargements successifs, les six quartiers et la fin sur le 68000.
 

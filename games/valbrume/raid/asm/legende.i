@@ -495,7 +495,7 @@ Renom
     bne.s .fin
     ; L'arène est un entraînement : elle ne touche pas au record, même
     ; quand le roi y livre son duel sous l'épreuve DefiRois.
-    tst.b PageArene
+    tst.w EnArene
     bne.s .fin
     cmp.l RecordComplet,d0
     bls.s .fin

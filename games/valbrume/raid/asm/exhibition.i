@@ -10,6 +10,8 @@ PhaseDemo dc.w 0            ; 0 course, 1 combat
 TempsDemo dc.w 0            ; tops dans la phase
 EcuDemo dc.w 0              ; l'écu se lève en deux temps : Feu, puis le côté
 VagueDemo dc.w 0            ; vagues gagnées dans la séquence
+LieuDemo dc.b 0
+VieDoubleDemo dc.b 0
 NbSequences equ 16
 VaguesDemo equ 3
 PaniqueDemo equ 300
@@ -46,14 +48,11 @@ LanceSequence
     clr.w GesteDemo
     clr.w VagueDemo
     bsr FicheDemo
-    st PageArene
     moveq #15,d0
     and.b (a0),d0
-    move.b d0,LieuArene
+    move.b d0,LieuDemo
     btst #4,(a0)
-    sne d0
-    and.b #1,d0
-    move.b d0,VieArene
+    sne VieDoubleDemo
     move.w #PersonneArene*257,TirageArene
     move.b #1,MancheArene
     move.w #Arene,Epreuve
@@ -449,6 +448,6 @@ FinCombatDemo
     clr.w Mana
     clr.l ScoreComplet
     clr.w FoudrePrete
-    clr.b PageArene
+    clr.b VieDoubleDemo
     clr.w Epreuve
     rts
