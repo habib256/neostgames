@@ -9,6 +9,7 @@ def footprint(w,blitter)
     NG_PAL equ 1
     NG_RESTORE equ 1
     NG_TRACES equ 1
+    #{'NG_TRACE_UNROLL equ 1' if ENV['UNROLL']=='1'}
     #{'NG_BLITTER equ 1' if blitter}
         section text
         include "include/asm/neost.i"
@@ -64,7 +65,9 @@ Dir.mktmpdir do |w|
   end.join
   File.binwrite("#{w}/tables.bin",tables)
   File.binwrite("#{w}/background.bin",Random.new(68000).bytes(32000))
-  File.write("#{w}/test.s","Cases equ #{cases.size}\n"+File.read('benchmarks/blitter.s'))
+  options = "Cases equ #{cases.size}\n"
+  options << "NG_TRACE_UNROLL equ 1\n" if ENV['UNROLL']=='1'
+  File.write("#{w}/test.s",options+File.read('benchmarks/blitter.s'))
   labels = %w[Cpu EndCpu Blit EndBlit NgBlitStart NgBlitIdle Hardware Serial EndSerial Blocking EndBlocking Parallel Work Barrier EndParallel
               CpuMask EndCpuMask BlitMask EndBlitMask CpuClear EndCpuClear BlitClear EndBlitClear]
   probe(w,labels,420,ym:true,joystick:true) do |m,t|

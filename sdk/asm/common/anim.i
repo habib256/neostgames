@@ -3,12 +3,9 @@
 NgPose
     cmp.w 4(a1),d0
     bhs.s .invalide
-    move.w 6(a1),d1
+    movem.w 6(a1),d1-d4
     lsr.w #4,d1
     addq.w #1,d1
-    move.w 8(a1),d2
-    move.w 10(a1),d3
-    move.w 12(a1),d4
     moveq #0,d5
     move.b 15(a1),d5
     moveq #0,d6

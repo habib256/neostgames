@@ -24,7 +24,7 @@ help:
 	  'Studio    make animations | run-animations | test-animations' \
 	  'Games     make games | valbrume | valbrume-i | valbrume-ii | valbrume-iii | update-valbrume | etincelle | prototypes' \
 	  'Demos     make demos | megademo | belier | megademo2 | scrolling | vibe' \
-	  'SDK       make sdk | c | test-sdk | bench | bench-poses' \
+	  'SDK       make sdk | c | test-sdk | bench | bench-poses | bench-boot' \
 	  'Check     make check (rebuild and compare with releases/ and local out/ references)' \
 	  'Tests     make test | test-long | test-changed | test-court | test-valbrume-i | test-valbrume-ii | test-valbrume-iii | test-valbrume-story | test-valbrume | test-valbrume-disk | test-etincelle | test-vibe | test-demos' \
 	  'Package   make release (finished productions to releases/) | snapshot (development disks to out/tests/)'
@@ -220,3 +220,9 @@ migration: animations
 bench-poses: etincelle
 	sh $(D2)/givre/build.sh
 	ruby tools/pose_profiles.rb
+
+.PHONY: bench-boot
+bench-boot: etincelle montee valbrume-iii
+	ruby sdk/benchmarks/boot.rb $(E)/out/Etincelle.st $(E)/out/SPARK.PRG $(E)/out/spark.lst Vbl
+	ruby sdk/benchmarks/boot.rb $(V2)/montee/out/Montee.st $(V2)/montee/out/CLIMB.PRG $(V2)/montee/out/montee.lst Vertical
+	ruby sdk/benchmarks/boot.rb $(V3)/out/Descent.st $(V3)/out/SNOW.PRG $(V3)/out/glisse.lst Vbl Banque=$(V3)/out/banque.bin

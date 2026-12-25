@@ -20,13 +20,16 @@ Use -I/path/to/sdk with VASM. Include individual files in the text section, or s
 | asm/common/pal.i | Colour PAL setup, screen alignment, palette and timer B raster event |
 | asm/common/ikbd.i | Keyboard and joystick IRQ, initial state and optional fire latch. [Input example](examples/entrees/UTILISATION.md) |
 | asm/common/silhouette.i | Masked planar sprites with horizontal clipping |
+| asm/common/columns.i | [Column sprites](#column-sprites) with shared planar blocks and optional load-time expansion |
+| asm/common/strips.i | [Contiguous sprite columns](#contiguous-sprite-columns), optional two-phase cache and background recovery |
+| asm/common/pairs.i and runs.i | [In-place pixel pairs and run-length backgrounds](#planar-backgrounds) |
+| asm/common/clip.i | Optional [four-edge clipping](#four-edge-sprite-clipping) for masked and sparse sprites |
 | asm/common/bande.i and cylindre.i | Circular 320/512 px layers, phase preparation and wrapping copies |
 | asm/common/ym.i | Inline YM2149 register stream with saved port direction bits |
 | asm/common/ligne.i and nuage.i | Clipped lines and planar point clouds |
 | asm/common/ruban.i and vague.i | Ribbon, independent letter motion and bitmap waves |
 | tools/disque.sh | Build a bootable 720 KiB image with mtools |
 | asm/common/copie.i | 160-byte scanline copy with source stride |
-| asm/common/pairs.i and runs.i | [In-place pixel pairs and run-length backgrounds](#planar-backgrounds) |
 | asm/common/pack.i | LZ decompression for embedded data and checked external banks |
 | asm/common/dense_safe.i | [Bounded Dense decoding](#external-dense-blocks) for external assets |
 | tools/toile.rb | Indexed drawing, four bitplanes, mask and eight or sixteen shifts |
@@ -58,6 +61,7 @@ ruby tools/pack.rb "$VASM" out/GAME.PRG out/BOOT.PRG --dense-deep
 ruby tools/pack.rb "$VASM" out/GAME.PRG out/BOOT.PRG --dense --auto-filters
 ruby tools/pack.rb "$VASM" out/GAME.PRG out/BOOT.PRG --optimal
 ruby tools/pack.rb "$VASM" out/GAME.PRG out/BOOT.PRG --optimal --fast-raid
+ruby tools/pack.rb "$VASM" out/GAME.PRG out/BOOT.PRG --optimal --fast-raid --auto-filters
 ```
 
 `--dense-deep` tries longer match chains and additional passes on the host. It keeps the best result per 16 KiB block, including the regular Dense parse. Both modes use the same decoder and workspace on the ST.
@@ -74,10 +78,31 @@ or 16,384 bytes when the program has enough temporary storage.
 The search takes longer on the host. A smaller file can take longer to
 unpack on the ST.
 
-`--fast-raid` adds 134 bytes to the RaidPack decoder in a self-extracting
-PRG. It skips calls for short lengths and expands long runs sixteen bytes
-at a time. For a separate assembly program set `NG_PACK_FAST` with
+`--fast-raid` adds 134 bytes to the RaidPack decoder. It skips calls for
+short lengths and expands long runs sixteen bytes at a time. The PRG
+loader spends another 62 bytes to move the stream and clear BSS in
+32-byte blocks. It retains the original memory allocation. For a separate
+assembly program set `NG_PACK_FAST` with
 `NG_PACK`. For embedded streams, see the [in-place buffer calculation](docs/PREDICTION.md#raidpack-optimal).
+
+### Measuring boot time
+
+Build the original relocatable PRG with `-Ftos -nosym -L out/game.lst`,
+pack it and put the result in AUTO. Use the actual VBL handler label from
+the listing. Add any unchanged banks to verify at that point.
+
+```sh
+ruby benchmarks/boot.rb out/game.st out/GAME.PRG out/game.lst Vbl
+ruby benchmarks/boot.rb out/game.st out/GAME.PRG out/game.lst Vbl Bank=out/data.bin
+```
+
+The [benchmark](benchmarks/boot.rb) uses NeoST, the two local TOS images
+and mtools. It boots a read-only copy of a disk with one AUTO program.
+The CSV reports raw and installed PRG sizes, TEXT + DATA + BSS, and the
+first frame with the game's relocated handler at vector $70. This measures
+startup through handler installation, which can precede the first playable
+frame. The time includes normal floppy reads. Set `FRAMES` to change the
+5,000-frame timeout. Use the listing from the exact unpacked build.
 
 ### External Dense blocks
 
@@ -192,21 +217,6 @@ increase the boot timeout (default 1,800). This test keeps all outputs
 for byte comparisons and therefore needs extra RAM. The order of the
 arguments sets the order of the loads.
 
-### Planar backgrounds
-
-For planar ST data, `Prediction.pairs(bytes)` in `tools/prediction.rb`
-packs two palette indices per byte. Enable `NG_PAIRS`, initialize a
-1 KiB table at A2 with `NgPairsInit` and call `NgPairs` with A0 and A1
-at the same buffer, D7.W set to the number of 16-pixel groups minus one.
-For long images `NG_PAIRS_WIDE` uses four tables (4 KiB total) to remove
-six shifts per group. Use `NG_PAIRS_BYTES` to size the workspace.
-For word data, `Prediction.split_words(bytes, block: 2048)` groups bytes by
-significance. Select `NG_INTERLEAVE` to reverse it on the target.
-For large areas of flat or alternating colour, try
-`ruby tools/runs.rb sky.bin sky.rle` and `NG_RUNS`. Decode once with
-`NgRuns` from A0 into a separate buffer at A1. Compare final file sizes
-before choosing. See [format limits](docs/CONTRATS.md#ng_pairs-et-ng_runs).
-
 [Pack68](tools/pack68/UTILISATION.md) is an optional toolkit for raw 68000 data and self-extracting TOS programs.
 
 ## NGTool 1.0
@@ -235,7 +245,7 @@ See the [assembly contract](docs/CONTRATS.md) for bank limits.
 Inspect also reports TOS program header sizes.
 
 Run `make test-sparse` with VASM, NEOST_ROOT, mtools and local TOS 1.04
-and 1.62 ROMs to compare the two renderers. The existing build is unchanged.
+and 1.62 ROMs to compare the masked, sparse and column renderers.
 
 Includes [LodePNG](https://github.com/lvandeve/lodepng/tree/95678a980e3f3d5633fa4a58a8d3e7b3854d64ee)
 by Lode Vandevenne. Original license notices are in tools/ngtool/vendor.
@@ -259,8 +269,149 @@ spaced orientations over a full turn starting at `--rotate` (defaults 1
 and 0). Rotation uses nearest pixels and clips to the original cell.
 Leave a transparent margin if needed. Banks are limited to 64 MiB.
 
+Use `--trim` to remove transparent margins shared by all selected frames
+after rotation and mirroring. The result remains an NGA1 bank. Position
+sprites by their updated pivot. Width rounds up to 16 pixels and eight
+shifts preserve horizontal parity. Regenerate bounds and translate
+cell-relative boxes and anchors by the same crop offset. Leave this option
+off for fixed-size cells or games that position by the old top-left corner.
+
 Enable `NG_ANIM` for NgPose and `NG_TRACES` for background restoration.
 See [registers, bank layout and double buffering](docs/CONTRATS.md#ngpose-ng_anim).
+
+### Column sprites
+
+For frequently drawn sprites with empty margins or repeated blocks, try
+the experimental column renderer. Start with a masked bank.
+
+```sh
+out/bin/ngtool anim walk.png --frame 32x48 --pivot 16,45 --trim -o walk.nga
+make bench-anim ANIM=walk.nga FRAME=0 COLUMNS=1 PHASES=1
+ruby tools/columns.rb --packed --asm Walk walk.nga walk.bin > walk.i
+```
+
+The benchmark compares the same frame at all shifts. Its first report
+counts data only. The CSV summary includes the selected renderer code,
+raw and RaidPack bytes, resident memory, setup and draw cycles and the
+percentage of one PAL tick used by a draw and any predicted shift.
+The converter shares identical blocks across the entire bank and reports
+the actual dictionary size. Split the bank if it exceeds 5,461 distinct
+blocks. The direct form (omit `--packed`) needs no initialization or BSS.
+It can occupy more disk space after compression. Measure the final PRG.
+
+Include `walk.i` and select `NG_COLUMNS` plus `NG_COLUMNS_PACKED` for the
+packed form. Add `NG_SPRITE_PAIRS` only for eight shifts. Place
+`WalkBank incbin "walk.bin"` at an even DATA address and
+`WalkDict ds.b WalkDictionaryBytes` at an even BSS address.
+
+```asm
+    ; Une fois au chargement, pour la forme compacte.
+    lea WalkBank,a1
+    lea WalkDict,a0
+    bsr NgColumnsInit
+
+    ; Pose zéro au pivot (128,96), sur une page de 320 × 200.
+    lea Screen+160*(96-WalkPivotY),a0
+    lea WalkBank,a1
+    move.w #128-WalkPivotX,d0
+    moveq #0,d1
+    bsr NgColumns
+```
+
+The renderer clips horizontally. Keep every row on the page. Store the
+generated binary with the game and use the matching assembler settings.
+See the [register contract](docs/CONTRATS.md#ng_columns) and
+[size and cycle measurements](docs/RESERVOIR.md#sprites-en-colonnes).
+
+### Contiguous sprite columns
+
+For frequently drawn poses, `NG_STRIPS` trades RAM for sequential reads
+in the drawing loop. The generator keeps phase zero, checks every shift
+and shares identical poses. Select `NG_SPRITE_PAIRS` for eight shifts.
+
+```sh
+make bench-anim ANIM=walk.nga COLUMNS=1 STRIPS=1 UNROLL=24 PHASES=1
+ruby tools/strips.rb --asm Walk walk.nga walk.bin > walk.i
+```
+
+Use the same placement and draw arguments as NgColumns. Reserve
+`WalkStripBytes` even-aligned bytes, call `NgStripsInit` with A0 there
+and A1 at the writable bank, then call `NgStrips` for each draw.
+`NG_STRIPS_UNROLL=24` expands the loop for columns up to 24 rows.
+Larger columns still draw. Leave it undefined for minimum code size.
+
+For frequently drawn small sprites, try
+`make bench-anim ANIM=walk.nga STRIPS=1 COMPACT=1 FULL=1`.
+Generate with `--compact` and define `NG_STRIPS_COMPACT` to build the
+phase pointer table at startup. This saves 62 bytes per frame at 16
+shifts or 30 bytes at 8 shifts, before compression. Once initialized,
+keep the first `NG_STRIPS_HEADER` bytes of the bank and the entire
+expanded buffer. Reuse the remaining source bytes for background saves
+if you will never reinitialize from that copy.
+
+If all sprites have a known maximum height of up to 32 rows, use
+`NG_STRIPS_FULL` set to that height in place of `NG_STRIPS_UNROLL`.
+This prepares loop entry offsets once. Oversized banks are disabled.
+
+For a tight RAM budget, omit `--compact`, generate with `--cache` and assemble with
+`NG_STRIPS_CACHE`. The two most recent shifts are retained. During spare
+time call `NgStripsPredict` with A1 at the bank, D0.W the current X,
+D1.W the next pose and D2.W the expected horizontal movement.
+`make bench-anim ANIM=walk.nga STRIPS=1 CACHE=1` reports preparation
+separately. A miss computes the requested shift synchronously.
+
+Enable `NG_STRIPS_SAVE` to restore overlapping sprites without a third
+screen. Each page needs a separate even buffer, two bytes plus the sum of
+`WalkSaveBytes` for every draw on that page. Start A4 at the buffer and
+write `move.w #-1,(a4)+` once. Pass A4 through the draws and save its final
+value for that page. Restore it and call `NgStripsRestore` before drawing
+the next frame there. See the [register and buffer contract](docs/CONTRATS.md#ng_strips).
+
+### Planar backgrounds
+
+For planar ST data, `Prediction.pairs(bytes)` in `tools/prediction.rb`
+packs two palette indices per byte. Enable `NG_PAIRS`, initialize a
+1 KiB table at A2 with `NgPairsInit` and call `NgPairs` with A0 and A1
+at the same buffer, D7.W set to the number of 16-pixel groups minus one.
+For long images `NG_PAIRS_WIDE` uses four tables (4 KiB total) to remove
+six shifts per group. Use `NG_PAIRS_BYTES` to size the workspace.
+For word data, `Prediction.split_words(bytes, block: 2048)` groups bytes by
+significance. Select `NG_INTERLEAVE` to reverse it on the target.
+For large areas of flat or alternating colour, try
+`ruby tools/runs.rb sky.bin sky.rle` and `NG_RUNS`. Decode once with
+`NgRuns` from A0 into a separate buffer at A1. Compare final file sizes
+before choosing. See [format limits](docs/CONTRATS.md#ng_pairs-et-ng_runs).
+
+### Four-edge sprite clipping
+
+Define `NG_CLIP` with `NG_SPRITE` for NgSpriteClip or `NG_SPARSE` for
+NgSparseClip. Both accept the existing banks. Keep `NG_SPRITE_PAIRS`
+for eight shifts. After a successful NgPose, keep A1, D1 and D2 intact
+and pass the signed top-left position in pixels. A0 points to the start
+of the 320 × 200 page, even when the sprite starts above the screen.
+
+```asm
+    lea Screen,a0
+    move.w #-6,d0
+    move.w #-4,d3
+    bsr NgSpriteClip
+```
+
+Only visible pixels are drawn. A fully hidden sprite leaves the page
+untouched. Run `make test-clip` with the test-sparse setup to check both
+formats against a pixel reference on emulated ST and STE. See the
+[register contract](docs/CONTRATS.md#ng_clip) and
+[cycle counts](docs/RESERVOIR.md#cadrage-des-sprites-sur-les-quatre-bords).
+
+### Sprite masks and horizontal shifts
+
+`ngtool phases` emits CSV for all frames unless `--frame N` is set. It
+checks each selected shift against shift zero, including the mask, four
+planes, transparent pixels and padding. The first mismatch reports the
+frame, pixel shift, group in row-major order and word (0 for the mask,
+1–4 for the planes). The byte column counts the stored phase, including
+its offset word and presence map for sparse banks. It excludes the NGA1
+header and frame index. Check the exit status before using the report.
 
 ### Memory and rendering budgets
 
@@ -289,11 +440,22 @@ The bench-traces target compares a bounding rectangle, individual rows and
 runs of matching rows on dense and sparse sprites. It reports registration
 and restoration cycles separately. It also runs `make bench-blitter` to
 compare CPU, blocking and overlapping copies with YM and joystick input.
+Add `UNROLL=1` to `bench-traces` or `test-traces` to evaluate
+`NG_TRACE_UNROLL`. The unrolled copy costs 86 extra bytes of code and
+helps most with wide rectangles. Short runs can take longer.
 See the [measurements](docs/TRACES.md).
 
 The optional `make test-compiled` and `make bench-compiled ANIM=out/walk.nga FRAME=0`
 targets compare prototype code generation with generic renderers for
 masked 16-shift banks. See [benchmark constraints](docs/CONTRATS.md#poses-compilées).
+Use `INSIDE=1` with `bench-compiled` to measure a standalone version that
+skips the entire sprite if any edge of its cell falls outside the page.
+Generate it with `ruby benchmarks/pose_compiler.rb --inside walk.nga 0 Hero > hero.i`.
+This version needs neither the masked data nor Silhouette in the game.
+Add `PHASES=1` to `bench-anim` or `bench-compiled` to print the group
+counts alongside measured cycles per shift on emulated ST and STE.
+The three-renderer comparison uses the central positions. Its byte
+column describes the input masked bank. See [sample results](docs/RESERVOIR.md#masques-et-coût-des-décalages).
 
 ### Preview and replay on Atari
 

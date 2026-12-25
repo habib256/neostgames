@@ -5,6 +5,9 @@ NG_SDK_ABI equ 1
     ifd NG_SYSTEME
     include "asm/common/systeme.i"
     endc
+    ifd NG_CLIP
+    include "asm/common/clip.i"
+    endc
     ifd NG_SPRITE
     include "asm/common/silhouette.i"
     endc
@@ -56,6 +59,12 @@ NG_SDK_ABI equ 1
     endc
     ifd NG_SPARSE
     include "asm/common/sparse.i"
+    endc
+    ifd NG_COLUMNS
+    include "asm/common/columns.i"
+    endc
+    ifd NG_STRIPS
+    include "asm/common/strips.i"
     endc
     ifd NG_ANIM
     include "asm/common/anim.i"

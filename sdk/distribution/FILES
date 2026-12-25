@@ -10,6 +10,8 @@ asm/common/banque.i
 asm/common/blitter.i
 asm/common/bounds.i
 asm/common/checksum.i
+asm/common/clip.i
+asm/common/columns.i
 asm/common/copie.i
 asm/common/cutscene.i
 asm/common/cylindre.i
@@ -35,6 +37,7 @@ asm/common/runs.i
 asm/common/sequence.i
 asm/common/silhouette.i
 asm/common/sparse.i
+asm/common/strips.i
 asm/common/systeme.i
 asm/common/traces.i
 asm/common/vague.i
@@ -54,6 +57,7 @@ benchmarks/banks.rb
 benchmarks/blitter.rb
 benchmarks/blitter.s
 benchmarks/blitter_ops.i
+benchmarks/boot.rb
 benchmarks/compiled.rb
 benchmarks/compiled.s
 benchmarks/dma_margin.rb
@@ -63,6 +67,7 @@ benchmarks/mix_rates.s
 benchmarks/pack.rb
 benchmarks/pan.rb
 benchmarks/pan.s
+benchmarks/phases.rb
 benchmarks/pose_compiler.rb
 benchmarks/profile.rb
 benchmarks/profile.s
@@ -113,6 +118,9 @@ tests/assets.rb
 tests/assets_scene.rb
 tests/assets_scene.s
 tests/bank.rb
+tests/clip.rb
+tests/clip.s
+tests/columns.rb
 tests/coast.rb
 tests/compat.rb
 tests/compiled.rb
@@ -156,12 +164,14 @@ tests/sortie.rb
 tests/sortie.s
 tests/sparse.rb
 tests/storage.rb
+tests/strips.rb
 tests/traces.rb
 tests/ui.rb
 tests/ui.s
 tests/verify_bank.rb
 tools/atlas.html
 tools/atlas.rb
+tools/columns.rb
 tools/dense.c
 tools/dense.rb
 tools/diagnostic.rb
@@ -214,6 +224,7 @@ tools/runs.rb
 tools/select.rb
 tools/selected_bank.rb
 tools/storage.rb
+tools/strips.rb
 tools/studio.js
 tools/toile.rb
 tools/trace_flow.rb

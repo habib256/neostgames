@@ -4,6 +4,227 @@ Analyse des sources [GODLIB](https://github.com/ReservoirGods/GODLIB/tree/ae600a
 et [TOOLS.RG](https://github.com/ReservoirGods/TOOLS.RG/tree/6e1830ae927741043240bedd46f8034092d8f396).
 Les propositions ci-dessous sont indépendantes de leur code.
 
+## Masques et coût des décalages
+
+Dans GODLIB, [Sprite_MaskCreate](https://github.com/ReservoirGods/GODLIB/blob/ae600aae192f35c8fe8a7e8164ec0e4caaa7e6e9/SPRITE/SPRITE.C#L101-L149)
+peut déduire la transparence du OU des plans. Cette convention effacerait
+l'encre zéro opaque du SDK. On retient plutôt le principe de
+[Sprite_GetRegion](https://github.com/ReservoirGods/GODLIB/blob/ae600aae192f35c8fe8a7e8164ec0e4caaa7e6e9/SPRITE/SPRITE.C#L1047-L1125),
+qui lit le masque pour déterminer les limites visibles.
+[Sprite_FlipH](https://github.com/ReservoirGods/GODLIB/blob/ae600aae192f35c8fe8a7e8164ec0e4caaa7e6e9/SPRITE/SPRITE.C#L993-L1019)
+retourne aussi les bits du masque. Le rectangle visible sert au dessin et à la
+restauration du fond. Les collisions restent indépendantes.
+
+`ngtool phases` vérifie les variantes stockées avant la reconstruction
+des aperçus depuis la phase zéro. Pour chaque ligne, le premier groupe
+reçoit du vide à gauche et le dernier recueille le débordement à droite.
+Un masque à `$ffff` laisse le fond intact, un masque nul remplace les
+seize pixels. Dans les autres cas le 68000 combine le fond et les plans.
+
+### Comparaison sur la même pose
+
+`make test-compiled` mesure la seconde pose du [test](../tests/compiled.rb)
+sur ST et STE émulés avec 1 Mio. Les deux machines donnent les cycles
+ci-dessous aux positions centrales, du calcul de l'origine au retour du
+dessin, hors restauration. La pose de 32 × 13 pixels comporte 130 pixels
+visibles répartis dans 39 groupes, débordement compris.
+
+| Décalage en pixels | Vides | Mixtes | Opaques | Silhouette | NgSparse | Code compilé |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 19 | 17 | 3 | 5 264 | 4 696 | 2 080 |
+| 1 | 15 | 24 | 0 | 5 932 | 5 360 | 2 392 |
+| 5 | 12 | 27 | 0 | 6 244 | 5 780 | 2 696 |
+| 6 | 12 | 27 | 0 | 6 244 | 5 792 | 2 696 |
+| 9 | 15 | 24 | 0 | 5 932 | 5 468 | 2 488 |
+
+Les décalages 1 et 9 ont les mêmes comptes, mais les instructions
+compilées dépendent aussi de la valeur des plans. Le classement par
+densité seul ne suffit donc pas pour choisir un moteur. Sur cette pose,
+code et données occupent respectivement 6 392, 4 110 et 14 564 octets,
+soit 2 276, 2 151 et 7 360 après RaidPack. Le code compilé conserve
+les données masquées pour les bords.
+
+La réutilisation des constantes en registres, le contrôle des bords
+reporté et la table de sauts courte ramènent la version compilée de
+16 120 à 14 564 octets (8 961 à 7 360 comprimés). Au centre la moyenne
+passe de 2 703 à 2 410 cycles, le maximum de 3 024 à 2 696. Aux bords
+la moyenne passe de 3 690 à 3 666 cycles. Avec `INSIDE=1`, la pose
+compilée autonome conserve les mêmes temps au centre et occupe 8 092
+octets (5 077 comprimés). Elle disparaît dès que la cellule dépasse un bord.
+Pour répéter la comparaison,
+utiliser `make bench-compiled ANIM=walk.nga FRAME=0 PHASES=1` avec une
+banque masquée à seize phases. Le [banc simple](../benchmarks/anim.rb)
+accepte aussi huit phases et les banques sparse. Il commence directement
+à l'appel de la routine de dessin, une fois l'origine préparée.
+
+## Sprites en colonnes
+
+L'idée de délimiter le masque visible s'applique à deux échelles.
+`ngtool anim --trim` calcule le rectangle commun de toutes les poses,
+pivot inclus. [NgColumns](CONTRATS.md#ng_columns) examine ensuite chaque
+colonne de seize pixels à chaque décalage. Le 68000 ignore les extrémités
+vides et lit directement un masque long et deux longs de couleur dans
+un dictionnaire partagé. Les trous intérieurs passent par la même boucle.
+Une pose très dense ou très irrégulière peut donc favoriser le moteur
+classique. Le [banc](../README.md#column-sprites) permet de trancher.
+
+### Empreinte et temps de dessin
+
+`make test-sparse` sur ST et STE PAL émulés de 1 Mio utilise la
+[pose initiale](../tests/ngfixture.rb) de 32 × 13 pixels. Moyennes aux
+seize positions X = 80 à 95, du BSR au retour, sans restauration.
+L'index de pose est inclus dans NgColumns. Le masqué reçoit la pose
+déjà choisie. Tailles en octets pour une pose seule, code et données
+ensemble, hors en-tête TOS. La BSS s'ajoute à la taille brute en RAM.
+
+| Phases | Variante | Données | Code + données | Après RaidPack | BSS | Cycles moyens |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 8 | Masqué | 3 120 | 3 272 | 1 225 | 0 | 5 534,5 |
+| 8 | Colonnes directes | 1 684 | 1 792 | 1 470 | 0 | 4 071,5 |
+| 8 | Colonnes compactes | 982 | 1 208 | 902 | 1 164 | 4 071,5 |
+| 16 | Masqué | 6 240 | 6 392 | 2 066 | 0 | 5 552,75 |
+| 16 | Colonnes directes | 2 948 | 3 056 | 2 400 | 0 | 4 072,75 |
+| 16 | Colonnes compactes | 1 430 | 1 640 | 1 269 | 1 920 | 4 072,75 |
+
+La forme directe minimise ici la RAM, mais ses indices se compriment
+moins bien que les masques. La forme compacte réutilise quatorze ou
+quinze bits de chaque mot d'un groupe déjà chargé, quand c'est possible.
+La reconstruction prend 29 152 cycles à huit phases et 39 200 à seize
+sur cette banque de test qui contient aussi une pose vide. Le dessin ne
+décompresse rien. VASM 1.9d avec `-m68000 -Ftos -no-opt -nosym` émet
+108 octets pour NgColumns (106 comprimés), 226 / 183 avec l'initialisation
+à huit phases et 210 / 184 à seize phases. Le code est partagé entre banques.
+
+### Recadrage et chargement
+
+Sur une planche synthétique de 256 cellules 64 × 64 à seize phases,
+l'encre occupe X = 16 à 44, Y = 16 à 47 autour du pivot (32,32).
+Le recadrage en 32 × 32 réduit la NGA1 masquée de 13 108 240 à
+3 933 200 octets (3 395 103 à 3 061 067 après RaidPack sur cet essai).
+La NGA1 sparse passe de 3 777 552 à 3 662 864 octets. Ces tailles mesurent
+la conversion hôte. Il faut encore segmenter une telle banque pour 1 Mio.
+
+NgPose charge les dimensions et le pivot par MOVEM. NG_ANIM passe de
+60 à 50 octets de TEXT (62 à 52 après RaidPack). Le validateur calcule
+une fois le pas masqué et ne compte que les bits présents des cartes
+sparse, sans leur bourrage. NG_BANK passe de 722 à 698 octets de TEXT
+(697 à 677 comprimés). `make test-motion` mesure 23 192 cycles contre
+85 752 sur sa série de contrôles valides et invalides. Ces deux changements
+ne demandent aucune RAM supplémentaire.
+
+### Colonnes contiguës et sauvegarde des pixels
+
+[Graphic_ChunkList](https://github.com/ReservoirGods/GODLIB/blob/ae600aae192f35c8fe8a7e8164ec0e4caaa7e6e9/GRAPHIC/GRAPHIC.C#L529-L589)
+conserve la hauteur et l'emplacement d'une colonne. [NgStrips](CONTRATS.md#ng_strips)
+utilise les bornes du masque pour préparer à la fois le dessin et la
+réservation de la sauvegarde. Avec NG_STRIPS_SAVE le dessin pousse les
+anciens pixels avant de les remplacer. La lecture en ordre inverse
+restitue aussi les recouvrements entre objets. Le jeu peut ainsi réutiliser
+la mémoire d'une troisième page pour préparer davantage de décalages.
+
+Sur la pose 32 × 13 ci-dessus à seize phases, lancer
+`make bench-anim ANIM=pose.nga COLUMNS=1 STRIPS=1 UNROLL=13` puis
+ajouter `CACHE=1`. Une seule pose, sans sauvegarde, ST et STE 1 Mio.
+Les tailles brutes et comprimées incluent le code et la banque.
+La RAM inclut aussi le tampon de travail. La part de trame PAL additionne
+la préparation par décalage et le dessin moyen sur 160 256 cycles.
+
+| Variante | Brut | RaidPack | RAM | Init | Préparation | Dessin moyen / max | Part PAL |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Masqué | 6 392 | 2 066 | 6 392 | 0 | 0 | 5 553 / 5 948 | 3,46 % |
+| Colonnes compactes | 1 640 | 1 269 | 3 560 | 39 200 | 0 | 4 073 / 4 712 | 2,54 % |
+| Colonnes contiguës | 1 176 | 566 | 5 938 | 117 356 | 0 | 3 368 / 3 860 | 2,10 % |
+| Deux phases en cache | 1 210 | 595 | 1 922 | 160 | 8 023 | 3 384 / 3 876 | 7,12 % |
+
+Le dernier essai demande un nouveau décalage à chaque fois. Le cache
+convient aux poses occasionnelles ou aux préparations réparties entre
+deux mises à jour. Pour les objets qui changent de phase à chaque trame,
+préparer toutes les phases si le budget le permet. La sauvegarde demande
+au plus 242 octets par dessin de cette pose et une sentinelle par couche.
+Le [test](../tests/sparse.rb) compare les pixels, le découpage aux bords
+et la restauration après superposition à huit et seize phases.
+
+### Table de phases reconstruite au chargement
+
+Avec `COMPACT=1 FULL=1` au lieu de `UNROLL=13`, le générateur
+remplace les seize offsets longs de chaque pose par un mot. Le 68000
+prépare les pointeurs et les indices de saut avant le premier dessin.
+Après cette opération, tous les octets de la banque source au-delà des
+huit premiers sont réutilisables, par exemple pour sauver le fond.
+Voici deux poses à seize phases sans sauvegarde, avec les mêmes conventions
+que ci-dessus. La RAM indiquée garde toute la source.
+
+| Pose | Code | Brut | RaidPack | RAM | Init | Dessin moyen / max | Part PAL |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 16 × 16 | 722 | 1 124 | 540 | 4 928 | 93 648 | 2 591,5 / 3 448 | 1,62 % |
+| 32 × 28 | 1 010 | 1 964 | 671 | 14 294 | 294 808 | 7 823,75 / 8 784 | 4,88 % |
+
+Avec sauvegarde, sur la pose 32 × 13 de `make test-sparse`, la moyenne
+à huit phases passe de 4 151,5 à 3 941,5 cycles par dessin. L'initialisation
+passe de 59 048 à 61 392 cycles. À seize phases, face à la boucle déroulée
+sur dix lignes, la moyenne passe de 4 169,25 à 3 947,25 cycles et
+l'initialisation de 121 348 à 125 800. Le surcoût initial est donc amorti
+en douze et vingt et un dessins respectivement, hors restauration.
+
+## Cadrage des sprites sur les quatre bords
+
+Dans GODLIB, [Graphic_4BP_DrawSprite_Clip](https://github.com/ReservoirGods/GODLIB/blob/ae600aae192f35c8fe8a7e8164ec0e4caaa7e6e9/GRAPHIC/GRF_4.C#L841-L889)
+distingue la pose entière de celle dont il faut calculer le rectangle
+source visible. Le SDK reprend cette idée pour la page ST de 320 × 200.
+Les [deux nouvelles entrées](CONTRATS.md#ng_clip) partagent le calcul
+des lignes visibles et gardent les boucles de dessin existantes. La hauteur
+complète reste nécessaire pour trouver la phase et la fin de la carte sparse.
+En haut de l'écran, le moteur masqué saute dix octets par groupe écarté.
+Le moteur sparse avance de dix octets par bit à 1 de la partie écartée
+de la carte, puis reprend la lecture au bit exact de la première ligne.
+
+### Coût du cadrage
+
+Depuis le SDK, lancer `make test-sparse` puis `make test-clip`. Les moyennes
+portent sur la même pose de 32 × 13 pixels aux abscisses 80 à 95, appel et
+retour compris, hors restauration. Le premier test donne déjà au moteur
+l'adresse de la ligne. Le second fournit la base de page et Y = 73.
+Les maxima aux bords portent sur 32 autres positions de cette pose, coupée
+en haut ou en bas, avec des décalages horizontaux variés. NeoST donne les
+mêmes cycles sur ST et STE PAL émulés avec 1 Mio.
+
+| Moteur | Phases | Moyenne sans NG_CLIP | Moyenne avec NG_CLIP | Surcoût | Maximum au centre avec NG_CLIP | Maximum aux bords |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Masqué | 8 | 5 534,5 | 5 662,5 | 128 | 6 060 | 4 636 |
+| Masqué | 16 | 5 552,75 | 5 680 | 127,25 | 6 060 | 4 628 |
+| Sparse | 8 | 4 998 | 5 258 | 260 | 5 736 | 5 888 |
+| Sparse | 16 | 5 026 | 5 286 | 260 | 5 740 | 5 884 |
+
+À seize phases, le chemin masqué avec NG_CLIP coûtait 5 816,75 cycles
+au centre, le chemin sparse 5 386,75. La duplication du masque en
+registres et les calculs évités au centre ajoutent six octets de TEXT
+au premier et quatre au second. Sans NG_CLIP, la boucle sparse passe de
+5 110,75 à 5 026 cycles sans changer de taille.
+
+Une pose sparse partiellement visible peut donc coûter davantage qu'une
+pose entière. Si le jeu garantit le cadrage vertical et connaît déjà
+l'adresse de la ligne, il peut conserver Silhouette ou NgSparse.
+
+Taille en octets de la seule section TEXT, brute puis comprimée par
+RaidPack, sans en-tête TOS ni données de pose. Assemblage VASM avec
+`-m68000 -Ftos -no-opt -nosym`, NG_SPRITE_PAIRS pour huit phases.
+La sélection des deux moteurs partage une seule copie de NgClipRows.
+
+| Moteur | Phases | Sans NG_CLIP | Avec NG_CLIP |
+| --- | ---: | ---: | ---: |
+| Masqué | 8 | 152 / 150 | 274 / 272 |
+| Masqué | 16 | 152 / 150 | 270 / 267 |
+| Sparse | 8 | 220 / 204 | 392 / 367 |
+| Sparse | 16 | 222 / 206 | 390 / 365 |
+| Les deux | 8 | 372 / 348 | 574 / 541 |
+| Les deux | 16 | 374 / 350 | 572 / 538 |
+
+Aucune donnée supplémentaire par pose. Le seul besoin temporaire ajouté
+est l'adresse de retour de quatre octets sur la pile. La [sonde](../tests/clip.rb)
+reconstruit les pixels attendus depuis l'image source et vérifie aussi
+les gardes mémoire, les dimensions invalides, les coordonnées extrêmes et
+le saut de 199 lignes sur une pose de 320 × 200.
+
 ## Transitions
 
 Le module [WIPE de GODLIB](https://github.com/ReservoirGods/GODLIB/blob/ae600aae192f35c8fe8a7e8164ec0e4caaa7e6e9/WIPE/WIPE_S.S)
@@ -192,6 +413,14 @@ Tester une ancienne référence après A → B → A à la même adresse.
 consigne taille disque et taille décompressée. Étendre le budget de
 transition avec une ligne par banque et une colonne de mémoire temporaire.
 Contrôler la taille effectivement produite au décompactage avant publication.
+
+Le [sélecteur de banques](PREDICTION.md#banque-résidente) reprend ce
+principe pour plusieurs ressources à déplier successivement. Un lecteur
+Dense peut ainsi amortir son code sur plusieurs entrées. Le rapport JSON
+distingue les flux, l'arrondi au secteur, les routines partagées et
+les tampons. Pour mesurer la part des lectures et des changements de
+piste, le [banc sur disquette](../benchmarks/bank_disk.rb) charge le
+fichier avec NgChargeBanque et compare les sorties aux originaux.
 
 ### 4. Rendre un rejeu indépendant des effets visuels
 

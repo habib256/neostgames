@@ -3,6 +3,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#define BANK_LIMIT (64u*1024*1024)
+
 static unsigned digits(const char **s, unsigned limit)
 {
     unsigned v = 0;
@@ -39,22 +41,54 @@ static void put16(uint8_t *p, unsigned n)
 
 /* Échantillonnage inverse au plus proche. Les coordonnées désignent les
    centres des pixels. Le cadre reste fixe même pendant la rotation. */
-static void pose(const Image *src, Image *dst, Animation a, unsigned frame, unsigned step)
+static void pose(const Image *src, Image *dst, Animation a, unsigned i, int left, int top)
 {
     int w = a.width, h = a.height;
+    unsigned frame = a.first+i/a.steps, step = i%a.steps;
     unsigned cols = src->width / w;
     const uint8_t *origin = src->pixels + (frame/cols)*h*src->width + (frame%cols)*w;
+    if (!step && !a.angle && !a.mirror) {
+        for (unsigned y = 0; y < dst->height; ++y)
+            memcpy(dst->pixels+y*dst->width, origin+(top+y)*src->width+left, dst->width);
+        return;
+    }
     double angle = (a.angle + 360.0*step/a.steps)*3.141592653589793/180.0;
     double c = cos(angle), s = sin(angle);
-    for (int y = 0; y < h; ++y) {
-        for (int x = 0; x < w; ++x) {
-            int dx = x-a.pivot_x, dy = y-a.pivot_y;
+    for (unsigned y = 0; y < dst->height; ++y) {
+        for (unsigned x = 0; x < dst->width; ++x) {
+            int dx = (int)x+left-a.pivot_x, dy = (int)y+top-a.pivot_y;
             int u = a.pivot_x + (int)floor(c*dx+s*dy+0.500000001);
             int v = a.pivot_y + (int)floor(c*dy-s*dx+0.500000001);
             if (a.mirror) u = w-1-u;
-            dst->pixels[y*w+x] = u<0 || v<0 || u>=w || v>=h ? 255 : origin[v*src->width+u];
+            dst->pixels[y*dst->width+x] = u<0 || v<0 || u>=w || v>=h ? 255 : origin[v*src->width+u];
         }
     }
+}
+
+/* Union de toutes les poses transformées et du pivot, même si la banque
+   est vide d'encre. Conserver la parité de X pour les huit décalages. */
+static void trim(const Image *src, Image *tile, Animation a, unsigned shifts,
+                 unsigned *left, unsigned *top)
+{
+    unsigned x0 = a.pivot_x, y0 = a.pivot_y, x1 = x0, y1 = y0;
+    for (unsigned i = 0; i < a.count*a.steps; ++i) {
+        pose(src,tile,a,i,0,0);
+        for (unsigned y = 0; y < a.height; ++y) {
+            for (unsigned x = 0; x < a.width; ++x) {
+                if (tile->pixels[y*a.width+x] == 255) continue;
+                if (x < x0) x0 = x;
+                if (x > x1) x1 = x;
+                if (y < y0) y0 = y;
+                if (y > y1) y1 = y;
+            }
+        }
+        if (!x0 && !y0 && x1+1 == a.width && y1+1 == a.height) break;
+    }
+    if (shifts == 8) x0 &= ~1u;
+    tile->width = (x1-x0+16) & ~15u;
+    tile->height = y1-y0+1;
+    *left = x0 + tile->width > a.width ? a.width-tile->width : x0;
+    *top = y0;
 }
 
 Bank animate(const Image *src, Animation a, Format format, unsigned shifts)
@@ -73,29 +107,38 @@ Bank animate(const Image *src, Animation a, Format format, unsigned shifts)
     if (a.mirror) a.pivot_x = (int)a.width-1-a.pivot_x;
     unsigned n = a.count*a.steps;
     Bank out = {NULL,16+4*n};
-    size_t capacity = out.size;
-    out.data = malloc(capacity);
     Image tile = {0};
     tile.width = a.width;
     tile.height = a.height;
     tile.pixels = malloc(a.width*a.height);
-    if (!out.data || !tile.pixels) fail("out of memory");
+    if (!tile.pixels) fail("out of memory");
+    unsigned left = 0, top = 0;
+    if (a.trim) trim(src,&tile,a,shifts,&left,&top);
+    size_t capacity = out.size;
+    if (format == MASKED) {
+        size_t bytes = (tile.width/16+1)*tile.height*shifts*10;
+        if (n > (BANK_LIMIT-out.size)/bytes) fail("animation exceeds 64 MiB");
+        capacity += n*bytes;
+    }
+    out.data = malloc(capacity);
+    if (!out.data) fail("out of memory");
     memcpy(out.data,"NGA1",4);
     put16(out.data+4,n);
-    put16(out.data+6,a.width);
-    put16(out.data+8,a.height);
-    put16(out.data+10,a.pivot_x);
-    put16(out.data+12,a.pivot_y);
+    put16(out.data+6,tile.width);
+    put16(out.data+8,tile.height);
+    put16(out.data+10,a.pivot_x-left);
+    put16(out.data+12,a.pivot_y-top);
     out.data[14] = (uint8_t)shifts;
     out.data[15] = format == SPARSE;
     for (unsigned i = 0; i < n; ++i) {
-        pose(src,&tile,a,a.first+i/a.steps,i%a.steps);
+        pose(src,&tile,a,i,left,top);
         Bank b = convert(&tile,format,shifts);
         if (!b.data) fail("out of memory");
         if (format == SPARSE && b.size > 65536) fail("sparse frame exceeds 64 KiB");
-        if (out.size+b.size > 64*1024*1024) fail("animation exceeds 64 MiB");
+        if (out.size+b.size > BANK_LIMIT) fail("animation exceeds 64 MiB");
         if (capacity < out.size+b.size) {
             capacity = 2*(out.size+b.size);
+            if (capacity > BANK_LIMIT) capacity = BANK_LIMIT;
             out.data = realloc(out.data,capacity);
             if (!out.data) fail("out of memory");
         }

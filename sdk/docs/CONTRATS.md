@@ -8,7 +8,7 @@ Les tampons et les écrans sont fournis par le programme. Aligner les mots et le
 - **DecompacteSur** reçoit a0 et d0.l pour la source et sa longueur, a1 et a4 pour la destination et sa fin exclusive. d0.l vaut zéro en cas de succès et −1 en cas d'erreur. Le contenu partiel doit alors être abandonné. La variante Decompacte est réservée aux flux internes validés à la construction. Le compresseur hôte vérifie systématiquement le retour aux octets originaux.
 - **NgPackMove** dans [pack_move.i](../asm/common/pack_move.i) déplace un flux interne vers le haut, par la fin. A0 et A1 pointent sur les fins exclusives paires de la source et de la destination, avec A1 ≥ A0. La macro prend la taille paire en octets, bourrage compris. A0 et A1 reviennent aux débuts des deux zones. D0–D1 et CCR sont détruits. Les deux zones peuvent se recouvrir. Calculer la réserve de dépliage avec [RaidPack.in_place_bytes](PREDICTION.md#raidpack-optimal).
 - **Décompactage dense**. Le [chargeur TOS](../tools/pack.s) est le seul appelant du [décodeur](../asm/common/dense.i). En mode utilisateur, a0 pointe sur le premier mot du flux, a1 sur la destination et a6 sur la base de TEXT. Le décodeur conserve a6 et emploie d0 à d7 et a0 à a5. La pile TOS doit rester disponible. Les tranches contiennent au plus 16 384 octets dépliés. Le dictionnaire est constitué des octets déjà produits, sur 64 Kio au maximum. Une tranche brute peut alimenter les références suivantes.
-- **Mémoire du chargeur dense**. TEXT + DATA et la BSS doivent avoir des tailles paires. Le programme conserve sa réservation TOS initiale. En haut de la BSS se trouvent 1 024 octets de marge et 5 408 octets de travail, répartis en deux tables de 4 096 et 1 024 octets et 288 longueurs. Le [compacteur](../tools/pack.rb) refuse le programme si, après l'image et ses relogements, il reste au plus `5408 + 16384 + 4096 + 2 × floor(taille / 16384)` octets. La taille désigne le fichier sans l'en-tête TOS. Après relogement le chargeur efface toute la BSS. Pour une banque externe, utiliser le format borné de DecompacteSur.
+- **Mémoire du chargeur dense**. TEXT + DATA et la BSS doivent avoir des tailles paires. Le programme conserve sa réservation TOS initiale. En haut de la BSS se trouvent 1 024 octets de marge et 5 408 octets de travail, répartis en deux tables de 4 096 et 1 024 octets et 288 longueurs. Le [compacteur](../tools/pack.rb) refuse le programme si, après l'image et ses relogements, il reste au plus `5408 + 16384 + 4096 + 2 × floor(taille / 16384)` octets. La taille désigne le fichier sans l'en-tête TOS. Après relogement le chargeur efface toute la BSS. Pour une banque externe, choisir DecompacteSur pour RaidPack ou [NgDenseSafe](#ng_dense_safe) pour Dense.
 - **Toile** emploie des indices de 0 à 15 et une valeur négative pour les pixels transparents. Choisir une largeur multiple de seize. La méthode decalages ajoute un groupe et génère les seize phases de gauche à droite.
 
 Les coûts du rendu dépendent du nombre de blocs masqués et des lectures vidéo. Relever les cycles dans le programme consommateur avec son écran et ses interruptions actifs.
@@ -151,6 +151,106 @@ du format associé et définir NG_SPRITE_PAIRS uniquement pour huit décalages.
     bsr NgSparse
 ```
 
+L'option `ngtool anim --trim` recadre ensemble les poses transformées
+et leur pivot. La largeur reste multiple de 16. À huit décalages le bord
+gauche retiré est pair. Une banque entièrement transparente tient dans
+des cellules de 16 × 1. Pour connaître le déplacement de l'origine,
+soustraire le nouveau pivot de celui obtenu sans recadrage avec les mêmes
+options. Soustraire ce déplacement aux points d'ancrage et boîtes exprimés
+dans la cellule. Régénérer les données NGD1 à partir de la nouvelle NGA1.
+
+## NG_COLUMNS
+
+Ce format interne expérimental remplace la banque masquée au montage.
+Produire le binaire avec [columns.rb](../tools/columns.rb) et l'intégrer
+par `incbin` sur une adresse paire. Conserver la NGA1 sur l'hôte pour
+les bornes et la génération. `--asm Nom` écrit sur la sortie standard les
+constantes NomWidth, NomHeight, NomPivotX, NomPivotY, NomShifts, NomFrames
+et NomDictionaryBytes. La banque cible ne contient ni pivot ni hauteur.
+
+- Définir NG_COLUMNS et, pour huit variantes, NG_SPRITE_PAIRS. La forme
+  directe est prête à dessiner et peut être en lecture seule.
+- Pour `--packed`, ajouter NG_COLUMNS_PACKED. Au chargement, appeler
+  **NgColumnsInit** avec A1 sur la banque en RAM modifiable et A0 sur une
+  zone paire distincte de NomDictionaryBytes octets. L'appel écrit le
+  déplacement du dictionnaire à l'offset 4, conserve A1 et avance A0
+  juste après le dictionnaire. D0–D3, A2–A3 et CCR sont libres. Conserver
+  les deux zones en place jusqu'au dernier dessin. Réinitialiser après
+  un rechargement ou un déplacement relatif. Aucun travail par trame.
+- **NgColumns** reçoit A0 au début de la première ligne de destination
+  (adresse paire, pas de 160 octets), A1 sur la banque prête, D0.W pour
+  X signé du coin gauche et D1.W pour le numéro de pose non signé à partir
+  de zéro. Un index hors limites ne dessine rien. X est arrondi au pair
+  inférieur à huit phases. Le cadrage horizontal couvre 320 pixels sans
+  bouclage. L'appelant garantit que toutes les lignes tiennent dans la
+  page et restaure le fond. A0 est préservé. D0–D4, A1–A4 et CCR sont
+  libres. Les deux routines ne demandent que les quatre octets de retour.
+
+La table associe à chaque pose et décalage une suite de colonnes de
+seize pixels. Les groupes entre la première et la dernière ligne visible
+de chaque colonne utilisent des indices signés en octets. Le dictionnaire
+commun contient au plus 5 461 entrées de douze octets, masque dupliqué et
+quatre plans. Au-delà, scinder la banque. Le lecteur suppose le format
+et le nombre de décalages corrects. Réserver ces entrées aux données
+produites avec le programme. Aucun contrôle de fichier externe sur cible.
+
+## NG_STRIPS
+
+Utiliser une banque interne produite par [strips.rb](../tools/strips.rb).
+Elle contient la phase zéro et les limites verticales de chaque colonne
+de seize pixels. Largeur multiple de 16 de 16 à 320, hauteur de 1 à 200,
+1 à 65 535 poses. Le générateur vérifie les autres phases et mutualise les
+poses identiques. Pour huit décalages, définir NG_SPRITE_PAIRS et accepter
+un X arrondi au pair inférieur. Sinon utiliser seize décalages.
+
+- **NgStripsInit** prend A1 sur la banque paire modifiable et A0 sur une
+  zone paire distincte de `StripBytes` octets. Inscrit la base en 4(A1).
+  Conserve A1, avance A0 après la zone et détruit D0–D7, A2–A6 et CCR.
+  Garder les deux zones en place. Une colonne vide occupe deux octets
+  dans la réserve. Une colonne de N lignes occupe 4 + 12 × N octets.
+- **NgStrips** prend A0 au début de la ligne écran, A1 sur la banque
+  initialisée, D0.W = X signé et D1.W = indice de pose depuis zéro.
+  Pas de 160 octets. Le jeu garantit que toutes les lignes tiennent dans
+  la page. La routine découpe en X et ignore les poses hors banque.
+  Conserve A0 et A1, détruit D0–D4, A2–A3 et CCR. NG_STRIPS_UNROLL de 1
+  à 32 déroule dessin et restauration jusqu'à cette hauteur. Les colonnes
+  plus hautes empruntent la boucle ordinaire.
+- **NG_STRIPS_FULL** de 1 à 32 remplace NG_STRIPS_UNROLL lorsque la hauteur
+  maximale des banques est connue. L'initialisation prépare les indices
+  d'entrée du dessin et de la restauration. Si une banque est trop haute,
+  elle est désactivée en mettant son compte de poses à zéro, A0 inchangé.
+- **NG_STRIPS_COMPACT** exige le format `--compact`, incompatible avec le
+  cache. Chaque pose contient un mot de renvoi arrière en nombre de poses,
+  nul pour une nouvelle pose. La réserve `StripBytes` inclut les adresses
+  des décalages, soit 4 × poses × phases octets. L'initialisation utilise
+  quatre octets de pile en plus de l'adresse de retour. Après celle-ci,
+  le dessin ne lit plus que les huit premiers octets (`NG_STRIPS_HEADER`)
+  de la source et la réserve entière. On peut déplacer cet en-tête à une
+  adresse paire et réutiliser les anciens octets source. Ne pas déplacer
+  la réserve et conserver une source intacte si une seconde initialisation
+  est nécessaire.
+- **NG_STRIPS_SAVE** ajoute la sauvegarde des pixels sous chaque colonne.
+  A4 avance, D5 est détruit. Réserver **par page et par couche** deux
+  octets puis la somme des `SaveBytes` de tous les appels possibles
+  (6 + 8 × N octets par colonne dessinée). Écrire `move.w #-1,(a4)+`
+  avant la première pose. Aucun contrôle de capacité à l'exécution.
+  Garder la valeur finale de A4 avec la page. Ne pas changer le fond
+  sous les objets entre sauvegarde et restauration.
+- **NgStripsRestore** repart de cette valeur de A4 et remonte les
+  enregistrements jusqu'à la sentinelle, y compris en cas de superposition.
+  A4 revient juste après elle. Détruit D0, A3, CCR et, si déroulé, D1.
+  Restaurer la couche du dessus en premier. Les adresses mémorisées
+  désignent la page physique, indépendamment de l'écran affiché.
+- **NG_STRIPS_CACHE** exige une banque générée avec `--cache`. Le format
+  diffère. L'initialisation réserve 16 octets et deux fois la plus grande
+  phase, sans la calculer. **NgStripsPredict** prend A1 sur la banque,
+  D0.W = X courant, D1.W = pose prévue et D2.W = déplacement horizontal
+  signé. Détruit D0, D2–D4, A2–A3 et CCR. Un appel prépare une phase.
+  Les deux derniers couples pose/décalage restent disponibles. En cas
+  d'erreur de prédiction, NgStrips calcule la bonne phase immédiatement.
+  Prévoir au plus 52 octets de pile pour le dessin, retour compris.
+  Ne pas partager le cache entre une interruption et le dessin.
+
 ## NG_PAIRS et NG_RUNS
 
 - **NgChecksum** dans [checksum.i](../asm/common/checksum.i) calcule
@@ -197,6 +297,35 @@ D0–D1, D5, D7, A2–A3 et CCR. La première moitié est mise de côté pour
 entrelacer les deux suites par MOVEP sans écraser un octet à lire.
 Sur ST et STE émulés, deux blocs de 2 048 octets prennent 54 392 cycles.
 
+## NG_CLIP
+
+Activer NG_CLIP avec NG_SPRITE pour **NgSpriteClip**, avec NG_SPARSE
+pour **NgSparseClip**, ou avec les deux. En inclusion directe, placer
+`asm/common/clip.i` une seule fois avant les moteurs choisis. Les entrées
+Silhouette et NgSparse conservent leurs conventions.
+
+| Entrée | Valeur |
+| --- | --- |
+| A0 | Base paire de la page entière de 32 000 octets, quatre plans, 160 octets par ligne |
+| A1 | Adresse paire de la pose validée, au format du moteur choisi |
+| D0.W, D3.W | X et Y signés du coin supérieur gauche, de −32 768 à 32 767 |
+| D1.W | Largeur en groupes de 16, débordement inclus, soit L/16 + 1 de 2 à 21 |
+| D2.W | Hauteur **complète** de la pose, de 1 à 200 |
+
+Conserver A1, D1 et D2 fournis par NgPose. Soustraire le pivot si besoin
+avant de réutiliser D3 pour Y. Pour huit décalages, définir NG_SPRITE_PAIRS,
+qui arrondit X au pixel pair inférieur. Les deux entrées utilisent X sans
+modulo ni limite NG_SPRITE_GAUCHE. Une pose entièrement hors de la page ou
+des dimensions hors des intervalles indiqués ne déclenchent aucune écriture
+vidéo. Les routines supposent la banque conforme aux dimensions et au nombre
+de décalages. Elles ne renvoient aucun statut.
+
+NgSpriteClip détruit D0–D5, D7, A0–A1 et CCR. NgSparseClip détruit D0–D7,
+A0–A3 et CCR. Les deux appellent NgClipRows en interne. Compter 8 octets
+de pile avec les deux adresses de retour, sans allocation ni tampon.
+Pour restaurer le fond, transmettre la même origine à NgTracePose ou
+l'origine arrondie et les dimensions en pixels à NgTrace.
+
 ## NgTrace et NgRestaureTraces (NG_TRACES)
 
 Réserver une liste paire initialisée à zéro par page de 320 × 200. La
@@ -223,8 +352,14 @@ et utilise au plus 20 octets de pile hors adresse de retour. Aucun appel
 concurrent depuis une interruption.
 
 Dans le banc test-traces sur NeoST 1 Mio, la restauration de cinq groupes
-sur deux rectangles coûte 680 cycles, la copie de secours de la page entière
-153 000 cycles. Ce dernier cas laisse peu de temps pour la logique de jeu.
+sur deux rectangles coûte 664 cycles, la copie de secours de la page entière
+150 600 cycles. Ce dernier cas laisse peu de temps pour la logique de jeu.
+
+Définir NG_TRACE_UNROLL avant l'inclusion pour dérouler la copie
+partielle. Même interface et mêmes tampons. Le 68000 vérifie la largeur
+de 1 à 20 groupes avant le saut dans la ligne déroulée. Réserver la liste
+à NgTrace, qui garantit aussi les décalages et hauteurs. Voir les
+[mesures selon la largeur](TRACES.md#copie-déroulée).
 
 ## NG_BANK
 
@@ -1323,20 +1458,28 @@ NG_SPRITE et sans NG_SPRITE_PAIRS. NG_SPRITE_GAUCHE doit couvrir la largeur.
   soustrait le pivot de la banque et rejette les poses entièrement hors
   écran. Aucune répétition à X=512. D0–D5, D7, A0, A1 et CCR libres.
   Quatre octets de pile pour le retour, hors interruptions.
-- À l'intérieur, la table de seize déplacements longs sélectionne le
+- À l'intérieur, une table de seize déplacements sur un mot signé ou
+  un long, selon la taille majorée par le générateur, sélectionne le
   code de phase. Les groupes vides ne génèrent aucune instruction. Un
   groupe opaque écrit directement deux longs. Les masques partiels
-  utilisent AND et OR en omettant les opérations inutiles.
+  utilisent AND et OR en omettant les opérations inutiles. Chaque phase
+  peut garder sept constantes réutilisées dans D0–D5 et D7.
 - Au bord, la routine sélectionne la phase originale avant de rogner les
   lignes du haut ou du bas. Elle aligne ensuite X sur le groupe de seize
   et passe à Silhouette pour le cadrage horizontal. L'appelant garde la
   responsabilité du fond et de la sélection de page.
+- Avec `--inside`, la routine refuse tout dessin partiellement ou
+  entièrement hors page. A1 reste temporaire, sans donnée à fournir.
+  Aucun besoin de NG_SPRITE, de Silhouette ou des phases masquées sur la
+  cible. Même pivot, mêmes registres et même pile. Réserver cette version
+  aux objets dont la cellule reste entièrement visible.
 
 `make test-compiled` contrôle les masques, la forme sparse de NGTool,
 les pivots et le rendu sur ST et STE émulés. `make bench-compiled ANIM=pose.nga FRAME=0`
 mesure une pose sur la même machine de 1 Mio. Les trois chemins partagent
 50 positions, dont les seize phases au centre et des deux côtés.
 Huit cas supplémentaires vérifient le cadrage de la routine compilée.
+Le test répète ces contrôles avec `INSIDE=1` pour la variante autonome.
 L'oracle reconstruit les pixels à partir de la phase zéro sur un fond
 non uniforme. Chaque moteur dispose d'une page avec gardes. La mémoire
 du banc doit contenir simultanément les trois moteurs, leurs données,

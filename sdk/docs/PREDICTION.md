@@ -121,6 +121,28 @@ de 74 à 208 octets. Avec DecompacteSur, l'ensemble passe de 250 à 524
 octets. Les registres et tailles de tampon sont identiques. Ce réglage
 se combine avec les trois parseurs RaidPack.
 
+Pour les PRG, `--fast-raid` accélère également la copie vers le haut
+et l'effacement final de la BSS par blocs de 32 octets. Ces deux changements
+ajoutent 62 octets aux 134 du décodeur rapide. Les seize derniers
+octets de code s'exécutent sur la pile du TOS. Le premier bloc est effacé
+avant la boucle pour gérer aussi une BSS de taille paire non multiple de
+32. Le [banc de démarrage](../README.md#measuring-boot-time) compare les
+PRG sur disquette jusqu'à l'installation de la VBL.
+
+Pour une banque incorporée, les dimensions ci-dessous sont des constantes
+fournies par le générateur. `Stockage` inclut le bourrage, `Utile` l'exclut.
+
+```asm
+    include "asm/common/pack_move.i"
+    lea Banque+Stockage,a0
+    lea Banque+Zone,a1
+    NgPackMove Stockage
+    movea.l a1,a0
+    lea Banque,a1
+    move.l #Utile,d0
+    bsr Decompacte
+```
+
 Pour les flux externes, [NgDenseSafe](CONTRATS.md#ng_dense_safe) accepte
 la sortie de `NgDense.compress`. Si une prédiction a été appliquée avant
 compression, appeler son inverse uniquement après le succès du décodeur,

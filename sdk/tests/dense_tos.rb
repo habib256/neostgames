@@ -12,6 +12,7 @@ Dir.mktmpdir do |w|
   image=brut+hasard.bytes(32768)+brut+("ABC"*8192)+hasard.bytes(1038)
   File.write("#{w}/sample.s",<<~'ASM')
         text
+        include "moves.i"
         clr.w -(sp)
         pea Nom(pc)
         move.w #$3c,-(sp)
@@ -41,7 +42,7 @@ Dir.mktmpdir do |w|
   Source incbin "sample.bin"
   Pointeur dc.l Fin
         bss
-        ds.b 32768
+        ds.b Reserve
   Fin
   ASM
   # Fin et Source sont dans deux sections. Vérifier également une
@@ -54,8 +55,26 @@ Dir.mktmpdir do |w|
   end.pack('n*')
   split = hasard.bytes(18010).bytes.pack('n*')
   {'plain'=>image,'delta'=>delta,'pairs'=>pairs,'split'=>split,'optimal'=>hasard.bytes(66002)+'x'*66000+image}.each do |kind,image|
+    # Vérifier le nettoyage MOVEM avec un reste de quinze mots.
+    bss=kind=='optimal' ? 32798 : 32768
     File.binwrite("#{w}/sample.bin",image)
-    system(assembleur,'-quiet','-m68000','-Ftos','-nosym','-no-opt',"-I#{w}",
+    # Tester aussi le déplacement seul. Un mot d'écart force un
+    # recouvrement dès le premier long. Comparer les gardes avec le reste.
+    expected=image.dup
+    File.open("#{w}/moves.i",'w') do |f|
+      next unless kind=='optimal'
+      f.puts '    include "pack_move.i"'
+      [0,2,30,32,34,62,64,66].each_with_index do |n,i|
+        pos=128*i+8
+        expected[pos+2,n]=image.byteslice(pos,n)
+        f.puts "    lea Source+#{pos+n},a0","    lea 2(a0),a1","    NgPackMove #{n}"
+        # A0 et A1 doivent aussi revenir aux deux débuts de zone.
+        f.puts '    move.b #$55,-1(a0)','    move.b #$aa,-2(a1)'
+        expected[pos-1,2]="\x55\xaa".b
+      end
+    end
+    system(assembleur,'-quiet','-m68000','-Ftos','-nosym','-no-opt',"-DReserve=#{bss}","-I#{w}",
+           "-I#{File.expand_path('../asm/common',__dir__)}",
            '-o',"#{w}/plain.prg","#{w}/sample.s",exception:true)
     root=ENV.fetch('NEOST_ROOT')
     lecteur=File.join(w,'c')
@@ -82,8 +101,8 @@ Dir.mktmpdir do |w|
       raise log.lines.last(8).join unless ok.success? && !log.include?('halted')
       copie=File.join(lecteur,'ROUND.BIN')
       donnees=File.binread(copie)
-      raise "#{machine}: #{kind} TOS mismatch" unless donnees.size==image.size+4+32768 &&
-        donnees[0,image.size]==image && donnees[-32768..]=="\0"*32768
+      raise "#{machine}: #{kind} TOS mismatch" unless donnees.size==image.size+4+bss &&
+        donnees[0,image.size]==expected && donnees[-bss..]=="\0"*bss
       File.unlink(copie)
       puts "#{machine}: #{kind} data, relocation and cleared BSS OK"
     end

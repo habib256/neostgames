@@ -6,17 +6,26 @@ Pour rejouer la campagne après `make valbrume`, utiliser `CAMPAGNE=1 ruby games
 Lors de la migration, sur NeoST PAL 1 Mo, la première scène a donné 48,77 images/s sur ST et 48,92 sur STE. Les Mines ont donné 47,79 et 47,88 images/s. Le retard maximal observé était de 1 tick. Les trois scores du parcours ST étaient 9 450, 18 200 et 26 350.
 Ces mesures portent sur les séquences rejouées en émulation. Il reste à les confirmer sur matériel réel.
 
+## Chargement et mémoire
+
+`make bench-boot` construit Étincelle, la montée autonome et Valbrume III.
+Le [banc de démarrage](../tools/BANQUES.md#démarrage-des-jeux) mesure
+la taille du PRG, celle du programme dans AUTO, la réservation TOS
+et la durée jusqu'à l'installation de la VBL sur ST et STE.
+
 ## Poses compilées sur 68000
 
 `make bench-poses` prépare Étincelle et Givre depuis la racine. Le
 [compteur de poses](../tools/pose_profiles.rb) assemble un PRG temporaire
 avec listing VASM. Il retrouve la base du texte par la VBL puis associe
-A1 à l'adresse de chaque pose à l'entrée de Silhouette. Sur ST TOS 1.04,
+A1 à l'adresse de chaque pose à l'entrée de Silhouette. Avec NgStrips et
+NgColumns, il relève l'adresse de la banque en A1 et l'indice de pose en
+D1. Sur ST TOS 1.04,
 entre les trames 280 et 328, sans commande du joueur, il relève les appels
 suivants, même si le dessin est ensuite coupé.
 
 - Étincelle appelle le cristal 96 fois, la boule de feu 48 fois et chaque
-  pose du dragon 12 fois. Le cristal occupe 77 des 256 pixels.
+  pose du dragon 6 fois. Le cristal occupe 77 des 256 pixels.
 - Givre appelle la cabine et les sapins 24 fois chacun, le pylône 12 fois.
   À égalité, la première pose rencontrée gagne. La cabine couvre
   574 des 896 pixels.
@@ -57,12 +66,15 @@ contre 640 pour le rectangle. Pour la cabine, il en prend 5012 contre 640.
 
 ### Choix pour les deux productions
 
-- **Étincelle** conserve Silhouette. Deux cristaux au centre économiseraient
-  4998 cycles par trame pour 9112 octets supplémentaires en mémoire.
-  Le jeu présente déjà ses images en VBL. Un passage complet du jeu avec
-  compilation serait nécessaire pour démontrer un gain de cadence.
-  Conserver aussi la restauration spécialisée par blocs de 24 octets
-  du jeu. Les bandes perdent déjà contre le rectangle générique du banc.
+`make bench-poses COLUMNS=1 STRIPS=1 COMPACT=1 FULL=1` reprend les mêmes
+poses et compare les moteurs au centre, sans calcul du pivot ni sauvegarde.
+Les [résultats du SDK](../sdk/docs/RESERVOIR.md#table-de-phases-reconstruite-au-chargement)
+incluent le temps de préparation des seize décalages et la RAM occupée.
+
+- **Étincelle** utilise NgStrips, avec sauvegarde du fond pendant le dessin
+  et restauration par page. La table de pointeurs est reconstruite une fois
+  au lancement. Le [banc du jeu](../games/etincelle/README.md#performance)
+  relève 20 679 cycles par mise à jour sur ST et 20 874 sur STE à 50 Hz.
 - **Givre** conserve Silhouette. La cabine demanderait 21136 octets
   supplémentaires et le gain central ne vaut que pour les appels visibles.
   Le paysage est recomposé par étapes, avec deux passages de la cabine

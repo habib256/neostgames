@@ -12,6 +12,10 @@ Silhouette
     cmp.w #-NG_SPRITE_GAUCHE,d0
     blt .retour
 .visible
+    ifd NG_CLIP
+    move.w d2,d5
+.phase
+    endc
     move.w d0,d3
     ifd NG_SPRITE_PAIRS
     and.w #14,d3
@@ -26,6 +30,9 @@ Silhouette
     mulu #10,d3
     endc
     adda.l d3,a1
+    ifd NG_CLIP
+    move.w d5,d2
+    endc
     asr.w #4,d0
     move.w d1,d4
     tst.w d0
@@ -47,7 +54,11 @@ Silhouette
     adda.w d0,a0
 .copie
     sub.w d4,d1
+    ifd NG_CLIP
+    beq.s .contigu
+    endc
     mulu #10,d1
+.contigu
     moveq #20,d3
     sub.w d4,d3
     lsl.w #3,d3
@@ -69,9 +80,15 @@ Silhouette
     else
     beq.s .vide
     endc
+    ifd NG_CLIP
+    ; Dupliquer en registres, sans relire le masque sur le bus ST.
+    move.w d0,d7
     swap d0
-
+    move.w d7,d0
+    else
+    swap d0
     move.w -2(a1),d0
+    endc
     rept 2
     move.l (a0),d7
     and.l d0,d7
@@ -102,3 +119,18 @@ Silhouette
     dbra d2,.ligne
 .retour
     rts
+
+    ifd NG_CLIP
+; Comme Silhouette, avec A0 = page entière, X signé et Y dans D3.W.
+; Le pas de ligne inclut le groupe de débordement à droite.
+.clip
+    bsr NgClipRows
+    tst.w d5
+    beq.s .retour
+    tst.w d7
+    beq .phase
+    mulu #10,d7
+    adda.l d7,a1
+    bra .phase
+NgSpriteClip equ .clip
+    endc

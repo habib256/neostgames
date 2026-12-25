@@ -127,6 +127,25 @@ Dir.mktmpdir do |w|
         bsr NgBande
         bsr NgBloc
         bsr Silhouette
+        ifd NG_CLIP
+        bsr NgSpriteClip
+        ifd NG_SPARSE
+        bsr NgSparseClip
+        endc
+        endc
+        ifd NG_COLUMNS
+        ifd NG_COLUMNS_PACKED
+        bsr NgColumnsInit
+        endc
+        bsr NgColumns
+        endc
+        ifd NG_STRIPS
+        bsr NgStripsInit
+        bsr NgStrips
+        ifd NG_STRIPS_SAVE
+        bsr NgStripsRestore
+        endc
+        endc
         ifd NG_RUNS
         bsr NgRuns
         endc
@@ -136,13 +155,25 @@ Dir.mktmpdir do |w|
   [[], %w[NG_PANO_320=1 NG_SPRITE_GAUCHE=192 NG_SPRITE_SAUT_VIDE=1],
    %w[NG_PACK=1 NG_PACK_FAST=1 NG_DENSE_SAFE=1 NG_BANK=1 NG_PAIRS=1 NG_PAIRS_WIDE=1],
    %w[NG_PACK=1 NG_DENSE_SAFE=1 NG_PAIRS=1 NG_INTERLEAVE=1],
-   %w[NG_RUNS=1],
-   %w[NG_PANO_GARDE_200=1 NG_SPRITE_GAUCHE=48 NG_SPRITE_PAIRS=1]].each do |profile|
+   %w[NG_PANO_GARDE_200=1 NG_SPRITE_GAUCHE=48 NG_SPRITE_PAIRS=1],
+   %w[NG_COLUMNS=1],
+   %w[NG_COLUMNS=1 NG_COLUMNS_PACKED=1],
+   %w[NG_COLUMNS=1 NG_COLUMNS_PACKED=1 NG_SPRITE_PAIRS=1],
+   %w[NG_STRIPS=1],
+   %w[NG_STRIPS=1 NG_STRIPS_UNROLL=32],
+   %w[NG_STRIPS=1 NG_STRIPS_FULL=1 NG_STRIPS_COMPACT=1],
+   %w[NG_STRIPS=1 NG_STRIPS_FULL=32 NG_STRIPS_COMPACT=1 NG_STRIPS_SAVE=1 NG_SPRITE_PAIRS=1],
+   %w[NG_STRIPS=1 NG_STRIPS_FULL=16 NG_STRIPS_CACHE=1],
+   %w[NG_STRIPS=1 NG_STRIPS_CACHE=1 NG_STRIPS_SAVE=1 NG_STRIPS_UNROLL=16],
+   %w[NG_STRIPS=1 NG_STRIPS_UNROLL=24 NG_STRIPS_SAVE=1 NG_RUNS=1],
+   %w[NG_STRIPS=1 NG_STRIPS_SAVE=1 NG_RUNS=1 NG_SPRITE_PAIRS=1],
+   %w[NG_CLIP=1 NG_SPRITE_SAUT_VIDE=1],
+   %w[NG_CLIP=1 NG_SPARSE=1 NG_SPRITE_PAIRS=1]].each do |profile|
     flags=(%w[NG_PANORAMA=1 NG_SPRITE=1 NG_YM=1]+profile).map{|flag|"-D#{flag}"}
     system(ENV.fetch('VASM','vasmm68k_mot'),'-quiet','-m68000','-Ftos','-nosym','-no-opt',*flags,'-o',File.join(w,'panorama.prg'),s,exception:true)
   end
 end
-puts 'SDK: 320/512 scrolling, 8/16 sprite phases and YM macros OK'
+puts 'SDK: 320/512 scrolling, 8/16 sprite phases, clipping and YM macros OK'
 
 # Le module de restitution fonctionne aussi sans clavier installé et peut
 # cohabiter avec le défilement STE dans les deux ordres d'inclusion.

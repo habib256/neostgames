@@ -31,5 +31,7 @@ Dir.mktmpdir do |w|
   reject{CompiledPose.new(bank.dup.tap{|s|s.setbyte(-1,1)},1)}
   reject{pose.source("Hero\n    rts")}
   puts 'Compiled: NGA1 validation, opacity, frame index, pivot and sparse reference OK'
-  system({'FRAME'=>'1'},'ruby','benchmarks/compiled.rb',"#{w}/masked.nga",exception:true)
+  %w[0 1].each do |inside|
+    system({'FRAME'=>'1','PHASES'=>'1','INSIDE'=>inside},'ruby','benchmarks/compiled.rb',"#{w}/masked.nga",exception:true)
+  end
 end

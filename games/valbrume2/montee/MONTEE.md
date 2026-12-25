@@ -4,6 +4,8 @@ Troisième et dernière partie de Valbrume II, à la façon de Nebulus. Bram res
 
 [`../build.sh`](../build.sh) assemble la montée en `CLIMB.PRG` et la range sur la disquette du jeu. Le menu du jeu l'ouvre aussi directement avec **Climb**. Seule, elle se construit avec `make montee`, se lance avec `make run-montee` et se vérifie avec `make test-montee`.
 
+La disquette autonome utilise le [compacteur du SDK](../../../sdk/docs/PREDICTION.md) avec `--optimal --fast-raid --auto-filters`. Prévoir un compilateur C99 sur l’hôte (`HOSTCC=cc` par défaut) et du temps pour comparer les filtres. Les [mesures de démarrage](../../../tools/BANQUES.md#démarrage-des-jeux) incluent la lecture sur disquette. La campagne utilise `JEU=1` et récupère le programme brut avant cette étape.
+
 ## Passage de la mer à la montée
 
 [`../lanceur.s`](../lanceur.s) reste en mémoire et enchaîne les deux programmes. Il garde la demande suivante, le total, le meilleur total et la reprise. [`../colis.rb`](../colis.rb) retire les dessins de Bram des deux programmes. Le lanceur déplie `BRAM.PAK` au premier départ et déplace ensuite les dessins d’un programme à l’autre. Il contrôle l’en-tête de chaque paquet avant le dépliage et la somme des longs après. Les [mesures de chargement](../FLOTTAISON.md#durées-de-chargement) distinguent la machine à 1 Mio sur disquette de celle à 2 Mio sur disque dur. Pendant la montée, Échap ouvre un menu local. Un second appui ramène au port ou au bureau si la montée est lancée seule. Feu ou Espace reprend le jeu, R ramène au dernier point de reprise et N reconstruit la tour depuis la base en mémoire.

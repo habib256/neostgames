@@ -4,7 +4,7 @@
 
 typedef struct {
     unsigned width, height, first, count, steps;
-    int pivot_x, pivot_y, mirror, angle;
+    int pivot_x, pivot_y, mirror, angle, trim;
 } Animation;
 
 void fail(const char *msg);
@@ -18,6 +18,7 @@ int verify_bank(int argc, char **argv);
 void inspect_bank(const uint8_t *data, size_t size);
 void validate_anim(const uint8_t *p, size_t size, uint8_t *bounds);
 Bank visible_rects(const char *path);
+void report_phases(const char *path, unsigned selected);
 Bank sample(const uint8_t *src, size_t size, unsigned rate);
 void inspect_sample(const uint8_t *p, size_t size);
 Bank timeline(const char *path, const char *anim, int loop, int fx);
