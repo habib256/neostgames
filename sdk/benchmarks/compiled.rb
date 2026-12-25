@@ -1,5 +1,5 @@
 require 'tmpdir'
-require_relative '../benchmarks/pose_compiler'
+require_relative '../tools/pose_compiler'
 require_relative '../tools/pack'
 require_relative '../tests/probe'
 require_relative 'regions'
@@ -39,6 +39,7 @@ def footprint(w,pose,source,inside)
   %w[Masked Sparse Compiled].to_h do |kind|
     asm = "    section text\n"
     standalone = inside && kind=='Compiled'
+    asm << "NG_SPRITE equ 1\n" unless standalone || kind=='Sparse'
     asm << "    include \"asm/common/#{kind=='Sparse' ? 'sparse' : 'silhouette'}.i\"\n" unless standalone
     asm << source if kind=='Compiled'
     asm << "    section data\n    incbin \"#{kind=='Sparse' ? 'sparse' : 'masked'}\"\n" unless standalone

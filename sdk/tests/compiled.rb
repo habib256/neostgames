@@ -1,5 +1,5 @@
 require_relative 'ngfixture'
-require_relative '../benchmarks/pose_compiler'
+require_relative '../tools/pose_compiler'
 
 def reject
   yield
@@ -24,6 +24,10 @@ Dir.mktmpdir do |w|
   raise 'Incorrect pixels' unless pose.rows==t.l
   raise 'Sparse encoder mismatch' unless pose.sparse==Nga.new(sparse).pose(1)
   raise 'Missing opaque store' unless pose.source('Hero').include?('move.l #')
+  %w[benchmarks tools].each do |dir|
+    code=IO.popen([RbConfig.ruby,"#{dir}/pose_compiler.rb",'--inside',"#{w}/masked.nga",'1','Hero'], &:read)
+    raise 'Inconsistent pose compiler' unless $?.success? && code==pose.source('Hero',inside:true)
+  end
   reject{CompiledPose.new(sparse,1)}
   reject{CompiledPose.new(bank,2)}
   reject{CompiledPose.new(bank.chop,1)}

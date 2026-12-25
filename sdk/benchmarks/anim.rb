@@ -67,6 +67,7 @@ Dir.mktmpdir do |w|
                flags << '-DNG_COLUMNS_PACKED=1' if name=='Packed columns'
                'columns'
              else
+               flags << '-DNG_SPRITE=1'
                'silhouette'
              end
       system(ENV.fetch('VASM','vasmm68k_mot'),'-quiet','-m68000','-Fbin','-no-opt',*flags,

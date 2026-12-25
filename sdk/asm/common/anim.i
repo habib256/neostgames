@@ -12,8 +12,7 @@ NgPose
     move.b 14(a1),d6
     and.l #$ffff,d0
     lsl.l #2,d0
-    move.l 16(a1,d0.l),d0
-    adda.l d0,a1
+    adda.l 16(a1,d0.l),a1
     moveq #0,d0
     rts
 .invalide

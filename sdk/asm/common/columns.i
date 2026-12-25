@@ -8,14 +8,15 @@ NgColumns
     bge.s .end
     moveq #0,d2
     move.w d1,d2
-    move.w d0,d3
     ifd NG_SPRITE_PAIRS
     lsl.l #5,d2
-    and.w #14,d3
+    moveq #14,d3
+    and.w d0,d3
     add.w d3,d3
     else
     lsl.l #6,d2
-    and.w #15,d3
+    moveq #15,d3
+    and.w d0,d3
     lsl.w #2,d3
     endc
     add.w d3,d2
@@ -23,8 +24,8 @@ NgColumns
     adda.l 12(a1,d2.l),a2
     move.w 2(a1),d1
     adda.l 4(a1),a1
-    asr.w #4,d0
-    lsl.w #3,d0
+    and.w #$fff0,d0
+    asr.w #1,d0
 .column
     move.w (a2)+,d2
     bmi.s .next

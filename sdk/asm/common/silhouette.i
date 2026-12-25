@@ -4,6 +4,15 @@
     ifnd NG_SPRITE_GAUCHE
 NG_SPRITE_GAUCHE equ 112
     endc
+; Le module NG_SPRITE active la boucle rapide. Conserver le code
+; historique pour les inclusions directes sans sélection de module.
+    ifd NG_SPRITE
+NgSpriteFast equ 1
+    else
+    ifd NG_CLIP
+NgSpriteFast equ 1
+    endc
+    endc
 Silhouette
     and.w #511,d0
     cmp.w #320,d0
@@ -16,6 +25,23 @@ Silhouette
     move.w d2,d5
 .phase
     endc
+    ifd NgSpriteFast
+    ifd NG_SPRITE_PAIRS
+    moveq #14,d3
+    else
+    moveq #15,d3
+    endc
+    and.w d0,d3
+    mulu d1,d3
+    ; Phase × groupes × 10 tient sur un mot avant la hauteur.
+    move.w d3,d4
+    lsl.w #2,d3
+    add.w d4,d3
+    ifnd NG_SPRITE_PAIRS
+    add.w d3,d3
+    endc
+    mulu d2,d3
+    else
     move.w d0,d3
     ifd NG_SPRITE_PAIRS
     and.w #14,d3
@@ -29,18 +55,29 @@ Silhouette
     else
     mulu #10,d3
     endc
+    endc
     adda.l d3,a1
     ifd NG_CLIP
     move.w d5,d2
     endc
+    ifd NgSpriteFast
+    move.w d1,d4
+    asr.w #4,d0
+    else
     asr.w #4,d0
     move.w d1,d4
     tst.w d0
+    endc
     bpl.s .droite
     add.w d0,d4
+    ifd NgSpriteFast
+    ble.s .retour
+    muls #-10,d0
+    else
     ble .retour
     neg.w d0
     mulu #10,d0
+    endc
     adda.w d0,a1
     bra.s .copie
 .droite
@@ -54,7 +91,7 @@ Silhouette
     adda.w d0,a0
 .copie
     sub.w d4,d1
-    ifd NG_CLIP
+    ifd NgSpriteFast
     beq.s .contigu
     endc
     mulu #10,d1
@@ -80,7 +117,7 @@ Silhouette
     else
     beq.s .vide
     endc
-    ifd NG_CLIP
+    ifd NgSpriteFast
     ; Dupliquer en registres, sans relire le masque sur le bus ST.
     move.w d0,d7
     swap d0
@@ -99,7 +136,12 @@ Silhouette
     dbra d5,.groupe
     bra.s .finLigne
     else
+    ifd NgSpriteFast
+    dbra d5,.groupe
+    bra.s .finLigne
+    else
     bra.s .suite
+    endc
     endc
 .plein
     move.l (a1)+,(a0)+

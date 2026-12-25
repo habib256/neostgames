@@ -1448,7 +1448,7 @@ ces traces des mesures physiques qui restent à faire.
 
 ## Poses compilées
 
-Le générateur expérimental [pose_compiler.rb](../benchmarks/pose_compiler.rb) prend une
+Le générateur expérimental [pose_compiler.rb](../tools/pose_compiler.rb) prend une
 NGA1 masquée de 16 phases, une pose à partir de zéro et un nom de routine
 VASM unique. Largeur de 16 à 112 pixels par multiples de 16. Inclure
 le résultat en section texte hors du chemin normal, après neost.i avec
@@ -1466,8 +1466,10 @@ NG_SPRITE et sans NG_SPRITE_PAIRS. NG_SPRITE_GAUCHE doit couvrir la largeur.
   un long, selon la taille majorée par le générateur, sélectionne le
   code de phase. Les groupes vides ne génèrent aucune instruction. Un
   groupe opaque écrit directement deux longs. Les masques partiels
-  utilisent AND et OR en omettant les opérations inutiles. Chaque phase
-  peut garder sept constantes réutilisées dans D0–D5 et D7.
+  utilisent AND et OR en omettant les opérations inutiles. Une séquence
+  contiguë avance par (A0)+ après la dernière opération sur chaque long.
+  Le générateur réserve D0–D5 et D7 aux constantes qui économisent des
+  octets et réattribue chaque registre après sa dernière lecture.
 - Au bord, la routine sélectionne la phase originale avant de rogner les
   lignes du haut ou du bas. Elle aligne ensuite X sur le groupe de seize
   et passe à Silhouette pour le cadrage horizontal. L'appelant garde la
@@ -1488,6 +1490,33 @@ L'oracle reconstruit les pixels à partir de la phase zéro sur un fond
 non uniforme. Chaque moteur dispose d'une page avec gardes. La mémoire
 du banc doit contenir simultanément les trois moteurs, leurs données,
 les références par position et quatre pages.
+
+Sur la pose de 32 × 13 du test, mesures des seize positions centrales
+avant et après optimisation des boucles et du générateur. NeoST PAL,
+ST et STE 1 Mio donnent les mêmes valeurs. La RAM de chaque variante
+comprend le code et les données de dessin, hors page et pile. RaidPack
+porte sur ces mêmes octets. Les cycles incluent le placement du pivot.
+
+| Variante | RAM avant → après | RaidPack avant → après | Cycles moyens | Maximum |
+|---|---:|---:|---:|---:|
+| NG_SPRITE | 6 392 → 6 394 | 2 276 → 2 278 | 5 864 → 5 513 | 6 244 → 5 860 |
+| NG_SPARSE | 4 110 → 4 108 | 2 151 → 2 150 | 5 362 → 5 110 | 5 792 → 5 568 |
+| Compilée avec bords | 14 564 → 12 662 | 7 360 → 5 607 | 2 410 → 2 172 | 2 696 → 2 420 |
+| Compilée avec `--inside` | 8 092 → 6 188 | 5 077 → 3 323 | 2 410 → 2 172 | 2 696 → 2 420 |
+
+Le maximum de la version compilée représente 1,51 % des 160 256 cycles
+d'une trame PAL au centre. Au bord la version complète passe de 3 666 à
+3 520 cycles en moyenne. L'inclusion directe de silhouette.i sans
+NG_SPRITE ni NG_CLIP conserve la boucle historique.
+
+Le [test des colonnes](../tests/sparse.rb) utilise une autre pose.
+À seize phases, NgColumns passe de 4 073 à 4 057 cycles moyens à taille
+constante (108 octets, 106 comprimés). Avec NG_STRIPS_FULL à 13 lignes,
+NG_STRIPS_COMPACT et NG_STRIPS_SAVE, l'indice de restauration désigne
+directement une ligne de huit octets de code. Le tripler donne l'entrée
+du dessin. Le module passe de 832 à 780 octets, de 396 à 368 comprimés,
+sans changer la réserve. Le dessin avec sauvegarde passe de 3 947 à
+3 928 cycles en moyenne, l'initialisation de 125 800 à 126 568 cycles.
 
 Le banc mesure aussi l'enregistrement et la copie des rectangles, des
 bandes de lignes identiques et des colonnes par groupe écran. Les
