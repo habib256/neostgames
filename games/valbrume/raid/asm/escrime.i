@@ -376,10 +376,25 @@ EscrimeG
     sub.w d0,d4
     cmp.w #4,d4
     bhi .fin
+    ifd CONTINENT
+    ; En duel, seul avant + Feu engage une charge. Deux pas de
+    ; plus par top donnent vingt pixels sur les cinq derniers tops.
+    cmp.w #DeuxJoueurs,EnArene
+    bne.s .lancier
+    tst.w ChoixG(a5)
+    beq.s .portee
+    cmp.w #36,d1
+    blo.s .portee
+    add.w d2,(a5)
+    add.w d2,(a5)
+    bra.s .avancee
+.lancier
+    endc
     jsr EstLancier
     beq.s .portee
     cmp.w #34,d1
     blo.s .portee
+.avancee
     add.w d2,(a5)
     add.w d2,(a5)
     bsr BorneG
@@ -472,6 +487,14 @@ EscrimeG
 .repos
     clr.w ModeG(a5)
     clr.w PoseG(a5)
+    ifd CONTINENT
+    ; La récupération de la botte suffit. Aucun délai ni repli de l'IA.
+    cmp.w #DeuxJoueurs,EnArene
+    bne.s .patrouille
+    clr.w TempsG(a5)
+    rts
+.patrouille
+    endc
     moveq #0,d0
     move.b 5(a1),d0
     move.w d0,TempsG(a5)

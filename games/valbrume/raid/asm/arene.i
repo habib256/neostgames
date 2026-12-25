@@ -4,7 +4,7 @@
 PersonneArene equ 6
 VeteranArene dc.w 0
 TirageArene dc.b 0,0
-; Manche en cours, manches de Bram, manches des adversaires.
+; Manche en cours, victoires de Bram et du camp adverse (de J1 et J2 en duo).
 MancheArene dc.b 1,0,0
     even
 DebutArene dc.w 0
@@ -38,12 +38,31 @@ PlaceArene
     lea TirageArene(pc),a2
     moveq #-1,d6
     moveq #0,d5
-    bsr.s .pose
+    bsr.s PoseArene
+    cmp.w #DeuxJoueurs,EnArene
+    bne.s .ensemble
+    move.w #1,RangDuo
+    st GesteDuo
+    clr.w ReserveDuo
+    bra Cible
+.ensemble
     moveq #1,d6
     moveq #44,d5
-    bsr.s .pose
+    bsr.s PoseArene
     bra Cible
-.pose
+    ; Le suivant part du bord le plus éloigné de Bram. Sa fiche
+    ; est distincte de celle du vaincu qui finit encore sa chute.
+ReleveDuo
+    move.w #2,RangDuo
+    clr.w ReserveDuo
+    lea VeteranArene(pc),a1
+    lea TirageArene+1(pc),a2
+    moveq #0,d5
+    moveq #-1,d6
+    cmp.w #160,X
+    blo.s PoseArene
+    moveq #1,d6
+PoseArene
     moveq #0,d0
     move.b (a2)+,d0
     cmp.w #PersonneArene,d0
@@ -53,7 +72,8 @@ PlaceArene
     addq.w #6,d0
 .val
     lsl.w #2,d0
-    lea FichesArene(pc,d0.w),a0
+    lea FichesArene(pc),a0
+    adda.w d0,a0
     moveq #0,d1
     move.b (a0)+,d1
     lea Bande,a5
@@ -110,6 +130,16 @@ OuvreMatch
     lea TempsArene(pc),a0
     clr.w (a0)
     lea TirageArene(pc),a2
+    cmp.w #DeuxJoueurs,EnArene
+    bne.s .essai
+    ; Sabreur et vétéran, ou marin et mousse sur la côte. Même ordre
+    ; pendant tout le match, y compris après l'échange des rôles.
+    bsr .hasard
+    move.w #$0002,(a2)
+    btst #0,d0
+    beq .match
+    move.w #$0200,(a2)
+    bra .match
 .essai
     bsr.s .hasard
     move.b d0,(a2)
@@ -172,6 +202,14 @@ FinManche
     jmp SuiteDemo
 .arene
     lea MancheArene(pc),a0
+    ; Le deuxième joueur est Bram à la manche paire. D1 désigne
+    ; désormais le joueur qui marque, quel que soit son personnage.
+    cmp.w #DeuxJoueurs,EnArene
+    bne.s .compte
+    cmp.b #2,(a0)
+    bne.s .compte
+    eori.w #1,d1
+.compte
     move.w HorlogeJeu,d0
     sub.w DebutArene(pc),d0
     add.w d0,TempsArene-MancheArene(a0)
@@ -184,6 +222,8 @@ FinManche
     clr.w FoudrePrete
     bra NouvellePartie
 .verdict
+    cmp.w #DeuxJoueurs,EnArene
+    beq.s .panneau
     tst.w d1
     bne.s .panneau
     ; Garder le meilleur temps de la paire, plafonné à 255 secondes.
@@ -235,6 +275,11 @@ CaseArene
 ; Verdict : le mot, les manches, le temps et le meilleur temps de la
 ; paire. Feu relance le match, Échap revient sur Arena.
 FicheArene
+    cmp.w #DeuxJoueurs,EnArene
+    bne.s .solo
+    bsr VerdictDuo
+    bra.s .affiche
+.solo
     lea .texte(pc),a2
     lea .mots(pc),a0
     move.b MancheArene+1(pc),d0
@@ -242,24 +287,29 @@ FicheArene
     beq.s .mot
     addq.l #8,a0
 .mot
-    move.l (a0)+,8(a2)
-    move.l (a0),12(a2)
+    ; Inclure l'espace avant le verdict pour garder les deux écritures
+    ; longues à des adresses paires sur 68000.
+    move.l (a0)+,4(a2)
+    move.l (a0),8(a2)
     add.b #'0',d0
-    move.b d0,17(a2)
+    move.b d0,14(a2)
     move.b MancheArene+2(pc),d0
     add.b #'0',d0
-    move.b d0,21(a2)
-    bsr.s SecondesArene
+    move.b d0,18(a2)
+    bsr SecondesArene
     lea 24+10(a2),a0
     bsr.s .chiffres
     bsr.s CaseArene
     moveq #0,d0
     move.b (a1),d0
-    lea 24+21(a2),a0
+    lea 24+22(a2),a0
     bsr.s .chiffres
+.affiche
     moveq #2,d4
     move.l Dos,a4
-    lea 100*160+32(a4),a4
+    ; Centrer les trois lignes de 24 signes dans les rangées 64 à 173.
+    ; Chaque glyphe occupe sept pixels à partir de la troisième rangée.
+    lea 87*160+32(a4),a4
 .ligne
     move.l a4,a0
     moveq #23,d7
@@ -280,10 +330,10 @@ FicheArene
     swap d0
     dbra d1,.dec
     rts
-.mots dc.b 'VICTORY ','DEFEAT  '
+.mots dc.b ' VICTORY',' DEFEAT '
 .texte
-    dc.b '        VICTORY  0 - 0  '
-    dc.b '  TIME 000   BEST 000   '
+    dc.b '     VICTORY  0 - 0     '
+    dc.b '  TIME 000    BEST 000  '
     dc.b ' FIRE REMATCH  ESC MENU '
 
 ; Sabreur, lancier, vétéran, archer, artificier, puis leurs équivalents

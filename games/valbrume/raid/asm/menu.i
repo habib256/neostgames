@@ -96,7 +96,7 @@ DessineMenu
     cmp.w #DerniereLigne,d4
     bls .ligne
     ; Une seule aide. Sur PLAY en récit, le rang du niveau la remplace.
-    ; Sur ARENA, annoncer le tirage automatique des adversaires.
+    ; Sur ARENA, annoncer les deux départs possibles sans ajouter de page.
     lea AideMenu(pc),a2
     tst.w d5
     bne.s .texte
@@ -307,8 +307,11 @@ Fronton
     ; Une victoire d'arène invite à recommencer plutôt qu'à finir.
     cmp.w #Arene,Epreuve
     bne.s .titre
+    cmp.w #DeuxJoueurs,EnArene
+    beq.s .encore
     cmp.b #2,MancheArene+1
     bne.s .titre
+.encore
     cmp.w #2,d0
     bne.s .titre
     moveq #1,d0
@@ -401,7 +404,7 @@ EscalesMenu
 AideMenu
     dc.b ' UP DOWN / LEFT RIGHT / FIRE TO GO  '
 AideArene
-    dc.b '    RANDOM FOES / FIRE TO FIGHT     '
+    dc.b 'FIRE RANDOM FOES / 2 OR JOY0 FOR 2P '
 MessageFin
     dc.b '    THE RAID IS OVER    '
     dc.b '  BACK TO THE MAIN MENU '

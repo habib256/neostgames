@@ -16,8 +16,9 @@ Record dc.w 0
 ButinVague dc.w 0
 ScoreVague dc.w 0
 ModeMenu dc.w 0
-; Le lanceur conserve le mode du combat (0 Play, 1 Arena) et le lieu.
+; Le lanceur conserve le mode du combat (0 Play, 1 Arena, 2 duel) et le lieu.
 ; Même le duel du roi reste hors classement quand il vient de l'arène.
+DeuxJoueurs equ 2
 EnArene dc.w 0
 LieuArene dc.w 1
 PageOptions dc.w 0
@@ -85,7 +86,11 @@ OuvreMenu
     clr.w Rejoue
     clr.w Transition
     ; Revenir sur Arena après un match pour changer de lieu ou rejouer.
-    move.w EnArene,LigneMenu
+    clr.w LigneMenu
+    tst.w EnArene
+    beq.s .solo
+    move.w #1,LigneMenu
+.solo
     clr.w EnArene
     clr.w ReserveDuel
     move.w #5,Bilan
@@ -139,6 +144,17 @@ PiloteMenu
     ToucheMenu $1c,7
     ToucheMenu $1d,7
     ToucheMenu $01,6
+    ; Le bouton du second manche et la touche 2 ont leur propre front.
+    ; Un clic ou une touche maintenue ne valide jamais le récit.
+    ToucheMenu $03,5
+    cmp.w #DeuxJoueurs,EnArene
+    bne.s .manche
+    ToucheMenu $39,5
+.manche
+    tst.b MancheZero
+    bpl.s .fronts
+    bset #5,d0
+.fronts
     move.w DernierManche,d1
     move.w d0,DernierManche
     not.w d1
@@ -155,6 +171,11 @@ PiloteMenu
     subq.w #1,DelaiFin
     rts
 .pret
+    cmp.w #DeuxJoueurs,EnArene
+    bne.s .seul
+    btst #5,d0
+    bne LanceChoix
+.seul
     btst #7,d0
     bne LanceChoix
     rts
@@ -192,6 +213,15 @@ PiloteMenu
     bne.s .monte
     btst #1,d0
     bne.s .descend
+    btst #5,d0
+    beq.s .feu
+    tst.w d5
+    bne.s .feu
+    cmp.w #1,d1
+    bne.s .feu
+    move.w #DeuxJoueurs,EnArene
+    bra LanceChoix
+.feu
     btst #7,d0
     beq.s .option
     cmp.w #DerniereLigne,d1

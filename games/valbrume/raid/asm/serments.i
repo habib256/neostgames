@@ -395,7 +395,10 @@ RetraitRaid
     move.w #2,PoseG(a5)
     ifd CONTINENT
     cmpa.l #Eclaireur,a5
+    beq.s .long
+    cmp.w #DeuxJoueurs,EnArene
     bne.s .court
+.long
     sub.w d2,(a5)
     sub.w d2,(a5)
 .court
@@ -452,6 +455,8 @@ CartelDefi
     ifd CONTINENT
     tst.w Bilan
     bne .fin
+    cmp.w #DeuxJoueurs,EnArene
+    beq .fin
     endc
     move.w Epreuve,d1
     or.w Serment,d1

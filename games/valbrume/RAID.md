@@ -201,6 +201,14 @@ Le relais du lanceur conserve `EnArene`, `LieuArene` et `SortieChoix`. Il ne tra
 
 Sur la côte, l’arène installe le quartier choisi par `InstalleQuartier`. Revenir aux quais depuis un quartier relit la banque. Dans la vallée, `DepartVague` donne le lieu à `Secteur` et `ChoisitEtape` montre son décor comme en récit. Si le tirage donne le roi, `EntreeRoi` conserve ce décor même si l’épreuve devient `DefiRois`.
 
+### Duel local
+
+Sur **Arena**, la touche **2** ou le bouton du port 0 lance le duel. `EnArene` vaut alors 2 et suit le lieu dans le relais du lanceur. `OuvreMatch` tire l’ordre des deux combattants de mêlée, sabreur et vétéran ou marin et mousse. Chaque camp rejoue la même paire. `PlaceArene` ne pose que le premier. À sa mort, `ReleveDuo` fait entrer le second depuis le bord le plus éloigné de Bram. Chaque fiche occupe un poste distinct, pour laisser finir les projections.
+
+Dans raid/asm/deux.i, `ManettesDuo` lit les deux ports et les touches physiques avant leur fusion. À la manche paire, J2 reçoit Bram. `PiloteDuo` remplace la décision de l’adversaire au repos. Les temps d’armé, les impacts, les parades et les projections restent ceux du jeu. Avant + Feu allonge l’estoc de vingt pixels au plus, Arrière + Feu recule de vingt-huit pixels si le cadre le permet. Le bandeau et le verdict comptent les victoires de chaque joueur, sans alimenter les meilleurs temps du solo.
+
+`ruby raid/deux.rb` pilote les deux ports de NeoST. Ajouter `out/Continent.st` pour démarrer sur la disquette de développement en lecture seule.
+
 Lancé depuis le bureau GEM avec 1 Mo, le programme de développement ne disposait plus que d’environ 400 octets à la RC29. Les trois raccords du second acte, jamais affichés sur ce disque, ne sont plus embarqués, et l’école est retirée. Le bourrage de la banque du roi n’est pas libre : la visite s’en sert, et y loger des tables a déréglé le ciel du phare pendant la démo. raid/memoire.rb mesure les marges à chaque construction et l’arrête si le programme d’essai dépasse son plafond ou si les quatre grappes libres de la disquette manquent. Le programme de la disquette, lancé depuis AUTO, a plus de place : à 957 526 octets il lui reste 11 604 octets de pile sur TOS 1.62, et son plafond garde 4 096 octets de pile. Après les corrections de la RC30, le programme d’essai n’a plus que quelques dizaines d’octets sous son propre plafond : tout ajout de code doit d’abord en libérer.
 
 Dans la démo, les trois encres du ciel suivent maintenant le rideau (`PlanEncres`, copié de `PlanDemo` par `ArmeRideau`) : elles changeaient dès le compte du plan, une demi-seconde avant l’image.
