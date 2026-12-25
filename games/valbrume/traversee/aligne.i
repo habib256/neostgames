@@ -22,6 +22,9 @@ BlocNain macro
     beq.s .vide\@
     endc
     not.w d0
+    ifd RAID
+    beq.s .opaque\@
+    endc
     move.w d0,d2
     swap d0
     move.w d2,d0
@@ -31,6 +34,12 @@ BlocNain macro
     or.l (a1)+,d2
     move.l d2,(a0)+
     endr
+    ifd RAID
+    bra.s .suite\@
+.opaque\@
+    move.l (a1)+,(a0)+
+    move.l (a1)+,(a0)+
+    endc
     bra.s .suite\@
 .vide\@
     addq.l #8,a0

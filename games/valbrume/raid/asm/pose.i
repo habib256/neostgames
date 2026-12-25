@@ -168,19 +168,38 @@ CadreNain
     rts
 
 NainRapide
-    move.w Pose,d0
-    lsl.w #5,d0
-    or.w d6,d0
+    ; A5 identifie le segment partagé par les poses identiques. Les
+    ; adresses des segments tiennent dans une plage de 32 Kio.
+    move.w a5,d0
+    swap d0
+    move.w d6,d0
     tst.w Sens
     bpl.s .cle
     ori.w #16,d0
 .cle
-    cmp.w DerniereCle,d0
+    cmp.l DerniereCle,d0
     beq .pret
-    move.w d0,DerniereCle
+    ifd CONTINENT
+    ; Remplacer l'entrée la moins récemment utilisée. Le film du
+    ; phare emprunte la seconde pour les gros plans.
+    tst.w FilmMer
+    bne.s .premier
+    cmp.l AutreCle,d0
+    beq .autre
+    tst.w DernierCache
+    bne.s .premier
+    move.l d0,AutreCle
+    st DernierCache
+    lea AutrePose,a2
+    bra.s .compose
+.premier
+    clr.w DernierCache
+    endc
+    move.l d0,DerniereCle
+    lea CachePose,a2
+.compose
     move.l a0,a6
     adda.w d5,a6
-    lea CachePose,a2
     tst.w Sens
     bmi .gauche
     lea BlocsActifs,a3
@@ -206,12 +225,22 @@ NainRapide
 .finPose
     move.w #-1,(a2)
     rts
+    ifd CONTINENT
+.autre
+    st DernierCache
+    lea AutrePose,a1
+    bra.s PeintCache
+    endc
 .pret
+    ifd CONTINENT
+    clr.w DernierCache
+    endc
     ; Ancre au plus à la ligne 140, pose haute de 48 lignes.
     ; Les chutes quittant l'écran passent par Cabrioles.
     lea CachePose,a1
 PeintCache
 .bloc
+    rept 2
     move.w (a1)+,d1
     bmi.s .fin
     lea (a0,d1.w),a2
@@ -221,6 +250,7 @@ PeintCache
     and.l d0,d1
     or.l (a1)+,d1
     move.l d1,(a2)+
+    endr
     endr
     bra.s .bloc
 .fin

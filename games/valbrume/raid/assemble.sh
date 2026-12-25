@@ -2,6 +2,8 @@
 set -eu
 cd "$(dirname "$0")/.."
 asm=${VASM:-../../tools/bin/vasmm68k_mot}
+if ! test -x "$asm"; then asm=${VASM:-vasmm68k_mot}; fi
+export VASM="$asm"
 ruby raid/generators/aventure.rb
 ruby raid/generators/chargement.rb
 ruby raid/generators/impacts.rb
@@ -13,7 +15,6 @@ ruby raid/generators/prologue.rb
 ruby raid/generators/champs.rb
 ruby raid/generators/etapes.rb
 ruby raid/generators/pistes.rb
-if ! test -x "$asm"; then asm=${VASM:-vasmm68k_mot}; fi
 # Le roi échange son index avec les motifs des gobelins au même emplacement.
 ruby -e 'abort "King bank overflow" if File.size("out/roi.dat")>File.size("out/horde.idx")+File.size("out/pleins.dat")'
 "$asm" -DROUTE=1 -DRAID=1 -m68000 -Ftos -nosym -no-opt -o out/RAID.PRG salle/salle.s
@@ -23,10 +24,12 @@ travail=$(mktemp -d out/.raid.XXXXXX)
 trap 'rm -f "$travail/attente.i" "$travail/BRAM.PRG" "$travail/RAID.PRG" "$travail/Raid.st"; rmdir "$travail"' EXIT
 # Sur disquette, ne transporter que la phase zéro des trois panoramas.
 assemble_episode() {
-"$asm" -DROUTE=1 -DRAID=1 -DDISQUETTE=1 "$@" -m68000 -Ftos -nosym -no-opt -o "$travail/RAID.PRG" salle/salle.s >/dev/null
+optimisation=-no-opt
+if [ "${1:-}" = -DCONTINENT=1 ]; then optimisation=-opt-size; fi
+"$asm" -DROUTE=1 -DRAID=1 -DDISQUETTE=1 "$@" -m68000 -Ftos -nosym "$optimisation" -o "$travail/RAID.PRG" salle/salle.s >/dev/null
 if [ "$#" -eq 0 ]; then cp "$travail/RAID.PRG" out/AVENTURE.PRG; fi
 mode=--lazy
-if [ "${1:-}" = -DCONTINENT=1 ]; then mode="--dense --rasters"; fi
+if [ "${1:-}" = -DCONTINENT=1 ]; then mode="--dense-deep --rasters"; fi
 ruby ../../sdk/tools/pack.rb "$asm" "$travail/RAID.PRG" "$travail/RAID.PRG" $mode
 disk="$travail/Raid.st"
 # Le lanceur contrôle l'entête avant de démarrer le programme autonome.
@@ -45,8 +48,8 @@ ruby raid/generators/banques.rb
 assemble_episode -DCONTINENT=1 -DLANCEUR=1
 # 48 entrées suffisent à la racine. Conserver quatre grappes libres
 # pour les deux profils alternés et la marge de fin de volume du TOS.
-# Quatre-vingt-deux pistes : les six visages des adieux tiennent dans les deux dernières.
-NEOST_TRACKS=82 NEOST_ROOT_SECTORS=3 sh ../../sdk/tools/disque.sh out/Continent.st VALBRUME "$travail/BRAM.PRG" "$travail/RAID.PRG" out/continent/VAL.PAK out/PORT.PAK
+# Les images en paires et les différences des chutes ramènent le jeu à 80 pistes.
+NEOST_TRACKS=80 NEOST_ROOT_SECTORS=3 sh ../../sdk/tools/disque.sh out/Continent.st VALBRUME "$travail/BRAM.PRG" "$travail/RAID.PRG" out/continent/VAL.PAK out/PORT.PAK
 if [ "${VALBRUME_I:-0}" = 1 ]; then
   # Aussi jouable par GEMDOS, avec l'épilogue des quais.
   "$asm" -DROUTE=1 -DRAID=1 -DDISQUETTE=1 -DCONTINENT=1 -m68000 -Ftos -nosym -no-opt -o out/AVENTURE.PRG salle/salle.s

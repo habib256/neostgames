@@ -8,7 +8,7 @@
     trap #14
     addq.l #2,sp
     tst.w d0
-    bne.s LanceJeu
+    bne LanceJeu
     pea Cache(pc)
     move.w #9,-(sp)
     trap #1
@@ -33,10 +33,26 @@
     move.l d0,a1
     lea Image(pc),a0
     move.l #FinImage-Image,d0
+    ifd ILES
     bsr Decompacte
+    else
+    ; Une fois le flux lu, sa place sert à la table des paires.
+    lea 32000(a1),a4
+    movea.l a0,a6
+    bsr PeintureLoad
+    tst.l d0
+    bne .echecImage
+    endc
     lea Teintes(pc),a0
     bsr Palette
     st Dessin
+    ifnd ILES
+    bra.s LanceJeu
+.echecImage
+    st Dessin
+    moveq #-1,d0
+    bra RetourLanceur
+    endc
 LanceJeu
     ; Replacer la pile du parent dans les 2 Kio du début de l'image.
     ; Le TOS peut réutiliser tout le reste pendant le Pexec.
@@ -50,9 +66,9 @@ LanceJeu
     trap #1
     lea 12(sp),sp
     tst.l d0
-    bmi.s .retour
+    bmi.s RetourLanceur
     bsr ChargeJeu
-.retour
+RetourLanceur
     move.l d0,d4
     tst.b Dessin
     beq.s .verifie
@@ -172,8 +188,10 @@ Palette
     trap #14
     addq.l #2,sp
     rts
+    ifd ILES
 STUB equ 1
     include "../../sdk/asm/common/pack.i"
+    endc
 Jeu dc.b 92,'RAID.PRG',0
 Vide dc.b 0,13,0
 Cache dc.b 27,'f',0
@@ -189,9 +207,19 @@ Teintes incbin "out/attente2.pal"
 Image incbin "out/attente2.dat"
     else
 Teintes incbin "out/attente.pal"
-Image incbin "out/attente.dat"
+Image incbin "out/peinture.PAK"
     endc
 FinImage
+    ifnd ILES
+    ; Rendre aussi le lecteur au TOS lors du Mshrink.
+    include "out/peinture.i"
+    ifne PeintureBytes-32000
+    fail "Unexpected loading screen size"
+    endc
+    ifgt PeintureWork-(FinImage-Image)
+    fail "Loading table overlaps reader"
+    endc
+    endc
     iflt FinImage-Image-2048
     fail "Loading image cannot hold the launcher stack"
     endc

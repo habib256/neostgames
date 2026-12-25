@@ -49,6 +49,8 @@ FabriquePont
     rts
 VideFrises
     clr.w LigneCourse
+    clr.w ReculCamera
+    move.w Camera+2,DerniereCamera
     clr.b CheminPret
     clr.w DecorCache
     lea PhaseMilieu,a1
@@ -60,25 +62,13 @@ DecaleArche
     lea PontBrut,a1
     moveq #45,d7
 LignesArche
-.ligne
-    moveq #7,d6
-.mot
-    rept 4
-    move.w (a1)+,d0
-    swap d0
-    move.w 6(a1),d0
-    lsl.l d2,d0
-    swap d0
-    move.w d0,(a0)+
-    endr
-    dbra d6,.mot
-    addq.l #8,a1
-    dbra d7,.ligne
-    rts
+    moveq #7,d3
+    bra DecaleAvecRaccord
 
 ; Mêmes divisions que PublieRoute. Une phase paire par vue pour les
 ; maisons et la rive, les seize décalages pour le tablier du pont.
 AssurePont
+    bsr SuitCamera
     move.w Camera+2,d2
     lsr.w #1,d2
     and.w #15,d2
@@ -95,7 +85,15 @@ AssurePont
     bra PhasePont
 
 AnticipePont
-    moveq #0,d2
+    tst.w d1
+    beq.s .autres
+    ; Même vitesse que l'avant-plan. Ne pas confondre les bits hauts
+    ; du pont (maisons, berges) avec ceux du plan médian des champs.
+    and.l #65535,d1
+    bsr ProchainePhase
+    bra.s .trouve
+.autres
+    moveq #16,d2
 .cherche
     btst d2,d1
     bne.s .trouve
@@ -109,11 +107,18 @@ AnticipePont
     bne.s PhasePont
     cmp.w #16,d2
     bhs.s .fin
-    cmp.w PhaseCourse,d2
-    beq.s .continue
-    move.w d2,PhaseCourse
+    moveq #1,d7
+    bsr.s ReprendArche
+    addq.w #2,LigneCourse
+    cmp.w #46,LigneCourse
+    blo.s .fin
     clr.w LigneCourse
-.continue
+    move.l PontManquant,d1
+    bclr d2,d1
+    move.l d1,PontManquant
+.fin
+    rts
+ReprendArche
     move.w d2,d0
     mulu #2944,d0
     lea Arches,a0
@@ -126,23 +131,22 @@ AnticipePont
     add.w d3,d0
     lea PontBrut,a1
     adda.w d0,a1
-    moveq #1,d7
-    bsr LignesArche
-    addq.w #2,LigneCourse
-    cmp.w #46,LigneCourse
-    blo.s .fin
-    clr.w LigneCourse
-    bclr d2,d1
-    move.l d1,PontManquant
-.fin
-    rts
+    bra LignesArche
 PhasePont
     move.l PontManquant,d1
     bclr d2,d1
-    beq.s .fin
+    beq .fin
     move.l d1,PontManquant
     cmp.w #16,d2
     bhs.s .ville
+    cmp.w PhaseCourse,d2
+    bne.s .entier
+    moveq #45,d7
+    sub.w LigneCourse,d7
+    bsr.s ReprendArche
+    clr.w LigneCourse
+    rts
+.entier
     move.w d2,d0
     mulu #2944,d0
     lea Arches,a0
@@ -384,10 +388,9 @@ ZoneMobile
     cmp.w #152*160,d0
     blo.s .acteur
     ; Dernières lignes du vol. Ne jamais restaurer la page suivante.
-    moveq #0,d1
     move.w #31999,d1
     sub.w d0,d1
-    divu #160,d1
+    LigneEcran d1
 .acteur
     movem.l (a3),d0/d2-d6/a0-a1/a4-a5
     movem.l d0/d2-d6/a0-a1/a4-a5,(a2)

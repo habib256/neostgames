@@ -386,9 +386,26 @@ RetireAttache
     bra .copie
 .piece
     bsr .toits
-    ; Sans fond mémorisé, faire repeindre la page entière.
     tst.l VueFond
     bpl.s .connu
+    ; Dans les champs, les bois et la ville, les lignes 109 à 124
+    ; sont au-dessus de la première frise mobile (138). Le panorama
+    ; commence à Y=16 et reste valide même en pleine course.
+    tst.w Port
+    bne.s .repeint
+    tst.w Couronne
+    bne.s .repeint
+    tst.w Paysage
+    beq.s .repeint
+    move.w d0,-(sp)
+    move.w Paysage,d0
+    jsr Lointain
+    move.w (sp)+,d0
+    lea 93*160(a1),a1
+    lea 109*160(a0),a0
+    moveq #15,d7
+    bra.s .copie
+.repeint
     move.w Page,d1
     add.w d1,d1
     lea Vues,a1

@@ -2,12 +2,14 @@
 # listing VASM et du vecteur VBL observé après chargement par le TOS.
 require 'tmpdir'
 require 'fileutils'
+require_relative 'sonde'
 Dir.chdir(File.expand_path('..',__dir__))
 $stdout.sync=true
 
 def mesure(work,machine,mode,extra,n)
   base=ENV['BASELINE']
   replay=base || ENV['REPLAY']
+  continent=ENV['VALBRUME_I']=='1' && !replay
   asm=ENV.fetch('VASM','../../tools/bin/vasmm68k_mot')
   asm='vasmm68k_mot' unless File.executable?(asm)
   prog="#{work}/c/RAID.PRG"
@@ -17,9 +19,17 @@ def mesure(work,machine,mode,extra,n)
     FileUtils.cp("#{base}/sym",listing)
   else
     flags=replay ? [] : ["-DBENCH=#{mode}"]
-    flags << '-DCONTINENT=1' if ENV['VALBRUME_I']=='1' && !replay
+    if continent
+      flags.concat(%w[-DCONTINENT=1 -DPROFIL_CYCLES=1])
+      unless File.exist?("#{work}/AMORCE.PRG")
+        SondeValbrume.amorce(work,"#{work}/empty.st",asm)
+        FileUtils.cp('out/PORT.PAK',"#{work}/c")
+      end
+    else
+      flags << '-DDifficulteDepart=0'
+    end
     flags << "-DEXTRA=#{extra}" if extra>0 && !replay
-    system(asm,*flags,'-DROUTE=1','-DRAID=1','-DDifficulteDepart=0','-m68000','-Ftos','-nosym','-no-opt',
+    system(asm,*flags,'-DROUTE=1','-DRAID=1','-m68000','-Ftos','-nosym','-no-opt',
            '-L',listing,'-o',prog,'salle/salle.s',out:File::NULL,exception:true)
   end
   sym=File.read(listing,encoding:'binary').scan(/^(\w+) +00:([0-9A-F]{8})$/).to_h.transform_values(&:hex)
@@ -30,6 +40,9 @@ def mesure(work,machine,mode,extra,n)
     sym[nom]=taille+adr.hex
   end
   rom,t=machine=='st' ? ['104',250] : ['162',750]
+  # 36 trames après la pose du vecteur vertical par le programme AUTO.
+  t=machine=='st' ? 229 : 730 if continent
+  auto=continent ? [] : ['--auto','RAID.PRG']
   args=[]
   if replay
     2.times do |k|
@@ -45,7 +58,7 @@ def mesure(work,machine,mode,extra,n)
   end
   cmd=[File.join(ENV.fetch("NEOST_ROOT"),"build/neost-headless"),File.join(ENV.fetch("NEOST_ROOT"),"roms/tos#{rom}uk.img"),'--machine',machine,'--mem','1m',
        '--disk',"#{work}/empty.st",'--disk-ro','--gemdos',"#{work}/c",'--gemdos-ro',
-       '--auto','RAID.PRG','--frames',(t+n).to_s,'--trace-from',t.to_s,'--trace','-','--irq',*args]
+       *auto,'--frames',(t+n).to_s,'--trace-from',t.to_s,'--trace','-','--irq',*args]
   log="#{work}/log"
   stats=Hash.new{|h,k|h[k]=[]}
   stack=[]

@@ -267,7 +267,7 @@ Palmares
     lea Horizon+2560,a1
     moveq #67,d7
     suba.l a6,a6
-    bsr CopieRoute
+    jsr CopieRoute
 .score
     lea AncienScore,a1
     adda.w Page,a1

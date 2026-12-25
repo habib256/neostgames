@@ -85,7 +85,7 @@ Embarque
     bsr LitPort
     bne .invalide
     lea DestVal,a5
-    move.l #$56425641,d1
+    move.l #'VBV2',d1
     cmp.w #4,Transition
     beq.s .signature
     ifnd CONTINENT
@@ -94,14 +94,14 @@ Embarque
     cmp.w #3,Transition
     beq.s .signature
     lea Destinations,a5
-    move.l #'VBPA',d1
+    move.l #'VBPC',d1
     cmp.w #2,Transition
     bne.s .signature
     lea DestMines,a5
     move.l #$56424d39,d1
     else
     lea Destinations,a5
-    move.l #'VBPA',d1
+    move.l #'VBPC',d1
     endc
 .signature
     cmp.l Ecran,d1
@@ -142,14 +142,7 @@ Embarque
     ; DecompacteSur avance A0 jusqu'au bloc suivant.
     move.l a0,a1
     move.l d5,d0
-    moveq #0,d1
-    moveq #0,d2
-.somme
-    rol.l #1,d1
-    move.b (a1)+,d2
-    add.l d2,d1
-    subq.l #1,d0
-    bne.s .somme
+    bsr NgChecksum
     cmp.l d6,d1
     bne .invalide
     move.l d4,a1
@@ -172,10 +165,14 @@ Embarque
     bsr FermePort
     ; Les pages d'entrée sont de nouveau disponibles. Refaire les mots
     ; des quais avant de rendre l'écran au jeu, voilier compris.
+    cmp.w #4,Transition
+    bne.s .quais
+    bsr PlansVal
+    bra.s .efface
+.quais
     cmp.w #1,Transition
-    bne .efface
-    Recompose Horde,Motifs,4
-    Recompose Motifs,BanqueRaid,2
+    bne.s .efface
+    bsr PlansQuais
 .efface
     ; Les compteurs de pages et les anciens paquets IKBD repartent à zéro.
     lea Vues,a0
@@ -234,6 +231,19 @@ Embarque
     addq.l #6,sp
     moveq #-1,d0
     rts
+; Inverser les différences modulo 65536 dans chacune des deux colonnes.
+DeltaChutes
+    lea Chutes+4,a0
+    move.w #(BlocsChutes-Chutes)/2-3,d0
+DeltaListe
+.suite
+    move.w -4(a0),d1
+    add.w d1,(a0)+
+    dbra d0,.suite
+    rts
+
+    include "raid/asm/transport.i"
+
 OuvrePort
     clr.w -(sp)
     move.l a0,-(sp)
@@ -297,7 +307,7 @@ Difficulte dc.w DifficulteDepart
 Destinations
     dc.l Horizon,Village,Village,Village+8448,Berges,Berges+3328,PontBrut,Horde
     dc.l Muret,Muret+1632,Horde,Motifs,Motifs,BanqueRaid,BanqueRaid,FinRaid
-    dc.l Chutes,BlocsChutes,BlocsChutes,Arcade,Paysages,FinFuite
+    dc.l ResteChutes,ResteChutes+TailleReste,BlocsChutes+6500,Arcade,Paysages,FinFuite
     dc.l BanqueRoi,FinRoi,Bandeau,PiecesRoi,Musique,Musique+25344,0
 
     ifnd CONTINENT

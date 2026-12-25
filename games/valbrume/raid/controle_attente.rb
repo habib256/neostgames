@@ -21,7 +21,7 @@ end
 def check_preview(image,vue,titre,nom)
   pixels=image.scan(/.../mn)
   check_picture(pixels[67*320,108*320],File.binread("out/#{vue}",108*160),nom)
-  fond=RaidPack.verifie(File.binread("out/#{titre}.dat"))
+  fond=titre=='attente' ? File.binread('out/attente.vue') : RaidPack.verifie(File.binread("out/#{titre}.dat"))
   check_picture(pixels.last(25*320),fond.byteslice(175*160,25*160),"#{nom} footer")
 end
 

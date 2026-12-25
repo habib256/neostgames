@@ -25,7 +25,7 @@ LitQuartiers
     moveq #-1,d0
     rts
 .pret
-    lea PlansPort(pc),a5
+    lea ChargementPort(pc),a5
     bra.s ChargeQuartiers
 ; Avant le premier titre, lire le même lot depuis la fin de PORT.PAK.
 ; Les 3 pages et le tampon de lecture sont alors à la disposition du TOS.
@@ -60,20 +60,20 @@ ChargeQuartiers
     move.l #LectureMarees,d5
     bsr LitPort
     bne.s .erreur
-    lea Ecran,a0
-    moveq #0,d1
-    moveq #0,d2
-.somme
-    rol.l #1,d1
-    move.b (a0)+,d2
-    add.l d2,d1
-    subq.l #1,d5
-    bne.s .somme
+    lea Ecran,a1
+    move.l #LectureMarees,d0
+    bsr NgChecksum
     cmp.l #SommeMarees,d1
     bne.s .erreur
     lea Ecran,a0
     move.l a5,a2
     moveq #NbQuartiers-1,d2
+    ifgt NbFragments
+    lea ChargementPort(pc),a1
+    cmpa.l a1,a5
+    bne.s .bloc
+    addq.w #NbFragments-1,d2
+    endc
 .bloc
     move.l (a2)+,a1
     move.w (a2)+,d1
@@ -89,53 +89,12 @@ ChargeQuartiers
     moveq #-1,d0
     rts
 
-; Les couples de pixels AB deviennent quatre octets de deux bits,
-; un par plan. La table ne survit pas à la fabrication des arches.
+; La table des couples est libre dès que le dernier plan est copié.
+; Elle ne survit pas à la fabrication des arches.
 FinVuePort equ Arches+27600
-CouplesPort
-    lea FinVuePort,a2
-RemplitCouples
-    moveq #0,d0
-.suite
-    move.w d0,d1
-    rept 4
-    move.w d1,d2
-    and.b #1,d2
-    move.w d1,d3
-    lsr.b #3,d3
-    and.b #2,d3
-    or.b d3,d2
-    move.b d2,(a2)+
-    lsr.b #1,d1
-    endr
-    addq.b #1,d0
-    bne.s .suite
-    rts
-
-; A0 = couples, A1 = destination, A2 = table. D7 = groupes de 16 - 1.
-; Écrire séparément les octets hauts et bas des quatre plans du Shifter.
-PlanPort
-    moveq #0,d0
-.ligne
-octetPort set 0
-    rept 2
-    move.b (a0)+,d0
-    lsl.w #2,d0
-    move.l (a2,d0.w),d1
-    rept 3
-    moveq #0,d0
-    move.b (a0)+,d0
-    lsl.w #2,d0
-    lsl.l #2,d1
-    or.l (a2,d0.w),d1
-    endr
-    movep.l d1,octetPort(a1)
-    moveq #0,d0
-octetPort set octetPort+1
-    endr
-    addq.l #8,a1
-    dbra d7,.ligne
-    rts
+    ifgt 27600+NG_PAIRS_BYTES-16*2944
+    fail "Pixel table exceeds bridge cache"
+    endc
 
 ; Le changement intervient après les chevrons de la dernière vague.
 ; Aucune des quatre pages affichables n'est utilisée comme tampon.
@@ -163,29 +122,51 @@ InstalleQuartier
     move.l (a2)+,a0
     moveq #0,d0
     move.w (a2),d0
+    ifgt NbFragments
+    ; Recoller un seul flux dans la future table de couleurs. La fin de
+    ; vue est exclue de la destination du décodeur, y compris le bourrage.
+    lea FinVuePort,a1
+    cmpa.l a1,a0
+    bne.s .entier
+    lea FragmentsPort(pc),a2
+    moveq #NbFragments-1,d2
+.fragment
+    move.l (a2)+,a3
+    move.w (a2)+,d1
+    lsr.w #1,d1
+    subq.w #1,d1
+.mot
+    move.w (a3)+,(a1)+
+    dbra d1,.mot
+    dbra d2,.fragment
+.entier
+    endc
     lea Arches,a1
     lea FinVuePort,a4
     bsr DecompacteSur
     tst.l d0
     bne .invalide
-    bsr CouplesPort
-    lea Arches,a0
     lea FinVuePort,a2
+    cmp.w #QuartierDirect,(sp)
+    beq.s .direct
+    bsr NgPairsInit
+.direct
+    lea Arches,a0
     lea Horizon+16*160,a1
     move.w #10880/8-1,d7
-    bsr PlanPort
+    bsr .plan
     lea Village,a1
     move.w #8448/8-1,d7
-    bsr PlanPort
+    bsr .plan
     lea Berges,a1
     move.w #3328/8-1,d7
-    bsr PlanPort
+    bsr .plan
     lea PontBrut,a1
     move.w #3312/8-1,d7
-    bsr PlanPort
+    bsr .plan
     lea Muret,a1
     move.w #1632/8-1,d7
-    bsr PlanPort
+    bsr .plan
     jsr DecaleDecor
     bsr FabriquePont
     jsr EffacePanneau
@@ -197,6 +178,14 @@ InstalleQuartier
     ; dernière page. Le récit dispose de sa durée entière dès maintenant.
     move.w SignalVbl,HorlogeJeu
     moveq #0,d0
+    rts
+.plan
+    cmp.w #QuartierDirect,4(sp)
+    bne NgPairs
+.copie
+    move.l (a0)+,(a1)+
+    move.l (a0)+,(a1)+
+    dbra d7,.copie
     rts
 .invalide
     addq.l #2,sp

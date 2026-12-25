@@ -4,8 +4,23 @@
     section text
     ifd RAID
     include "raid/asm/colonnes.i"
+    ifd DISQUETTE
+    ifd CONTINENT
+    ifd LANCEUR
+FiltresDisque equ 1
+    ; Avec -opt-size, ne permettre que les branches courtes et les
+    ; formes immédiates MOVEQ / ADDQ / SUBQ. Laisser intact le démarrage,
+    ; les interruptions, la musique et les lecteurs du SDK.
+    opt o-
+RetablitPlans macro
+    lea \1,a0
+    move.l a0,a1
+    move.w #\2/8-1,d7
+    jsr NgPairs
+    endm
     endc
-    ifd RAID
+    endc
+    endc
     ifnd CONTINENT
     ifnd DISQUETTE
 MiroirsRaid equ 1
@@ -19,6 +34,18 @@ Campagne
     jsr MemoriseTitre
     endc
     ifd DISQUETTE
+    ifd FiltresDisque
+    ; Ecran sert ensuite de tampon à Recompose. Les retours au titre
+    ; par GEMDOS conservent leurs données brutes sur disque.
+    lea Ecran,a2
+    jsr NgPairsInit
+    RetablitPlans FondMatin,32000
+    RetablitPlans Intact,116*160
+    RetablitPlans Horizon,84*160
+    RetablitPlans Portraits,7680
+    jsr DeltaChutes
+    Recompose IndexArcher,BoisArcher,2
+    endc
     Recompose MasquesMatin,FinMasquesMatin,10
     Recompose Horde,Motifs,4
     Recompose Motifs,BanqueRaid,2
@@ -504,6 +531,9 @@ Vertical
     endc
     rte
 
+    ifd FiltresDisque
+    opt o1+,o4+,o5+
+    endc
     include "salle/pilote.i"
     ifnd RAID
     include "salle/cache.i"
@@ -982,7 +1012,7 @@ Affiche
 .jauge
     jsr JaugeRoyale
 .points
-    bsr Palmares
+    jsr Palmares
     jsr CartelDefi
     jsr PoseArc
     ifd CONTINENT
@@ -1078,8 +1108,14 @@ Fin
 Retour
     rts
     ifd ROUTE
+    ifd FiltresDisque
+    opt o-
+    endc
     include "traversee/route.i"
     ifd RAID
+    ifd FiltresDisque
+    opt o1+,o4+,o5+
+    endc
     include "raid/asm/combat.i"
     ifd CONTINENT
     include "raid/asm/aventure.i"
@@ -1089,10 +1125,14 @@ Retour
     include "raid/asm/nain.i"
     include "raid/asm/envol.i"
     include "raid/asm/legende.i"
+    ifd FiltresDisque
+    opt o-
+    endc
     include "raid/asm/sons.i"
     include "raid/asm/partition.i"
     include "raid/asm/regne.i"
     include "raid/asm/roi.i"
+    include "../../sdk/asm/common/checksum.i"
     include "raid/asm/campagne.i"
     include "raid/asm/record.i"
     include "raid/asm/serments.i"
@@ -1100,6 +1140,9 @@ Retour
     include "raid/asm/chapitre.i"
     include "raid/asm/rideaux.i"
     ifd CONTINENT
+    ifd FiltresDisque
+    opt o1+,o4+,o5+
+    endc
     include "raid/asm/maitrise.i"
     include "raid/asm/projection.i"
     include "raid/asm/retour.i"
@@ -1114,6 +1157,9 @@ Retour
     include "raid/asm/exploits.i"
     endc
     ifd DISQUETTE
+    ifd FiltresDisque
+    opt o-
+    endc
     include "raid/asm/prologue.i"
     endc
     ifd LANCEUR
@@ -1122,14 +1168,23 @@ Retour
     ifnd CONTINENT
     include "raid/asm/kraken.i"
     endc
+    ; Toutes les banques externes passent par le lecteur borné.
+NG_PACK_SAFE_ONLY equ 1
+    ifd CONTINENT
+NG_PACK_FAST equ 1
+    endc
     include "../../sdk/asm/common/pack.i"
     endc
 SolNain equ 140
     section data
 Palette incbin "out/route.pal"
     ifd RAID
+    ifd FiltresDisque
+Horizon incbin "out/horizon.paires"
+    else
 Horizon incbin "out/horizon.dat",0,2560
     incbin "out/citadelle.ciel"
+    endc
     else
 Horizon incbin "out/horizon.dat"
     endc
@@ -1182,9 +1237,14 @@ Fond incbin "out/salle.dat"
     ifd RAID
     ifd CONTINENT
     ifnd LANCEUR
+    ifd PROFIL_CYCLES
+    ; Même budget de miroirs que le jeu sur disquette.
+    include "out/miroirs.i"
+    else
     ; GEMDOS occupe davantage de mémoire basse que le lanceur. Décoder
     ; tous les miroirs sauf le bloc vide dans le PRG de développement.
 TailleReflets equ 10
+    endc
     endc
     endc
     ifd DISQUETTE

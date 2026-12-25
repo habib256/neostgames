@@ -200,10 +200,9 @@ Cabrioles
     move.b 3(a1),d7
     cmp.w #152*160,d4
     blo.s .entier
-    moveq #0,d3
     move.w #31999,d3
     sub.w d4,d3
-    divu #160,d3
+    LigneEcran d3
     cmp.w d7,d3
     bhs.s .entier
     move.w d3,d7

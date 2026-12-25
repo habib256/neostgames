@@ -61,7 +61,7 @@ p set p+2
     move.l a1,a3
     ; Après la phase 15, la phase zéro existe déjà dans la banque.
     tst.w d0
-    bne .ligne\@
+    bne .decale\@
 .zero\@
     rept \1*\2/2
     move.l (a3)+,(a2)+
@@ -70,20 +70,43 @@ p set p+2
     dbra d5,.zero\@
     bra .pret\@
     ; Première vue, demi-tour ou saut de plusieurs pixels.
+.decale\@
+    ifeq \2-4
+    ; Même raccord à quatre plans que les arches et le sentier.
+    movem.l d0/d7/a0-a1,-(sp)
+    move.w d0,d2
+    moveq #\1-1,d3
+    move.l a5,a0
+    bsr DecaleAvecRaccord
+    movem.l (sp)+,d0/d7/a0-a1
+    else
+    cmp.w #8,d0
+    bhi.s .inverse\@
 .ligne\@
     moveq #\1-1,d6
 .mot\@
     rept \2
-    move.w (a3)+,d3
-    swap d3
-    move.w (\2*2-2)(a3),d3
-    lsl.l d0,d3
-    swap d3
+    GlissePlan 0,d0,(a3)+,10(a3),d3
     move.w d3,(a2)+
     endr
     dbra d6,.mot\@
     lea \2*2(a3),a3
     dbra d5,.ligne\@
+    bra.s .pret\@
+.inverse\@
+    moveq #16,d1
+    sub.w d0,d1
+.rang\@
+    moveq #\1-1,d6
+.plan\@
+    rept \2
+    GlissePlan 1,d1,(a3)+,8(a3),d3
+    move.w d3,(a2)+
+    endr
+    dbra d6,.plan\@
+    lea 10(a3),a3
+    dbra d5,.rang\@
+    endc
 .pret\@
     move.w d0,4(a4)
     lea 6(a4),a4
@@ -101,9 +124,29 @@ PrepareMasque
     BandePhase 16,5
     rts
 AfficheMasque
+    ; D4 vaut 10 fois la première colonne (0..15). Sur cet intervalle,
+    ; le mot haut du produit donne le quotient exact. Pour 20 groupes
+    ; affichés, il reste 4 + colonne après le premier bout de ligne.
+    move.w d4,d5
+    mulu #6554,d5
+    swap d5
+    addq.w #3,d5
+    ; Les deux octets de fin du décor donnent les lignes sans trou,
+    ; dans l'ordre des bits de D7. A1 est déjà après la frise masquée.
+    cmp.w #5,d7
+    bne.s .proche
+    move.b 7820-1020(a1),d1
+    bra.s .ligne
+.proche
+    move.b 7821-5644(a1),d1
+.ligne
     lea (a5,d4.w),a2
-    lea (a5,d1.w),a3
-    moveq #19,d6
+    lea 160(a5),a3
+    moveq #18,d6
+    sub.w d5,d6
+    move.w d5,d2
+    btst d7,d1
+    bne.s .opaque
 .groupe
     move.w (a2)+,d3
     beq.s .plein
@@ -117,22 +160,48 @@ AfficheMasque
     or.l (a2)+,d0
     move.l d0,(a0)+
     endr
-    bra.s .avance
+    dbra d6,.groupe
+    bra.s .reste
 .plein
     move.l (a2)+,(a0)+
     move.l (a2)+,(a0)+
-    bra.s .avance
+    dbra d6,.groupe
+    bra.s .reste
 .vide
     addq.l #8,a0
     addq.l #8,a2
-.avance
-    cmpa.l a3,a2
-    bne.s .suite
-    move.l a5,a2
-.suite
     dbra d6,.groupe
+.reste
+    move.w d2,d6
+    bmi.s .fin
+    move.l a5,a2
+    moveq #-1,d2
+    cmp.w #15,d6
+    bls.s .groupe
+    ; Pour les trois dernières colonnes, un deuxième raccord est requis.
+    move.w d6,d2
+    sub.w #16,d2
+    moveq #15,d6
+    bra.s .groupe
+.opaque
+    ; Une rotation circulaire ne peut pas créer de transparence.
+    addq.l #2,a2
+    move.l (a2)+,(a0)+
+    move.l (a2)+,(a0)+
+    dbra d6,.opaque
+    move.w d2,d6
+    bmi.s .fin
+    move.l a5,a2
+    moveq #-1,d2
+    cmp.w #15,d6
+    bls.s .opaque
+    move.w d6,d2
+    sub.w #16,d2
+    moveq #15,d6
+    bra.s .opaque
+.fin
     move.l a3,a5
-    dbra d7,AfficheMasque
+    dbra d7,.ligne
     rts
 
 BandeLongue

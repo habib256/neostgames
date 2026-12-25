@@ -49,8 +49,9 @@ end
 
 def export_relief(f,i)
   debut=f.pos
-  [false,true].each do |proche|
+  opaques=[false,true].map do |proche|
     t,h=i==:quai ? frise_du_quai(proche) : frise(i,proche)
+    raise 'Unexpected strip height' unless h==(proche ? 8 : 6)
     raise 'Opaque outline' unless t.l.take(h).flatten.include?(-1)
     raise 'Hole below overlap' if t.l.drop(h).flatten.any?(&:negative?)
     t.l.each_with_index do |l,y|
@@ -58,7 +59,10 @@ def export_relief(f,i)
       ligne.l[0]=l+l.take(16)
       ligne.export(f,y<h)
     end
+    # Le bit testé par DBRA descend de h-1 à 0. Le raccord de seize
+    # pixels est une copie de la ligne, identique pour toute rotation.
+    t.l.take(h).reduce(0){|bits,l|2*bits+(l.any?(&:negative?) ? 0 : 1)}
   end
   raise 'Wrong strip size' unless f.pos-debut==7820
-  f.write("\0"*(8000-7820))
+  f.write(opaques.pack('C2').ljust(8000-7820,"\0"))
 end

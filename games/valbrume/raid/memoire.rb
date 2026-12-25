@@ -29,7 +29,8 @@ GRAPPES_LIBRES=4
 
 def taille(options,extra=[])
   Dir.mktmpdir do |w|
-    sortie,etat=Open3.capture2e(ASM,*BASE,*options,*extra,'-o',"#{w}/t.prg",'salle/salle.s')
+    base=options.include?('-DLANCEUR=1') ? BASE.map{|v|v=='-no-opt' ? '-opt-size' : v} : BASE
+    sortie,etat=Open3.capture2e(ASM,*base,*options,*extra,'-o',"#{w}/t.prg",'salle/salle.s')
     abort "Budget: assembly failed\n#{sortie}" unless etat.success?
     File.binread("#{w}/t.prg",12,2).unpack('N3')
   end

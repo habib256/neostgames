@@ -1,6 +1,31 @@
 ; Flux produit par RaidPack.compresse. a0 source, a1 cible, d0.l taille
 ; comprimée en octets. Renvoie a0 et a1 en fin, modifie a2-a3 et d0-d3.
 ; Le dernier jeton contient uniquement des octets littéraux.
+    ifd NG_PACK_FAST
+; D0.L est strictement positif. Garder les accès par octet pour les
+; adresses impaires et pour les copies qui se recouvrent dès le 2e octet.
+; Traiter les grandes suites par seize avant de passer au compteur 16 bits.
+NgRaidBytes macro
+    cmp.l #16,d0
+    blo.s .short\@
+.bulk\@
+    rept 16
+    move.b (\1)+,(a1)+
+    endr
+    sub.l #16,d0
+    beq.s .done\@
+    cmp.l #16,d0
+    bhs.s .bulk\@
+.short\@
+    subq.w #1,d0
+.run\@
+    move.b (\1)+,(a1)+
+    dbra d0,.run\@
+.done\@
+    endm
+    endc
+
+    ifnd NG_PACK_SAFE_ONLY
 Decompacte
     move.l a0,a3
     adda.l d0,a3
@@ -10,14 +35,26 @@ Decompacte
     move.l d1,d0
     lsr.w #4,d0
     beq.s .distance
+    ifd NG_PACK_FAST
+    cmp.w #15,d0
+    blo.s .brut
+    bsr .taille
+.brut
+    NgRaidBytes a0
+    else
     bsr.s .taille
 .brut
     move.b (a0)+,(a1)+
     subq.l #1,d0
     bne.s .brut
+    endc
 .distance
     cmpa.l a3,a0
+    ifd NG_PACK_FAST
+    beq .fin
+    else
     beq.s .fin
+    endc
     moveq #0,d2
     move.b (a0)+,d2
     lsl.w #8,d2
@@ -26,6 +63,19 @@ Decompacte
     suba.l d2,a2
     moveq #15,d0
     and.w d1,d0
+    ifd NG_PACK_FAST
+    cmp.w #15,d0
+    blo.s .copie
+    bsr.s .taille
+.copie
+    rept 3
+    move.b (a2)+,(a1)+
+    endr
+    addq.l #1,d0
+    NgRaidBytes a2
+    bra .jeton
+.taille
+    else
     bsr.s .taille
     addq.w #3,d0
 .copie
@@ -35,6 +85,7 @@ Decompacte
 .taille
     cmp.w #15,d0
     bne.s .fin
+    endc
     moveq #0,d3
 .suite
     move.b (a0)+,d3
@@ -43,6 +94,7 @@ Decompacte
     beq.s .suite
 .fin
     rts
+    endc
 
     ifnd STUB
 ; Une banque externe peut être tronquée ou appartenir à une autre version.
@@ -65,7 +117,12 @@ DecompacteSur
     move.l d1,d0
     lsr.w #4,d0
     beq.s .distance
+    ifd NG_PACK_FAST
+    cmp.w #15,d0
+    blo.s .controle
+    endc
     bsr .taille
+.controle
     move.l a3,d3
     sub.l a0,d3
     cmp.l d3,d0
@@ -75,39 +132,73 @@ DecompacteSur
     cmp.l d3,d0
     bhi .erreur
 .brut
+    ifd NG_PACK_FAST
+    NgRaidBytes a0
+    else
     move.b (a0)+,(a1)+
     subq.l #1,d0
     bne.s .brut
+    endc
 .distance
     move.l a3,d3
     sub.l a0,d3
+    ifd NG_PACK_FAST
+    beq .dernier
+    cmp.l #2,d3
+    blo .erreur
+    else
     beq.s .dernier
     cmp.l #2,d3
     blo.s .erreur
+    endc
     moveq #0,d2
     move.b (a0)+,d2
     lsl.w #8,d2
     move.b (a0)+,d2
     tst.w d2
+    ifd NG_PACK_FAST
+    beq .erreur
+    else
     beq.s .erreur
+    endc
     move.l a1,d3
     sub.l (sp),d3
     cmp.l d3,d2
+    ifd NG_PACK_FAST
+    bhi .erreur
+    else
     bhi.s .erreur
+    endc
     move.l a1,a2
     suba.l d2,a2
     moveq #15,d0
     and.w d1,d0
+    ifd NG_PACK_FAST
+    cmp.w #15,d0
+    blo.s .longueur
+    endc
     bsr.s .taille
+.longueur
     addq.l #4,d0
+    ifd NG_PACK_FAST
+    bcs.s .erreur
+    endc
     move.l a4,d3
     sub.l a1,d3
     cmp.l d3,d0
     bhi.s .erreur
 .copie
+    ifd NG_PACK_FAST
+    rept 3
+    move.b (a2)+,(a1)+
+    endr
+    subq.l #3,d0
+    NgRaidBytes a2
+    else
     move.b (a2)+,(a1)+
     subq.l #1,d0
     bne.s .copie
+    endc
     bra .jeton
 .dernier
     and.w #15,d1
@@ -117,8 +208,10 @@ DecompacteSur
     moveq #0,d0
     bra.s .retour
 .taille
+    ifnd NG_PACK_FAST
     cmp.w #15,d0
     bne.s .fin
+    endc
     moveq #0,d3
 .suite
     cmpa.l a3,a0

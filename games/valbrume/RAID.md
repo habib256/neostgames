@@ -1,8 +1,8 @@
 # Valbrume — Le raid des gobelins
 
-La RC29 se concentre sur le premier disque, **The Goblin Raid**, pour ST et STE couleur avec 1 Mio. Depuis la racine, `make valbrume-i` génère `out/Continent.st` et sa copie `out/Raid.st` dans le dossier du jeu. `make run-valbrume-i` démarre le même épisode par GEMDOS. Le TOS détermine la fréquence vidéo. Les entrées et les actions suivent les tops à 50 ou 60 Hz.
+**The Goblin Raid 1.1** tient sur une disquette de 720 Kio pour ST et STE couleur avec 1 Mio. Depuis la racine, `make valbrume-i` génère `out/Continent.st` et sa copie `out/Raid.st` dans le dossier du jeu. `make play-valbrume` démarre une copie de la version publiée. Le TOS détermine la fréquence vidéo. Les entrées et les actions suivent les tops à 50 ou 60 Hz.
 
-Voir [le guide de la RC29](SERMENTS.md) pour les commandes, les modes, les runes et la sauvegarde. Les sections historiques sur les autres actes et leurs mesures restent disponibles pour les anciennes versions.
+Voir [le guide du jeu](SERMENTS.md) pour les commandes, les modes, les runes et la sauvegarde. Les sections historiques sur les autres actes et leurs mesures restent disponibles pour les anciennes versions.
 
 ## Version RC29
 
@@ -155,9 +155,9 @@ Ce qui reste volontairement en l’état : les rangs n’arrondissent pas vers l
 
 Le bandeau tient en une barre et une ligne de texte sans cadre, fermée par un filet violet. Les mots BRAM, BEST, SCORE et MAG ont disparu. La vie de Bram est une barre de segments, comme celle des adversaires. Le score s’affiche nu, les reprises et les cristaux dans la barre.
 
-La fin coupe l’éloignement du navire par six gros plans de trois secondes : Bram puis Eira, trois fois, de la peine à l’effondrement puis au sursaut. Le navire attend pendant chacun (`SursisPhare`, compté en tops, en PAL comme en NTSC). Les portraits vont par deux, Bram puis Eira, dans les silences entre les quatre réponses du bracelet (`SeuilsFin`) : les trois chocs de chaque réponse sonnent en entier sur la mer, jamais sous un portrait. Les six visages de 80 sur 70 ont chacun seize encres, l’encre 14 restant celle des lettres. Ils viennent des planches `raid/art/adieux-bram.png` et `raid/art/adieux-eira.png`, créées avec ImageGen, et sont affichés doublés. Ils occupent 16 800 octets dans PORT.PAK, après le lot du phare : quatre sont rangés après les cloches balancées, deux après le lot. Le navire des gobelins est un drakkar à clins dont la carène plonge sous une ligne d’écume. Sa flottaison s’arrête à la ligne 130, sous l’horizon.
+La fin coupe l’éloignement du navire par six gros plans de trois secondes : Bram puis Eira, trois fois, de la peine à l’effondrement puis au sursaut. Le navire attend pendant chacun (`SursisPhare`, compté en tops, en PAL comme en NTSC). Les portraits vont par deux, Bram puis Eira, dans les silences entre les quatre réponses du bracelet (`SeuilsFin`) : les trois chocs de chaque réponse sonnent en entier sur la mer, jamais sous un portrait. Les six visages de 80 sur 70 ont chacun seize encres, l’encre 14 restant celle des lettres. Ils viennent des planches `raid/art/adieux-bram.png` et `raid/art/adieux-eira.png`, créées avec ImageGen, et sont affichés doublés. La version 1.1 range leurs 16 800 octets dans un lot comprimé de 15 360 octets dans PORT.PAK, après le lot du phare : quatre sont rangés après les cloches balancées, deux après le lot. Le navire des gobelins est un drakkar à clins dont la carène plonge sous une ligne d’écume. Sa flottaison s’arrête à la ligne 130, sous l’horizon.
 
-La disquette du premier épisode passe à 82 pistes, soit 738 Kio, pour loger ces visages (`NEOST_TRACKS=82` dans sdk/tools/disque.sh). Elle a démarré sur ST et STE émulés. Elle reste à essayer sur une machine physique.
+La RC30 utilisait 82 pistes, soit 738 Kio, pour loger ces visages. La version 1.1 revient à 80 pistes et conserve les six gros plans. Les [mesures de mémoire et de cadence](raid/BANC.md) portent sur NeoST. La disquette reste à essayer sur une machine physique.
 
 Les encres demandées par le jeu (`TeinteSort`) ne sont plus posées tout de suite : la boucle les attache à la page qu'elle vient de dessiner (`TeintePrete`) et la VBL les pose à la trame où cette page est balayée (`TeinteSuivante`). Une image n'apparaît donc jamais dans les couleurs de la précédente. Au lancement depuis la disquette, le jeu passe au noir tant que sa première page n'est pas présentée.
 
@@ -446,7 +446,9 @@ ils la font sonner trois fois. Tout Valbrume entend leur secret.
 
 ## Chargement
 
-Sur disquette, `AUTO/BRAM.PRG` affiche le blason, Bram et Eira devant le moulin, la disquette et le message d’attente pendant les lectures de `RAID.PRG`. L’exécutable de lancement occupe 25 053 octets. L’écran de 320 × 200 comprend un cartouche entre les colonnes 98 et 221. Le sous-titre avec son ombre occupe les colonnes 101 à 218. Le même blason figure au titre animé.
+Sur disquette, `AUTO/BRAM.PRG` affiche le blason, Bram et Eira devant le moulin, la disquette et le message d’attente pendant les lectures de `RAID.PRG`. Le numéro de [version](VERSION) apparaît dans le filet de droite du bandeau de chargement. L’exécutable de lancement occupe 23 112 octets en version 1.1. L’écran de 320 × 200 comprend un cartouche entre les colonnes 98 et 221. Le sous-titre avec son ombre occupe les colonnes 101 à 218. Le même blason figure au titre animé.
+
+Le [sélecteur du SDK](../../sdk/tools/select.rb) compare six possibilités pour cette image. Les trois encodeurs RaidPack partagent le lecteur rapide. Chacun essaie les plans bruts puis les paires de pixels avec table large. La construction compare la taille cumulée du flux et du lecteur, sans imposer de ROM. La table de 4 Kio prend la place du flux déjà consommé. Le lanceur rend au TOS le lecteur et le reste de l'image après avoir réservé sa pile de 2 Kio.
 
 Pour les lectures suivantes, l’écran TOS montre le prochain paysage. Le jeu conserve les trois ciels nécessaires au retour depuis les quais. Après ce retour, le lanceur réinstalle la banque du val, la progression et les réglages sans rejouer le prologue. Aucune lecture disquette n’interrompt les combats.
 
@@ -488,6 +490,20 @@ mutualisés. Les lignes vides en tête et en pied sont omises. Le décompte,
 les braises et les sept étapes du souffle occupent 3 088 octets au total.
 La vasque du pont assemble ses décalages au dessin à partir de 300 octets
 au lieu de 9 600.
+
+### Transport des images et des chutes après la RC30
+
+Le programme du continent reçoit quatre images en paires de pixels. Le premier pixel occupe les quatre bits de poids fort. `NgPairs` lit un groupe entier avant de rétablir les quatre plans du Shifter au même emplacement. La table de conversion large emprunte les premiers 4 096 octets des pages vidéo avant leur utilisation. Dans le port, elle se place après la vue décomprimée pendant le jeu et dans la réserve des toits pendant la visite. La fin de `matin.dat` conserve son format. L'index des tireurs voyage en deux colonnes.
+
+Le jeu charge les banques du val, du port, des quartiers et du phare avec `DecompacteSur`. Le SDK optimise le découpage des jetons sur l'hôte et accélère la copie sur le 68000 avec `NG_PACK_FAST`. Le programme principal inclut uniquement le lecteur borné (`NG_PACK_SAFE_ONLY`). La recherche Dense approfondie s'applique à `RAID.PRG` seul.
+
+Chaque décor de 8 000 octets réserve les octets 7 820 et 7 821 aux lignes entièrement opaques des deux frises. Le bit de poids faible représente la dernière ligne. Ce classement reste valable après tout décalage circulaire. Le moteur copie directement les quatre plans de ces lignes. Il traite les raccords tous les seize groupes et inverse le décalage à partir de la phase 9. Le [test de rendu](raid/frises.rb) exerce le code 68000 avec les quatre décors.
+
+En combat, la crête composée occupe 960 octets des arches, après les deux masques. La clé de deux octets compare la position du plan médian modulo 256. Changer de source invalide cette clé. Le plan médian se termine avant les lignes opaques du premier plan. Le test reconstruit ces superpositions à la main, y compris au retour en arrière et au changement de décor.
+
+La banque `VBV2` code en paires les trois premiers paysages de la vallée. Dans `VBPC`, les listes des marins et les chutes du port sont rangées en quatre colonnes après soustraction du mot situé quatre octets plus tôt, modulo 65 536. Les deux premiers mots restent intacts. Le dictionnaire des marins sépare les masques des couleurs en paires. Le port réutilise 5 228 octets de poses de Bram et 6 500 octets de motifs déjà présents dans le val. Le premier mot de l'index indique si les poses doivent être déplacées au premier passage. Le [test de transport](raid/transport.rb) rejoue deux chargements successifs, les six quartiers et la fin sur le 68000.
+
+La grotte voyage en plans directs et les cinq autres quartiers en paires. Les trois fragments du marché reprennent les espaces libres des réserves du marché, de la cale et du roi. Ils sont réunis après les 27 600 octets de la vue, avant de réutiliser cette place pour la table de couples. La visite du titre a son propre placement sans fragmentation. Les fichiers de sauvegarde sont inchangés.
 
 ### Banques de la RC17
 
@@ -573,7 +589,7 @@ trames. Les voix A (basse) et C (chant) partagent un dictionnaire.
 La voix B porte les arpèges, les percussions et le mélangeur.
 `raid/asm/partition.i` reconstitue les onze registres YM2149 à chaque VBL
 avant les bruitages. La partition tient dans les 25 344 octets prévus par
-acte. Sur le premier disque, PORT.PAK (format VBPA) la remplace au
+acte. Sur le premier disque en version 1.1, PORT.PAK (format VBPC) la remplace au
 chargement des quais.
 Garder le PRG et les deux fichiers PAK de la même compilation.
 

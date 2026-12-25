@@ -10,7 +10,7 @@ SourceGarde dc.l 0
 SourceBateaux dc.l 0
 SourceRade dc.l 0
 CarteVisite equ Arches+10240
-TableVisite equ CarteVisite+27608
+FinCarteVisite equ CarteVisite+27608
 FlotVisite equ CacheChemin
 RiveVisite equ FlotVisite+2944
 PontVisite equ CarteVisite+19328
@@ -66,20 +66,32 @@ OuvreBalade
     move.l (a2)+,a0
     moveq #0,d0
     move.w (a2),d0
-    ; Relire les huit octets de chaque groupe avant les deux MOVEP.L.
-    ; L'écriture avance donc un groupe derrière la lecture.
-    lea CarteVisite+8,a1
-    lea TableVisite,a4
+    lea PlansBalade+QuartierDirect*6+4(pc),a3
+    cmpa.l a3,a2
+    bne.s .paires
+    lea CarteVisite,a1
+    lea CarteVisite+27600,a4
     bsr DecompacteSur
     tst.l d0
     bne .erreur
-    lea TableVisite,a2
-    bsr RemplitCouples
-    lea TableVisite,a2
+    bra.s .plan
+.paires
+    ; Relire les huit octets de chaque groupe avant les deux MOVEP.L.
+    ; L'écriture avance donc un groupe derrière la lecture.
+    lea CarteVisite+8,a1
+    lea FinCarteVisite,a4
+    bsr DecompacteSur
+    tst.l d0
+    bne .erreur
+    ; Les toits sont recalculés après cette conversion. Garder les
+    ; arches et le parapet indépendants du choix de table du SDK.
+    lea ToitsVisite,a2
+    bsr NgPairsInit
     lea CarteVisite+8,a0
     lea CarteVisite,a1
     move.w #27600/8-1,d7
-    bsr PlanPort
+    bsr NgPairs
+.plan
     move.l #CarteVisite+10880,SourceBateaux
     move.l #CarteVisite+10880+4608,SourceRade
     move.l #CarteVisite+19328,SourceGarde
@@ -140,7 +152,7 @@ VisitePort
     moveq #45,d7
     jsr PrepareCourte
     bsr AnticipeToits
-    bsr AttendPage
+    jsr AttendPage
     move.w PlanDemo,d0
     lea CielDemo,a2
     adda.w Page,a2

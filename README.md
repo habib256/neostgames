@@ -20,7 +20,7 @@ The button starts the released disk in [NeoST](https://github.com/habib256/neost
 
 Boot a **copy** of the disk in drive A on a colour PAL ST or STE with 1 MiB. Leave the disk in the drive while the demo runs.
 
-### Valbrume · The Goblin Raid
+### Valbrume · The Goblin Raid 1.1
 
 [![The six harbor districts of Valbrume in combat](docs/valbrume-port-release.png)](games/valbrume/README.md)
 
@@ -39,7 +39,7 @@ export NEOST_ROOT="$(cd ../neost && pwd)"
 make play-valbrume
 ```
 
-In any other emulator, or on a real machine, boot a **writable copy** in drive A on a color ST or STE with 1 MiB. The game saves your progress on the disk. The image is 755,712 bytes, 82 tracks instead of the usual 80, so the copy needs a drive and a disk that reach track 81. It has been tested on emulated ST and STE, not yet on physical hardware.
+In any other emulator, or on a real machine, boot a **writable copy** in drive A on a color ST or STE with 1 MiB. The game saves your progress on the disk. Version 1.1 fits a standard 80-track disk (720 KiB) and leaves 36 KiB free before saving. To keep your progress, copy any `VALBRM1.SAV` and `VALBRM2.SAV` files from the old disk to the new copy. Testing covered emulated ST and STE systems. Physical hardware remains untested.
 
 ## In development
 
@@ -57,6 +57,8 @@ You can build and run these productions, but they may change or break at any tim
 `make valbrume` keeps the original campaign and its `Iles.st` disk available for regression tests. Beyond the Seas builds independently. See the [controls](games/valbrume/SERMENTS.md) and [combat mechanics](games/valbrume/RAID.md).
 
 The [SDK](sdk/README.md) has its own [version and compatibility notes](sdk/docs/VERSION.md). You can copy its directory into a separate project. It needs no emulator source, game data or ROM to build.
+
+The [asset selector](sdk/README.md#choosing-a-codec-for-an-external-asset) compares compressed size, loader code, RAM and decode time. See the [bank benchmarks](tools/BANQUES.md) for ST and STE results with real game data, including floppy reads.
 
 ## Where disks go
 

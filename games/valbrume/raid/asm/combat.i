@@ -212,7 +212,11 @@ NouvellePartie
     clr.w ChuteFleche
     move.w #-1,CleArcher
     bsr ChargeBande
-    move.w #-1,DerniereCle
+    move.l #-1,DerniereCle
+    ifd CONTINENT
+    move.l #-1,AutreCle
+    clr.w DernierCache
+    endc
     move.l #-1,VueFond
     clr.w RoiChoc
     clr.w RoiFurie
@@ -477,7 +481,9 @@ Affrontement
 .combat
     endc
     tst.w Couronne
-    bne TourRoi
+    beq.s .patrouille
+    jmp TourRoi
+.patrouille
     tst.w RepitParade
     beq.s .bande
     subq.w #1,RepitParade

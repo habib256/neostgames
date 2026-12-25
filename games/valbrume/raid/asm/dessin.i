@@ -260,6 +260,7 @@ MasqueG
 ; Le reste modulo 160 est la colonne de la liste de dessin. Ne jamais
 ; reporter des pixels d'un bord sur la ligne précédente ou suivante.
 RogneG
+    lea ColonnesBord,a6
     move.w d1,d5
     move.w #140*160,(a2)
     tst.w d5
@@ -270,11 +271,9 @@ RogneG
     lea Motifs+32768,a2
     move.w (a1)+,d7
 .masque
-    moveq #0,d0
     move.w (a1)+,d0
     move.w d0,d1
-    divu #160,d0
-    swap d0
+    ColonneBord d2,a6
     add.w d5,d0
     cmp.w #160,d0
     bhs.s .saute
@@ -299,11 +298,9 @@ RogneG
     bmi.s .fin
     lea Pleins,a2
 .plein
-    moveq #0,d0
     move.w (a1)+,d0
     move.w d0,d1
-    divu #160,d0
-    swap d0
+    ColonneBord d2,a6
     add.w d5,d0
     cmp.w #160,d0
     bhs.s .ignore

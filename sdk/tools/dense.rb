@@ -1,5 +1,5 @@
-# Flux interne des programmes TOS. Décompresser sur l'hôte avant de
-# fabriquer le PRG. Les banques amovibles gardent DecompacteSur.
+# Vérifier sur l'hôte chaque flux destiné au chargeur TOS ou au décodeur
+# borné NgDenseSafe pour les banques externes.
 require 'tmpdir'
 require 'open3'
 
@@ -8,15 +8,21 @@ module NgDense
   BLOCK=16384
   module_function
 
-  def compress(bytes)
+  def with_encoder(deep:false)
     Dir.mktmpdir do |w|
       exe=File.join(w,'dense')
       system(ENV.fetch('HOSTCC','cc'),'-std=c99','-O3',File.join(__dir__,'dense.c'),'-o',exe,exception:true)
-      stream,log,status=Open3.capture3(exe,stdin_data:bytes,binmode:true)
-      raise "Compression failed: #{log}" unless status.success?
-      raise 'Dense verification failed' unless unpack(stream)==bytes
-      stream
+      yield lambda{|bytes|
+        stream,log,status=Open3.capture3(exe,*(deep ? ['--deep'] : []),stdin_data:bytes,binmode:true)
+        raise "Compression failed: #{log}" unless status.success?
+        raise 'Dense verification failed' unless unpack(stream)==bytes
+        stream
+      }
     end
+  end
+
+  def compress(bytes,deep:false)
+    with_encoder(deep:deep){|encode|encode.call(bytes)}
   end
 
   def table(src,width)
@@ -86,7 +92,7 @@ module NgDense
           take.call(len)
           d,b=slots.fetch(j)
           d+=take.call(b)
-          raise 'Invalid dictionary distance' if d>out.size
+          raise 'Invalid dictionary distance' if d>65535 || d>out.size
           raise 'Invalid dense run length' if out.size+l>last
           l.times{out << out.getbyte(out.size-d)}
         end
@@ -96,4 +102,14 @@ module NgDense
     raise 'Trailing data' unless pos==stream.size
     out
   end
+end
+
+if __FILE__==$PROGRAM_NAME
+  deep = ARGV.first=='--deep'
+  ARGV.shift if deep
+  src,dest = ARGV
+  abort 'Usage: ruby tools/dense.rb [--deep] input.bin output.dns' unless ARGV.size==2 && !File.identical?(src,dest)
+  bytes = NgDense.compress(File.binread(src),deep:deep)
+  File.binwrite(dest,bytes)
+  puts "Dense: #{File.size(src)} -> #{bytes.size} bytes, workspace: #{NgDense::WORKSPACE}"
 end

@@ -1,11 +1,12 @@
 # Le premier écran reste dans la mémoire vidéo du TOS. Le jeu y
 # remplacera les 108 lignes de la peinture et le nom de la destination.
-require_relative '../../../../sdk/tools/pack'
+require_relative '../../../../sdk/tools/select'
 require_relative 'panorama'
 require_relative '../../../../assets/valbrume/lettres'
 
 # Bas de casse propre au générique. Les jambages passent sous la ligne.
 MINUSCULES={
+  'v'=>[0,0,17,17,17,10,4],
   'o'=>[0,0,14,17,17,17,14], 'a'=>[0,0,14,1,15,17,15],
   'd'=>[1,1,15,17,17,17,15], 'i'=>[4,0,12,4,4,4,14],
   'n'=>[0,0,22,25,17,17,17], 'g'=>[0,0,15,17,17,17,15,1,14],
@@ -13,21 +14,24 @@ MINUSCULES={
   's'=>[0,0,15,16,14,1,30], 'w'=>[0,0,17,17,21,21,10],
   't'=>[0,8,30,8,8,9,6], '.'=>[0,0,0,0,0,12,12]
 }
-def bande_attente
+def bande_attente(version=nil)
   t=Toile.new(320,25,0)
   [10,13,11].each_with_index{|c,y|t.r(0,y,320,1,c)}
-  phrase='Loading  ... Please wait'
   alphabet=FONT.merge(MINUSCULES)
-  phrase.each_char.with_index do |lettre,k|
-    alphabet.fetch(lettre).each_with_index do |m,j|
-      5.times do |i|
-        next if m[4-i].zero?
-        x=169-phrase.size*3+k*6+i
-        t.p(x+1,j+10,1)
-        t.p(x,j+9,[6,6,6,14,14,14,13,13,12][j])
+  encre=[6,6,6,14,14,14,13,13,12]
+  ecrit=lambda do |phrase,x,y|
+    phrase.each_char.with_index do |lettre,k|
+      alphabet.fetch(lettre).each_with_index do |m,j|
+        5.times do |i|
+          next if m[4-i].zero?
+          t.p(x+k*6+i+1,y+j+1,1)
+          t.p(x+k*6+i,y+j,encre[j])
+        end
       end
     end
   end
+  phrase='Loading  ... Please wait'
+  ecrit.call(phrase,169-phrase.size*3,9)
   # Disquette de 3,5 pouces et deux filets terminés par des cabochons.
   t.r(77,7,14,14,1)
   t.r(76,6,14,14,3)
@@ -55,6 +59,15 @@ def bande_attente
     end
     t.p(x-1,12,6)
   end
+  # Interrompre le filet de droite pour le numéro du premier épisode.
+  if version
+    raise 'Invalid version' unless version.match?(/\A\d+\.\d+\z/)
+    numero="v#{version}"
+    x=286-numero.size*3
+    raise 'Version overlaps ornament' if x<262
+    t.r(x-4,13,numero.size*6+8,2,0)
+    ecrit.call(numero,x,10)
+  end
   StringIO.new(''.b).tap{|f|t.export(f)}.string
 end
 
@@ -75,12 +88,25 @@ COULEURS_LARGE=[0x001,0x112,0x124,0x235,0x456,0x667,0x777,0x012,
   flux.write(titre)
   [11,13,10].each{|c|flux.write(4.times.map{|p|c[p]*65535}.pack('n4')*20)}
   tableau.export(flux)
-  flux.write(bande_attente)
+  version=i.zero? ? File.read(File.expand_path('../../VERSION',__dir__)).strip : nil
+  flux.write(bande_attente(version))
   raise 'Invalid loading screen' unless flux.size==32000
-  code=RaidPack.compresse(flux.string,lazy:true)
-  raise 'Loading screen mismatch' unless RaidPack.verifie(code)==flux.string
   File.binwrite("out/attente#{suffixe}.pal",teintes.pack('n*'))
-  File.binwrite("out/attente#{suffixe}.dat",code)
+  if i.zero?
+    # Le lecteur RaidPack consomme toute l'image avant que le filtre
+    # n'emprunte sa place. Aucun tampon supplémentaire dans le lanceur.
+    essais=NgSelect.candidates(flux.string,strides:[],filters:%w[plain pairs-wide],
+                               codecs:%w[optimal-fast lazy-fast raid-fast])
+    choix=NgSelect.choose(essais.select{|c|c.work<=c.stored})
+    raise 'No compatible loading screen' unless choix
+    NgSelect.write(choix,'out/peinture','Peinture')
+    puts "Loading screen: #{choix.codec} #{choix.layout.name}, #{choix.total} bytes including loader"
+    File.binwrite('out/attente.vue',flux.string)
+  else
+    code=RaidPack.compresse(flux.string,lazy:true)
+    raise 'Loading screen mismatch' unless RaidPack.verifie(code)==flux.string
+    File.binwrite('out/attente2.dat',code)
+  end
 end
 
 # La fuite du navire rouge et la traversée de Bram forment deux tableaux

@@ -207,7 +207,7 @@ ReprendActe
     ifd ILES
     ; MINES.PAK est déjà résident à l'écran titre du second disque.
     ; Repartir du port insulaire en conservant le score de la sauvegarde.
-    bsr NouvellePartie
+    jsr NouvellePartie
     move.w ButinSauve,Points
     else
     move.w ButinSauve,Points

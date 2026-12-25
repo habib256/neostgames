@@ -83,13 +83,13 @@ static void header(Codes *a, int n, int limit) {
  * Le calcul inverse consulte les maillons du début à la fin, sans modifier
  * le dictionnaire. */
 static int chain[N+T];
-static void parse(int start, int end) {
+static void parse(int start, int end, int depth) {
     cost[end-start]=0;
     for (int i=end-1; i>=start; i--) {
         int p=i-start, best=cost[p+1]+lit.size[input[i]];
         int limit=end-i < MAX ? end-i : MAX;
         length[p]=1;
-        int longest=2, left=96;
+        int longest=2, left=depth;
         for (int j=chain[i]; j>=0 && i-j<N && left-- && longest<limit; j=chain[j]) {
             if (input[i+longest]!=input[j+longest]) continue;
             int k=0;
@@ -120,7 +120,46 @@ static void parse(int start, int end) {
     }
 }
 
-int main(void) {
+/* Le mode approfondi garde le meilleur découpage de chaque tranche,
+ * y compris celui du mode normal. Les références ne dépendent que
+ * des octets décomprimés, donc ces choix restent indépendants. */
+static int select_parse(int start, int end, int deep) {
+    static int best_length[T], best_distance[T];
+    static Codes best_lit, best_dist;
+    int best=0;
+    for (int attempt=0; attempt<=deep; attempt++) {
+        for (int i=0; i<NS; i++) lit.size[i]=i<256 ? 8 : 5;
+        for (int i=0; i<ND; i++) dist.size[i]=5;
+        for (int pass=0; pass<(attempt ? 7 : 3); pass++) {
+            parse(start,end,attempt ? 512 : 96);
+            tree(&lit,NS,L);
+            tree(&dist,ND,D);
+            if (!attempt && pass<2) continue;
+            int size=(NS+ND)*4+16;
+            for (int i=0; i<NS; i++) {
+                size+=lit.count[i]*lit.size[i];
+                if (i>=256) size+=lit.count[i]*extra[i-256];
+            }
+            for (int i=0; i<ND; i++) size+=dist.count[i]*(dist.size[i]+extra[i]);
+            if (!deep) return size;
+            if (best && size>=best) continue;
+            best=size;
+            best_lit=lit;
+            best_dist=dist;
+            memcpy(best_length,length,sizeof length);
+            memcpy(best_distance,distance,sizeof distance);
+        }
+    }
+    lit=best_lit;
+    dist=best_dist;
+    memcpy(length,best_length,sizeof length);
+    memcpy(distance,best_distance,sizeof distance);
+    return best;
+}
+
+int main(int argc, char **argv) {
+    int deep=argc==2 && !strcmp(argv[1],"--deep");
+    if (argc!=1 && !deep) return 2;
     int pos=1;
     for (int i=0; i<ND; i++) {
         base[i]=pos;
@@ -139,19 +178,7 @@ int main(void) {
             chain[i]=head[h];
             head[h]=i;
         }
-        for (int i=0; i<NS; i++) lit.size[i]=i<256 ? 8 : 5;
-        for (int i=0; i<ND; i++) dist.size[i]=5;
-        for (int pass=0; pass<3; pass++) {
-            parse(start,end);
-            tree(&lit,NS,L);
-            tree(&dist,ND,D);
-        }
-        int size=(NS+ND)*4+16;
-        for (int i=0; i<NS; i++) {
-            size+=lit.count[i]*lit.size[i];
-            if (i>=256) size+=lit.count[i]*extra[i-256];
-        }
-        for (int i=0; i<ND; i++) size+=dist.count[i]*(dist.size[i]+extra[i]);
+        int size=select_parse(start,end,deep);
         /* Signaler le stockage brut avec le bit fort. L'expansion est ainsi
          * bornée à un mot par tranche, même sur une image incompressible. */
         put16(size>=8*read ? read|32768 : read);

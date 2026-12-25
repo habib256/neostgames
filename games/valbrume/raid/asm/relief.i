@@ -1,21 +1,56 @@
 ; Une fois le menu quitté, les phases des arches, du village et
 ; des berges sont disponibles jusqu'au prochain pont. Conserver les
 ; phases zéro du village et des berges pour le retour aux arches.
-; D1.l = phases à produire, 0..15 avant-plan, 16..31 plan médian.
-; Faire deux lignes par appel dans le temps qui reste avant la VBL.
-AnticipeCourse
-    moveq #0,d2
+;
+; Le dernier mouvement de caméra donne le sens, même à l'arrêt.
+; D0 libre, D1 conserve la liste des phases à produire.
+SuitCamera
+    move.w Camera+2,d0
+    cmp.w DerniereCamera,d0
+    beq.s .fin
+    smi ReculCamera
+    move.w d0,DerniereCamera
+.fin
+    rts
+
+; D1.l non nul, bits 0..15 avant-plan, 16..31 plan médian.
+; Sortie D2, détruit D0 et D3. Le pont présente seulement les bits bas.
+; Terminer la tranche entamée. Sinon, dans les 32 prochaines positions
+; de l'avant-plan, les deux plans passent par toutes leurs phases.
+ProchainePhase
+    tst.w LigneCourse
+    beq.s .cherche
+    move.w PhaseCourse,d2
+    btst d2,d1
+    bne.s .fin
+.cherche
+    move.w Camera+2,d0
+    lsr.w #1,d0
+    moveq #1,d3
+    tst.b ReculCamera
+    beq.s .suivante
+    moveq #-1,d3
 .suivante
+    add.w d3,d0
+    moveq #15,d2
+    and.w d0,d2
     btst d2,d1
     bne.s .choix
-    addq.w #1,d2
-    bra.s .suivante
+    move.w d0,d2
+    lsr.w #1,d2
+    and.w #15,d2
+    add.w #16,d2
+    btst d2,d1
+    beq.s .suivante
 .choix
-    cmp.w PhaseCourse,d2
-    beq.s .ligne
     move.w d2,PhaseCourse
     clr.w LigneCourse
-.ligne
+.fin
+    rts
+
+; Faire deux lignes par appel dans le temps qui reste avant la VBL.
+AnticipeCourse
+    bsr.s ProchainePhase
     bsr.s AdressePhase
     move.w LigneCourse,d3
     addq.w #2,LigneCourse
@@ -25,20 +60,33 @@ AnticipeCourse
     move.l d1,MilieuxManquants
     clr.w LigneCourse
 .suite
+    moveq #1,d7
+ReprendCourse
     move.w d3,d0
     lsl.w #7,d0
     adda.w d0,a1
     lsl.w #3,d3
     add.w d3,d0
     adda.w d0,a2
-    moveq #1,d7
-    bra.s DecaleCourse
+    bra DecaleCourse
 
 ; Si la caméra atteint une phase encore absente, finir le bloc
 ; immédiatement. L'écriture de la clé suit toujours le dernier mot.
 PrepareCourse
+    cmp.w PhaseCourse,d2
+    bne.s .entier
+    move.w LigneCourse,d0
+    beq.s .entier
+    bsr.s AdressePhase
+    move.w LigneCourse,d3
+    clr.w LigneCourse
+    sub.w d3,d7
+    bsr.s ReprendCourse
+    bra.s .fini
+.entier
     bsr.s AdressePhase
     bsr.s DecaleCourse
+.fini
     move.l d1,MilieuxManquants
     rts
 AdressePhase
@@ -70,19 +118,43 @@ AdresseMilieu
     adda.w d3,a1
     rts
 DecaleCourse
-    moveq #15,d6
-.mot
+    exg a0,a1
+    exg a1,a2
+    moveq #15,d3
+    bsr DecaleAvecRaccord
+    exg a1,a2
+    exg a0,a1
+    rts
+
+; Les arches, les deux frises et le sentier ont tous un groupe de
+; raccord à droite. D3 = nombre de groupes utiles moins un, D2 conservé.
+BoucleRaccord macro
+.ligne\@
+    move.w d3,d6
+.mot\@
     rept 4
-    move.w (a2)+,d0
-    swap d0
-    move.w 6(a2),d0
-    lsl.l d2,d0
-    swap d0
-    move.w d0,(a1)+
+    ifeq \1
+    GlissePlan 0,d2,(a1)+,8(a1),d0
+    else
+    GlissePlan 1,d2,(a1)+,6(a1),d0
+    endc
+    move.w d0,(a0)+
     endr
-    dbra d6,.mot
-    lea 8(a2),a2
-    dbra d7,DecaleCourse
+    dbra d6,.mot\@
+    addq.l #8,a1
+    dbra d7,.ligne\@
+    endm
+DecaleAvecRaccord
+    cmp.w #8,d2
+    bhi.s .droite
+    BoucleRaccord 0
+    rts
+.droite
+    move.w d2,-(sp)
+    neg.w d2
+    add.w #16,d2
+    BoucleRaccord 1
+    move.w (sp)+,d2
     rts
 
 ; Une période de 64 pixels par ligne. Le dernier bloc de 8 Kio du pont
@@ -90,26 +162,18 @@ DecaleCourse
 CheminChamps
     tst.b CheminPret
     bne.s .pret
-    lea CacheChemin,a2
+    move.l a0,-(sp)
+    lea CacheChemin,a0
     moveq #0,d2
+    moveq #3,d3
 .phase
     lea SentierChamps,a1
     moveq #15,d7
-.ligne
-    moveq #15,d6
-.mot
-    move.w (a1)+,d0
-    swap d0
-    move.w 6(a1),d0
-    lsl.l d2,d0
-    swap d0
-    move.w d0,(a2)+
-    dbra d6,.mot
-    addq.l #8,a1
-    dbra d7,.ligne
+    bsr DecaleAvecRaccord
     addq.w #1,d2
     cmp.w #16,d2
     blo.s .phase
+    move.l (sp)+,a0
     st CheminPret
 .pret
     move.w Camera+2,d2

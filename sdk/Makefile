@@ -9,13 +9,24 @@ c:
 test: all
 	ruby tests/modules.rb
 	ruby tests/dense.rb
+	ruby tests/optimal.rb
+	ruby tests/select.rb
+	ruby tests/selected_bank.rb
+	ruby tests/storage.rb
 	ruby tests/diagnostic.rb
 	ruby tests/ui.rb
 test-video: test-inputs test-restore
 	ruby tests/dense_tos.rb
+	ruby tests/dense_safe.rb
+	ruby tests/select.rb --video
+	ruby tests/selected_bank.rb --video
+	ruby tests/storage.rb --video
 	sh tests/scroll.sh
 bench:
 	ruby benchmarks/pack.rb
+.PHONY: bench-banks
+bench-banks:
+	ruby benchmarks/banks.rb $(BANKS)
 test-disk:
 	sh tests/disque.sh
 inputs:

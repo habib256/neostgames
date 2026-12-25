@@ -8,9 +8,14 @@ MilieuxManquants ds.w 1
 PhasesManquantes ds.w 1
 LigneCourse ds.w 1
 PhaseCourse ds.w 1
+DerniereCamera ds.w 1
+ReculCamera ds.w 1
 ; Arches (bits 0..15), maisons (17..23) et berges (25..31).
 PontManquant ds.l 1
 CourseActive equ Arches+16*2048
+; La bande médiane composée est indépendante des phases des deux masques.
+CacheCrete equ CourseActive+14*160
+CleCrete equ CacheCrete+6*160
 MilieuA equ Village+5120
 MilieuB equ Berges+3328
     ifgt MilieuA+10*3072-Village-36864
@@ -26,8 +31,11 @@ CacheMilieu equ Arches+7*2944
 CacheAvant equ CacheMilieu+42*160
 CacheChemin equ Arches+16*2944-16*512
     ifd CONTINENT
-    ifgt TableVisite+1024-FlotVisite
+    ifgt FinCarteVisite-FlotVisite
     fail "Demo overlaps scrolling water"
+    endc
+    ifgt ToitsVisite+NG_PAIRS_BYTES-DallesPont
+    fail "Pixel table overlaps saved floor"
     endc
     ifgt RiveVisite+3328-Arches-47104
     fail "Demo overlaps end of bridge"
@@ -39,7 +47,7 @@ CacheChemin equ Arches+16*2944-16*512
     ifgt CacheAvant+24*160-CacheChemin
     fail "Demo cache overflow"
     endc
-    ifgt CourseActive+6*160+8*160-CacheChemin
+    ifgt CleCrete+2-CacheChemin
     fail "Bridge cache overflow"
     endc
 DecorCache ds.w 1
@@ -69,10 +77,6 @@ Ciels ds.w 4
 DelaiDemo ds.w 1
 SeuilDemo ds.w 1
 PlanDemo ds.w 1
-    ifd CONTINENT
-; Élargissement des gros plans de la fin : un mot par octet.
-TableDouble ds.w 256
-    endc
 ; Plan dont le ciel est à l'écran : il suit le rideau, pas le compte.
 PlanEncres ds.w 1
 EffetDemo ds.w 1
@@ -196,9 +200,21 @@ SignalVbl ds.w 1
 HorlogeJeu ds.w 1
 VueFond ds.l 1
 Zones ds.b 4*32
-DerniereCle ds.w 1
+DerniereCle ds.l 1
     include "out/cachepose.i"
-CachePose ds.b GroupesPose*14+2
+TaillePose equ GroupesPose*14+2
+CachePose ds.b TaillePose
+    ifd CONTINENT
+AutreCle ds.l 1
+DernierCache ds.w 1
+AutrePose ds.b TaillePose
+; Pendant le film du phare Bram garde le premier cache. Les gros
+; plans disposent du second pour doubler les pixels des six visages.
+TableDouble equ AutrePose
+    iflt TaillePose-512
+    fail "Face expansion table exceeds spare pose"
+    endc
+    endc
     ifd EXTRA
 SilhouetteTest ds.b TailleG
     endc

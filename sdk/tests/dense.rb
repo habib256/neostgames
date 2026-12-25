@@ -36,15 +36,22 @@ refuse([0x8000,0].pack('n*'))
 refuse([0x8001,0x4142,0].pack('n*'))
 refuse([16385,0].pack('n*'))
 
+# Alphabet réduit, beaucoup de correspondances pour chaque préfixe.
+# Vérifier aussi la coexistence des tranches brutes et codées.
+data=brut+Array.new(bloc){rng.rand(4)}.pack('C*')+rng.bytes(97)
+court=NgDense.compress(data)
+long=NgDense.compress(data,deep:true)
+raise 'Deep search regression' unless long.size<court.size && NgDense.unpack(long)==data
+
 # Vérifier l'entête de l'exécutable et le contrat de mémoire du chargeur.
 Dir.mktmpdir do |w|
   src=File.join(w,'SOURCE.PRG')
   cible=File.join(w,'JEU.PRG')
   outil=File.expand_path('../tools/pack.rb',__dir__)
   original=brut*2+('abcd'*8192)
-  [32768,8192].each do |bss|
+  [[32768,'--dense'],[32768,'--dense-deep'],[8192,'--dense-deep']].each do |bss,mode|
     File.binwrite(src,[0x601a,original.size,0,bss,0,0,1,0].pack('nN6n')+original+"\0"*4)
-    _,err,status=Open3.capture3(RbConfig.ruby,outil,ENV.fetch('VASM','vasmm68k_mot'),src,cible,'--dense')
+    _,err,status=Open3.capture3(RbConfig.ruby,outil,ENV.fetch('VASM','vasmm68k_mot'),src,cible,mode)
     if bss==8192
       raise 'Small BSS accepted' if status.success? || !err.include?('Unsafe dense margin')
       next

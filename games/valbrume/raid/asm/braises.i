@@ -71,32 +71,62 @@ DecaleRangs
     cmp.w #16,d2
     blo.s .phase
     rts
-DecalePlan
-    move.l a0,a2
-    move.w d4,d7
-.ligne
+; Phase 0..8 : (suivant,courant) tourné à gauche. Pour 9..15,
+; (courant,suivant) décalé à droite de 16-phase donne le même mot
+; bas. Les deux lectures sont indépendantes et avancent une seule fois.
+; Sens, registre de décalage, mot courant, suivant, registre de travail.
+GlissePlan macro
+    ifeq \1
+    move.w \4,\5
+    swap \5
+    move.w \3,\5
+    rol.l \2,\5
+    else
+    move.w \3,\5
+    swap \5
+    move.w \4,\5
+    lsr.l \2,\5
+    endc
+    endm
+
+; D2 phase, D5 nombre de mots avant le dernier groupe moins un.
+; A2 source et A1 sortie avancent ensemble, D7 lignes moins un.
+BouclePlan macro
+.ligne\@
     move.l a2,a3
     move.w d5,d6
     lsr.w #2,d6
-.mot
+.mot\@
     rept 4
-    move.w (a2)+,d0
-    swap d0
-    move.w 6(a2),d0
-    lsl.l d2,d0
-    swap d0
+    ifeq \1
+    GlissePlan 0,d2,(a2)+,8(a2),d0
+    else
+    GlissePlan 1,d2,(a2)+,6(a2),d0
+    endc
     move.w d0,(a1)+
     endr
-    dbra d6,.mot
+    dbra d6,.mot\@
     rept 4
-    move.w (a2)+,d0
-    swap d0
-    move.w (a3)+,d0
-    lsl.l d2,d0
-    swap d0
+    GlissePlan \1,d2,(a2)+,(a3)+,d0
     move.w d0,(a1)+
     endr
-    dbra d7,.ligne
+    dbra d7,.ligne\@
+    endm
+
+DecalePlan
+    move.l a0,a2
+    move.w d4,d7
+DecaleSansRaccord
+    cmp.w #8,d2
+    bhi .droite
+    BouclePlan 0
+    rts
+.droite
+    move.w d2,-(sp)
+    neg.w d2
+    add.w #16,d2
+    BouclePlan 1
+    move.w (sp)+,d2
     rts
 
 ; Trois encres espacées d'un tiers de cycle font couler la lave.

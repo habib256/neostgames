@@ -1,6 +1,20 @@
 require_relative '../../../../sdk/tools/pack'
 require_relative 'depart'
 require_relative 'phare'
+require_relative 'transport'
+
+# Seul le lanceur du continent installe ces quatre images en place.
+# Les données qui suivent l'écran du matin gardent leur format d'origine.
+{
+  'matin'=>[File.binread('out/matin.dat',32000),32000],
+  'intact'=>[File.binread('out/val.vue',116*160),116*160],
+  'horizon'=>[File.binread('out/horizon.dat',2560)+File.binread('out/citadelle.ciel'),84*160],
+  'portraits'=>[File.binread('out/portraits.dat'),7680]
+}.each do |nom,(brut,taille)|
+  raise "Invalid picture size #{nom}" unless brut.size==taille
+  File.binwrite("out/#{nom}.paires",Transport.paires(brut))
+end
+
 # Le socle est peint une seule fois. Tous les autres calques sont
 # indexés en groupes de seize pixels avec une liste opaque séparée.
 def assemble_corps(pieces)
@@ -47,14 +61,22 @@ def archive(rep,signature,blocs,table,pieces,dossier: "out")
     raise 'Invalid HUD' unless hud.size==File.size('out/raid-hud.dat')
     n=File.size('out/roi.dat')
     raise 'Boss masks overflow' if table.size>n
-    blocs << hud
+    blocs << (rep=='port' ? Transport.paires(hud) : hud)
     blocs.push(table.ljust(n,"\0"),assemble_corps(pieces)) if pieces
     # Partition interactive, directement exploitable dans la zone Musique.
     musique=File.binread("out/#{base}.mus")
     raise 'Invalid score' unless musique.size==2304*11
     blocs << musique
   end
+  if rep=='val'
+    3.times{|i|blocs[i]=Transport.paires(blocs[i])}
+  end
   raise "Archive index overflow" if blocs.length>14
+  codes=if %w[val port].include?(rep)
+    Transport.optimise(blocs)
+  else
+    blocs.map{|brut|RaidPack.compresse(brut,lazy:true)}
+  end
   File.open("#{dossier}/#{rep.upcase}.PAK",'wb') do |f|
     index=signature.b
     f.seek(512)
@@ -62,10 +84,9 @@ def archive(rep,signature,blocs,table,pieces,dossier: "out")
     # compléter le dernier secteur qu'une fois par lot.
     debut=512
     lot=0
-    blocs.each do |brut|
-      code=RaidPack.compresse(brut,lazy:true,depth:%w[val port].include?(rep) ? 256 : 32)
+    codes.each do |code|
       raise 'Input buffer overflow' if code.size>128000
-      somme=code.each_byte.reduce(0){|s,b|(((s<<1)|(s>>31))+b)&0xffffffff}
+      somme=Transport.somme(code)
       if f.pos-debut+code.size>128000
         raise 'Too many batches' unless lot.zero?
         lot=f.pos-debut
@@ -86,6 +107,7 @@ def archive(rep,signature,blocs,table,pieces,dossier: "out")
   end
 end
 
+File.binwrite('out/chute.delta',Transport.chutes(File.binread('out/chute.dat')))
 blocs=decor('port')
 [%w[horde.dat],%w[horde.blc],%w[horde.idx pleins.dat],%w[chute.dat],%w[chute.simple]].each do |noms|
   blocs << noms.map do |nom|
@@ -94,14 +116,19 @@ blocs=decor('port')
     data
   end.join
 end
-# Même organisation en colonnes que dans le programme du continent.
-# Les listes d'adresses ont un pas de quatre octets, les mots de
-# masque un pas de deux. Le voilier est à la fin de la seconde zone.
-{5=>4,6=>2}.each do |i,pas|
-  brut=blocs.fetch(i)
-  raise 'Invalid harbor column size' unless brut.size%pas==0 && brut.size<=128000
-  blocs[i]=brut.bytes.each_slice(pas).to_a.transpose.flatten.pack('C*')
-end
+# VBPC conserve les dix chutes de Bram en place. Vérifier les deux
+# zones communes avant de les omettre, même après une retouche de pose.
+5.times{|i|blocs[i]=Transport.paires(blocs[i])}
+blocs[5]=Prediction.columns(blocs.fetch(5),4,delta:4)
+motifs=blocs.fetch(6)
+blocs[6]=Prediction.masked_pairs(motifs[0...-14960],split:true)+Prediction.columns(motifs[-14960..],2)
+raise 'Unexpected actor index' unless File.size('out/horde.idx')==480
+blocs[7]=blocs[7][0,480]+Transport.paires(blocs[7][480..])
+commun=File.binread('out/chute.dat')
+raise 'Unexpected fall index' unless commun.unpack1('n')==40 && blocs[8].unpack1('n')==80
+reste=Prediction.shared(blocs[8],80,commun,40,5228)
+blocs[8]=Prediction.columns(reste,4,delta:4)
+blocs[9]=Prediction.masked_pairs(Prediction.shared(blocs[9],0,File.binread('out/chute.simple'),0,6500))
 # Le cache du tireur tient entre les motifs des marins et la voile.
 taille_arc=Integer(File.read('out/cachearc.i').split.last)*14+2
 raise 'No room for archer' unless File.binread('out/port/horde.blc',taille_arc,File.size('out/horde.blc')-14960-taille_arc)=="\0"*taille_arc
@@ -109,8 +136,10 @@ raise 'No room for archer' unless File.binread('out/port/horde.blc',taille_arc,F
 objets=File.binread('out/obstacles.dat')
 place=File.size('out/roi.dat')
 raise 'Harbor props overflow' if objets.size>place
-archive('port','VBPA',blocs+[depart(:eira),objets.ljust(place,"\0")],'',nil)
-# Les quatorze blocs historiques restent autonomes. Le dénouement
+blocs << Prediction.columns(depart(:eira),2)
+blocs << Prediction.columns(objets.ljust(place,"\0"),2)
+archive('port','VBPC',blocs,'',nil)
+# Les chutes reprennent les motifs de Bram déjà résidents. Le dénouement
 # est lu à la victoire. Les quartiers restent accessibles depuis la fin.
 File.open('out/PORT.PAK','ab'){|f|f.write(Phare.banque,Phare.adieux,File.binread('out/marees.dat'))}
 def horizons(nom)
@@ -126,12 +155,12 @@ raise 'Invalid harbor preview' unless quais.size==116*160
 # construction des deux épisodes. Garder les quatre destinations du chargeur.
 Dir.mkdir('out/continent') unless Dir.exist?('out/continent')
 visite=suite[0,128*160].ljust(suite.bytesize,"\0")
-archive('val','VBVA',[quais,pres[116*160..],visite,"\0"*(2*96*160)],nil,nil,dossier: 'out/continent')
+archive('val','VBV2',[quais,pres[116*160..],visite,"\0"*(2*96*160)],nil,nil,dossier: 'out/continent')
 # Le programme GEMDOS à deux épisodes utilise aussi les deux escales en mer.
 if ENV['VALBRUME_I']=='1'
   File.binwrite('out/VAL.PAK',File.binread('out/continent/VAL.PAK'))
 else
-  archive('val','VBVA',[quais,pres[116*160..],suite,File.binread('out/escales.dat')],nil,nil)
+  archive('val','VBV2',[quais,pres[116*160..],suite,File.binread('out/escales.dat')],nil,nil)
 end
 # Les entrées sont décompactées avant la zone source des deux nouvelles vues.
 raise 'Val archive overlaps scenery' if File.size('out/VAL.PAK')-512>96256

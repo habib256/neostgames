@@ -13,7 +13,12 @@ Village incbin "out/maisons.pair"
     endc
     ifd DISQUETTE
 Berges incbin "out/rive.dat",0,3328
+    ifd FiltresDisque
+FondMatin incbin "out/matin.paires"
+    incbin "out/matin.dat",32000
+    else
 FondMatin incbin "out/matin.dat"
+    endc
     dcb.b 15*3328-4480-(*-FondMatin),0
 BraceletMatin incbin "out/bracelet.dat"
     else
@@ -149,13 +154,20 @@ GardeIndex incbin "out/rondache.idx"
     endc
 Trajectoire incbin "out/envol.dat"
 CadresChutes incbin "out/chute.cadres"
+    ifd FiltresDisque
+Chutes incbin "out/chute.delta"
+    else
 Chutes incbin "out/chute.dat"
+    endc
     ifd DISQUETTE
 BlocsChutes incbin "out/chute.col"
     else
 BlocsChutes incbin "out/chute.simple"
     endc
 Arcade incbin "out/arcade.dat"
+    ifne BlocsChutes-Chutes-TailleReste-5228
+    fail "Unexpected fall bank size"
+    endc
     ifd CONTINENT
     incbin "out/riposte.dat"
     endc
@@ -166,7 +178,11 @@ BoisArcher equ BlocsChutes
     else
 IndexTrait incbin "out/traits.idx"
     ifd CONTINENT
+    ifd FiltresDisque
+IndexArcher incbin "out/tireurs.adresses"
+    else
 IndexArcher incbin "out/tireurs.idx"
+    endc
     ifd DISQUETTE
 BoisArcher incbin "out/tireurs.col"
 FinBoisArcher
@@ -217,13 +233,21 @@ Intact
     incbin "out/au-large.dat"
     else
     ifd DISQUETTE
+    ifd FiltresDisque
+    incbin "out/intact.paires"
+    else
     incbin "out/val.vue",0,116*160
+    endc
     else
     incbin "out/quais.dat"
     endc
     endc
     dcb.b 116*160-(*-Intact),0
+    ifd FiltresDisque
+Portraits incbin "out/portraits.paires"
+    else
 Portraits incbin "out/portraits.dat"
+    endc
     ifnd CONTINENT
 TablesRideau
     ifd ILES

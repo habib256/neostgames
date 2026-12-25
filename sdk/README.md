@@ -6,7 +6,10 @@ Binary archives include NGTool in `bin/`. Run `ruby tests/compat.rb bin/ngtool`
 Use `make verify-host` for a clean source build and `make verify-sdk` for
 the optional C bridge and emulator tests. Build scripts require a POSIX shell.
 
-Copy this directory alone. Ruby and VASM are sufficient for the assembly example and the host tests. Run make test here. Use make c for the optional m68k-elf GCC example. The emulator integration tests are a separate target, make test-video.
+Copy this directory alone. The assembly example needs Ruby and VASM.
+Run `make test` here with a host C99 compiler for the dense packer.
+Use `make c` for the optional m68k-elf GCC example. The emulator integration
+tests are a separate target, `make test-video`.
 
 Use -I/path/to/sdk with VASM. Include individual files in the text section, or select NG_SYSTEME, NG_SPRITE, NG_COPIE, NG_PACK, NG_LIGNE, NG_NUAGE, NG_VAGUE, NG_RUBAN, NG_PANORAMA, NG_YM, NG_PAL and NG_IKBD with -D flags and include "include/asm/neost.i". Only selected routines are emitted. Keep the system entry first in a TOS program and jump over any other routines on the normal execution path.
 
@@ -23,9 +26,12 @@ Use -I/path/to/sdk with VASM. Include individual files in the text section, or s
 | asm/common/ruban.i and vague.i | Ribbon, independent letter motion and bitmap waves |
 | tools/disque.sh | Build a bootable 720 KiB image with mtools |
 | asm/common/copie.i | 160-byte scanline copy with source stride |
+| asm/common/pairs.i and runs.i | [In-place pixel pairs and run-length backgrounds](#planar-backgrounds) |
 | asm/common/pack.i | LZ decompression for embedded data and checked external banks |
+| asm/common/dense_safe.i | [Bounded Dense decoding](#external-dense-blocks) for external assets |
 | tools/toile.rb | Indexed drawing, four bitplanes, mask and eight or sixteen shifts |
 | tools/pack.rb | Host compressor, round-trip check and self-extracting TOS program with [optional prediction](docs/PREDICTION.md) |
+| tools/select.rb | [Select a codec and layout](#choosing-a-codec-for-an-external-asset) for one asset or a resident NGB1 bank |
 | asm/st and asm/ste | [Software and hardware scrolling](examples/scroll/UTILISATION.md) |
 | include/c and c | Optional C entry points for the scroll routines |
 
@@ -48,9 +54,158 @@ The default packer and its `--lazy` option use RaidPack. For a relocatable PRG w
 
 ```sh
 ruby tools/pack.rb "$VASM" out/GAME.PRG out/BOOT.PRG --dense
+ruby tools/pack.rb "$VASM" out/GAME.PRG out/BOOT.PRG --dense-deep
+ruby tools/pack.rb "$VASM" out/GAME.PRG out/BOOT.PRG --dense --auto-filters
+ruby tools/pack.rb "$VASM" out/GAME.PRG out/BOOT.PRG --optimal
+ruby tools/pack.rb "$VASM" out/GAME.PRG out/BOOT.PRG --optimal --fast-raid
 ```
 
+`--dense-deep` tries longer match chains and additional passes on the host. It keeps the best result per 16 KiB block, including the regular Dense parse. Both modes use the same decoder and workspace on the ST.
+
 Use one packing mode per program. The [memory contract](docs/CONTRATS.md) gives the alignment and workspace limits. `make test-video` runs the dense loader on emulated ST and STE and checks the relocated program, data and cleared BSS.
+
+`--optimal` uses a C99 host tool to minimize the RaidPack stream size.
+The existing decoder reads it. `--auto-filters` compares complete PRGs,
+including the inverse filter and tables, and keeps the original on ties.
+It tries several word strides and in-place planar conversion. Limit the
+search to specific data with [prediction regions](docs/PREDICTION.md).
+The search also separates high and low bytes in blocks of 2,048, 8,192
+or 16,384 bytes when the program has enough temporary storage.
+The search takes longer on the host. A smaller file can take longer to
+unpack on the ST.
+
+`--fast-raid` adds 134 bytes to the RaidPack decoder in a self-extracting
+PRG. It skips calls for short lengths and expands long runs sixteen bytes
+at a time. For a separate assembly program set `NG_PACK_FAST` with
+`NG_PACK`. For embedded streams, see the [in-place buffer calculation](docs/PREDICTION.md#raidpack-optimal).
+
+### External Dense blocks
+
+Use independent compressed streams for assets loaded separately.
+Keep the original output sizes with the game. Select `NG_DENSE_SAFE` and
+reserve an even, separate `NG_DENSE_BYTES` buffer (5,408 bytes).
+
+```sh
+ruby tools/dense.rb out/scene.bin out/scene.dns
+out/bin/ngtool bank SCENE=out/scene.dns -o out/LEVELS.PAK
+make bench-banks BANKS="out/scene.bin"
+```
+
+For a raw stream call `NgDenseSafe` with A0 at the stream, D0.L its exact
+byte count, A1 the destination, A4 its expected end and A6 the workspace.
+For NGB1 select `NG_BANK` too and use `NgDenseResource` with A0 and D0.L
+describing the whole bank, D1.L the index and A3 the destination. Check
+D0.L for zero before using the output. Keep any existing integrity checks.
+See the [decoder contract](docs/CONTRATS.md#ng_dense_safe).
+
+The benchmark checks every decoded byte on ST and STE. It reports sizes,
+peak buffers, cycles, milliseconds, PAL frames and throughput. Use
+`SIZES_ONLY=1` for a host-only comparison, `OPTIMAL=1` to include optimal
+RaidPack streams, `FAST=1` for the accelerated RaidPack decoder and
+`DETAIL=1` for per-block timings. Disk reads are outside the timed interval.
+
+### Choosing a codec for an external asset
+
+Run the selector on each independent block at build time. It writes the
+selected stream to `out/SCENE.PAK` and the matching 68000 loader and
+buffer sizes to `out/SCENE.i`. The output directory must exist.
+
+```sh
+ruby tools/select.rb --name Scene --columns 160 --sector 512 \
+  --ram 65536 --max-ms 300 --report out/scene.json scene.bin out/SCENE
+```
+
+The example selects the smallest combination under two limits. It allows
+64 KiB including the loader, source, output, scratch and stack, and 300 ms
+for decoding and reversing the filter. Replace these values with the
+game's actual budgets. The selector fails if no combination fits.
+
+| Option | Selection |
+| --- | --- |
+| Default | Minimize the aligned file plus the assembled loader, in bytes |
+| `--codecs optimal-fast,dense` | Limit the search to these encoders and decoders |
+| `--dense-deep` | Spend more host time on Dense matches, keeping the best parse per block |
+| `--filters plain,pairs-wide` | Limit the search to these layouts |
+| `--columns 160` | Also try 8-byte columns within 160-byte rows, with or without pixel pairs |
+| `--stride 640` | Set a delta stride in bytes. Repeat for more. Defaults to 2, 8 and 160 |
+| `--sector 512` | Pad the output to a multiple of 512 bytes. Default is 1 |
+| `--ram N` | Exclude candidates whose peak exceeds N bytes |
+| `--measure` | Measure the complete loaders and verify the restored data on ST and STE |
+| `--max-ms N` | Require the slower of the two measured times to fit |
+| `--fastest` | Minimize measured decoding time |
+| `--read-kib N` | Minimize measured time plus the cost of reading the file and loader once at N KiB/s |
+| `--report FILE` | Write all candidates and the selection as JSON |
+| `--reuse FILE` | Reuse timings from a previous report for identical decoder and stream bytes |
+
+The RaidPack encoders are `raid`, `lazy` and `optimal`. Append `-fast` to
+select the faster decoder for the same stream. The other codec is `dense`.
+Layout names are `plain`, `pairs` (1 KiB table), `pairs-wide` (4 KiB table),
+`split-2048`, `split-8192` and `delta-N` for each stride. The optional
+`delta-N+bytes` layout groups the byte positions of N-byte records after
+prediction. It needs complete records, at most 128 KiB of input and a
+scratch buffer as large as the output. With `--columns 160`, the
+additional names are `columns-160`, `pairs+columns-160` and
+`pairs-wide+columns-160`. Layouts must fit the input dimensions.
+
+Size and RAM selection need Ruby and VASM. The default search also needs
+a host C99 compiler for Dense and optimal RaidPack. Searches limited to
+the classic and lazy encoders skip that step. Time options run NeoST
+using `NEOST_ROOT` and the same local TOS images as
+`make test-video`. A full comparison can take several minutes. Use
+`--reuse` only with reports from the same emulation setup. No target
+timings are inferred from compression ratios. See the [loader contract](docs/CONTRATS.md#blocs-sélectionnés-à-la-construction).
+
+### Selecting a whole NGB1 bank
+
+```sh
+ruby tools/select.rb --bank --name Map --sector 512 \
+  --codecs optimal-fast,dense --filters plain,pairs-wide \
+  --ram 120000 --max-ms 300 --report out/map.json \
+  EAST=east.bin WEST=west.bin out/MAP
+out/bin/ngtool inspect out/MAP.PAK
+ruby benchmarks/bank_disk.rb Map out/MAP EAST=east.bin WEST=west.bin
+```
+
+Use 1 to 128 named assets. The output is a standard NGB1 directory with
+word-aligned streams. The sector size rounds the disk cost of the whole
+file. Its exact length stays in the NGB1 header. The matching include
+stores one copy of each required decoder and inverse routine. It also
+defines an index, byte counts and a loader for each entry.
+
+The selector minimizes the cost of the complete set. The RAM cap covers
+the resident bank, generated code, largest output buffer, largest scratch
+buffer and stack. Reserve the game and its NGB1 access routines separately.
+`--max-ms` applies to each entry, excluding directory lookup. Add
+`--limit-ms EAST=100` to tighten the cap for a frequently used asset.
+Repeat the option for other entries. Used alone, `--limit-ms` runs the
+emulator only for the named entries. `--fastest` and `--read-kib` count
+one decode per entry. The JSON `selected` object reports shared costs.
+The `candidates` list prices each block on its own.
+See the [assembly example](docs/CONTRATS.md#banques-ngb1-à-lecteurs-partagés).
+
+The last command boots a temporary 720 KiB floppy read-only on both
+emulated machines. It measures GEMDOS open, read, close and NGB1 validation
+as one interval, then each full decode with interrupts enabled. The CSV
+uses the TOS vertical blank counter. At 50 Hz each tick is 20 ms. The
+test program is already running when timing starts. Set `FRAMES` to
+increase the boot timeout (default 1,800). This test keeps all outputs
+for byte comparisons and therefore needs extra RAM. The order of the
+arguments sets the order of the loads.
+
+### Planar backgrounds
+
+For planar ST data, `Prediction.pairs(bytes)` in `tools/prediction.rb`
+packs two palette indices per byte. Enable `NG_PAIRS`, initialize a
+1 KiB table at A2 with `NgPairsInit` and call `NgPairs` with A0 and A1
+at the same buffer, D7.W set to the number of 16-pixel groups minus one.
+For long images `NG_PAIRS_WIDE` uses four tables (4 KiB total) to remove
+six shifts per group. Use `NG_PAIRS_BYTES` to size the workspace.
+For word data, `Prediction.split_words(bytes, block: 2048)` groups bytes by
+significance. Select `NG_INTERLEAVE` to reverse it on the target.
+For large areas of flat or alternating colour, try
+`ruby tools/runs.rb sky.bin sky.rle` and `NG_RUNS`. Decode once with
+`NgRuns` from A0 into a separate buffer at A1. Compare final file sizes
+before choosing. See [format limits](docs/CONTRATS.md#ng_pairs-et-ng_runs).
 
 [Pack68](tools/pack68/UTILISATION.md) is an optional toolkit for raw 68000 data and self-extracting TOS programs.
 

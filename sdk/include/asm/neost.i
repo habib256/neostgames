@@ -14,6 +14,18 @@ NG_SDK_ABI equ 1
     ifd NG_PACK
     include "asm/common/pack.i"
     endc
+    ifd NG_DENSE_SAFE
+    include "asm/common/dense_safe.i"
+    endc
+    ifd NG_RUNS
+    include "asm/common/runs.i"
+    endc
+    ifd NG_PAIRS
+    include "asm/common/pairs.i"
+    endc
+    ifd NG_INTERLEAVE
+    include "asm/common/interleave.i"
+    endc
     ifd NG_LIGNE
     include "asm/common/ligne.i"
     endc
