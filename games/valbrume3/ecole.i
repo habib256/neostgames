@@ -127,6 +127,23 @@ PanDepartLibre
     moveq #0,d5
     bra PanLigne
 
+; La pause seule situe le skieur sur le versant réellement affiché.
+PanPauseBalade
+    move.w DecorActif,d0
+    mulu #28,d0
+    lea NomsBalade,a0
+    adda.w d0,a0
+    bsr Modele
+    moveq #0,d0
+    move.w Etage,d0
+    addq.w #1,d0
+    moveq #1,d1
+    lea Ligne+22,a1
+    bsr Chiffre
+    bsr PanLigne
+    lea ModRetourLibre,a0
+    bra LigneEcole
+
 BilanExercice
     btst #2,d1
     bne.s RetourMenu
@@ -351,8 +368,8 @@ ModProgres dc.b '      GOAL 0/0 000M LEFT    '
 ModVierge dc.b '     CLEAR TO SET A BEST    '
 ModParcours dc.b ' L/R CHANGE       FIRE START'
 ModEcoleTitre dc.b 'L/R LESSONS   DOWN FREE SKI '
-ModChoisitNiveau dc.b ' LEFT/RIGHT TO CHANGE LEVEL '
-ModLanceLibre dc.b ' DOWN BACK        FIRE START'
+ModChoisitNiveau dc.b ' LEFT/RIGHT LEVEL  DOWN BACK'
+ModLanceLibre dc.b ' FIRE START        UP SCENIC'
 ModRetourLibre dc.b ' LEFT & FIRE  BACK TO TITLE '
 ModRejoue dc.b '        FIRE  RETRY         '
 ModSuivant dc.b '     RIGHT & FIRE  NEXT     '

@@ -187,6 +187,13 @@ Genere
 .objet
     tst.w d4
     beq.s .rien
+    ; En balade, conserver uniquement les arbres ou le givre du col.
+    ; Filtrer avant Pose pour écarter aussi les cordes et bifurcations.
+    tst.w Balade
+    beq.s .pose
+    cmp.b #T_ARBRE,d4
+    bne.s .rien
+.pose
     bsr Pose
 .rien
     addq.l #1,Noeud

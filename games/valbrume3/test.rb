@@ -81,6 +81,8 @@ def controles(m,etat,base)
     ordre.('load 5')
     ski_libre(m,ordre,lire,jeu,poser)
     ordre.('load 5')
+    balade(m,ordre,lire,jeu,poser)
+    ordre.('load 5')
     jeu.('80',4)
     jeu.('00',36)
     jeu.('08',120)
@@ -794,6 +796,73 @@ def figures(m,base,ordre,lire,jeu,total,poser)
   jeu.('00',42)
   FAUTES << "#{m}: landing did not renew combo" unless lire.('Combo')==6 && lire.('Fenetre')>100
 end
+# Traverser le glacier puis le col en balade sans alimenter les records.
+def balade(m,ordre,lire,jeu,poser)
+  tap=->(v){jeu.(v,10);jeu.('00',10)}
+  pause=-> {ordre.('key make 19');jeu.('00',24);ordre.('key break 19');jeu.('00',8)}
+  tap.('02')
+  tap.('08')
+  jeu.('00',80)
+  ordre.('save 1')
+  jeu.('01',34)
+  FAUTES << "#{m}: scenic start" unless lire.('Balade')==1 && lire.('Niveau')==2 &&
+    lire.('Vol')==0 && lire.('SautVoulu')==0 && lire.('Demande')==0
+  jeu.('00',140)
+  jeu.('80',12)
+  jeu.('00',12)
+  FAUTES << "#{m}: scenic jump" unless lire.('Vol')>0
+  jeu.('00',65)
+  # Forcer le front au contact et passer par le rendez-vous du premier géant.
+  poser.('PasNiveau',1297)
+  poser.('Avalanche',lire.('PivotX',4),4)
+  jeu.('00',86)
+  FAUTES << "#{m}: scenic danger" unless lire.('Visiteur')==0 && lire.('Monture')==0 &&
+    lire.('Vie')==6 && lire.('Vies')==3 && lire.('Etat')==1 && lire.('Front')==(-200 & 0xffff)
+  poser.('PasNiveau',2396)
+  jeu.('00',179)
+  naturels=%w[ARBRE MORT SAPIN GIVRE].map{|n|EQU.fetch("T_#{n}")}+[0]
+  FAUTES << "#{m}: scenic objects" unless EQU.fetch('NbObjets').times.all?{|i|
+    naturels.include?(lire.('Objets',2,EQU.fetch('OTaille')*i+EQU.fetch('OT')))
+  }
+  hauteur=EQU.fetch('HAUT')*160
+  FAUTES << "#{m}: scenic overlay" unless lire.('Voulu',4)==0 && lire.('Score',4)==0 &&
+    lire.('Runes')==0 && lire.('DecorActif')==ITINERAIRES[1][1] &&
+    %w[Face Dos].all?{|page|ordre.("peek #{lire.(page,4).to_s(16)} #{hauteur}").split.last=='00'*hauteur}
+  pause.()
+  instant=lire.('PasNiveau')
+  jeu.('00',10)
+  FAUTES << "#{m}: scenic pause" unless lire.('EnPause')==1 && lire.('PanHaut')==32 &&
+    lire.('PasNiveau')==instant
+  tap.('80')
+  poser.('PasNiveau',4794)
+  jeu.('00',150)
+  FAUTES << "#{m}: scenic pass" unless lire.('DecorActif')==ITINERAIRES[1][2]
+  poser.('PasNiveau',5390)
+  jeu.('00',124)
+  FAUTES << "#{m}: scenic next level" unless lire.('Niveau')==3 && lire.('Balade')==1 &&
+    lire.('DecorActif')==ITINERAIRES[2][0] && lire.('Score',4)==0
+  pause.()
+  tap.('84')
+  FAUTES << "#{m}: scenic menu" unless lire.('Etat')==0 && lire.('DepartLibre')==0 && lire.('Balade')==0
+  # Départ clavier depuis la dernière piste, retour au sélecteur puis course normale.
+  ordre.('load 1')
+  2.times{tap.('04')}
+  ordre.('key make 17')
+  jeu.('00',24)
+  ordre.('key break 17')
+  jeu.('00',100)
+  FAUTES << "#{m}: scenic keyboard" unless lire.('Niveau')==50 && lire.('Balade')==1
+  poser.('PasNiveau',5395)
+  jeu.('00',120)
+  FAUTES << "#{m}: scenic finish" unless lire.('Etat')==0 && lire.('Balade')==0 &&
+    lire.('DepartLibre')==50 && lire.('RecordsLibres',4,49*8+4)==0 && lire.('RecordMetres',4)==0
+  tap.('80')
+  jeu.('00',100)
+  FAUTES << "#{m}: scenic leaked into race" unless lire.('Etat')==1 && lire.('Balade')==0 &&
+    lire.('Niveau')==50 && lire.('Score',4)>0
+  puts "#{m}  scenic skiing, transitions, pause and return to competition tested"
+end
+
 # Sélection au clavier et au manche, puis départ depuis le sommet.
 # Seules l'arrivée de l'avalanche et la fin de piste sont accélérées.
 def ski_libre(m,ordre,lire,jeu,poser)

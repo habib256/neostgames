@@ -253,6 +253,8 @@ Dessine
     move.l #BanLogo,d1
     bra .voulu
 .course2
+    tst.w Balade
+    bne .voulu
     cmp.w #3,Etat
     beq .voulu
     tst.w Chute
@@ -362,12 +364,15 @@ Dessine
     dbra d7,.effaceCiel
 .cielPret
     clr.w (a5)
+    tst.w Balade
+    bne.s .loin
     move.l Avalanche,d0
     bsr Tiers
     asr.l #8,d0
     sub.l VueX,d0
     cmp.l #-200,d0
     bge.s .front
+.loin
     move.w #-200,d0
 .front
     move.w d0,Front
@@ -1633,8 +1638,11 @@ Etiquettes
     move.l d0,BRSelle(a6)
     move.l Dos,a1
     move.w #HAUT*40-1,d0
+    tst.w Balade
+    bne.s .ciel
     cmp.w #1,Etat
     beq.s .coins
+.ciel
     moveq #0,d1
 .efface
     move.l d1,(a1)+
@@ -1687,6 +1695,10 @@ Etiquettes
     bne Temoin
     rts
 .etat
+    tst.w Balade
+    beq.s .habille
+    rts
+.habille
     cmp.w #3,Etat
     bne.s .joueur
     lea TexteDemo,a0

@@ -249,4 +249,8 @@ File.open('out/ecole.i','w') do |f|
     nom="#{PAYSAGES.fetch(ITINERAIRES[i].first)[1]} - #{NIVEAUX.fetch(famille).first}"
     f.puts "    dc.b '#{nom.center(28)}'"
   end
+  f.puts 'NomsBalade'
+  PAYSAGES.each do |_,nom,*|
+    f.puts "    dc.b '#{nom.center(14)}LEVEL 00/#{CAMPAGNE.size}   '"
+  end
 end
