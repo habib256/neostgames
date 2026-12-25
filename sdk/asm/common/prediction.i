@@ -11,17 +11,24 @@ NgRestaurePredictions
     move.w (a0)+,d0
     move.l a2,a3
     suba.l d0,a3
+    ifd NG_DELTA_ONLY
+    ; Tables du sélecteur. Tous les voisins sont nuls.
+    addq.l #2,a0
+    move.w (a0)+,d3
+    else
     move.w (a0)+,d1
     move.w (a0)+,d3
     lea (a3,d1.w),a4
     tst.w d1
     bmi.s .droite
     bne.s .gauche
+    endc
 .delta
     move.w (a3)+,d0
     add.w d0,(a2)+
     dbra d3,.delta
     bra.s .bloc
+    ifnd NG_DELTA_ONLY
 .gauche
     move.w (a4)+,d0
     move.w (a3)+,d1
@@ -38,5 +45,6 @@ NgRestaurePredictions
     eor.w d1,(a2)+
     dbra d3,.droite
     bra.s .bloc
+    endc
 .fin
     rts

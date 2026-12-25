@@ -15,9 +15,12 @@ raise 'Bad column order' unless result==odd && layout.work==4000
 data=33.times.map{|y|16.times.map{|x|[x,x+y,0,x].pack('n4')}.join}.join
 list=NgSelect.candidates(data,pitch:128,sector:512,strides:[2])
 raise 'Incomplete codec set' unless list.map(&:codec).uniq.sort==%w[dense lazy lazy-fast optimal optimal-fast raid raid-fast]
-%w[plain pairs pairs-wide delta-2 delta-2+bytes columns-128 pairs+columns-128 split-2048].each do |filter|
+%w[plain pairs pairs-wide delta-2 delta-2+bytes columns-128 pairs+columns-128 split-2048 delta-2+split-2048].each do |filter|
   raise 'Missing layout' unless list.any?{|c|c.layout.name==filter}
 end
+combined=NgSelect.candidates(odd,codecs:['optimal-fast'],filters:['delta-8+split-2048'])
+raise 'Combined filter budget' unless combined.size==1 && combined.first.work==1024 &&
+  combined.first.layout.data[-7..]==Prediction.new(odd).tap{|f|f.ajouter(0,4102,8,0)}.encoder[-7..]
 list.each do |c|
   raise 'Bad sector count' unless c.stored%512==0 && (c.stored-c.stream.size).between?(0,511)
   raise 'Bad memory count' unless c.ram==c.total+data.size+c.work+c.stack
@@ -40,6 +43,7 @@ end
 if ARGV.include?('--video')
   require_relative '../benchmarks/select'
   NgSelect.timed(list){|set|NgSelectBench.measure(data,set)}
+  NgSelectBench.measure(odd,combined)
   raise 'Missing target' unless list.all?{|c|c.cycles.keys.sort==%w[st ste] && c.ms>0}
 else
   # Durées synthétiques pour la politique seule, sans émulateur.

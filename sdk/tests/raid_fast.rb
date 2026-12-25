@@ -26,6 +26,37 @@ raise 'Invalid RaidPack fixture' unless RaidPack.verifie(source)==expected
 Dir.mktmpdir do |w|
   File.binwrite("#{w}/raw",expected)
   File.binwrite("#{w}/lz",source)
+  # Dépasser le compteur 16 bits dans les littéraux puis lors d'une copie
+  # à distance un. Garder les adresses impaires et la longueur exacte.
+  literal = 65537
+  count = 65540
+  long = "\xff".b
+  RaidPack.longueur(long,literal-15)
+  long << "Z"*literal << [1].pack('n')
+  RaidPack.longueur(long,count-19)
+  long << 0
+  File.binwrite("#{w}/long",long)
+  # Distance nulle ou avant la sortie, mot incomplet, extensions tronquées,
+  # longueurs hors tampon et dernier jeton avec copie annoncée.
+  bad = [[[],0],[[1],0],[[0,0],4],[[0,0,1,0],4],[[16,7,0,0,0],5],
+         [[16,7,0,2,0],5],[[16,7,0,1,0],4],[[16,7,0,1,0],6],
+         [[31,7,0,1,255],20],[[240,255],32],[[32,7],2],[[32,7,8],1]]
+  checks = bad.each_with_index.map do |(bytes,capacity),i|
+    <<-ASM
+          lea Bad#{i},a0
+          moveq ##{bytes.size},d0
+          lea Output,a1
+          lea #{capacity}(a1),a4
+          move.b #85,(a4)
+          bsr DecompacteSur
+          cmp.l #-1,d0
+          bne Echec
+          cmp.b #85,Output+#{capacity}
+          bne Echec
+          cmp.b #90,Output-1
+          bne Echec
+    ASM
+  end
   File.write("#{w}/test.s",<<~ASM)
     NG_PACK equ 1
     NG_PACK_FAST equ 1
@@ -49,6 +80,54 @@ Dir.mktmpdir do |w|
     Start
         bsr Decompacte
     Finish
+        bsr Compare
+        ; Empoisonner la destination avant le second passage.
+        lea Output,a1
+        move.w ##{expected.size-1},d0
+    Poison
+        not.b (a1)+
+        dbra d0,Poison
+        lea Source,a0
+        lea Output,a1
+        lea Limit,a4
+        move.l ##{source.size},d0
+    Safe
+        bsr DecompacteSur
+    SafeEnd
+        tst.l d0
+        bne Echec
+        bsr Compare
+    #{checks.join}
+        lea LongSource,a0
+        move.l ##{long.size},d0
+        lea Output,a1
+        lea LongLimit,a4
+        move.b #91,-1(a1)
+        move.b #85,(a4)
+        bsr DecompacteSur
+        tst.l d0
+        bne Echec
+        cmpa.l #LongLimit,a1
+        bne Echec
+        cmp.b #85,(a1)
+        bne Echec
+        cmp.b #91,Output-1
+        bne Echec
+        lea Output,a1
+    VerifyLong
+        cmp.b #90,(a1)+
+        bne Echec
+        cmpa.l a4,a1
+        blo.s VerifyLong
+    Succes
+        nop
+    Echec
+        NgSortiePAL
+    Retour
+        rts
+    Vertical
+        rte
+    Compare
         cmpa.l #Source+#{source.size},a0
         bne Echec
         cmpa.l #Limit,a1
@@ -64,28 +143,27 @@ Dir.mktmpdir do |w|
         cmpm.b (a0)+,(a1)+
         bne Echec
         dbra d0,Check
-    Succes
-        nop
-    Echec
-        NgSortiePAL
-    Retour
         rts
-    Vertical
-        rte
         section data
         dc.b 0
     Source incbin "#{w}/lz"
     Reference incbin "#{w}/raw"
+    #{bad.each_with_index.map{|(bytes,_),i|"Bad#{i} dc.b #{(bytes+[0]).join(',')}"}.join("\n")}
+        even
+        dc.b 0
+    LongSource incbin "#{w}/long"
         even
         section bss
     EtatSysteme ds.b NG_SYSTEM_BYTES
         even
         ds.b 1
     Output ds.b #{expected.size}
-    Limit ds.b 1
+    Limit ds.b #{literal+count-expected.size}
+    LongLimit ds.b 1
   ASM
-  probe(w,%w[Start Finish]) do |m,times|
+  probe(w,%w[Start Finish Safe SafeEnd],230) do |m,times|
     cycles = times['Finish'].fetch(0)-times['Start'].fetch(0)
-    puts "#{m}: RaidPack fast, #{lengths.size} runs, #{source.size} -> #{expected.size} bytes, #{cycles} cycles"
+    safe = times['SafeEnd'].fetch(0)-times['Safe'].fetch(0)
+    puts "#{m}: RaidPack fast, #{lengths.size} runs, #{source.size} -> #{expected.size} bytes, #{cycles} cycles, safe=#{safe}, #{bad.size} rejections, long runs OK"
   end
 end

@@ -32,6 +32,56 @@ Depuis le SDK, utiliser `ruby tools/pack.rb /chemin/vasmm68k_mot source.prg cibl
 
 Le compacteur exige un programme relogeable sans symboles et une BSS suffisante. Le chargeur copie son décodeur en fin de mémoire, restitue TEXT et DATA, inverse le filtre, applique les relogements, efface la BSS puis passe la main au programme. Les zones ne changent donc aucune adresse.
 
+### Sélection du programme
+
+```sh
+ruby tools/pack.rb "$VASM" jeu.prg auto.prg --best
+ruby tools/pack.rb "$VASM" jeu.prg auto.prg --best --sector=512
+ruby tools/pack.rb "$VASM" jeu.prg auto.prg --best --sector=512 --fast-raid
+```
+
+`--best` compare le PRG d'origine aux PRG complets produits avec
+RaidPack optimal et Dense approfondi, filtres automatiques inclus. Les
+parseurs RaidPack classique et anticipé utilisent le même chargeur et
+ne peuvent battre le parseur optimal en taille. Le compilateur C99
+travaille uniquement sur l'hôte. Une marge de BSS insuffisante écarte
+le lecteur concerné. Sans gain, l'outil recopie le fichier d'origine
+à l'identique. Garder un mode imposé si un lanceur exige le format
+autoextractible ou si le chargement doit produire des rasters.
+
+Par défaut, comparer les octets. Avec `--sector=N` (1 à 65 536), comparer
+les tailles arrondies à l'unité d'allocation choisie, sans modifier
+le fichier. En cas d'égalité, préférer successivement le PRG natif,
+RaidPack rapide, RaidPack compact, Dense avec déplacement et effacement
+rapides puis Dense compact. Pour un même lecteur, préférer le flux sans
+filtre, puis les opérations sur mots, les paires larges et les paires
+ordinaires. Départager ensuite par taille exacte. La conversion large est
+essayée à partir de 4 096 octets à convertir si la BSS peut accueillir la
+table de 4 Kio. Les lecteurs rapides et cette table ne sont comparés à
+leurs variantes compactes que si N dépasse 1.
+
+`--best --fast-raid` limite le choix au PRG d'origine et à RaidPack
+rapide, même sans arrondi. Ces priorités sont des heuristiques. Vérifier
+les deux sorties avec le [banc de démarrage](../benchmarks/boot.rb)
+ou comparer la première image complète pour un programme qui attend la
+VBL du TOS. Aucun émulateur ni chemin de ROM dans la construction.
+
+Mesures sur les mêmes PRG bruts des exemples du SDK, NeoST PAL 1 Mio,
+disquette à vitesse normale. Référence avec `pack.rb` sans option,
+puis les deux dernières commandes ci-dessus. Pour UI, repérer le vecteur
+`Vertical`. Pour SCROLL, comparer les 64 000 pixels de la première vue
+et vérifier les 106 images du trajet avec [controle.rb](../examples/scroll/controle.rb).
+Le numéro de trame inclut le TOS, à 50 trames par seconde.
+
+| Exemple et option | PRG brut | AUTO | TEXT + DATA + BSS | Trame ST | Trame STE |
+|---|---:|---:|---:|---:|---:|
+| UI, référence | 74 360 | 13 858 | 106 620 | 293 | 794 |
+| UI, meilleur par secteur, Dense et séparation 8 Kio | 74 360 | 8 190 | 106 620 | 285 | 786 |
+| UI, RaidPack rapide et séparation 16 Kio | 74 360 | 9 904 | 106 620 | 270 | 771 |
+| SCROLL, référence | 39 096 | 8 694 | 135 342 | 255 | 754 |
+| SCROLL, meilleur par secteur, Dense et paires larges | 39 096 | 5 294 | 135 342 | 251 | 750 |
+| SCROLL, RaidPack rapide et paires larges | 39 096 | 6 368 | 135 342 | 253 | 752 |
+
 ### Comparer les filtres
 
 ```sh
@@ -41,7 +91,7 @@ ruby tools/pack.rb "$VASM" jeu.prg essai.prg --optimal --auto-filters
 ```
 
 Le deuxième exemple suppose la disposition décrite ci-dessus. Choisir au
-plus un mode parmi `--lazy`, `--optimal`, `--dense` et `--dense-deep`.
+plus un mode parmi `--best`, `--lazy`, `--optimal`, `--dense` et `--dense-deep`.
 Tous acceptent la prédiction. L'option `--rasters` reste réservée à Dense.
 
 Avec `pack.rb --dense-deep`, `dense.rb --deep` ou
@@ -58,8 +108,7 @@ octets forts et faibles. Sans régions il traite
 DATA si ce segment existe et commence à une adresse paire, sinon TEXT et
 DATA ensemble. Si des régions sont fournies, il essaie aussi les paramètres
 demandés et les voisins 0, −5 et +4 avec les pas indiqués, lorsque la
-géométrie le permet. Il compare un filtre à la fois sur les régions
-admissibles. Les groupes incomplets en fin de région restent inchangés
+géométrie le permet. Les groupes incomplets en fin de région restent inchangés
 en mode paires. Chaque variante passe par le même codeur.
 
 Pour les données sur mots, `Prediction.split_words` rapproche les octets
@@ -68,6 +117,15 @@ et 16 384 octets. L'inverse [NgInterleave](CONTRATS.md#ng_interleave)
 réutilise un demi-bloc de BSS après les relogements stockés. Un candidat
 dont la réserve chevaucherait le chargeur est exclu. Les derniers octets
 qui ne remplissent pas un bloc restent dans l'ordre initial.
+
+L'outil essaie également la séparation **après** les deltas de pas 2, 8
+et 160 et après le filtre demandé. Il utilise des blocs de 8 Kio ou, si
+les régions ou la réserve sont trop petites, de 2 Kio. Sur cible, refaire
+les mots avant de les additionner, puis appliquer les relogements.
+Un seul bloc de prédiction arithmétique tient dans
+une boucle spécialisée de 65 536 mots au maximum. Le lecteur rapide
+traite quatre mots par tour, puis les derniers mots isolément. Plusieurs
+blocs ou un voisin décalé conservent la table générale.
 
 Le choix porte sur la taille du **PRG assemblé**, tables, code et alignement
 compris. La première variante garde la priorité à égalité. Le chargeur
@@ -117,7 +175,7 @@ tampons distincts pour une banque RaidPack venant du disque.
 Avec `NG_PACK_FAST` dans le programme, ou `--fast-raid` pour le PRG
 autoextractible, les suites de seize octets sont déroulées. Les accès
 restent séquentiels, y compris à distance un. Le code de Decompacte passe
-de 74 à 180 octets. Avec DecompacteSur, l'ensemble passe de 250 à 496
+de 74 à 180 octets. Avec DecompacteSur et NG_PACK, l'ensemble passe de 250 à 476
 octets. Les registres et tailles de tampon sont identiques. Ce réglage
 se combine avec les trois parseurs RaidPack.
 
@@ -129,12 +187,19 @@ complets, D0.W détermine l'entrée du premier groupe. Le [test
 avec des distances de un à trois et des extensions de longueur par 255.
 Pour le même flux de 3 993 octets donnant 7 743 octets, le temps passe
 de 137 656 à 119 604 cycles sur ST et STE émulés et le code de 208 à
-180 octets. Les accès restent séquentiels. Le lecteur borné seul
-(`NG_PACK_SAFE_ONLY`, `NG_PACK_FAST`) reste identique à 316 octets.
+180 octets. Les accès restent séquentiels.
+
+Pour les fichiers externes, définir `NG_PACK`, `NG_PACK_SAFE_ONLY` et
+`NG_PACK_FAST`. Le sélecteur le fait pour les lecteurs rapides. Sur ce
+même flux, la boucle bornée passe de 149 288 à 134 676 cycles, le code
+de 316 à 296 octets (232 à 217 après RaidPack), sans tampon supplémentaire.
+La vérification des limites précède le saut dans les seize copies.
+Le test contrôle aussi douze rejets et deux suites de plus de 64 Kio.
+L'inclusion directe sans `NG_PACK` conserve le lecteur historique.
 
 Pour les PRG, `--fast-raid` accélère également la copie vers le haut
 et l'effacement final de la BSS par blocs de 32 octets. Ces deux changements
-ajoutent 62 octets aux 106 du décodeur rapide. Les seize derniers
+ajoutent 50 octets aux 106 du décodeur rapide. Les seize derniers
 octets de code s'exécutent sur la pile du TOS. Le premier bloc est effacé
 avant la boucle pour gérer aussi une BSS de taille paire non multiple de
 32. Le [banc de démarrage](../README.md#measuring-boot-time) compare les
@@ -182,6 +247,30 @@ Chaque pas pair demandé jusqu’à 32 766 peut fournir cette variante si
 la taille est un multiple du pas et reste sous 131 072 octets inclus.
 La restitution utilise un tampon de la taille du bloc. L’option Ruby
 `Prediction.columns(data,4,delta:4)` produit le même rangement.
+
+Avec `delta-8+split-2048` ou `delta-8+split-8192`, le même pas de huit
+octets précède la séparation des poids forts et faibles. Tous les pas de
+`--stride` sont admis. La réserve de l'inverse est limitée à 1 ou 4 Kio
+et peut réutiliser celle de Dense. Le dernier octet impair est conservé.
+Les chargeurs produits lient NgInterleave et la partie arithmétique de
+NgRestaurePredictions (`NG_DELTA_ONLY`, voisins tous nuls) une seule fois
+par banque. Le contrôle des bornes du décodeur reste obligatoire.
+
+Sur les premiers 16 384 octets de la trajectoire à quatre champs de
+[dense_tos.rb](../tests/dense_tos.rb), le [banc du sélecteur](../benchmarks/select.rb)
+donne les mêmes cycles sur ST et STE émulés. Lecteur `optimal-fast`,
+alignement un octet. La RAM comprend flux, code, sortie, réserve et pile.
+
+| Filtre | Flux | Code | Réserve | RAM totale | Cycles |
+|---|---:|---:|---:|---:|---:|
+| Sans filtre | 16 450 | 360 | 0 | 33 214 | 229 760 |
+| delta-8 | 15 708 | 416 | 0 | 32 528 | 745 244 |
+| delta-8+bytes | 8 269 | 460 | 16 384 | 41 518 | 1 281 240 |
+| delta-8+split-8192 | 8 266 | 520 | 4 096 | 29 286 | 698 004 |
+
+Le rangement complet gagne encore 57 octets avec son lecteur. Le
+découpage économise 12 232 octets de RAM et 583 236 cycles de chargement.
+
 `Prediction.masked_pairs` sépare les masques des groupes de dix octets
 avant de transformer les quatre plans en couples de pixels.
 `Prediction.shared` retire un intervalle uniquement après comparaison

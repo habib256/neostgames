@@ -104,27 +104,38 @@ module NgSelect
         end
       end
     end
-    [2048,8192].each do |block|
-      next if data.size<block || !wanted.call("split-#{block}")
-      code = <<-ASM
+    # L'inverse fait avancer A0 de la longueur des blocs complets.
+    # Le prédicteur éventuel doit repartir de l'origine, queue comprise.
+    blocks=[2048,8192].select{|block|data.size>=block}
+    interleave=lambda do |block|
+      <<-ASM
             movea.l a6,a1
             move.w ##{block/32-1},d6
             move.w ##{data.size/block-1},d7
             bsr NgInterleave
       ASM
-      list << Layout.new("split-#{block}",Prediction.split_words(data,block:block),code,block/2)
+    end
+    blocks.each do |block|
+      next unless wanted.call("split-#{block}")
+      list << Layout.new("split-#{block}",Prediction.split_words(data,block:block),interleave.call(block),block/2)
     end
     strides.uniq.each do |stride|
       raise ArgumentError,'Invalid word stride' unless stride.even? && stride.between?(2,65534)
       n=data.size-data.size%2
       tag="delta-#{stride}+bytes"
       split=data.size%stride==0 && data.size<=131072 && stride<=32766 && wanted.call(tag)
-      next unless n>stride && (wanted.call("delta-#{stride}") || split)
+      combined=blocks.select{|b|wanted.call("delta-#{stride}+split-#{b}")}
+      next unless n>stride && (wanted.call("delta-#{stride}") || split || !combined.empty?)
       filter=Prediction.new(data)
       filter.ajouter(0,n,stride,0)
       code="    movea.l a0,a1\n    lea .PredictionTable(pc),a0\n    bsr NgRestaurePredictions\n"
       delta=filter.encoder
       list << Layout.new("delta-#{stride}",delta,code,0,filter.table) if wanted.call("delta-#{stride}")
+      combined.each do |block|
+        inverse=interleave.call(block)+"    suba.l ##{data.size-data.size%block},a0\n"+code
+        list << Layout.new("delta-#{stride}+split-#{block}",Prediction.split_words(delta,block:block),
+                           inverse,block/2,filter.table)
+      end
       next unless split
       # Désentrelacer avant les sommes cumulées. Les compteurs DBRA
       # portent au plus sur 65536 mots et les adresses restent en 32 bits.
@@ -157,12 +168,12 @@ module NgSelect
   # Le premier symbole désigne le début du module assemblé.
   PARTS={
     raid:  ['pack',%w[NG_PACK_SAFE_ONLY],%w[DecompacteSur]],
-    fast:  ['pack',%w[NG_PACK_SAFE_ONLY NG_PACK_FAST],%w[DecompacteSur]],
+    fast:  ['pack',%w[NG_PACK NG_PACK_SAFE_ONLY NG_PACK_FAST],%w[DecompacteSur]],
     dense: ['dense_safe',[],%w[NgDenseSafe]],
     pairs: ['pairs',[],%w[NgPairsInit NgPairs]],
     wide:  ['pairs',%w[NG_PAIRS_WIDE],%w[NgPairsInit NgPairs]],
     split: ['interleave',[],%w[NgInterleave]],
-    delta: ['prediction',[],%w[NgRestaurePredictions]]
+    delta: ['prediction',%w[NG_DELTA_ONLY],%w[NgRestaurePredictions]]
   }.freeze
 
   def parts(layout,codec)
@@ -171,6 +182,7 @@ module NgSelect
     when /^pairs-wide/ then :wide
     when /^pairs/ then :pairs
     when /^split/ then :split
+    when /^delta-\d+\+split-/ then return [decoder,:split,:delta]
     when /^delta/ then :delta
     end
     [decoder,inverse].compact

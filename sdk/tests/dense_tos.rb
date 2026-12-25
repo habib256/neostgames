@@ -54,7 +54,21 @@ Dir.mktmpdir do |w|
     4.times.map{|p|row.reduce(0){|v,c|v*2+c[p]}}
   end.pack('n*')
   split = hasard.bytes(18010).bytes.pack('n*')
-  {'plain'=>image,'delta'=>delta,'pairs'=>pairs,'split'=>split,'optimal'=>hasard.bytes(66002)+'x'*66000+image}.each do |kind,image|
+  # Écarts sur un octet avec retenues sur le mot. Le dernier bloc
+  # incomplet et les restes du déroulage doivent aussi être restitués.
+  walks = [2,8].to_h do |stride|
+    rng=Random.new(68000)
+    fields=Array.new(stride/2,0)
+    data=Array.new(8203) do |i|
+      j=i%fields.size
+      fields[j]=(fields[j]+rng.rand(256))&65535
+    end
+    ["walk#{stride}",data.pack('n*')]
+  end
+  reduced=Random.new(68000)
+  alphabet=Array.new(8192){reduced.rand(6)}.pack('C*')
+  {'plain'=>image,'delta'=>delta,'pairs'=>pairs,'split'=>split,'alphabet'=>alphabet,
+   'optimal'=>hasard.bytes(66002)+'x'*66000+image,**walks}.each do |kind,image|
     # Vérifier le nettoyage MOVEM avec un reste de quinze mots.
     bss=kind=='optimal' ? 32798 : 32768
     File.binwrite("#{w}/sample.bin",image)
@@ -81,7 +95,13 @@ Dir.mktmpdir do |w|
     Dir.mkdir(lecteur) unless Dir.exist?(lecteur)
     tool = File.expand_path('../tools/pack.rb',__dir__)
     args = [RbConfig.ruby,tool,assembleur,"#{w}/plain.prg","#{lecteur}/TEST.PRG"]
-    args.concat(kind=='optimal' ? %w[--optimal --fast-raid] : %w[--dense])
+    args.concat(case kind
+                when 'optimal' then %w[--optimal --fast-raid]
+                when 'walk2' then %w[--best]
+                when 'walk8' then %w[--best --fast-raid]
+                when 'alphabet' then %w[--best --sector=1024]
+                else %w[--dense]
+                end)
     if kind=='delta'
       text = File.binread("#{w}/plain.prg",4,2).unpack1('N')
       args << "#{text}:#{image.size}:2:0" << '--rasters'
@@ -93,6 +113,13 @@ Dir.mktmpdir do |w|
     raise 'Pairs not selected' if kind=='pairs' && !info.include?('Selected filter: pairs')
     raise "Split not selected\n#{info}" if kind=='split' && !info.include?('Selected filter: split-')
     raise 'Delta not selected' if kind=='delta' && File.size("#{lecteur}/TEST.PRG")>=2000
+    if kind=='alphabet' && !info.include?('Selected codec: dense-deep-fast')
+      raise "Fast Dense loader not selected\n#{info}"
+    end
+    if walks.key?(kind)
+      stride=kind.delete_prefix('walk')
+      raise "Combined filter not selected\n#{info}" unless info.include?("Selected filter: delta-#{stride}+split-8192")
+    end
     puts info
     [['st',104,540],['ste',162,1080]].each do |machine,rom,fin|
       _,log,ok=Open3.capture3("#{root}/build/neost-headless","#{root}/roms/tos#{rom}uk.img",
