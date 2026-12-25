@@ -182,7 +182,7 @@ The sky changes slowly with time on the slope. The peaks drift with the distance
 - [acrobaties.i](acrobaties.i) records the six poses in the order they qualify. That order determines the multiplier on each pose and the last trick for the next repetition penalty. The displayed gain is the score change during landing, excluding distance and run goal bonuses.
 - [secours.i](secours.i) times recovery from the impact using the physics clock. Tapping Fire changes the remaining fall time without moving the gold window. Pausing freezes both timers.
 - [paysages.rb](paysages.rb) pairs the views and assigns a pass to each route. Changing the view halfway down leaves the terrain, avalanche and collision rules untouched.
-- [fond.rb](fond.rb) stores each looping panorama as 158 rows of 160 bytes. It packs independent strips of up to eight rows. The raster draws the top 30 sky rows. The renderer reads five aligned columns at once.
+- [fond.rb](fond.rb) compresses each looping panorama as one image of 158 rows of 160 bytes. It splits the stream at token boundaries so the 68000 writes at most 1,280 bytes per picture. Each block can refer to pixels already unpacked in the same view. If a single token would exceed this budget, the generator packs the remaining rows in independent blocks. The raster draws the top 30 sky rows. The renderer reads five aligned columns at once.
 - [vues.i](vues.i) shares three 25,280-byte buffers between all 18 views. The 68000 shifts the current panorama into the second buffer one row at a time, advancing one pixel for every 32 screen pixels of travel when time permits. It unpacks the next view into the third buffer one strip per picture. Only complete views appear on screen. At the results it prepares the starting view for a retry.
 - [rendu.i](rendu.i) draws the snow from the bottom up when the whole edge fits on screen. The surface and the three shadows share one 16-bit mask per row. Columns cut by the top or bottom of the screen use separate clipping for each layer.
 - [squelette.js](squelette.js) animates painted cut-out parts with the [SDK rig](../../sdk/tools/rig/engine.js) and bakes 389 poses. Each 16-pixel column stores only the rows between its first and last painted pixels. Bram, the scenery and the avalanche share this format.
@@ -198,7 +198,7 @@ The [source paintings](art/README.md) were generated with OpenAI ImageGen. [bram
 
 The descent targets 25 pictures per second on a PAL ST or STE with 1 MiB. The title and results stay at three frames per picture. The standard tests check that at least 95% of the pictures in each measured descent take two PAL frames and that the physics clock stays within three steps of elapsed time. The tests check the transitions on all 50 levels by moving the clock to just before each one. They compare the unpacked views with the original bitplanes and check the first pixel shift. These measurements come from NeoST. Testing on physical hardware is still needed.
 
-Across the standard skiing, stunt and demo sequences, 13,341 of 13,363 pictures on ST and 13,372 of 13,394 on STE took two PAL frames. The rest took three. Both machines averaged 24.98 pictures per second. Both neutral and full-tuck runs reached level 2 within two PAL frames of 108 seconds.
+Across the standard skiing, stunt and demo sequences, 13,328 of 13,355 pictures on ST and 13,341 of 13,363 on STE took two PAL frames. The rest took three. That averages 24.97 pictures per second on ST and 24.98 on STE. Both neutral and full-tuck runs reached level 2 within two PAL frames of 108 seconds.
 
 In a separate level 1 run with the Giants build, both machines rendered all 374 pictures on the polar bear and all 374 on the dragon in two PAL frames each. From the title snapshot used by [test.rb](test.rb), the joystick sent Fire on frames 20–23, Down on 1460–1469 and 3145–3152, then Fire on 3160–3799. Both rides ended with Bram back on his shield.
 
@@ -212,26 +212,28 @@ The build splits high and low bytes into separate streams before compression and
 | Packed bank | 249,504 | 249,080 | 204,098 | 194,510 | 188,970 | 228,078 |
 | Snow edge masks | 16,382 | 8,318 | 8,318 | 8,318 | 8,318 | 8,318 |
 
-The first alpine build used two shared buffers and kept eight uncompressed views in RAM. The current build keeps the 18 landscapes compressed in memory, separate from the sprite bank. The additional scenery and third buffer cost 32,532 bytes of RAM. Skiing and level changes need no disk reads.
+The first alpine build used two shared buffers and kept eight uncompressed views in RAM. Both 18-view builds keep the panoramas compressed in memory and use a third buffer to prepare the next view. Skiing and level changes need no disk reads.
 
-| Bytes | Free Ski | 8 views | 18 views |
-| --- | ---: | ---: | ---: |
-| Code, data and BSS | 865,110 | 847,872 | 880,404 |
-| SNOW.PRG on disk | 353,444 | 345,877 | 476,122 |
-| Unpacked bank | 507,820 | 592,420 | 390,180 |
-| Packed bank | 228,078 | 221,194 | 141,896 |
-| Separate panorama streams | — | — | 205,652 |
-| Panorama work buffers | 151,680 | 50,560 | 75,840 |
+The latest build puts 83,316 bytes of track, lighting, interface, physics and sound data in the startup bank with the sprites. Sharing each panorama's compression dictionary across blocks saves another 24,718 bytes. The two changes save 87,402 bytes on disk and 24,722 bytes of RAM.
 
-The [boot benchmark](../../sdk/benchmarks/boot.rb) uses normal floppy timing and checks the full unpacked bank in memory. Time to install the vertical blank handler went from 38.06 to 48.46 seconds on ST and from 48.08 to 58.50 seconds on STE. The disk has 252,928 bytes free.
+| Bytes | Free Ski | 8 views | First 18 views | Current 18 views |
+| --- | ---: | ---: | ---: | ---: |
+| Code, data and BSS | 865,110 | 847,872 | 880,404 | 855,682 |
+| SNOW.PRG on disk | 353,444 | 345,877 | 476,122 | 388,720 |
+| Unpacked bank | 507,820 | 592,420 | 390,180 | 473,496 |
+| Packed bank | 228,078 | 221,194 | 141,896 | 162,856 |
+| Separate panorama streams | — | — | 205,652 | 180,934 |
+| Panorama work buffers | 151,680 | 50,560 | 75,840 | 75,840 |
+
+The [boot benchmark](../../sdk/benchmarks/boot.rb) uses normal floppy timing and checks all 473,496 unpacked bytes in memory. With the same 18 views, time to install the vertical blank handler dropped from 48.46 to 41.14 seconds on ST and from 58.50 to 51.08 seconds on STE. The disk has 339,968 bytes free.
 
 Run `CYCLES=1 make test-valbrume-iii` to measure the current build. Each sample covers 24 complete pictures from input polling through drawing, including interrupt time and excluding the final wait for display. The table shows 68000 cycles on the emulated ST.
 
-| Scene | Free Ski mean / peak | 8 views mean / peak | 18 views mean / peak |
+| Scene | 8 views mean / peak | First 18 views mean / peak | Current 18 views mean / peak |
 | --- | ---: | ---: | ---: |
-| Skiing | 255,158 / 264,944 | 250,987 / 258,520 | 251,123 / 258,736 |
-| Jump | 259,065 / 272,320 | 247,600 / 259,152 | 247,736 / 259,368 |
-| Demo | 287,993 / 310,908 | 255,135 / 265,692 | 255,246 / 265,876 |
+| Skiing | 250,987 / 258,520 | 251,123 / 258,736 | 251,132 / 258,740 |
+| Jump | 247,600 / 259,152 | 247,736 / 259,368 | 247,737 / 259,372 |
+| Demo | 255,135 / 265,692 | 255,246 / 265,876 | 255,237 / 265,868 |
 
 The raster can still shift the left edge of a sky band by a few pixels depending on when the interrupt runs.
 

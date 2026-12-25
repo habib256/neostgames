@@ -10,14 +10,16 @@ Anticipe
     move.w d0,VueReserve
     lsl.w #2,d0
     lea Panoramas,a1
-    move.l (a1,d0.w),FluxVue
+    move.l (a1,d0.w),a1
+    move.w (a1)+,BandesVue
+    move.l a1,FluxVue
     move.l ReserveFond,CibleVue
-    move.w #NbBandes,BandesVue
 .fin
     rts
 
-; Un bloc indépendant par image dans l'attente de la VBL. La routine
-; du SDK rend les deux pointeurs en fin de bloc. D0-D3, A0-A3 libres.
+; Un bloc par image dans l'attente de la VBL. Conserver la cible contiguë
+; pour les références aux bandes déjà dépliées dans cette même vue.
+; Le SDK rend les deux pointeurs en fin de bloc. D0-D3, A0-A3 libres.
 LitBande
     move.l FluxVue,a0
     move.l CibleVue,a1

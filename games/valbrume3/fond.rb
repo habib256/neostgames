@@ -68,25 +68,55 @@ PAYSAGES.each_slice(4) do |lot|
   raise 'Panorama failed' unless enfants.map{|pid|Process.wait2(pid).last}.all?(&:success?)
 end
 
-# Un bloc de huit lignes au plus par image. Flux indépendants pour
-# réutiliser le décodeur du SDK sans état LZ dans la boucle de dessin.
-LIGNES=8
-index=[]
-File.open('out/paysages.bin','wb') do |f|
-  PAYSAGES.each do |nom,*|
-    index << f.pos
-    brut=File.binread("out/#{nom}.bin")
-    raise 'Unexpected panorama size' unless brut.bytesize==160*(H-CIEL)
-    brut.bytes.each_slice(160*LIGNES) do |octets|
-      bloc=RaidPack.compresse(octets.pack('C*'),lazy:true)
-      f.write([bloc.bytesize].pack('n'),bloc)
-      f.write("\0") if bloc.bytesize.odd?
-    end
+# Garder le dictionnaire sur toute la vue, mais produire au plus huit
+# lignes par image. Le vérificateur s'arrête après les littéraux puis
+# après la copie. Seule la fin d'un jeton permet de suspendre la lecture.
+MAX_BANDE=8*160
+def bandes(brut,flux)
+  fins=[]
+  copie=false
+  RaidPack.verifie(flux) do |lu,ecrit|
+    fins << [lu,ecrit] if copie || lu==flux.bytesize
+    copie=!copie
   end
-  puts "Landscapes: #{index.size} views, #{f.pos} bytes"
+  blocs=[]
+  src=dst=0
+  while dst<brut.bytesize
+    fin=fins.reverse_each.find{|_,n|n>dst && n<=dst+MAX_BANDE}
+    unless fin
+      # Une seule copie peut couvrir tout un champ de neige uniforme.
+      # Recompresser cette fin en bandes autonomes pour borner le coût.
+      brut.byteslice(dst..).bytes.each_slice(MAX_BANDE) do |octets|
+        blocs << RaidPack.compresse(octets.pack('C*'),lazy:true)
+      end
+      break
+    end
+    bloc=flux.byteslice(src...fin.first)
+    src,dst=fin
+    bloc << 0 if src<flux.bytesize # jeton final sans littéraux
+    blocs << bloc
+  end
+  blocs
+end
+index=[]
+RaidPack.with_optimal do |compresse|
+  File.open('out/paysages.bin','wb') do |f|
+    PAYSAGES.each do |nom,*|
+      index << f.pos
+      brut=File.binread("out/#{nom}.bin")
+      raise 'Unexpected panorama size' unless brut.bytesize==160*(H-CIEL)
+      blocs=bandes(brut,compresse.call(brut))
+      f.write([blocs.size].pack('n'))
+      blocs.each do |bloc|
+        f.write([bloc.bytesize].pack('n'),bloc)
+        f.write("\0") if bloc.bytesize.odd?
+      end
+    end
+    puts "Landscapes: #{index.size} views, #{f.pos} bytes"
+  end
 end
 File.open('out/paysages.i','w') do |f|
-  f.puts "NbBandes equ #{(H-CIEL+LIGNES-1)/LIGNES}","VueCol equ #{RANG_COL}",'Panoramas'
+  f.puts "VueCol equ #{RANG_COL}",'Panoramas'
   index.each{|v|f.puts "    dc.l Vues+#{v}"}
   f.puts 'PalettesVues'
   PAYSAGES.each{|_,_,p,*|f.puts "    dc.w #{p}*NbLumieres*64"}
