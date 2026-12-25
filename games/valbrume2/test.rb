@@ -86,6 +86,42 @@ def verifie_bonds(poses,nom,minimum=2,precision: false)
   puts "#{nom} downhill landings on the next wave: #{reussis}, best streak: #{record}"
 end
 
+# Ni le changement de groupe ST de la coque ni le changement de sens
+# ne doivent déplacer les vagues indépendamment de la caméra.
+def verifie_vue(trames)
+  poses=trames.select{|v|v['Etat']==1 && v['Trames']==1 && v['PlanMer']!=1}
+  poses.each do |q|
+    x=signe(q['DecalageVue'])
+    raise 'Foreground parallax error' unless q['EcumeVue']==(q['Ecume']-x*320)&65535
+    raise 'Boat detached from camera' unless (signe(q['DecalageNef'])-x).abs<=4
+  end
+  poses.each_cons(2) do |a,b|
+    next if a['PlanMer']!=b['PlanMer'] || b['Temps']!=a['Temps']+2
+    pas=signe(b['DecalageVue'])-signe(a['DecalageVue'])
+    raise "Camera jumped by #{pas} pixels" if pas.abs>(a['PlanMer']==2 ? 3 : 8)
+    next if a['Chrono']<14
+    delta=b['Distance']-a['Distance']
+    houle=signe((b['Phase']-a['Phase'])&65535)
+    proche=signe((b['EcumeVue']-a['EcumeVue'])&65535)
+    raise 'Wave reversal on screen' if houle-pas*256<0 || proche<0
+    raise 'Moving camera while stopped' if pas!=0 && delta==0
+    # Le quart supplémentaire du premier plan est arrondi à chaque pas.
+    attendu=houle+houle.div(4)-pas*320
+    erreur=proche-attendu
+    raise "Foreground slipped by #{erreur}/256" unless erreur.between?(-1,0)
+    if a['PlanMer']==2
+      # Deux divisions signées par trois, chacune avec un reste de -2 à 2.
+      # Retirer le déferlement pour retrouver la translation du bateau.
+      avance=signe((b['Phase']-a['Phase']-2*427)&65535)
+      raise 'Open sea scale slipped' unless (delta-3*avance).abs<=4
+      raise 'Open sea cross swell slipped' unless (b['RetourMer']-a['RetourMer']-avance+256)&65535==0
+      next
+    end
+    raise 'Main wave slipped' unless (b['Phase']-a['Phase']-delta-2*392)&65535==0
+    raise 'Cross swell slipped' unless (b['RetourMer']-a['RetourMer']-delta+256)&65535==0
+  end
+end
+
 # Les changements de banque gardent la dernière image visible. Vérifier
 # la cadence à l'intérieur de chaque séquence jouable, chargements exclus.
 def cadence(trames)
@@ -94,10 +130,14 @@ def cadence(trames)
     actif=segment.each_index.select{|i|segment[i]['Trames']==1}
     actif.pop if actif.size>=2 && segment[actif.last]['Temps']==segment[actif[-2]]['Temps']
     next [] if actif.empty?
-    saut=actif.each_cons(2).find do |u,v|
+    sauts=actif.each_cons(2).select do |u,v|
       v!=u+2 || segment[v]['Temps']!=segment[u]['Temps']+2
     end
-    raise "Physics rate: #{segment[saut[0]-2..saut[1]+2].map{|v|v.values_at('Temps','Trames','Etat','Distance','Vol','Eclair')}}" if saut
+    unless sauts.empty?
+      u,v=sauts.first
+      detail=segment[[0,u-2].max..v+2].map{|q|q.values_at('Temps','Trames','DecalageNef','Distance','Vol','Eclair')}
+      raise "Physics rate on leg #{plan}, #{sauts.size} gaps: #{detail}"
+    end
     # Une transition d'image décalée de la rotation des pages trahirait
     # une trame de retard ou un dessin sur la page en cours de balayage.
     vues=segment[actif.first..actif.last]
@@ -371,7 +411,7 @@ def verifie(trames,t,traversee)
 end
 
 NgHeadless.with_disk('out/Beyond.st') do |image,dir|
-  # MACHINES=st ou ste et PARTIES=mer, pilote, tardif, gestes ou terre : lancer les
+  # MACHINES=st ou ste et PARTIES=mer, pilote, tardif, commandes, libre, gestes ou terre : lancer les
   # morceaux en parallèle. mer démarre à froid. pilote et tardif barrent la
   # traversée entière, gestes rejoue des séquences courtes, terre enchaîne
   # les vingt salles.
@@ -384,10 +424,10 @@ NgHeadless.with_disk('out/Beyond.st') do |image,dir|
     base=vbl-SYM.fetch('Vertical')
     raise "Boot failed on #{m}" unless base.between?(0x800,0x32400)
     depart=boot.index{|v|v['v']==vbl}
-    sondes=%w[Temps Trames Chrono Etat Allure Assiette Hauteur Pente PenteVue Demi Poupe Proue EauAvant EauMilieu EauArriere Vol Gerbe Choc Pluie Vent TempsPlage BramX BramY Sol SauveY Butin CoffreOuvert Levee Protection Accoste Phase Pose Camera Geste Garde Charge Course Elan Regard Etape Suite Tintement Puissance TempsGeste EauEcrasee].flat_map do |nom|
+    sondes=%w[Temps Trames Chrono Etat Allure DecalageNef Assiette Hauteur Pente PenteVue Demi Poupe Proue EauAvant EauMilieu EauArriere Vol Gerbe Choc Pluie Vent TempsPlage BramX BramY Sol SauveY Butin CoffreOuvert Levee Protection Accoste Phase Pose Camera Geste Garde Charge Course Elan Regard Etape Suite Tintement Puissance TempsGeste EauEcrasee].flat_map do |nom|
       ['--probe',"#{nom}=#{(base+SYM.fetch(nom)).to_s(16)}:2"]
     end
-    sondes+=%w[Pieces Parfaits Surfs Serie RafaleSurf EssaisSurf RecordRoute Chaine RecordSurf Plongee VoileTenue Voilure Direction Demande Conseil BarreVol DepartVol Survent Appel Bris Esquives Heurts MessageMer Eclair Tonnerre PlanMer AppuiMer Accord Ampleur Onde].flat_map do |nom|
+    sondes+=%w[Pieces Parfaits Surfs Serie RafaleSurf EssaisSurf RecordRoute Chaine RecordSurf Plongee VoileTenue Voilure Direction Demande Conseil SurfAuto Planeur DetenteNef AlerteSaut ChargeNef ForceSaut DecalageVue EcumeVue Ecume RetourMer BarreVol DepartVol Survent Appel Bris Esquives Heurts MessageMer Eclair Tonnerre PlanMer AppuiMer Accord Ampleur Onde].flat_map do |nom|
       ['--probe',"#{nom}=#{(base+SYM.fetch(nom)).to_s(16)}:2"]
     end
     %w[Tonneau Obstacle].each_with_index do |nom,i|
@@ -407,6 +447,7 @@ NgHeadless.with_disk('out/Beyond.st') do |image,dir|
            732=>'80',788=>'00',810=>'04',818=>'00',820=>'01',828=>'00',832=>'80',840=>'00',
            877=>'08',882=>'00',887=>'08',890=>'09',903=>'08',943=>'00'}
     Parcours.new(cmd,base,etat).joue(plage) if parties.include?('terre')
+    surf={-16=>'04',-8=>'00'}
     if parties.include?('mer')
       # Les gestes sont exprimés relativement au débarquement prévu.
       # Les changements du temps de traversée se voient dans la sonde.
@@ -414,7 +455,7 @@ NgHeadless.with_disk('out/Beyond.st') do |image,dir|
       # la même phase de clavier et peut arriver cent trames plus tard.
       essai=mesure(cmd,t+TRAVERSEES.max+10,
         *%w[Etat TempsPlage].flat_map{|nom|['--probe',"#{nom}=#{(base+SYM.fetch(nom)).to_s(16)}:2"]},
-        *{0=>'80',400=>'88',800=>'84',1664=>'80'}.flat_map{|dt,j|['--joy-at',(t+dt).to_s,j]})
+        *surf.merge(0=>'80',400=>'88',800=>'84',1664=>'80').flat_map{|dt,j|['--joy-at',(t+dt).to_s,j]})
       rive=essai.index{|v|v['Etat']==4 && v['TempsPlage']==2}
       # L'état 1 suit l'appui de deux à trois trames, comme dans verifie.
       lance=essai.index{|v|v['Etat']==1}
@@ -422,9 +463,9 @@ NgHeadless.with_disk('out/Beyond.st') do |image,dir|
       traversee=rive-lance
       s=t+traversee
       r=s+1070
-      mer={0=>'80',400=>'88',800=>'84',1664=>'80',traversee-CHARGE_CRIQUE-30=>'00'}
+      mer=surf.merge(0=>'80',400=>'88',800=>'84',1664=>'80',traversee-CHARGE_CRIQUE-30=>'00')
       # Lâcher assez tôt : un bond en cours à cet instant retarde le freinage.
-      retour=impulsions(300,4990).merge(5000=>'00')
+      retour={18=>'04',26=>'00'}.merge(impulsions(300,4990)).merge(5000=>'00')
       menu=r+5200
       demo={30=>'08',36=>'00',42=>'08',48=>'00',54=>'08',58=>'00',64=>'08',70=>'80',78=>'00',210=>'80',220=>'00'}
       # Touche 2 au milieu de la démo. Laisser le coffre intact et courir
@@ -452,7 +493,7 @@ NgHeadless.with_disk('out/Beyond.st') do |image,dir|
       raise 'No checkpoint after crab hit' unless second[1156..1230].any?{|v|v['Protection']>0 && v['BramX']==84*16}
       puts 'Beach shortcut, locked gate, joystick start, replay and checkpoint OK'
     end
-    next if (parties&%w[pilote tardif gestes]).empty?
+    next if (parties&%w[pilote tardif gestes libre commandes]).empty?
     # Pleine voile. Ajuster la proue au large. Après le grand mur,
     # six pas de piqué raccourcissent le saut vers la pente rapprochée.
     # Les temps sont exprimés en trames PAL à partir du départ.
@@ -475,9 +516,101 @@ NgHeadless.with_disk('out/Beyond.st') do |image,dir|
         end
       end
     end
-    traverse=lambda do |gestes,duree|
+    traverse=lambda do |gestes,duree,*options|
       pilote=gestes.flat_map{|dt,j|['--joy-at',(rapide+dt).to_s,j]}
-      mesure([*cmd,'--load-state',etat],rapide+duree,*sondes,*pilote)
+      mesure([*cmd,'--load-state',etat],rapide+duree,*sondes,*pilote,*options)
+    end
+    unless (parties&%w[gestes libre commandes]).empty?
+      # Tenir le bouton en avançant, sauter en reculant puis à l’arrêt.
+      # Le dernier recul rejoint le phare. Les mouvements de caméra
+      # doivent garder les deux pas de physique par image.
+      trajet={0=>'80',16=>'08',76=>'89',120=>'88',176=>'08',212=>'04',326=>'84',
+              350=>'04',396=>'00',450=>'80',464=>'00',540=>'04'}
+      v=traverse.call(trajet,1200)[rapide..]
+      raise 'Start button engaged the sail' unless v[12].values_at('Allure','ChargeNef','SurfAuto')==[0,0,0]
+      raise 'Diagonal stole the jump' if v.any?{|q|q['Voilure']!=0 || q['Appel']!=0}
+      raise 'Slow reverse' unless signe(v[222]['Allure'])<0
+      raise 'Direct steering failed' unless v[70]['Allure']==1024 &&
+        v[270]['Distance']<v[230]['Distance'] && signe(v[270]['Allure'])==-256 &&
+        v[310]['Onde']>v[270]['Onde'] && v[420..448].all?{|q|q['Allure']==0}
+      raise 'Jump button took over steering' unless v[105]['Allure']==1024 &&
+        signe(v[333]['Allure'])==-256 && v[470]['Allure']==0
+      raise 'Boat did not follow steering' unless v[70]['DecalageNef']==16 &&
+        signe(v[300]['DecalageNef'])==-32 && signe(v[448]['DecalageNef'])==-32
+      cadence(v.select{|q|q['Etat']==1})
+      verifie_vue(v)
+      raise 'Reversing past the beacon' unless v.last.values_at('Distance','Allure','Etat')==[0,0,1]
+      [[76,176],[326,350],[450,464]].each do |debut,touche|
+        charge=v[debut+4...touche]
+        raise "Early jump at #{debut}" unless charge.all?{|q|q['ChargeNef']>0 && q['Vol']<=8}
+        vol=v[touche,78]
+        raise "Late release at #{touche}" unless signe(vol[10]['Hauteur'])<signe(vol[0]['Hauteur'])-12*256
+        raise "Lost charge at #{touche}" unless vol[10]['ForceSaut'].between?([touche-debut-2,20].min,20)
+        raise "Missing or repeated jump at #{touche}" unless vol.chunk{|q|q['Vol']>0}.count{|sec,g|sec && g.size>12}==1
+      end
+      # Comparer deux appuis finissant au même instant de la houle.
+      court=traverse.call({0=>'80',16=>'08',170=>'88',176=>'08'},238)[rapide..]
+      gain=->(suite){suite[176,58].map{|q|signe(q['Hauteur'])}.min}
+      raise 'Hull did not sink while charging' unless signe(v[172]['Hauteur'])>signe(court[172]['Hauteur'])+4*256
+      raise 'Long hold did not gain height' unless gain.call(v)<gain.call(court)-5*256
+      # Lâcher dans la montée vers l'écume blanche. À 4 px/pas,
+      # la phase progresse de (4*256+392)/256. Viser 150 avant
+      # la latence du port, puis observer le vrai sommet suivant.
+      phase=v[172]['Onde']
+      rampe=(phase+512-100)/512*512
+      delai=((rampe+150-phase)*256).div(4*256+392)
+      depart=172+delai
+      rampe_jeu={0=>'80',16=>'08',76=>'88',depart=>'08'}
+      bond=traverse.call(rampe_jeu,depart+105)[rapide+depart,105]
+      envol=bond.index{|q|q['DetenteNef']>0}
+      raise 'Late or missing crest launch' unless envol && envol<=5 && bond[envol]['Planeur']!=0
+      sommet=rampe+448+DECALAGES[(rampe/256+1)%8]
+      passage=bond.find{|q|q['Onde']>=sommet}
+      raise 'Failed to fly over next crest' unless passage && passage['Vol']>12 && degagement(passage)>0
+      raise 'Glide did not end' unless bond.last.values_at('Vol','Planeur')==[0,0]
+      puts "#{m}: white crest launch, next wave cleared by #{(degagement(passage)/256.0).round(1)} px"
+      # Rejouer le même bond et relâcher avant le contact. La seconde
+      # impulsion attend l'eau. Garder Droite en revenant au titre.
+      pose=depart+bond.index(passage)
+      pose+=1 while bond[pose-depart]['Vol']>0
+      reprise_vol=rampe_jeu.merge(depart+20=>'88',pose-6=>'08')
+      suite=traverse.call(reprise_vol,pose+36,
+        '--probe',"Choix=#{(base+SYM.fetch('Choix')).to_s(16)}:2",
+        '--scancode-at',(rapide+pose+16).to_s,'01','--key-hold','6')[rapide..]
+      detente=suite[pose-10,23].index{|q|q['DetenteNef']>0}
+      raise 'Jump lost or triggered in mid-air' unless detente && detente.between?(10,13) &&
+        suite[pose-8]['ChargeNef']==20 && suite[pose+11]['Vol']>4
+      raise 'Steering changed title choice' unless suite.last.values_at('Etat','Choix')==[0,0]
+      # Espace pendant la marche, puis flèche Haut pendant le recul.
+      cles={12=>'4d',56=>'39',170=>'4b',200=>'48'}.flat_map{|dt,k|['--scancode-at',(rapide+dt).to_s,k]}
+      v=mesure([*cmd,'--load-state',etat],rapide+306,*sondes,'--key-hold','60',*cles,
+        '--joy-at',rapide.to_s,'80','--joy-at',(rapide+8).to_s,'00')[rapide..]
+      raise 'Arrow keys ignored at sea' unless v[65]['Allure']==1024 && v[80]['ChargeNef']>0 && v[132]['Vol']>6 &&
+        signe(v[200]['Allure'])<0 && v[220]['Distance']<v[190]['Distance'] && v[220]['ChargeNef']>0 && v[276]['Vol']>6
+      puts "#{m}: steering, charged and buffered jumps, keyboard, stick and menu return OK"
+    end
+    if parties.include?('libre')
+      joueur=Barreur.new(cmd,etat,sondes)
+      essais=joueur.libre(rapide)
+      avant,sans,avec,vol=essais.fetch(:gold)
+      raise 'Jump missed the gold arc' unless avant['PlanMer']==0 && avec['Pieces']>sans['Pieces'] && vol>20
+      raise 'No direct jump offshore' unless essais.fetch(:storm).last>30
+      [2,3,4].each do |danger|
+        debut,temoin,fin,duree=essais.fetch(danger)
+        raise "Jump failed at hazard #{danger}" unless duree>15 && temoin['Heurts']>debut['Heurts'] &&
+          fin['Heurts']==debut['Heurts'] && (danger!=4 || fin['Esquives']>debut['Esquives'])
+      end
+      mer=joueur.trace.select{|q|q['Etat']==1}
+      raise 'Jump cue still on in flight' if mer.any?{|q|q['Vol']>10 && q['AlerteSaut']!=0}
+      raise 'Wrong gold cue' if mer.any?{|q|q['AlerteSaut']==32 && q['ObstacleType']==0 && q['Distance']>6144*256}
+      [2,3].each do |plan|
+        debut=mer.find{|q|q['PlanMer']==plan && q['Trames']==1}
+        raise "Camera reset at sea on plan #{plan}" unless debut && debut['DecalageNef']==16
+      end
+      durees=cadence(mer)
+      verifie_vue(mer)
+      raise "Direct steering frame pacing: #{durees.tally}" unless durees.size>4900 && durees.all?{|d|d==2}
+      puts "#{m}: 200 ms after cue, #{avec['Pieces']-avant['Pieces']} gold vs #{sans['Pieces']-avant['Pieces']}, reef, wreck and shark avoided, #{durees.size} frames at 25 fps"
     end
     reprise.call do
       # Tenir la proue vers l'avant du haut du vol jusqu'après la gerbe,
@@ -546,17 +679,17 @@ NgHeadless.with_disk('out/Beyond.st') do |image,dir|
       # Deux impulsions de deux VBL. Le contrôleur clavier peut livrer un
       # octet une trame plus tard : une seule VBL passerait parfois entre deux
       # lectures. Vérifier le retour au neutre et l'inversion sans diagonale.
+      # En mode Surf, relâcher la voile puis la reprendre au manche.
       manche={0=>'80',10=>'81',12=>'80',24=>'88',36=>'84',54=>'80',64=>'00',
-              82=>'80',91=>'81',93=>'80',130=>'82',136=>'80'}
-      essai=traverse.call(manche,160).select{|v|v['Etat']==1 && v['Trames']==1}
+              82=>'80',90=>'00',96=>'81',98=>'80'}
+      essai=traverse.call(surf.merge(manche),160).select{|v|v['Etat']==1 && v['Trames']==1}
       raise 'Lost 40 ms sail tap' unless essai.select{|v|v['Chrono'].between?(14,62)}.all? do |v|
         v['VoileTenue']!=0 && v['Voilure']!=0
       end
       raise 'Sail stayed latched on release' unless essai.select{|v|v['Chrono'].between?(68,90)}.all? do |v|
         v['VoileTenue']==0 && v['Voilure']==0
       end
-      raise 'Dive did not restore sail' unless essai.any?{|v|v['Plongee']!=0} &&
-        essai.last['VoileTenue']!=0 && essai.last['Voilure']!=0 && essai.last['Plongee']==0
+      raise 'Sail not resumed' unless essai.last['VoileTenue']!=0 && essai.last['Voilure']!=0
       barre_lue=essai.to_h{|v|[v['Chrono'],signe(v['Assiette'])]}
       # Exiger la rampe exacte : deux unités par pas vers la butée, quatre
       # pour revenir au neutre. Seul son départ varie, car le contrôleur
@@ -630,9 +763,20 @@ NgHeadless.with_disk('out/Beyond.st') do |image,dir|
       # Même première crête. Enfoncer bas dix pas à l'apogée, puis
       # rendre la main. Le piqué raccourcit le vol sans heurter le récif.
       court=mesure([*cmd,'--load-state',etat],rapide+180,*sondes,
-        *{0=>'81',8=>'80',48=>'81',56=>'80',76=>'81',84=>'80'}.flat_map{|dt,j|['--joy-at',(rapide+dt).to_s,j]},'--joy-at',(rapide+111).to_s,'82',
+        *surf.merge(0=>'81',8=>'80',48=>'81',56=>'80',76=>'81',84=>'80').flat_map{|dt,j|['--joy-at',(rapide+dt).to_s,j]},'--joy-at',(rapide+111).to_s,'82',
         '--joy-at',(rapide+121).to_s,'80')
-      plein=traverse.call({0=>'81',8=>'80',48=>'81',56=>'80',76=>'81',84=>'80'},180)
+      plein=traverse.call(surf.merge(0=>'81',8=>'80',48=>'81',56=>'80',76=>'81',84=>'80'),180)
+      # La reprise de voile seule ne provoque plus de bond manuel.
+      # Vérifier le piqué et le rétablissement sur le vol du tremplin.
+      essai=court.select{|v|v['Etat']==1 && v['Trames']==1}
+      pique=essai.select{|v|v['Plongee']!=0}
+      raise 'Dive input missed in flight' unless pique.size>=2 && pique.all?{|v|v['Vol']>=4}
+      raise 'Dive did not restore sail' unless essai.any? do |v|
+        v['Chrono']>pique.last['Chrono'] && v['Vol']>0 && v['Plongee']==0 &&
+          v['VoileTenue']!=0 && v['Voilure']!=0
+      end
+      raise 'Sail lost on landing' unless essai.last['VoileTenue']!=0 &&
+        essai.last['Voilure']!=0 && essai.last['Plongee']==0
       long,bref=[plein,court].map do |trace|
         trace[rapide,180].select{|v|v['Trames']==1}.drop_while{|v|v['Vol']==0}.take_while{|v|v['Vol']>0}
       end
@@ -648,7 +792,7 @@ NgHeadless.with_disk('out/Beyond.st') do |image,dir|
       juste=(12..60).step(8).any? do |ecart|
         autre=rapide+ecart
         fin=mesure([*cmd,'--load-state',etat],autre+4500,*sondes,
-          *impulsions(autre,autre+4490).flat_map{|dt,j|['--joy-at',dt.to_s,j]})
+          *{autre-16=>'04',autre-8=>'00'}.merge(impulsions(autre,autre+4490)).flat_map{|dt,j|['--joy-at',dt.to_s,j]})
         limite=fin.select{|v|v['Etat']==1 && v['PlanMer']==0 && v['Trames']==1 && v['Distance']==TRONCON*256}
         vol,eclair=limite.partition{|v|v['Eclair']==0}
         next false unless vol.any?{|v|v['Vol']>=12}

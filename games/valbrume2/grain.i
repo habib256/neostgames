@@ -72,7 +72,10 @@ Meteo
     ; caméra accentuent la dérive au premier plan.
     move.w Allure,d0
     add.w #128,d0
-    lsr.w #8,d0
+    asr.w #8,d0
+    bpl.s .ventAvant
+    moveq #0,d0
+.ventAvant
     move.w Temps,d1
     btst #7,d1
     beq.s .derive
@@ -86,6 +89,8 @@ Meteo
 ; rapides, passent devant. Chaque paire {x,160*y} reste dans le jeu.
 ; A6 = page invisible. Ne pas toucher A2, support du premier train de houle.
 Rideau
+    btst #3,DecalageNef+1
+    bne .fin
     move.w Pluie,d7
     lsr.w #1,d7
     ; Pendant un éclair ou une gerbe, privilégier les gouttes proches.
@@ -101,7 +106,7 @@ Rideau
     bra.s .nombre
 .proche
     cmp.w #320,Allure
-    blo.s .nombre
+    blt.s .nombre
     ; Les épaves et les arcs rapprochés demandent le plus de masques.
     move.w Onde,d0
     and.w #255,d0
@@ -253,10 +258,16 @@ Goutte
     lea (a6,d2.w),a0
     cmp.w #112*160,d1
     bhs.s .masque
-    move.w d0,d3
+    cmp.w #CielBas*160,d1
+    blo.s .trace
+    move.w BlocNef,d3
+    add.w d3,d3
+    neg.w d3
+    add.w d0,d3
     sub.w #68,d3
-    cmp.w #140,d3
+    cmp.w #156,d3
     blo.s .masque
+.trace
     move.l Traces,a1
     move.w d2,(a1)+
     move.w d0,d3

@@ -1,3 +1,48 @@
+; Le défilement garde le pixel comme unité. Le dessin de la coque
+; seul est arrondi au demi-groupe ST. Aucun arrondi ne doit déplacer
+; la mer, les pièces ni les obstacles. A2/A3 = nappes après deux pas.
+CadreNef
+    move.w VueFine,d1
+    add.w #128,d1
+    asr.w #8,d1
+    move.w d1,DecalageVue
+    move.w d1,d2
+    lsl.w #8,d2
+    move.w Ecume,d0
+    sub.w d2,d0
+    asr.w #2,d2
+    sub.w d2,d0
+    move.w d0,EcumeVue
+    move.w d1,d0
+    addq.w #8,d0
+    and.w #$fff0,d0
+    move.w d0,d2
+    asr.w #1,d2
+    move.w d2,BlocNef
+    ; La pluie et les éclairs ne changent jamais l'abscisse de la nef.
+    move.w d1,d0
+    addq.w #4,d0
+    and.w #$fff8,d0
+    move.w d0,DecalageNef
+    tst.w d1
+    beq.s .fin
+    move.w Onde,d0
+    sub.w #144,d0
+    sub.w d1,d0
+    and.w #2047,d0
+    add.w d0,d0
+    lea Vallee+Relief,a2
+    adda.w d0,a2
+    move.b RetourMer,d0
+    sub.b d1,d0
+    and.w #127,d0
+    add.w d0,d0
+    lea Houle+576*2,a3
+    adda.w d0,a3
+    move.l a3,Courant
+.fin
+    rts
+
 ; A2/A3 pointent encore sur les deux nappes du dernier pas. La ligne
 ; d'eau recouvre la partie immergée de la nef. A6 = page invisible.
 Peint
@@ -6,7 +51,7 @@ Peint
     cmp.w Tableau,d0
     beq.s .fond
     move.w d0,Tableau
-    move.w #2,Reste
+    bsr NouveauBord
     cmp.w #3,d0
     bne.s .etat
     moveq #1,d0
@@ -26,6 +71,7 @@ Peint
     lea Ciels,a0
     move.w PageCiel,d0
     adda.w d0,a0
+    addq.l #2,a0
     move.l a0,Traces
     add.w #512,d0
     cmp.w #1024,d0
@@ -50,7 +96,13 @@ Peint
     bra.s .tout
 .ciel
     tst.w Reste
+    beq.s .partiel
+    ; À l'accostage les deux pages portent déjà le ciel de l'île.
+    ; Reste renouvelle les compteurs et le bilan, sans recopier les
+    ; 140 lignes du paysage. Restaurer les traces de la dernière passe.
+    cmp.w #2,Tableau
     bne.s .tout
+.partiel
     bsr RestaureCiel
     bra.s .grain
 .tout
@@ -65,6 +117,14 @@ Peint
     bsr Copie
 .grain
     move.l Traces,a0
+    ; Le mât monte au plus 76 lignes au-dessus du pivot. Mémoriser
+    ; sur chaque page le début du rectangle à restaurer au prochain tour.
+    move.w BlocNef,d0
+    cmp.w #(CielBas+76-140)*256,Hauteur
+    blt.s .hautMat
+    add.w #(CielBas-16)*160,d0
+.hautMat
+    move.w d0,-2(a0)
     clr.w (a0)+
     move.l a0,Traces
     bsr Meteo
@@ -90,6 +150,9 @@ Peint
 .cap
     lea 189*160(a6),a0
     subq.w #1,d0
+    bne.s .legende
+    move.w SurfAuto,d0
+.legende
     mulu #2240,d0
     lea Cap+3*160,a1
     adda.w d0,a1
@@ -133,6 +196,11 @@ DessineNef
 .place
     mulu #160,d0
     add.w #72,d0
+    move.w DecalageNef,d5
+    move.w d5,d1
+    asr.w #1,d1
+    and.w #$fff8,d1
+    add.w d1,d0
     ; À l'apogée, seul le premier groupe visible du mât peut toucher
     ; le bandeau. Tenir compte de son angle au lieu de figer la montée.
     move.w (a1),d1
@@ -145,21 +213,26 @@ DessineNef
     bra.s .sommet
 .visible
     lea (a6,d0.w),a4
+    moveq #-1,d4
+    move.w #$55a5,d6
+    and.w #15,d5
+    bne NefDecalee
 .trait
     move.w (a1)+,d0
-    cmp.w #-1,d0
+    cmp.w d4,d0
     beq.s .fin
     lea (a4,d0.w),a0
     move.w (a1)+,d7
 .groupe
     move.w (a1)+,d0
     beq.s .plein
-    cmp.w #-1,d0
+    cmp.w d4,d0
     beq.s .vide
-    cmp.w #$55a5,d0
+    cmp.w d6,d0
     beq.s .noir
+    move.w d0,d1
     swap d0
-    move.w -2(a1),d0
+    move.w d1,d0
     rept 2
     move.l (a0),d1
     and.l d0,d1
@@ -186,6 +259,81 @@ DessineNef
     bra.s .trait
 .fin
     rts
+
+; Un demi-groupe de huit pixels pendant la manœuvre. MOVEP lit un
+; octet de chacun des quatre plans. Écrire la moitié gauche dans les
+; octets impairs, la droite dans les octets pairs du groupe suivant.
+NefDecalee
+    lea DemiMasques,a3
+.trait
+    move.w (a1)+,d0
+    cmp.w d4,d0
+    beq .fin
+    lea (a4,d0.w),a0
+    move.w (a1)+,d7
+.groupe
+    move.w (a1)+,d0
+    beq.s .plein
+    cmp.w d4,d0
+    beq.s .vide
+    cmp.w d6,d0
+    beq .noir
+    ; Même dans un groupe masqué, chaque moitié peut être pleine ou vide.
+    moveq #0,d2
+    move.b -2(a1),d2
+    beq.s .gauchePleine
+    cmp.b d4,d2
+    beq.s .droite
+    lsl.w #2,d2
+    movep.l 1(a0),d1
+    and.l (a3,d2.w),d1
+    movep.l 0(a1),d2
+    or.l d1,d2
+    movep.l d2,1(a0)
+.droite
+    moveq #0,d2
+    move.b d0,d2
+    beq.s .droitePleine
+    cmp.b d4,d2
+    beq.s .suite
+    lsl.w #2,d2
+    movep.l 8(a0),d1
+    and.l (a3,d2.w),d1
+    movep.l 1(a1),d0
+    or.l d1,d0
+    movep.l d0,8(a0)
+.suite
+    addq.l #8,a1
+.vide
+    addq.l #8,a0
+    dbra d7,.groupe
+    bra .trait
+.gauchePleine
+    movep.l 0(a1),d1
+    movep.l d1,1(a0)
+    bra.s .droite
+.plein
+    movep.l 0(a1),d1
+    movep.l d1,1(a0)
+.droitePleine
+    movep.l 1(a1),d1
+    movep.l d1,8(a0)
+    bra.s .suite
+.noir
+    move.w (a1)+,d0
+    and.b d0,8(a0)
+    and.b d0,10(a0)
+    and.b d0,12(a0)
+    and.b d0,14(a0)
+    lsr.w #8,d0
+    and.b d0,1(a0)
+    and.b d0,3(a0)
+    and.b d0,5(a0)
+    and.b d0,7(a0)
+    bra.s .vide
+.fin
+    rts
+
 EauProche
     bsr Ponton
     bsr Surface
@@ -204,14 +352,39 @@ EauProche
 ; Une entrée positive désigne huit lignes d'eau ou de pluie, une entrée
 ; négative douze lignes de pièce. Ne pas toucher la table de houle A2.
 RestaureCiel
+    ; La page invisible porte la nef d’il y a deux images.
+    move.l Traces,a4
+    move.w -2(a4),d0
     lea 16*160+32(a6),a0
+    adda.w d0,a0
     move.l Bandeau,a1
+    cmp.w #160,d0
+    blt.s .mat
+    ; En haut, seul le texte des conseils a pu recouvrir les étoiles.
+    ; Les gouttes et la foudre gardent leurs propres traces.
+    lea 20*160+64(a6),a3
+    lea 20*160+64(a1),a1
+    moveq #6,d7
+.texte
+    movem.l (a1)+,d1-d6/a4-a5
+    movem.l d1-d6/a4-a5,(a3)
+    lea 128(a1),a1
+    lea 160(a3),a3
+    dbra d7,.texte
+    sub.w #(34-16)*160,d0
+    moveq #112-CielBas-1,d7
+    bra.s .fjord
+.mat
     lea 16*160+32(a1),a1
+    adda.w d0,a1
     moveq #17,d7
     bsr Milieu
-    move.l VueMer,a1
-    lea 32(a1),a1
+    move.l Traces,a4
+    move.w -2(a4),d0
     moveq #77,d7
+.fjord
+    move.l VueMer,a1
+    lea 32(a1,d0.w),a1
     bsr Milieu
     move.l VueMer,a1
     lea -34*160(a1),a1
@@ -281,12 +454,12 @@ ligne set ligne+160
 
 Milieu
     rept 2
-    movem.l (a1)+,d0-d6/a3-a4
-    movem.l d0-d6/a3-a4,(a0)
-    lea 36(a0),a0
+    movem.l (a1)+,d0-d6/a3-a5
+    movem.l d0-d6/a3-a5,(a0)
+    lea 40(a0),a0
     endr
-    lea 88(a1),a1
-    lea 88(a0),a0
+    lea 80(a1),a1
+    lea 80(a0),a0
     dbra d7,Milieu
     rts
 
@@ -324,7 +497,12 @@ Surface
     lea Cretes,a5
     moveq #0,d5
     move.b Phase,d5
+    sub.b DecalageVue+1,d5
     lsr.w #3,d5
+    ; Quatre phases de 17 pentes. Un groupe fait avancer de deux
+    ; phases modulo quatre. Le bit 1 change dans les deux demi-octets.
+    and.w #3,d5
+    mulu #17,d5
     bsr Cote
     move.w d0,d4
     moveq #19,d7
@@ -342,8 +520,6 @@ Surface
 .proche
     lea Vagues,a1
     move.w d5,d0
-    and.w #3,d0
-    mulu #17,d0
     addq.w #8,d0
 .motif
     add.w d3,d0
@@ -351,7 +527,7 @@ Surface
     add.w d0,d0
     adda.w (a1,d0.w),a1
     bsr PanEau
-    addq.w #2,d5
+    eor.w #$22,d5
     dbra d7,.tile
     move.w d4,(a5)
     tst.w Etat
@@ -367,6 +543,7 @@ Surface
 DosVague
     move.w Onde,d6
     sub.w #144+192,d6
+    sub.w DecalageVue,d6
     lea Cretes,a3
     lea 142*160(a6),a4
     lea Caps,a5
@@ -417,6 +594,13 @@ DosVague
     dbra d7,.pan
     rts
 
+; Entrées de la boucle déroulée de PanEau, de 16 lignes masquées à zéro.
+SautsMasque
+pente set 0
+    rept 17
+    dc.w pente*PasMasque
+pente set pente+1
+    endr
 PanEau
     ; D0 = premier rang de la crête, D6 = premier rang opaque.
     move.w d4,d0
@@ -429,7 +613,8 @@ PanEau
     moveq #16,d2
     add.w d0,d2
     sub.w d6,d2
-    mulu #(.suite-.masque)/16,d2
+    add.w d2,d2
+    move.w SautsMasque(pc,d2.w),d2
     muls #160,d0
     lea (a4,d0.w),a0
     ; Les 26 premières lignes opaques portent tout le relief. Sous
@@ -438,8 +623,9 @@ PanEau
 .masque
     rept 16
     move.w (a1)+,d0
+    move.w d0,d1
     swap d0
-    move.w -2(a1),d0
+    move.w d1,d0
     move.l (a0),d1
     and.l d0,d1
     or.l (a1)+,d1
@@ -477,10 +663,24 @@ PanEau
 .avance
     addq.l #8,a4
     rts
+PasMasque equ (.suite-.masque)/16
+
+; Les trois indices de garde permettent de lire quatre motifs d'un coup.
+; Garder les 64 pixels dans les registres jusqu'à la dernière répétition.
+QuartClapot macro
+    move.w (a1)+,d0
+    movem.l (a3,d0.w),d1-d2
+    move.w (a1)+,d0
+    movem.l (a3,d0.w),d3-d4
+    move.w (a1)+,d0
+    movem.l (a3,d0.w),d5-d6
+    move.w (a1)+,d0
+    movem.l (a3,d0.w),a4-a5
+    endm
 
 PremierPlan
     moveq #0,d0
-    move.b Ecume,d0
+    move.b EcumeVue,d0
     move.w d0,d1
     and.w #15,d0
     mulu #20*22,d0
@@ -497,35 +697,38 @@ PremierPlan
     bne.s .ligne
     moveq #6,d7
 .ligne
-    ; Période de 128 pixels. Deux lectures de quatre motifs donnent
-    ; les 320 pixels de la ligne, sans arrondir la phase du premier plan.
-    rept 4
-    move.w (a1)+,d0
-    movem.l (a3,d0.w),d1-d2
-    movem.l d1-d2,64(a0)
-    movem.l d1-d2,128(a0)
-    move.l d1,(a0)+
-    move.l d2,(a0)+
-    endr
+    ; Période de 128 pixels. Le dernier demi-motif couvre le bord droit.
+    QuartClapot
+    movem.l d1-d6/a4-a5,(a0)
+    movem.l d1-d6/a4-a5,64(a0)
+    movem.l d1-d6/a4-a5,128(a0)
     cmpa.l a2,a1
     blo.s .reste
     lea -16(a1),a1
 .reste
-    rept 4
-    move.w (a1)+,d0
-    movem.l (a3,d0.w),d1-d2
-    movem.l d1-d2,64(a0)
-    move.l d1,(a0)+
-    move.l d2,(a0)+
-    endr
+    QuartClapot
+    movem.l d1-d6/a4-a5,32(a0)
+    movem.l d1-d6/a4-a5,96(a0)
     cmpa.l a2,a1
     blo.s .suivante
     lea -16(a1),a1
 .suivante
-    lea 96(a0),a0
+    lea 160(a0),a0
     lea 22(a1),a1
     lea 22(a2),a2
     dbra d7,.ligne
+    rts
+
+; Un changement de vue ou de tableau renouvelle les deux fonds.
+; Les chiffres sont positifs, -1 impose une première copie. Préserver D0.
+NouveauBord
+    move.w #2,Reste
+    move.l Dos,PageBord
+    lea CacheBord,a0
+    moveq #-1,d1
+    rept 7
+    move.l d1,(a0)+
+    endr
     rts
 
 Route
@@ -536,42 +739,73 @@ Route
     moveq #15,d7
     bsr Copie
     move.w Choix,d0
-    mulu #8*160,d0
+    addq.w #1,d0
+    mulu #7*160,d0
     adda.w d0,a1
-    moveq #7,d7
+    moveq #6,d7
     bsr Copie
-    lea Menu+13*160,a1
-    moveq #2,d7
+    lea Menu+12*160,a1
+    moveq #3,d7
     bsr Copie
     bra MenuSuite
 .jeu
+    ; A5 désigne les valeurs du dernier dessin sur cette page vidéo.
+    ; La page voisine peut encore porter les chiffres précédents.
+    lea CacheBord,a5
+    cmpa.l PageBord,a6
+    beq.s .page
+    lea 14(a5),a5
+.page
     bsr Chronometre
     moveq #0,d0
     move.w Pieces,d0
+    cmp.w #9999,d0
+    bls.s .or
+    move.w #9999,d0
+.or
+    cmp.w 4(a5),d0
+    beq.s .serie
+    move.w d0,4(a5)
     divu #100,d0
     move.l d0,d4
+    cmp.w 6(a5),d0
+    beq.s .unites
+    move.w d0,6(a5)
     lea 7*160+8(a6),a0
     lea Chiffres,a1
     bsr Paire
+.unites
     swap d4
     move.w d4,d0
     lea 7*160+16(a6),a0
     lea Chiffres,a1
     bsr Paire
     ; La série et le record encadrent la jauge. Deux chiffres chacun.
+.serie
     move.w Chaine,d0
+    cmp.w 8(a5),d0
+    beq.s .record
+    move.w d0,8(a5)
     lea Chiffres,a1
     lea 7*160+32(a6),a0
     bsr Paire
+.record
     move.w RecordSurf,d0
+    cmp.w 10(a5),d0
+    beq.s .avancee
+    move.w d0,10(a5)
     lea Chiffres,a1
     lea 7*160+112(a6),a0
     bsr Paire
-    lea 187*160+16(a6),a0
+.avancee
     move.l Distance,d1
     ; 256 pixels sur trois tronçons. Le quotient donne la largeur
     ; totale, la partie basse la largeur du dernier mot incomplet.
     divu #Etendue,d1
+    cmp.w 12(a5),d1
+    beq .actions
+    move.w d1,12(a5)
+    lea 187*160+16(a6),a0
     move.w d1,d0
     and.w #15,d0
     lsr.w #4,d1
@@ -608,41 +842,28 @@ Route
     and.w #$ffdf,102(a0)
     lea 160(a0),a0
     dbra d7,.tiers
-    ; Souligner les commandes actives en turquoise. Le plan 2 suffit
-    ; sur le fond 8 du bandeau (ligne vide 197, groupes de 16 pixels).
+.actions
+    ; Souligner les commandes actives en turquoise sur le fond 8
+    ; du bandeau (ligne vide 197, groupes de 16 pixels).
     ; Sur les deux pages, réécrire aussi les indicateurs relâchés.
     cmp.w #1,Etat
-    bne.s .retour
+    bne .retour
     lea 197*160+4(a6),a0
-    moveq #0,d0
-    tst.b Feu
-    beq.s .vent
-    moveq #-1,d0
-.vent
-    move.w d0,16(a0)
-    move.w d0,24(a0)
-    tst.w Voilure
-    sne d0
-    ext.w d0
-    move.w d0,48(a0)
-    move.w d0,56(a0)
-    move.w d0,64(a0)
-    move.w d0,72(a0)
-    ; Les deux barres au-dessus du soulignement signalent un appel armé.
-    tst.w Appel
-    sne d0
-    ext.w d0
-    move.w d0,46(a0)
-    move.w d0,54(a0)
-    tst.w Plongee
-    sne d0
-    ext.w d0
-    move.w d0,96(a0)
-    move.w d0,104(a0)
-    ; Une demi-jauge par sens. À gauche, la proue monte.
+    ; Axe gauche/droite. Sans voile, représenter l'allure signée.
+    ; Avec feu, les deux demi-jauges suivent le poids de Bram.
+    move.w Assiette,d0
+    tst.b SousVoile
+    bne.s .axe
+    move.w Allure,d0
+    asr.w #6,d0
+    neg.w d0
+    cmp.w #-16,d0
+    bge.s .axe
+    moveq #-16,d0
+.axe
     moveq #0,d1
     moveq #0,d2
-    move.w Assiette,d0
+    tst.w d0
     bmi.s .droite
     moveq #-1,d1
     lsl.w d0,d1
@@ -654,7 +875,65 @@ Route
     lsr.w d0,d2
     not.w d2
 .barre
-    move.w d1,128(a0)
-    move.w d2,136(a0)
+    move.w d1,16(a0)
+    move.w d2,24(a0)
+    ; Une barre corail atteint 64 pixels à pleine charge.
+    ; Elle reste pleine tant que le bouton est enfoncé. Le turquoise
+    ; prend le relais au lâcher, même pour un saut mis en attente.
+    move.w ChargeNef,d2
+    beq.s .vol
+    mulu #32,d2
+    divu #ChargeMax,d2
+    lea 36(a0),a1
+    moveq #3,d3
+.jauge
+    moveq #0,d0
+    tst.w d2
+    ble.s .trait
+    moveq #-1,d0
+    cmp.w #8,d2
+    bhs.s .trait
+    moveq #8,d1
+    sub.w d2,d1
+    add.w d1,d1
+    lsl.w d1,d0
+.trait
+    move.w d0,(a1)+
+    move.w d0,(a1)+
+    move.w d0,(a1)+
+    addq.l #2,a1
+    subq.w #8,d2
+    dbra d3,.jauge
+    bra.s .pique
+.vol
+    move.w Vol,d0
+    or.w Appel,d0
+    or.w SautLibre,d0
+    sne d0
+    ext.w d0
+    moveq #0,d1
+    move.l d1,36(a0)
+    move.l d1,44(a0)
+    move.l d1,52(a0)
+    move.l d1,60(a0)
+    move.w d0,40(a0)
+    move.w d0,48(a0)
+    move.w d0,56(a0)
+    move.w d0,64(a0)
+.pique
+    tst.w Plongee
+    sne d0
+    ext.w d0
+    move.w d0,120(a0)
+    move.w d0,128(a0)
+    move.w d0,136(a0)
+    move.w Appel,d0
+    or.w SautLibre,d0
+    or.w Vol,d0
+    sne d0
+    ext.w d0
+    move.w d0,88(a0)
+    move.w d0,96(a0)
+    move.w d0,104(a0)
 .retour
     rts

@@ -150,7 +150,7 @@ end
 # La neige : quatre lots de passes, puis deux tons sur quatre lignes.
 require_relative 'neige'
 lumieres=160.times.map{|x|0.10+0.86*[Math.cos(angles[x]+0.45),0].max**0.8}
-passes=Neige.passes(gris)
+passes=Neige.passes
 tons=[1,2].map{|ton|4.times.map{|y|160.times.map{|x|Neige.encre(ton,lumieres[x],x,y,SEUILS)}}}
 t=Toile.new(160,8,0)
 8.times{|y|t.l[y]=tons[y/4][y&3]}
@@ -248,13 +248,6 @@ t=Toile.new(320,200,0)
 t.l[14,172]=Paysage.fondu(flux,aube)
 eira=compagne(1).l
 bas=eira.rindex{|l|l.max>=0}
-# Profil lointain, même silhouette que sur la corniche, sous la neige.
-gauche,droite=eira.flat_map{|l|l.each_index.select{|x|l[x]>=0}}.minmax
-haut=eira.index{|l|l.max>=0}
-ombre=eira[haut..bas].each_slice(2).map do |lignes|
-  (0...16).reduce(0){|m,i|m*2+(lignes.any?{|l|l[droite-i*(droite-gauche)/15]>=0} ? 1 : 0)}
-end
-File.binwrite('out/silhouette.bin',([ombre.size-1]+ombre).pack('n*'))
 habits=[0,1,8,2,3,10,6,7,15,5,14,13,4,6,11,12]
 eira.each_with_index{|l,y|l.each_with_index{|c,x|t.p(226-x,SOL_AUBE-1-bas+y,habits.fetch(c)) if c>=0}}
 File.open('out/aube.bin','wb'){|f|f.write(aube.map{|s|s.to_i(16)}.pack('n*'));t.export(f)}

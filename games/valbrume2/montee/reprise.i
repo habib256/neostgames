@@ -201,28 +201,3 @@ Fissure
     dbra d0,.ligne
 .fin
     rts
-
-Apparition
-    cmp.w #26*384,Cote
-    blo.s .fin
-    btst #7,Temps+1
-    beq.s .fin
-    move.l Paroi,a0           ; la silhouette recouvre la marge droite
-    clr.l (a0)
-    move.l Dos,a0
-    lea 34*160+144(a0),a0
-    lea ProfilEira(pc),a1
-    move.w (a1)+,d1
-.ligne
-    move.w (a1)+,d0
-    not.w d0
-    and.w d0,(a0)
-    and.w d0,2(a0)
-    and.w d0,4(a0)
-    not.w d0
-    or.w d0,6(a0)
-    lea 160(a0),a0
-    dbra d1,.ligne
-.fin
-    rts
-ProfilEira incbin "out/silhouette.bin"

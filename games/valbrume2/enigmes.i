@@ -37,7 +37,10 @@ EnigmeDebut
     move.l a5,Enigme
     move.l 2(a5),a0
     move.l 6(a5),(a0)
-    ; Garder le paysage nu sous les trois sols.
+    ; FondsSols survit à la remise à zéro. En cas de reprise, repartir
+    ; du fond nu sauvegardé, même si les sols bleus étaient visibles.
+    tst.b MemeSalle
+    bne.s .repeint
     lea 14(a5),a4
     lea FondsSols,a1
     moveq #2,d6
@@ -52,6 +55,7 @@ EnigmeDebut
     dbra d7,.ligne
     lea 12(a4),a4
     dbra d6,.fond
+.repeint
     bsr.s PeintSols
 .fin
     movem.l (sp)+,d0-d7/a0-a6

@@ -115,33 +115,34 @@ end
 
 FONT['+']=[0,4,4,31,4,4,0]
 File.open('out/cap.bin','wb') do |f|
-  ['FIRE WIND   UP+FIRE JUMP   DOWN DIVE   L/R TRIM','MOORING AT THE BEACH','DEMO  FIRE TO SAIL  2 BEACH  3 MINES  4 CLIMB'].each do |s|
+  [['L/R MOVE','HOLD FIRE','LET GO JUMP','DOWN DIVE'],
+   ['L/R TRIM','HOLD FIRE','TAP UP JUMP','DOWN DIVE']].each do |ordres|
     t=Gravure.new(320,14,8)
-    centre(t,4,s,7)
-    [1,-1].each{|k|ornement(t,160+k*(s.length*3+9),7)}
+    [48,112,192,264].zip(ordres){|x,s|texte(t.l,x-3*s.size,4,s,1,7)}
+    [10,309].each{|x|ornement(t,x,7)}
     t.export(f)
   end
+  t=Gravure.new(320,14,8)
+  centre(t,4,'DEMO  FIRE TO SAIL  2 BEACH  3 MINES  4 CLIMB')
+  t.export(f)
 end
 
 # Le menu et la démonstration laissent le bateau sur le même plan.
 File.open('out/menu.bin','wb') do |f|
-  # Six lignes de huit pixels et quatre lignes de garde. La frise
-  # garde ses 66 lignes dans le tampon réutilisé par la mer.
+  # Sept choix de sept lignes. La frise tient dans les mêmes 66 lignes.
   t=Gravure.new(320,16,8)
   centre(t,3,'FIRE PLAY  C CODE  P PAUSE  M MODES',7)
   t.trait(11,14,12,305,12)
   t.export(f)
-  6.times do |choix|
-    t=Gravure.new(320,8,8)
-    [14,61,110,161,212].each_with_index do |x,i|
-      texte(t.l,x,0,['SAIL','BEACH','MINES','CLIMB','DEMO'][i],1,choix==i ? 6 : 12)
-      ornement(t,x-9,3) if choix==i
+  (-1..5).each do |choix|
+    t=Gravure.new(320,7,8)
+    [14,51,88,130,172,214].each_with_index do |x,i|
+      texte(t.l,x,0,%w[SURF SAIL BEACH MINES CLIMB DEMO][i],1,choix==i-1 ? 6 : 12)
+      ornement(t,x-8,3) if choix==i-1
     end
     t.export(f)
   end
-  2.times do
-    Gravure.new(320,1,8).export(f)
-  end
+  Gravure.new(320,1,8).export(f)
 end
 # Continue n'est pas toujours disponible. Garder un seul masque, sans puis
 # avec ses losanges, et laisser le 68000 choisir l'encre. Origine x=240.
@@ -233,8 +234,7 @@ File.open('out/clapot.bin','wb') do |f|
   atlas=Toile.new(16,motifs.size)
   atlas.l.replace(motifs.keys)
   atlas.export(f)
-  raise 'Clapot trop grand' if f.pos>12800
-  f.write("\0"*(12800-f.pos))
+  raise 'Wave tile offset overflow' if motifs.size*8>32768
 end
 
 nef=Nef.new(ENCRES,ORAGE)
@@ -437,8 +437,13 @@ Chenal.calques
 
 # Le clapot et les embruns cèdent leur place au tableau déplié à terre.
 require_relative '../../sdk/tools/dense'
-eau=%w[clapot menu cap embruns].map{|nom|File.binread("out/#{nom}.bin")}.join
-raise 'Water layout mismatch' unless eau.size==32432
+eau=File.binread('out/clapot.bin')
+taille_clapot=eau.size
+%w[menu cap embruns].zip([10560,6720,2352]).each do |nom,taille|
+  bloc=File.binread("out/#{nom}.bin")
+  raise "Water layout mismatch for #{nom}" unless bloc.size==taille
+  eau << bloc
+end
 # La mer de l'île porte le reflet de son propre soleil. Le bas de la vue,
 # caché par les vagues, reprend ses dernières lignes.
 vue=Toile.new(320,122)
@@ -449,7 +454,7 @@ eau << flux.string
 File.binwrite('out/eau.bin',NgDense.compress(eau))
 
 require_relative 'tempete'
-Tempete.compile(nef,eau.size)
+Tempete.compile(nef,eau.size,taille_clapot)
 require_relative 'plage'
 require_relative 'campagne'
 require_relative 'retour'

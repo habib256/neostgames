@@ -1,7 +1,7 @@
 ; Le roi du port et le gardien de la montagne. Quatre poses de 64x40
 ; dans la fin du tampon de mer, au-delà des deux profils de l'archer.
 BaseRoi equ BaseArc+TableArc+2*ProfilArc
-    ifgt BaseRoi+6400-32000-Supplement
+    ifgt BaseRoi+6400-ReserveVallee
     fail "Guardian sprites overflow"
     endc
 RoiDebut
@@ -12,12 +12,15 @@ RoiDebut
     bne .fin
     lea RoiPierre,a1
 .charge
+    tst.b MemeSalle
+    bne.s .ferme
     move.l a0,-(sp)
     move.l a1,a0
     lea Vallee+BaseRoi,a1
     move.l Dos,a6
     bsr Decompacte
     move.l (sp)+,a0
+.ferme
     move.w #1,Verrou
     clr.w Trames
 .fin

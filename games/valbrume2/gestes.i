@@ -223,6 +223,16 @@ CommandesBram
     move.w d0,DernierPas
     move.w #15,DoublePas
 .defense
+    ; Viser le tir avec feu doit fonctionner en marchant comme à
+    ; l'arrêt. Dans ce cas précis, ne pas lancer de dague ni de revers.
+    btst #7,d7
+    beq.s .maj
+    move.w d6,d0
+    bsr ViseTrait
+    beq.s .maj
+    move.w d0,d7             ; orienter aussi un écu déjà levé
+    bra .ecu
+.maj
     btst #4,d6
     bne .ecu
     tst.w Garde
@@ -258,9 +268,7 @@ CommandesBram
     ; Feu tenu, puis une direction : l'écu sort du côté demandé.
     move.w d6,d0
     and.w #15,d0
-    beq.s .maintient
-    bsr TourneEcu
-    bra .ecu
+    bne.s .ecu
 .maintient
     cmp.w #50,Charge
     bhs .fin
@@ -270,10 +278,17 @@ CommandesBram
     move.w #8,Tintement
     rts
 .recule
+    ; Arrière + feu protège le côté déjà regardé.
     move.w #DelaiRevers,ReversBref
+    bra.s .ouvre
 .ecu
     tst.w Garde
     bne.s .oriente
+    ; Lire l'axe dès la levée, même si Maj et la direction sont
+    ; arrivées dans le même pas. Au neutre, conserver le regard.
+    bsr TourneEcu
+    clr.w ReversBref
+.ouvre
     bsr LeveEcu
     bra.s .leve
 .oriente
@@ -594,8 +609,25 @@ CibleCamera
 .fin
     rts
 
-; Z=0 pour Maj ou un nouvel arrière + feu à la fin d'un coup de
-; marteau. Le geste défensif remplace la commande en attente.
+; D0 = commande au sol. Rendre l'axe du tir si feu le désigne,
+; sinon zéro. Réserver les diagonales aux bottes et au remontant.
+; Détruit D0-D2. D6-D7 intacts.
+ViseTrait
+    and.w #$8f,d0
+    cmp.w #$84,d0
+    beq.s .tir
+    cmp.w #$88,d0
+    bne.s .non
+.tir
+    bsr MenaceArc
+    and.w Direction,d0
+    rts
+.non
+    moveq #0,d0
+    rts
+
+; Z=0 pour une défense à la fin d'un coup de marteau.
+; Le geste défensif remplace la commande en attente.
 GardeEnRetour
     tst.w Sol
     beq.s .non
@@ -611,6 +643,9 @@ GardeEnRetour
     bne.s .fin
     btst #7,Front+1
     beq.s .non
+    move.w Direction,d0
+    bsr ViseTrait
+    bne.s .fin
     move.w Direction,d0
     and.w #15,d0
     tst.w Regard

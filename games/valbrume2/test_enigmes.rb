@@ -14,11 +14,16 @@ class EssaiEnigmes < Scarabee
 
   def cle = [0,2].map{|d|envoie("peek #{(envoie("peek #{adresse('Tresors')} 4").hex+8+d).to_s(16)} 2").hex}
 
+  def paysage
+    (0...30816).step(4096).map{|d|envoie("peek #{adresse('Vallee',d)} #{[4096,30816-d].min}")}
+  end
+
   def enigme(k)
     plan=Voyage::PLANS[k]
     lx,ly=Voyage::ENIGMES[k]
     cx,cy=plan.butin[2]
     salle(k+1)
+    initial=paysage
     pose('Crabes',0,Y)
     envoie('save 0')
     chez=[cx,cy-27]
@@ -83,6 +88,18 @@ class EssaiEnigmes < Scarabee
     coup('80')
     avance(40)
     verifie('Key left in the air',mot('Couleur')==1 && cle==chez)
+
+    # P puis R, avec les sols bleus en place. Comparer les 187 lignes
+    # et les calques du coffre à la première entrée dans la salle.
+    verifie('Lever did not repaint the room',paysage!=initial)
+    %w[19 13].each do |code|
+      envoie("key make #{code}")
+      envoie('run 6')
+      envoie("key break #{code}")
+      attend('pause'){mot('Suspendu')!=0} if code=='19'
+    end
+    attend('quick retry',16){mot('Suspendu')==0 && mot('Couleur')==0 && mot('TempsPlage').between?(2,16)}
+    verifie('Stale puzzle after retry',paysage==initial && cle==chez && mot('PorteCle')==0)
 
     # Sans les gemmes la porte attend. Avec elles, elle s'ouvre.
     envoie('load 0')

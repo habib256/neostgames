@@ -254,8 +254,9 @@ module Chenal
     mots=['PERFECT','REEF','WRECK','BOOST +3','BIG WAVE','BARREL',*(2..6).map{|n|"SURF +#{n}"},'DIVE',
           'SHARK!','SHARK -5','DODGED +3',
           # Conseils des leçons, à partir du numéro 16.
-          'HOLD FIRE','TAP UP','LEAN RIGHT','RAM BARREL','LEAP REEFS','DIVE: DOWN',
-          'GIANT WAVE','CALM SEA','LEAP SHARK','SHARK PACK','LAND AHEAD','TAP UP NOW','TOO EARLY','TOO LATE','SURGE']
+          'RIGHT GO','TAP UP','LEFT BACK','RAM BARREL','LEAP REEFS','DIVE: DOWN',
+          'GIANT WAVE','CALM SEA','LEAP SHARK','SHARK PACK','LAND AHEAD','TAP UP NOW','TOO EARLY','TOO LATE','SURGE',
+          'HOLD FIRE','RELEASE!','CHARGED','GLIDE!','LET GO!']
     File.open('out/avis.bin','wb') do |f|
       mots.each do |s|
         t=Gravure.new(64,7,0)

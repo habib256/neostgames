@@ -119,7 +119,7 @@ module Tempete
     inclinaisons.pack('n*')+Chenal.indexe(poses)
   end
 
-  def compile(nef,taille_eau)
+  def compile(nef,taille_eau,taille_clapot)
     scene=fond('furie',200,FURIE)
     t=fond('large',104,LARGE)
     t.l.unshift(*Array.new(16){[1]*320})
@@ -129,7 +129,7 @@ module Tempete
     t.r(112,15,96,1,5)
     Chenal.piece(0).l.each_with_index{|l,y|l.each_with_index{|c,x|t.p(x,y+5,c) if c>=0}}
     # Le talus de premier plan et le rappel des commandes.
-    bas=File.binread('out/cap.bin',2240)
+    bas=File.binread('out/cap.bin',2*2240)
     lames
     banque=''.b
     File.open('out/large.i','w') do |f|
@@ -137,8 +137,8 @@ module Tempete
         f.puts "#{nom} equ #{banque.size}"
         banque << data
       end
+      f.puts "TailleClapot equ #{taille_clapot}"
       f.puts "Relief equ #{[taille_eau,banque.size].max}"
-      f.puts "Supplement equ Relief+2368*2-32000"
     end
     photo=NgDense.compress([scene.l.flatten.map{|c|c.to_s(16)}.join].pack('H*'))
     ciel=NgDense.compress(banque)

@@ -63,9 +63,10 @@ Traverse
     beq.s .route
     subq.w #1,DureeMer
 .route
-    ; Les soixante-quatre octets des prises tournent. Remettre l'or loin
-    ; devant la nef, la traversée compte plus de cent vagues.
-    moveq #8,d0
+    ; Effacer les prises à l'opposé dans l'anneau de 64 lames.
+    ; Seuls les 48 pixels de débattement permettent de remonter la houle.
+    ; Une pièce revue en reculant reste donc marquée comme prise.
+    moveq #32,d0
     add.b Onde,d0
     and.w #63,d0
     lea Prises,a0
@@ -130,6 +131,8 @@ Traverse
 AvanceBalises
     move.l Distance,d6
     lsr.l #8,d6
+    tst.w Allure
+    ble .avance
     move.b Onde+1,d0
     sub.b #50,d0
     cmp.b #7,d0
@@ -256,7 +259,7 @@ Balise
     clr.w (a4)
     addq.w #1,Bris
     cmp.w #Planage,Allure
-    blo.s .lent
+    blt.s .lent
     ; Le tonneau sert de relance au ras de la lame.
     addq.w #3,Pieces
     move.w #1408,Allure
@@ -284,10 +287,10 @@ Balise
     clr.w Survent
     move.w #1500,Timbre
     move.w Allure,d0
-    lsr.w #1,d0
+    asr.w #1,d0
     cmp.w #6,d3
     bne.s .freine
-    lsr.w #1,d0
+    asr.w #1,d0
 .freine
     sub.w d0,Allure
     ; La résistance sur la proue fait basculer le bateau vers l'avant.
@@ -436,11 +439,13 @@ DessineChenal
     bsr Visee
     moveq #0,d4
 .piece
-    cmp.w #328,d5
-    bgt.s .suivant
     ; Les pièces manquées quittent la piste quand la voile les recouvre.
     cmp.w #99,d5
     blt.s .autre
+    move.w d5,d0
+    add.w DecalageVue,d0
+    cmp.w #328,d0
+    bgt.s .suivant
     btst d4,(a4)
     bne.s .autre
     move.w Temps,d2
@@ -451,7 +456,6 @@ DessineChenal
     moveq #0,d1
     move.b (a5,d4.w),d1
     subq.w #5,d1
-    move.w d5,d0
     bsr MotifMer
 .autre
     add.w #40,d5
@@ -460,8 +464,11 @@ DessineChenal
     blo.s .piece
 .suivant
     addq.w #1,d6
+    tst.b d6                 ; après la lame 255, ne jamais boucler
+    beq.s .balises
     cmp.b Onde,d6
     bls .arc
+.balises
     ; Le nombre de pièces dans le champ ne déplace jamais une balise.
     lea Balises,a4
     move.l a2,-(sp)
@@ -488,6 +495,7 @@ DessineBalise
     moveq #5,d3
     subq.w #6,d6
 .pose
+    add.w DecalageVue,d4
     mulu #160,d6
     move.w d3,d2
     lea GroupesBalises-1(pc),a0
@@ -580,7 +588,8 @@ MotifMer
     lea (a5,d5.w),a0
     move.w d5,d0
     sub.w #32,d0
-    cmp.w #72,d0
+    sub.w BlocNef,d0
+    cmp.w #80,d0
     blo.s .dessine
     move.l a0,d0
     sub.l a6,d0
@@ -669,14 +678,106 @@ Orage
 .fin
     rts
 
+; À la rame, conseiller sans armer de saut. D0 = numéro dans Avis
+; ou zéro. D1-D3 libres. Les deux abscisses sont celles du solveur,
+; avant le décalage d'écran. Même critère en marche arrière.
+MomentSaut
+    moveq #0,d0
+    cmp.w #1,Etat
+    bne .fin
+    tst.w SurfAuto
+    bne .fin
+    cmp.w #8,Vol
+    bhi .fin
+    tst.w Crete
+    bne .fin
+    move.w Allure,d1
+    cmp.w #2,PlanMer
+    beq .rampe
+    move.w Balises+10,d2
+    beq.s .or
+    tst.w Balises+18
+    bne .fin
+    cmp.w #4,d2
+    bne.s .fixe
+    add.w #256,d1           ; le requin nage d'un pixel par pas
+.fixe
+    move.w Balises+14,d2
+    sub.w #144,d2
+    tst.w d1
+    bpl.s .avance
+    neg.w d1
+    neg.w d2
+.avance
+    ; Charger 56 pas avant le centre et lâcher à partir de 36 pas.
+    ; Garder douze pas avant la zone de contact de 24 pixels.
+    cmp.w #2*256,d1
+    blt .fin
+    lsr.w #3,d1             ; 32 fois la vitesse relative
+    move.w d1,d3
+    lsr.w #3,d3             ; quatre fois
+    add.w d3,d1             ; 36 fois
+    cmp.w d1,d2
+    ble.s .lache
+    mulu #5,d3
+    add.w d3,d1             ; 56 fois
+    cmp.w d1,d2
+    bgt.s .fin
+    bra.s .tient
+.lache
+    mulu #3,d3              ; douze fois
+    add.w #24,d3
+    cmp.w d3,d2
+    blt.s .fin
+    bra.s .pret
+.or
+    ; Montrer l'arc haut de chaque groupe de quatre lames
+    ; pendant les trois leçons du phare, à bonne allure.
+    cmp.l #3*2048*256,Distance
+    bhs.s .rampe
+    cmp.w #3*256,d1
+    blt.s .fin
+    move.w Onde,d2
+    and.w #1023,d2
+    sub.w #452,d2
+    cmp.w #220,d2
+    bhi.s .rampe
+    cmp.w #568-452,d2       ; première pièce au bord droit de l'écran
+    blo.s .tient
+.pret
+    cmp.w #4,ChargeNef
+    blo.s .tient
+    moveq #32,d0
+    rts
+.rampe
+    ; Au-dessus de la barre de charge, un repère de lâcher anticipe
+    ; le sommet blanc. Le joueur reste libre de garder sa charge.
+    cmp.w #12,ChargeNef
+    blo.s .fin
+    cmp.w #640,d1
+    blt.s .fin
+    move.w Onde,d2
+    and.w #511,d2
+    sub.w #88,d2
+    cmp.w #100,d2
+    bhi.s .fin
+    moveq #35,d0
+    rts
+.tient
+    moveq #31,d0
+.fin
+    rts
+
 ; Couvrir le souffle de la mer sur C, sans couper les pièces sur A ni
 ; les chocs sur B. La palette du bandeau suit celle de la scène.
 SignauxMer
     tst.w Etat
     beq .fin
+    adda.w BlocNef,a6
     bsr Eclats
     bsr GuideVol
     jsr FileOr
+    suba.w BlocNef,a6
     lea $ffff8800.w,a0
     move.w Tonnerre,d0
     beq.s .piece
@@ -705,9 +806,20 @@ SignauxMer
 .avis
     cmp.w #2,Etat
     beq .fin
+    clr.w AlerteSaut
     moveq #12,d0
     tst.w Plongee
     bne .mot
+    bsr MomentSaut
+    move.w d0,AlerteSaut
+    bne .mot
+    tst.w Vol
+    bne.s .message
+    cmp.w #ChargeMax,ChargeNef
+    bne.s .message
+    moveq #33,d0
+    bra .mot
+.message
     move.w MessageMer,d0
     tst.w RafaleSurf
     beq.s .bonus
@@ -722,14 +834,18 @@ SignauxMer
     subq.w #1,d0
 .duree
     tst.w DureeMer
-    bne.s .mot
+    bne .mot
+    ; En vol laisser le champ libre. Les indications de marche
+    ; concernent seulement le départ et le freinage en direct.
+    tst.w Vol
+    bne .fin
     ; Le conseil de la leçon pendant sa première moitié. Plus on va
     ; lentement, plus il reste affiché.
     bsr Lecon
     ; Pendant les trois premières leçons, dire quand appeler le saut.
     cmp.l #3*2048*256,Distance
     bhs.s .conseil
-    tst.b Feu
+    tst.b SousVoile
     beq.s .conseil
     tst.w Appel
     bne.s .conseil
@@ -747,7 +863,27 @@ SignauxMer
     bne.s .vague
     moveq #0,d0
     move.b 1(a0),d0
+    beq.s .vague
+    cmp.w #16,d0
+    bne.s .frein
+    tst.l Distance
+    bne.s .vague
+    bra.s .mot
+.frein
+    cmp.w #18,d0
+    bne.s .appel
+    tst.w SurfAuto
+    bne.s .vague
+    tst.w Allure
+    ble.s .vague
+    bra.s .mot
+.appel
+    cmp.w #17,d0
     bne.s .mot
+    tst.w SurfAuto
+    bne.s .mot
+    moveq #31,d0
+    bra.s .mot
 .vague
     move.w Onde,d0
     and.w #1023,d0
@@ -796,7 +932,7 @@ GuideVol
     tst.w Voilure
     beq .fin
     cmp.w #Planage,Allure
-    blo .fin
+    blt .fin
     move.w Vol,d0
     move.w Hauteur,d2
     asr.w #8,d2

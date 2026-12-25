@@ -68,15 +68,61 @@ class Contre < EssaiSalle
     leve(manche)
   end
 
+  # Même tir, mêmes appuis de Bram. Faire face à la flèche en levant
+  # l'écu, y compris si l'axe et le bouton tombent dans le même pas.
+  def oriente_ecu
+    [[110,0,'08','4d','2a'],[130,1,'04','4b','36']].each do |x,sens,axe,touche,maj|
+      envoie('load 0')
+      [0,4,6].each{|d|pose('Archer',56*16,d)} if sens==1
+      place(x,134,1-sens)
+      attend('incoming arrow'){mot('FlecheX')!=0 && distance_trait<=42}
+      envoie('save 1')
+      feu=sens==0 ? '88' : '84'
+      essais={shift:["key make #{maj}","key make #{touche}"],
+              stick:["joy #{feu}"], move:["joy #{axe}",'run 2',"joy #{feu}"],
+              fire:['joy 80','run 2',"joy #{feu}"]}
+      essais.each do |nom,commandes|
+        envoie('load 1')
+        commandes.each{|c|envoie(c)}
+        @pages.clear
+        attend("arrow parry #{nom} #{sens}",18){mot('Renvoi')!=0}
+        verifie("wrong guard #{nom} #{sens}",mot('Garde')!=0 && mot('Geste')==0 &&
+          (mot('Regard')==0)==(sens==0) && mot('Blessures')==0 && mot('Gel')>0)
+        cadence("parry #{nom} #{sens}")
+      end
+    end
+    # Écu tourné du mauvais côté depuis longtemps. Le maintenir tel
+    # quel laisse le dos exposé. Pivoter bloque sans réarmer le renvoi.
+    envoie('load 0')
+    place(110,134,1)
+    leve(:clavier)
+    attend('guard facing away'){mot('FlecheX')!=0 && distance_trait<=44}
+    envoie('save 1')
+    attend('uncovered back',20){mot('Blessures')==1}
+    envoie('load 1')
+    appui('88',5)
+    verifie('late turn',mot('Regard')==0 && mot('Garde')!=0 && mot('EcuPrecis')==0 &&
+      mot('Geste')==0 && mot('TempsAide')>0 && mot('ManetteAide')==0)
+    attend('block after turn',15){mot('FlecheX')==0}
+    verifie('block feedback',mot('AvisParade')>0 && mot('Eclat',4)>0 && mot('Gel')==0 &&
+      mot('Renvoi')==0 && mot('Blessures')==0 && mot('Archer',Y)!=0)
+    avance(4)
+    vue('blocked')
+    baisse
+    puts "#{@machine}: shield turns with Shift and stick, both arrow directions, exposed back and held block OK"
+  end
+
   def archer
     salle(2)
     pose('Crabes',0,Y)
     pose('Crabes',0,12+Y)
     envoie('save 0')
+    oriente_ecu
     # Le rebord de gauche regarde l'archer à droite, le bord de sa planche
     # le met à gauche de Bram. Les deux sens de l'écu doivent compter.
     %i[clavier recul].product([0,1]).each do |manche,regard|
       envoie('load 0')
+      @pages.clear
       if regard==1
         pose('Archer',56*16)
         pose('Archer',56*16,4)
