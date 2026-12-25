@@ -118,6 +118,8 @@ AvanceTrait
     move.w d2,FlecheY
     tst.w Renvoi
     bne .fin
+    tst.w Abri
+    bne .fin
     tst.w Protection
     bne .fin
     sub.w BramX,d0
@@ -144,6 +146,7 @@ AvanceTrait
     ; vitesse suffit pour refaire le même chemin.
     neg.w VitesseTrait
     st Renvoi
+    move.w #50,AvisParade
     bsr ImpactTrait
     bra TinteEcu
 .touche
@@ -168,6 +171,85 @@ AvanceTrait
 .sort
     clr.w FlecheX
     rts
+
+; Frise avant l'impact. Suivre le trait même si l'archer est tombé.
+; À l'encoche, inclure le temps avant le lâcher. Le sens est déjà
+; verrouillé. La jauge estime le délai si Bram reste sur place.
+; Z=0, A1 = douze lettres, D0-D2 détruits.
+AlerteArc
+    tst.w Sol
+    beq .non
+    move.w Protection,d0
+    or.w Abri,d0
+    bne .non
+    moveq #0,d1
+    move.w FlecheX,d0
+    beq.s .encoche
+    tst.w Renvoi
+    bne .non
+    move.w BramY,d2
+    sub.w FlecheY,d2
+    sub.w #7*16,d2
+    cmp.w #30*16,d2
+    bhi .non
+    bra.s .distance
+.encoche
+    move.w Tension,d2
+    beq .non
+    moveq #46,d1
+    sub.w d2,d1
+    ble .non
+    move.w BramY,d2
+    sub.w Archer+8,d2
+    add.w #14*16,d2
+    cmp.w #28*16,d2
+    bhi.s .non
+    move.w Archer,d0
+    sub.w BramX,d0
+    tst.w SensArc
+    beq.s .devant
+    neg.w d0
+.devant
+    sub.w #18*16,d0
+    bra.s .delai
+.distance
+    sub.w BramX,d0
+    tst.w SensArc
+    beq.s .delai
+    neg.w d0
+.delai
+    ; Quinze pixels de portée de part et d'autre du casque.
+    cmp.w #-15*16,d0
+    blt.s .non
+    sub.w #15*16,d0
+    ble.s .proche
+    and.l #$ffff,d0
+    divu #44,d0
+    add.w d0,d1
+.proche
+    cmp.w #48,d1
+    bhs.s .non
+    addq.w #1,d1
+    move.w d1,TempsAide
+    lea ArcDroite(pc),a1
+    tst.w SensArc
+    beq.s .action
+    lea ArcGauche(pc),a1
+.action
+    cmp.w #18,d1
+    bhi.s .oui
+    lea ArcBaisse(pc),a1
+    move.w #2,ManetteAide
+.oui
+    moveq #1,d0
+    rts
+.non
+    moveq #0,d0
+    rts
+
+ArcGauche dc.b " ARROW LEFT "
+ArcDroite dc.b "ARROW RIGHT "
+ArcBaisse dc.b "  DUCK NOW  "
 
 ; Déplier une fois le profil droit au chargement. A0 et A1 parcourent
 ; deux banques contiguës, un masque et quatre plans par motif.

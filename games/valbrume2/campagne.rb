@@ -61,6 +61,10 @@ module Voyage
         # Les sols de couleur sont peints par le jeu, voir enigmes.i.
         next if %i[rouge bleu].include?(mat)
         if (rang,=TAPIS[k]) && sol.equal?(@plan.sols[rang])
+          if (fin=TAPIS[k][2])
+            plateau(fin+1,b,h,:p)
+            b=fin
+          end
           next tapis(a,b,h)
         end
         next plateau(a,b,h,mat) unless sol.equal?(treuil)
@@ -293,12 +297,13 @@ module Voyage
         raise "#{s.nom}: spring" if s.archer || ENIGMES.key?(i) || y-bond<74 || !s.sols.any?{|a,b,h,_|h==y && x.between?(a+8,b-8)}
       end
       q=x ? [x*16,y*16,Math.sqrt(96*bond).ceil] : [0,0,0]
-      rang,v=TAPIS[i]
+      rang,v,fin=TAPIS[i]
       if rang
         a,b,h=s.sols[rang]
+        b=fin if fin
         g,n=bande(a,b)
         raise "#{s.nom}: belt" if n<1
-        q+=[h*16,(a-3)*16,(b+3)*16,v,(h+2)*160+g/2,n-1]
+        q+=[h*16,(a-3)*16,(fin || b+3)*16,v,(h+2)*160+g/2,n-1]
       else
         q+=[0]*6
       end
@@ -326,7 +331,7 @@ module Voyage
       raise "#{s.nom}: patrol over the edge #{u},#{v}" unless s.sols.any?{|a,b,y,_|y==h && u-m>=a && v+m<=b}
     end
     gardes=s.gardes.flat_map{|a,b,h,v|[(a+b)*8,v,a*16,b*16,h*16,0]}
-    gardes+=[0]*6 if gardes.size==6
+    gardes.fill(0,gardes.size...12)
     sols=s.sols.flat_map{|a,b,h,_|[(a-3)*16,(b+3)*16,h*16]}
     data=[encres(i).map(&:hex),[*s.depart,x,y,cx,cy].map{|n|n*16},
           [s.coffre ? (cy-24)*160+(cx-16)/2 : 0,(y-32)*160+(x-10)/2],gardes,
@@ -466,6 +471,16 @@ module Voyage
         ..0000...0600600 .........0000000 ................ ................
       ])
       t.export(f,true)
+      # La troisième case du compteur indique la clé portée ou déposée.
+      File.open('out/cle.bin','wb') do |cle|
+        [false,true].each do |active|
+          icone=Toile.new(32,12,0)
+          t.l.each_with_index do |row,y|
+            row.each_with_index{|c,x|icone.p(x+4,y,active ? c : 3) if c>0}
+          end
+          icone.export(cle)
+        end
+      end
     end
   end
 

@@ -11,10 +11,11 @@ module Voyage
   ENIGMES={10=>[40,134],15=>[250,176]}
   # Ressort : abscisse, sol et hauteur du bond en pixels. La tête de Bram
   # doit rester sous le bandeau. Pas d'archer ni de levier dans ces salles.
-  RESSORTS={2=>[36,176,96],5=>[232,145,60],8=>[252,176,62],14=>[276,176,96],17=>[36,176,96]}
+  RESSORTS={2=>[36,176,96],5=>[232,145,60],8=>[252,176,62],14=>[286,176,96],17=>[36,176,96]}
   # Tapis roulant : rang parmi les sols et poussée en seizièmes de pixel par
   # pas. Bram marche à 24.
-  TAPIS={9=>[5,-12],11=>[2,12],12=>[7,12],13=>[5,-12],14=>[3,-12],17=>[5,12]}
+  # Dernière coordonnée facultative : limite du tapis avant le palier fixe.
+  TAPIS={9=>[5,-12,255],11=>[2,12],12=>[7,12],13=>[5,-12],14=>[0,-12],17=>[5,12]}
   Etape=Struct.new(:nom,:depart,:sortie,:sols,:echelles,:butin,:gardes,:coffre,:archer)
   # Les trois premiers champs des sols sont les deux bords et la hauteur.
   # g = glace, sur laquelle Bram dérape. Elle s'arrête au bord de la plage.
@@ -66,9 +67,9 @@ module Voyage
     Etape.new('STONE KINGS',[42,176],[282,92],
       [[0,70,176,:p],[96,156,154,:p],[184,249,133,:p],[275,319,114,:f],[0,73,92,:p],[104,154,105,:f],[183,225,90,:p],[248,319,92,:p]],
       [[129,154,105]],[[215,133],[45,92],[282,114]],[[194,230,133,-8]],false,[208,90]),
-    Etape.new('MAGMA VEIN',[277,92],[42,176],
-      [[230,319,92,:p],[152,199,92,:f],[63,122,92,:p],[0,102,134,:f],[126,174,134,:b],[198,264,134,:f],[0,102,176,:p],[126,170,176,:p],[203,319,176,:p]],
-      [[242,134,92],[89,176,134]],[[83,92],[224,134],[263,176]],[[138,162,134,-10],[219,264,176,10]],true),
+    Etape.new('MAGMA VEIN',[277,176],[42,92],
+      [[0,104,92,:p],[128,175,92,:f],[198,285,92,:p],[0,102,134,:f],[126,174,134,:b],[198,264,134,:f],[0,102,176,:p],[126,170,176,:p],[203,319,176,:p]],
+      [[242,134,92],[89,176,134]],[[83,176],[224,134],[263,92]],[],true),
     Etape.new('GLOWCAPS',[48,176],[282,90],
       [[0,92,176,:p],[128,191,176,:rouge],[228,319,176,:p],[0,120,134,:p],[128,191,134,:bleu],[228,319,134,:p],[0,80,90,:p],[176,239,112,:rouge],[248,319,90,:p]],
       [[44,176,134],[72,134,90],[282,176,134]],[[160,134],[80,176],[40,90]],[[34,56,90,9]],true),

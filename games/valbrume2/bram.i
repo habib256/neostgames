@@ -81,14 +81,14 @@ DessineBram
     moveq #0,d0
     move.w (a3)+,d0
     and.w #$3fff,d0
-    lea Masques,a4
-    moveq #0,d1
-    move.b (a4,d0.w),d1
-    ; Les blocs pleins du corps ont le même masque aux huit décalages.
-    bne.s .contour
+    cmp.w #MotifsPleins,d0
+    bhs.s .contour
     moveq #-1,d1
     bra.s .plans
 .contour
+    lea Masques-MotifsPleins,a4
+    moveq #0,d1
+    move.b (a4,d0.w),d1
     moveq #0,d2
     move.b (a5,d1.w),d2
     not.b d2

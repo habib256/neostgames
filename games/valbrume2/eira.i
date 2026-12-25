@@ -74,19 +74,85 @@ MotsEira
     dc.b "EIRA IS NEAR"
     even
 
-; Z=0 et A1 = douze lettres pour la frise : le signal, puis le conseil du
-; scarabée, puis les vagues de Deep Throne.
+; Z=0 et A1 = texte pour la frise. Garder la priorité aux dangers,
+; au signal d'Eira et à l'aide demandée avant les conseils de mouvement.
 TexteFrise
+    tst.w RoiVie
+    bne TexteRoi
+    lea TexteParade(pc),a1
+    tst.w AvisParade
+    bne.s .alerte
     tst.w SignalEira
     bne.s MotEira
     lea TexteBotte(pc),a1
     tst.w Indice
+    bne.s .alerte
+    bsr AlerteSalle
+    bne.s .alerte
+    bsr AlerteArc
+    bne.s .alerte
+    bsr TexteVague
+    beq.s .aide
+.alerte
+    rts
+.aide
+    tst.b Touches+$23          ; H, même pendant une leçon
+    bne CapBram
+    tst.w RangMontre
+    bne .non
+    tst.l Echelle
+    bne.s .barreaux
+    tst.w Abri
+    beq.s .garde
+    move.w Sol,d0
+    cmp.w SauveY,d0
+    bne.s .garde
+    move.w BramX,d0
+    cmp.w SauveX,d0
+    bne.s .garde
+    lea TextePalier(pc),a1
+    bra.s .montre
+.barreaux
+    lea TexteBond(pc),a1
+    move.w #4,ManetteAide
+    btst #1,Direction+1
+    beq.s .montre
+    lea TexteGlisse(pc),a1
+    move.w #6,ManetteAide
+    bra.s .montre
+.garde
+    tst.w Garde
+    beq.s .lecon
+    lea TexteRetrait(pc),a1
+    cmp.w #368,Geste
+    beq.s .montre
+    tst.w EcuPrecis
+    bne.s .lecon
+    lea TexteRecule(pc),a1
+    move.w #2,ManetteAide
+.montre
+    moveq #1,d0
+    rts
+.lecon
+    bsr LeconManche
+    bne.s .fin
+    bsr IndiceSalle
     bne.s .fin
     bsr TexteEnigme
-    beq TexteVague
+    bne.s .fin
+    cmp.w #100,Repos
+    bhs CapBram
+.non
+    moveq #0,d0
 .fin
     rts
-TexteBotte dc.b "  KICK LOW  "
+TextePalier dc.b " CHECKPOINT "
+TexteBond dc.b "FIRE TO JUMP"
+TexteGlisse dc.b "SLIDE FASTER"
+TexteRetrait dc.b " BACK DODGE "
+TexteRecule dc.b "DOWN  DODGE "
+TexteBotte dc.b " DOWN FIRE  "
+TexteParade dc.b " REFLECTED  "
     even
 
     section data

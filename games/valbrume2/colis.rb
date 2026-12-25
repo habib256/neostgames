@@ -23,11 +23,18 @@ end
 def somme(octets) = octets.unpack('N*').sum&0xffffffff
 def complete(octets) = octets+"\0"*(-octets.bytesize%4)
 # Sept longs puis le flux et ses huit octets de garde.
+Fiche=Struct.new(:texte,:donnees,:reserve,:taille,:flux,:trou,:somme) do
+  def memoire = texte+donnees+reserve
+  def blocs = (28+flux+65535)/65536
+end
 def colis(nom,texte,donnees,reserve,brut,trou)
   brut=complete(brut)
+  raise "Bad checksum loop size for #{nom}" unless brut.size.between?(64,64*65536)
   f=flux(brut)+"\0"*8
-  File.binwrite("out/#{nom}.PAK",[texte,donnees,reserve,brut.size,f.size,trou,somme(brut)].pack('N7')+f)
+  fiche=Fiche.new(texte,donnees,reserve,brut.size,f.size,trou,somme(brut))
+  File.binwrite("out/#{nom}.PAK",fiche.to_a.pack('N7')+f)
   puts "#{nom}: #{brut.size} -> #{f.size+28} bytes"
+  fiche
 end
 
 images,lignes,motifs,masques=%w[bram lignes motifs masques].map{|n|File.binread("out/#{n}.bin")}
@@ -36,8 +43,8 @@ bram=images+lignes+motifs+masques
 bram << "\0" if bram.size.odd?
 # Octets de même poids côte à côte : les flux y gagnent beaucoup.
 range=->(b,n){n.times.map{|k|(k...b.size).step(n).map{|i|b.getbyte(i)}.pack('C*')}.join}
-colis('BRAM',0,0,0,range[images,2]+lignes+range[motifs,4]+masques+"\0"*(masques.size%2),0)
-File.write('out/colis.i',"TailleImages equ #{images.size}\nPlaceMotifs equ #{images.size+lignes.size}\nTailleMotifs equ #{motifs.size}\n")
+plans={}
+plans['BRAM']=colis('BRAM',0,0,0,range[images,2]+lignes+range[motifs,4]+masques+"\0"*(masques.size%2),0)
 {'SEA'=>'out/MER.PRG','CLIMB'=>'montee/out/CLIMB.PRG'}.each do |nom,prg|
   o=File.binread(prg)
   magic,texte,donnees,reserve,symboles,_,_,absolu=o.unpack('nN6n')
@@ -50,7 +57,42 @@ File.write('out/colis.i',"TailleImages equ #{images.size}\nPlaceMotifs equ #{ima
   place=table.unpack1('N')
   table.byteslice(4..).each_byte{|b|break if b==0;place+=b==1 ? 254 : b}
   raise "Relocation inside Bram in #{prg}" unless place<trou
-  colis(nom,texte,donnees,reserve,o.byteslice(28,trou)+table,trou)
+  # Compteurs DBRA du nettoyage et de la copie par groupes de huit longs.
+  raise "Bad BSS size in #{prg}" unless reserve.even? && reserve.between?(32,32*65536)
+  raise "Bad program size in #{prg}" unless trou.between?(32,32*65536)
+  plans[nom]=colis(nom,texte,donnees,reserve,o.byteslice(28,trou)+table,trou)
+end
+# Le lanceur déplace les dessins entre deux emplacements disjoints.
+# Les deux copies des programmes ne sont gardées que si elles tiennent
+# ensemble au-dessus de la plus grande réserve et sous la pile du TOS.
+mer=plans.fetch('SEA').trou
+tour=plans.fetch('CLIMB').trou
+raise 'Overlapping banks' unless tour+bram.size<=mer
+raise 'Odd address' unless [mer,tour,images.size,lignes.size].all?(&:even?)
+raise 'Invalid bank size' unless bram.size<=32*65536 && (images.size/2).between?(1,65536) && (motifs.size/4).between?(1,32767)
+raise 'Not enough scratch for Bram' if plans['SEA'].reserve<[images.size,motifs.size].max
+raise 'Relocation table overlaps Bram' if plans['CLIMB'].taille+8>mer || plans['SEA'].taille+bram.size+8>plans['SEA'].memoire
+File.write('out/colis.i',<<~I)
+  TailleImages equ #{images.size}
+  PlaceMotifs equ #{images.size+lignes.size}
+  TailleMotifs equ #{motifs.size}
+  TailleBram equ #{bram.size}
+  TrouMer equ #{mer}
+  TrouTour equ #{tour}
+  TailleJeu equ #{plans.values.map(&:memoire).max}
+I
+# Barre en mode texte. Seul le démarrage lit aussi les dessins.
+blocs=plans.transform_values(&:blocs)
+File.open('out/jauges.i','w') do |f|
+  f.puts '    even'
+  {'Mer'=>'SEA','Tour'=>'CLIMB','Bram'=>'BRAM'}.each do |etiquette,nom|
+    fiche=plans.fetch(nom).to_a
+    f.puts "Fiche#{etiquette} dc.l "+fiche.map{|n|'$%08x'%n}.join(',')
+  end
+  {'Depart'=>blocs['SEA']+blocs['BRAM'],'Mer'=>blocs['SEA'],'Tour'=>blocs['CLIMB']}.each do |etiquette,n|
+    x=32+(40-n)/2
+    f.puts %Q{Barre#{etiquette} dc.b 27,"Y",49,#{x-1},"[#{'.'*n}]",27,"Y",49,#{x},0}
+  end
 end
 # Ne garder que les flux récents.
 Dir['out/zx0/*'].sort_by{|f|-File.mtime(f).to_f}.drop(12).each{|f|File.delete(f)}

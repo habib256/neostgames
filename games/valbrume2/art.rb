@@ -125,18 +125,22 @@ end
 
 # Le menu et la démonstration laissent le bateau sur le même plan.
 File.open('out/menu.bin','wb') do |f|
-  # Une rangée commune et quatre sélections.
-  t=Gravure.new(320,14,8)
-  centre(t,3,'LEFT/RIGHT  FIRE   2 BEACH  3 MINES  4 CLIMB',7)
+  # Six lignes de huit pixels et quatre lignes de garde. La frise
+  # garde ses 66 lignes dans le tampon réutilisé par la mer.
+  t=Gravure.new(320,16,8)
+  centre(t,3,'FIRE PLAY  C CODE  P PAUSE  M MODES',7)
   t.trait(11,14,12,305,12)
   t.export(f)
-  4.times do |choix|
-    t=Gravure.new(320,13,8)
-    [18,84,162,212].each_with_index do |x,i|
-      texte(t.l,x,2,['SET SAIL','CORAL COVE','CLIMB','DEMO'][i],1,choix==i ? 6 : 12)
-      ornement(t,x-10,5) if choix==i
+  6.times do |choix|
+    t=Gravure.new(320,8,8)
+    [14,61,110,161,212].each_with_index do |x,i|
+      texte(t.l,x,0,['SAIL','BEACH','MINES','CLIMB','DEMO'][i],1,choix==i ? 6 : 12)
+      ornement(t,x-9,3) if choix==i
     end
     t.export(f)
+  end
+  2.times do
+    Gravure.new(320,1,8).export(f)
   end
 end
 # Continue n'est pas toujours disponible. Garder un seul masque, sans puis
@@ -451,4 +455,5 @@ require_relative 'campagne'
 require_relative 'retour'
 require_relative 'archers'
 require_relative 'crabes'
+require_relative 'gardiens'
 File.binwrite('out/crique.dense',NgDense.compress(File.binread('out/crique.bin')))

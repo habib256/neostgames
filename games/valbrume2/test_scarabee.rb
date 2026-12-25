@@ -112,6 +112,14 @@ class Scarabee
     end
     return puts("#{@machine}: crabs still fall to any blow") unless mine
 
+    # Faire toucher la carapace et le corps pendant le même pas de
+    # frappe. Le renvoi du marteau doit compter une seule fois.
+    scene(x,46,-6)
+    coup('80')
+    attend('active swing',30){mot('Geste')==64 && mot('TempsGeste')>=9 && mot('Trames')==0}
+    pose('Crabes',(x+12)*16)
+    attend('point blank deflection',6){mot('Indice')>0}
+    verifie('double contact',mot('RangChocs')==0 && mot('Blessures')==0 && signe('Crabes',2)>0 && intact?)
     scene(x,34,-6)
     coup('82')
     attend('low kick',40){mot('Crabes',TEMPS)>0}
@@ -154,6 +162,7 @@ class Scarabee
       avance(20)
       verifie("Signal before the gate, room #{n}",mot('SignalEira')==0)
       attend('step boundary'){mot('Trames')==0}
+      pose('Verrou',0) # Le combat est joué dans test_parcours.
       pose('Butin',7)
       coups=[]
       @pages.clear
@@ -172,6 +181,7 @@ class Scarabee
   end
 
   def joue
+    defis
     envoie('key make 03')
     envoie('run 6')
     envoie('key break 03')
@@ -179,11 +189,17 @@ class Scarabee
     carapace(2,118,false)
     carapace(10,143,true)
     eira
+    pieges
+    reperage
+    retablissement
+    barreaux
+    pas_prudent
   ensure
     @io.close
   end
 end
 
+require_relative 'test_salles'
 ENV.fetch('MACHINES','st ste').split.map do |m|
   fork do
     Dir.mktmpdir('scarabee') do |dir|

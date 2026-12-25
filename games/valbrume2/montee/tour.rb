@@ -15,20 +15,24 @@ module Tour
     [13,15,17,'E'],[13,19,21],[13,6,8,'Q'],[14,1,4],[15,6,11],
     [15,24,28],[16,30,31],[16,20,22,'~'],[17,14,18],[20,7,9],[21,1,5],
     # La couronne de glace : vent, puis tout ensemble.
-    [21,17,21],[22,14,15],[22,23,25],[23,27,28,'~'],[24,30,32],[25,2,8],
+    # Détour facultatif à gauche. De la gemme, redescendre sur le
+    # balcon de la porte pour retrouver la voie principale.
+    [21,17,21],[22,14,15],[23,17,18],[22,23,25],[23,27,28,'~'],[24,30,32],[25,2,8],
     [26,10,11,'E'],[27,12,15],
-    [26,30,32,'Q'],[27,26,28,'~'],[28,22,24],[29,26,28],[30,30,34]]
+    [26,30,32,'Q'],[27,26,28,'~'],[28,22,24],[29,26,28,'~'],[30,30,34]]
   # Étage, dalle, serrure.
   PORTES=[[5,29,true],[9,4,false],[15,10,true],[21,3,false]]
   SORTIE=[30,0,true]
   # Première et dernière dalle, étage bas, étage haut.
   MONTECHARGES=[[15,16,9,11],[11,12,17,20]]
   # Étage, première et dernière dalle de la ronde.
-  SCARABEES=[[3,14,19],[14,1,4],[17,14,17],[25,5,8],[27,12,15]]
+  # Deux dalles d'accueil à gauche de la dernière clé pour pouvoir
+  # se poser et choisir entre le marteau et l'écu.
+  SCARABEES=[[3,14,19],[14,1,4],[17,14,17],[25,5,8],[27,14,15]]
   # Une clé par serrure, dans le même ordre.
-  CLES=[[8,28],[13,20],[27,14]]
+  CLES=[[8,28],[13,20],[27,15]]
   LEVIERS=[[12,11],[25,3]]
-  GEMMES=[[2,1],[7,30],[10,27],[13,7],[14,2],[16,31],[22,14],[27,27],[28,22]]
+  GEMMES=[[2,1],[7,30],[10,27],[13,7],[14,2],[16,31],[23,18],[27,27],[28,22]]
 
   # Portées d'un saut, en dalles vides. Mesurées en marchant : 1,86 dalle
   # en montant d'un étage, 2,67 à plat, puis 3,13, 3,51 et 3,85 en
@@ -79,6 +83,7 @@ module Tour
     portes=PORTES.map{|r,c,l|[sur(s,r,c),sur(s,r,c+16),l]}
     serrures=portes.each_index.select{|i|portes[i][2]}
     sortie=sur(s,*SORTIE.take(2))
+    balcon=sur(s,25,3)
     chez=CLES.map{|k|sur(s,*k)}
     leviers=LEVIERS.map{|l|sur(s,*l)}
     raise 'One key per lock' unless CLES.size==serrures.size+1
@@ -88,7 +93,10 @@ module Tour
       solide=->(j,c){s[j].genre=='E' ? c==0 : s[j].genre=='Q' ? c==1 : true}
       main=cles.index(:hand)
       r=[]
-      s.each_index{|j|r<<[j,cles,couleur,reprise] if j!=i && solide[j,couleur] && saut?(s[i],s[j],portee)}
+      s.each_index do |j|
+        next if j==i || !solide[j,couleur] || !saut?(s[i],s[j],portee)
+        r<<[j,cles,couleur,j==balcon ? balcon : reprise]
+      end
       # Une chute ramène à la porte et rend la clé.
       r<<[reprise,cles.map{|k|k==:hand ? :home : k},couleur,reprise]
       cles.each_with_index do |k,n|

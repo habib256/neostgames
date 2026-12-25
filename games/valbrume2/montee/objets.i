@@ -98,8 +98,11 @@ ObjetsPas
 ; Au-dessus de la glace : calme, annonce, rafale, puis l'autre sens.
 Rafale
     clr.w Vent
+    cmp.w #28*384,Cote
+    bhs.s .calme
     cmp.w #CoteVent,Cote
     bhs.s .haut
+.calme
     clr.w PhaseVent
     rts
 .haut
@@ -164,9 +167,14 @@ Marteau
     beq.s .tampon
     clr.w Regard
 .tampon
-    move.w Front,d0
-    and.w #$80,d0
-    or.w d0,FeuRetenu
+    btst #7,Front+1
+    beq.s .tempo
+    ; Garder la direction du coup demandé, même après retour au neutre.
+    move.w Direction,d0
+    and.w #$8f,d0
+    move.w d0,FeuRetenu
+    clr.w Demande
+.tempo
     ; La botte se prépare et se retire deux fois plus vite.
     cmp.w #288,Geste
     bne.s .avance
@@ -204,12 +212,17 @@ Marteau
     clr.w ReversBref
     bra .revers
 .arme
-    tst.w FeuRetenu
+    move.w FeuRetenu,d0
     beq.s .charge
     clr.w FeuRetenu
+    bset #7,d7
+    and.w #15,d0
+    beq.s .simple
+    move.w d0,d6
+    bra .neuf
+.simple
     btst #7,d6
     beq .coup
-    bset #7,d7
 .charge
     tst.w Charge
     beq .neuf
@@ -568,13 +581,13 @@ RondesPas
     move.w #1,10(a2)
     move.w #170,d0
     bsr Note
-    bra.s .suite
+    bra .suite
 .contact
     move.w 4(a2),d1
     sub.w Cote,d1
     add.w #20*16,d1
     cmp.w #26*16,d1
-    bhi.s .suite
+    bhi .suite
     move.w (a2),d0
     add.w 6(a2),d0
     sub.w Angle,d0
@@ -599,14 +612,30 @@ RondesPas
     neg.w 8(a2)
     move.w #71,d0
     bsr Note
-    bra.s .suite
+    bra .suite
 .precis
     bra .retourne
 .peau
     move.w d0,d1
     add.w #1250,d1
     cmp.w #2500,d1
-    bhi.s .suite
+    bhi .suite
+    ; En retombant sur la carapace, haut relance le saut.
+    tst.w Chute
+    bpl.s .blesse
+    move.w Cote,d1
+    sub.w 4(a2),d1
+    cmp.w #8*16,d1
+    blt.s .blesse
+    move.w Direction,d1
+    and.w #$41,d1
+    or.w Demande,d1
+    beq.s .blesse
+    move.w #60,Chute
+    clr.w Demande
+    clr.w Grace
+    bra .retourne
+.blesse
     bsr Blesse
 .suite
     lea 12(a2),a2
@@ -634,6 +663,9 @@ Blesse
     clr.w Geste
     clr.w Garde
     clr.w Charge
+    clr.w FeuRetenu
+    clr.w DelaiCombo
+    clr.w ReversBref
     bsr RendCle
     move.w #800,d0
     bra Note
@@ -1108,9 +1140,135 @@ Lutin
 .fin
     rts
 
+; Deux lignes libres entre la tour et la consigne. Lire les délais du
+; jeu, sans minuterie parallèle. Le dernier appui prime sur le vent.
+JaugeTour
+    clr.w AlerteTour
+    move.w Porte,d0
+    or.w Rappel,d0
+    bne .efface
+    tst.w Sol
+    beq.s .vent
+    tst.w SurLift
+    bne.s .vent
+    move.l Support,d0
+    beq.s .vent
+    move.l d0,a0
+    cmp.w #3,4(a0)
+    bne.s .vent
+    ; Le deuxième conseil indique le sens de sortie de chaque dalle
+    ; fissurée, y compris au retour avec la clé de la couronne.
+    sub.l #Plan,d0
+    lsr.w #1,d0
+    lea Pistes,a1
+    move.w #DitFissureG,AlerteTour
+    cmp.b #DitSautG,2(a1,d0.w)
+    beq.s .delai
+    move.w #DitFissureD,AlerteTour
+.delai
+    move.w 6(a0),d0
+    sub.w #150,d0
+    moveq #40,d1
+    bra.s .danger
+.vent
+    cmp.w #170,PhaseVent
+    blo.s .marteau
+    move.w #DitVentD,AlerteTour
+    tst.w SensVent
+    beq.s .dir
+    move.w #DitVentG,AlerteTour
+.dir
+    move.w #220,d0
+    sub.w PhaseVent,d0
+    moveq #50,d1
+    tst.w d0
+    bgt.s .or
+    add.w #90,d0
+    moveq #90,d1
+.danger
+    moveq #-1,d4             ; encre 15, dalle ou vent actif
+    bra.s .trace
+.marteau
+    move.w Charge,d0
+    cmp.w #10,d0
+    blo.s .efface
+    move.w #DitArme,AlerteTour
+    moveq #48,d1
+    cmp.w d1,d0
+    blo.s .or
+    moveq #-1,d4
+    moveq #0,d5              ; encre 7, pleine charge
+    bra.s .largeur
+.or
+    moveq #0,d4              ; encre 5, préavis ou charge
+.trace
+    move.w d4,d5
+.largeur
+    move.w #2,EffaceJauge
+    mulu #64,d0
+    divu d1,d0
+    move.w #$fffe,d6
+    bra.s .barre
+.efface
+    tst.w EffaceJauge
+    beq.s .fin
+    subq.w #1,EffaceJauge
+    moveq #0,d6
+    moveq #0,d0
+.barre
+    move.l Dos,a0
+    lea 187*160+64(a0),a0
+    moveq #3,d3
+.mot
+    moveq #-1,d1
+    sub.w #16,d0
+    bpl.s .plein
+    move.w d0,d2
+    neg.w d2
+    cmp.w #16,d2
+    blo.s .decale
+    moveq #16,d2
+.decale
+    lsl.w d2,d1
+.plein
+    and.w d6,d1
+    move.w d1,(a0)
+    move.w d1,4(a0)
+    move.w d1,d2
+    and.w d5,d2
+    move.w d2,6(a0)
+    ; Le creux reste lisible en bleu sombre (encre 2).
+    move.w d1,d2
+    and.w d4,d2
+    not.w d1
+    and.w d6,d1
+    or.w d2,d1
+    move.w d1,2(a0)
+    move.l (a0),160(a0)
+    move.l 4(a0),164(a0)
+    addq.l #8,a0
+    dbra d3,.mot
+.fin
+    rts
+
 ; Une seule ligne de texte par image : le titre d'abord, sinon la consigne.
 ; Chacune est écrite une fois sur les deux pages, quand elle change.
 Textes
+    move.w Direction,d0
+    or.w Elan,d0
+    or.w Geste,d0
+    or.w Rappel,d0
+    or.w Porte,d0
+    bne.s .bouge
+    tst.w Sol
+    beq.s .bouge
+    cmp.w #50,ReposTour
+    bhs.s .titre
+    addq.w #1,ReposTour
+    bra.s .titre
+.bouge
+    clr.w ReposTour
+.titre
     moveq #0,d0
     move.w Cote,d0
     divu #Marche*16,d0
@@ -1130,30 +1288,18 @@ Textes
     cmp.w Annonce,d0
     beq.s .memeConsigne
     move.w d0,Annonce
-    move.w #8,AAnnoncer
+    move.w #2,AAnnoncer
 .memeConsigne
+    tst.w AAnnoncer
+    bne.s .consigne
     tst.w AEcrire
-    beq.s .consigne
+    beq.s .fin
     subq.w #1,AEcrire
     lea Entete,a1
     move.l Dos,a0
     lea 3*160+8(a0),a0
     move.w AEcrire,d3
-    bra.s .moitie
-.consigne
-    tst.w AAnnoncer
-    beq.s .fin
-    subq.w #1,AAnnoncer
-    move.w Annonce,d0
-    mulu #37,d0
-    lea Consignes,a1
-    adda.w d0,a1
-    move.l Dos,a0
-    lea 190*160+8(a0),a0
-    move.w AAnnoncer,d3
-; Un quart de ligne par image, sur chaque page tour à tour : le haut des
-; dix-huit premières lettres, le bas, puis les dix-huit dernières.
-.moitie
+    ; Le titre variable se compose toujours par quarts de ligne.
     btst #2,d3
     bne.s .gauche
     lea 18(a1),a1
@@ -1166,9 +1312,43 @@ Textes
     bra EcritLettres
 .fin
     rts
+.consigne
+    subq.w #1,AAnnoncer
+    move.l Dos,a0
+    lea 190*160+8(a0),a0
+    move.w Annonce,d0
+; D0 = numéro, A0 = début de ligne. Deux lettres par mot, encre 6.
+TraceConsigne
+    mulu #36*7,d0
+    lea Bandeaux,a1
+    adda.w d0,a1
+    moveq #6,d2
+.ligne
+colonne set 0
+    rept 18
+    move.w (a1)+,d1
+    move.w d1,colonne+2(a0)
+    move.w d1,colonne+4(a0)
+colonne set colonne+8
+    endr
+    lea 160(a0),a0
+    dbra d2,.ligne
+    rts
 
-; D0 = consigne utile à cet endroit. Détruit D1-D2/A0-A1.
+; D0 = consigne utile à cet endroit. Détruit D1-D2/D4/A0-A1.
 ChoisitConsigne
+    move.w AlerteTour,d0
+    bne .fin
+    tst.b Touches+$23
+    bne.s .aide
+    cmp.w #50,ReposTour
+    blo.s .avis
+.aide
+    tst.w Sol
+    beq.s .avis
+    move.l Support,d0
+    bne PisteTour
+.avis
     move.w Avis,d0
     tst.w DureeAvis
     bne .fin
@@ -1193,10 +1373,10 @@ ChoisitConsigne
     dbra d2,.levier
     moveq #DitMonte,d0
     tst.w SurLift
-    bne.s .fin
+    bne .fin
     moveq #DitPortee,d0
     tst.l CleTenue
-    bne.s .fin
+    bne .fin
     tst.w Sol
     beq.s .ailleurs
     bsr CherchePorte
@@ -1204,22 +1384,126 @@ ChoisitConsigne
     beq.s .ailleurs
     moveq #DitSerrure,d0
     cmp.w #5,d1
-    bhs.s .fin
+    bhs .fin
     moveq #DitPassage,d0
     rts
 .ailleurs
-    moveq #DitRafale,d0
-    cmp.w #170,PhaseVent
-    bhs.s .fin
     moveq #DitIntro,d0
     cmp.w #2*384,Cote
-    bls.s .fin
+    bls .fin
     moveq #DitEcu,d0
     cmp.w #4*384,Cote
-    bls.s .fin
+    bls .fin
+    moveq #DitCalme,d0
+    cmp.w #28*384,Cote
+    bhs .fin
+
     move.w Niveau,d0
     subq.w #1,d0            ; DitNiveau1 à DitNiveau5
 .fin
+    rts
+
+; H ou deux secondes immobile. Partir du tronçon sous les pieds,
+; jamais de l'angle le plus court vers une clé de l'autre côté du mur.
+PisteTour
+    move.l d0,a0
+    tst.w SurLift
+    beq.s .pierre
+    moveq #DitMonte,d0
+    move.w 4(a0),d1
+    cmp.w 8(a0),d1
+    blo.s .fin
+    moveq #DitSautG,d0
+.fin
+    rts
+.pierre
+    ; Huit octets par tronçon de Plan, quatre par piste.
+    sub.l #Plan,d0
+    lsr.w #1,d0
+    lea Pistes,a0
+    adda.w d0,a0
+    moveq #0,d1
+    move.b (a0)+,d1
+    bne.s .associe
+    moveq #0,d0
+    move.b (a0),d0
+    bra .passage
+.associe
+    lea Cles,a1
+    adda.w d1,a1             ; état de la clé associée à ce tronçon
+    move.w (a1),d2
+    moveq #0,d0
+    move.b (a0),d0
+    cmp.w #3,d2
+    beq.s .ouverte
+    cmp.w #1,d2
+    beq.s .porte
+    tst.w d2
+    beq.s .libre
+    ; Clé posée ou lancée. Sur le balcon, actionner le levier avant
+    ; de la reprendre pour ne pas repartir les mains pleines.
+    move.w -2(a1),d1
+    sub.w Cote,d1
+    bgt.s .dessus
+    blt.s .dessous
+    cmp.w #DitBraise,d0
+    bne.s .ramasse
+    tst.w Couleur
+    bne.s .ramasse
+    moveq #DitInverse,d0
+    rts
+.ramasse
+    cmp.w #2,d2
+    bne.s .sens
+    moveq #DitReprends,d0
+    rts
+.dessus
+    moveq #DitPlusHaut,d0
+    rts
+.dessous
+    moveq #DitDessous,d0
+    rts
+.ouverte
+    move.b 2(a0),d0
+    bra.s .passage
+.porte
+    move.b 1(a0),d0
+    cmp.w #DitQuartz,d0
+    bne.s .passage
+    tst.w Couleur
+    bne.s .rend
+    moveq #DitDepose,d0
+    rts
+.libre
+    cmp.w #DitDroite,d0
+    beq.s .sens
+    cmp.w #DitBraise,d0
+    bne.s .passage
+    tst.w Couleur
+    beq.s .rend
+    moveq #DitChange,d0
+    rts
+.sens
+    moveq #DitDroite,d0
+    move.w -4(a1),d1
+    sub.w Angle,d1
+    bpl.s .rend
+    moveq #DitGauche,d0
+.rend
+    rts
+.passage
+    cmp.w #DitPassageG,d0
+    beq.s .aligne
+    cmp.w #DitPassageD,d0
+    bne.s .rend
+.aligne
+    bsr CherchePorte
+    tst.w d0
+    beq.s .cherche
+    moveq #DitPassage,d0
+    rts
+.cherche
+    move.w d2,d0
     rts
 
 ComposeTitre
@@ -1231,11 +1515,11 @@ ComposeTitre
     lea Entete,a1
     move.w Butin,d0
     add.b #'0',d0
-    move.b d0,28(a1)
+    move.b d0,27(a1)
     moveq #0,d0
     move.w Cote,d0
     divu #Marche*16,d0
-    lea 33(a1),a1
+    lea 31(a1),a1
 DeuxChiffres
     and.l #$ffff,d0
     divu #10,d0
@@ -1245,6 +1529,6 @@ DeuxChiffres
     add.b #'0',d0
     move.b d0,1(a1)
     rts
-Gabarit dc.b "HEART OF THE MOUNTAIN  GEMS 0/9  00/30",0
+Gabarit dc.b "HEART OF THE MOUNTAIN GEMS 0/9 00/30",0
     even
     include "out/consignes.i"

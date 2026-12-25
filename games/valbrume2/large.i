@@ -137,9 +137,9 @@ CadreMer
     rts
 
 RetourNef
-    bsr MusiqueCharge
+    jsr MusiqueCharge
     bsr RechargeEau
-    bsr MusiqueJeu
+    jsr MusiqueJeu
     bsr CadreMer
     move.w #-1,Tableau
     move.w #2,RetourPlage
@@ -155,6 +155,9 @@ NouveauRepere
     clr.w (a0)+
     dbra d0,.raz
     clr.w ProchainSurf
+    clr.w Chaine
+    clr.w Serie
+    clr.w RafaleSurf
     clr.w Plongee
     lea Balises,a0
     moveq #(FinMer-Balises)/4-1,d0
@@ -299,12 +302,12 @@ RegleHoule
     lea Houles(pc),a0
     move.w PlanMer,d1
     beq.s .phare
-    ; Chaque plan a ses onze repères. L'illustration porte le numéro 1.
-    lea 22(a0),a0
+    ; Chaque plan a ses huit repères. L'illustration porte le numéro 1.
+    lea 16(a0),a0
     sub.w #Grain,d0
     cmp.w #3,d1
     bne.s .phare
-    lea 22(a0),a0
+    lea 16(a0),a0
     sub.w #Troncon,d0
 .phare
     move.w d0,d1
@@ -324,9 +327,9 @@ RegleHoule
 .note
     move.w d0,Ampleur
     rts
-Houles dc.w 100,108,122,138,152,168,188,208,228,246,256
-       dc.w 112,160,200,232,256,184,120,184,240,256,256
-       dc.w 108,120,136,152,168,184,196,196,176,136,96
+Houles dc.w 100,122,142,164,188,216,240,256
+       dc.w 112,200,256,172,120,240,256,256
+       dc.w 108,132,152,180,196,186,146,96
 
 ; A2/A3 = trains de houle, D0 = abscisse en octets. Résultat en D0.
 Niveau

@@ -36,8 +36,7 @@ Meteo
     ; épave, tonneau, or et soixante gouttes coûteraient une trame de plus.
     cmp.w #(Grain-512)/256,d0
     bhs.s .plein
-    mulu #3,d0
-    lsr.w #3,d0
+    lsr.w #1,d0
     add.w #16,d0
     bra.s .cible
 .plein

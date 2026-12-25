@@ -12,7 +12,6 @@ SYM=File.read('out/mer.lst').scan(/^(\w+) +0([012]):(\h{8})$/).to_h do |nom,sect
 end
 
 class Reprises < Parcours
-  POINTS=[300,200,100,50]
   def pose(nom,n) = envoie("poke #{(@base+SYM.fetch(nom)).to_s(16)} #{format('%04x',n)}")
   def verifie(nom,voulu)
     return if mot(nom)==voulu
@@ -50,12 +49,88 @@ class Reprises < Parcours
     fois.times{envoie('play R*6 .*6')}
   end
 
+  def code(nombre)
+    touche('2e')
+    envoie('run 4')
+    nombre.digits.reverse.each do |chiffre|
+      touche('%02x'%(chiffre==0 ? 11 : chiffre+1))
+      envoie('run 4')
+    end
+  end
+  def pause
+    touche('19')
+    envoie('run 6')
+    raise 'Pause not entered' if mot('Suspendu')==0
+    temps=mot('Temps')
+    envoie('run 60')
+    verifie('Temps',temps)
+    vue('pause')
+  end
+  def confort
+    code(1111)
+    envoie('run 55')
+    verifie('Etat',0)
+    [[1357,0,8000],[2648,5,6750],[3719,10,5500]].each do |nombre,etape,plafond|
+      code(nombre)
+      salle(etape)
+      verifie('Maximum',plafond)
+      verifie('RangTotal',0)
+      echap
+    end
+    code(4826)
+    salle(15)
+    verifie('Maximum',4250)
+    envoie('run 325')
+    raise 'Lava not rising' unless mot('Lave')<182
+    pause
+    texte=(0...40).step(2).map{|i|mot('EnteteDefi',i)}.pack('n*')
+    raise "Missing room goal #{texte.inspect}" unless texte.start_with?(' ROOM 16   TIME ') && texte.include?('*GOAL 0018S50')
+    raise 'Wrong chapter code' unless [mot('CodeSalle'),mot('CodeSalle',2)].pack('n*')=='4826'
+    vue('room-pause')
+    touche('19')
+    envoie('run 60')
+    verifie('RangChocs',1)
+    verifie('Lave',182)
+    pause
+    touche('13')
+    envoie('run 45')
+    salle(15)
+    verifie('RangChocs',0)
+    verifie('Lave',182)
+    verifie('RangTotal',0)
+    echap
+    droite(2)
+    envoie('play F*6 .*6')
+    salle(10)
+    verifie('Maximum',5500)
+    # L'échelle arrive sur le palier fixe, séparé du tapis.
+    pose('BramX',279*16)
+    pose('BramY',176*16)
+    pose('Sol',176*16)
+    envoie('play U*48 .*12')
+    x=mot('BramX')
+    raise 'Exposed ladder' unless mot('Abri')>0 && mot('Sol')==135*16
+    envoie('play .*40')
+    verifie('BramX',x)
+    verifie('RangChocs',0)
+    envoie('play L*6')
+    verifie('Abri',0)
+    echap
+    partage=(mot('Partage')<<16)+mot('Partage',2)
+    code(5963)
+    attend{envoie('peek 70 4').split.last.hex>=0xe00000}
+    raise 'Tower code failed' unless envoie("peek #{partage.to_s(16)} 2").split.last.hex==1 &&
+      envoie("peek #{(partage+8).to_s(16)} 2").split.last.hex==3000
+    puts 'Five codes, lava, pause, retry, mine entry and sheltered landing OK'
+  end
   def joue
     envoie('save 2')
+    confort
+    envoie('load 2')
     envoie('run 10')
     vue('menu-vide')
     droite(5)
-    verifie('Choix',3)
+    verifie('Choix',4)
     # Entrer dans les mines : nouvelle partie, aucun or.
     pose('Pieces',150)
     touche('04')
@@ -66,28 +141,28 @@ class Reprises < Parcours
     verifie('Reprise',11)
     vue('menu-repos')
     droite(5)
-    verifie('Choix',4)
+    verifie('Choix',5)
     vue('menu-choix')
     envoie('play F*6 .*2')
     traverse(10)
     verifie('RangSalle',0)
-    verifie('RangTotal',300)
+    verifie('RangTotal',250)
     salle(11)
     envoie('run 4')
     vue('bilan')
     raise 'Missing room summary' unless mot('RangMontre')!=0
     # Le total reste après Échap et la salle quittée ne se paie pas deux fois.
     echap
-    droite(4)
+    droite(5)
     envoie('play F*6 .*2')
     # Deux chocs font un B. Un contre en rachète un, plafonds compris.
     traverse(11){pose('RangChocs',2); pose('RangContres',1); pose('RangPrime',100)}
     verifie('RangSalle',1)
-    verifie('RangTotal',300+200+10+100)
+    verifie('RangTotal',250+155+10+50)
     # Une salle lente mais propre reste payée.
     traverse(12){pose('RangTemps',3500)}
     verifie('RangSalle',3)
-    verifie('RangTotal',660)
+    verifie('RangTotal',510)
     salle(13)
     envoie('run 170')
     verifie('RangMontre',0)
@@ -101,7 +176,7 @@ class Reprises < Parcours
     # Le lanceur reçoit la demande, le total plafonné et la reprise.
     attend{envoie('peek 70 4').split.last.hex>=0xe00000}
     legs=envoie("peek #{partage.to_s(16)} 8").split.last.scan(/..../).map(&:hex)
-    raise "Bad handover #{legs}" unless legs==[1,9999,0,22]
+    raise "Bad handover #{legs}" unless legs==[1,10000,0,22]
     puts 'Total cap and handover to the climb OK'
     envoie('load 2')
     # Crique : le raccourci remet le total à zéro, Continue le garde.
@@ -110,7 +185,7 @@ class Reprises < Parcours
     verifie('RangTotal',0)
     pose('RangTotal',777)
     echap
-    droite(4)
+    droite(5)
     envoie('play F*6 .*2')
     attend{mot('Etat')==4 && mot('Etape')==0 && mot('Accoste')==0}
     verifie('RangTotal',777)
@@ -124,23 +199,39 @@ class Reprises < Parcours
     pose('RangTotal',777)
     pose('Suite',9)
     traverse(9)
-    verifie('RangTotal',1077)
+    verifie('RangTotal',1027)
     verifie('Reprise',11)
     attend{mot('Etat')==5 && mot('FinPlage')>=20}
     vue('col')
     touche('04')
     salle(10)
-    verifie('RangTotal',1077)
+    verifie('RangTotal',1027)
     # Arrivée par la mer. Placer la fin du trajet et 150 pièces.
     echap
     envoie('play F*6 .*2')
     attend{mot('Etat')==1 && mot('Chrono')>10}
     pose('Pieces',150)
+    pause
+    touche('19')
+    envoie('run 20')
+    verifie('Suspendu',0)
+    verifie('Etat',1)
+    pose('Chrono',9200)
+    pose('Surfs',30)
+    pose('EssaisSurf',40)
+    pose('Heurts',2)
+    pose('RecordRoute',12)
     pose('Arrivee',mot('Temps'))
     pose('Etat',2)
-    envoie('run 90')
+    envoie('run 100')
+    verifie('Etat',2)
+    bilan=' SURF 075 PCT  HITS 002  BEST RUN 12'
+    lu=(0...bilan.size).step(2).map{|i|mot('RangTexte',i)}.pack('n*')
+    raise "Sea recap #{lu.inspect}" unless lu==bilan
+    vue('recap')
+    envoie('run 110')
     attend{mot('Etat')==4 && mot('Etape')==0}
-    verifie('RangTotal',750)
+    verifie('RangTotal',150+300+(10000-mot('Chrono'))/4)
     puts 'Cove Continue, single hit and sea gold OK'
   ensure
     @io.close

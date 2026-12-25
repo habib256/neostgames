@@ -115,8 +115,8 @@ def cadence(trames)
   end
 end
 
-# Trois plans de dix leçons. Une leçon dure 2 048 unités de route.
-TRONCON=20480
+# Trois plans de sept leçons. Une leçon dure 2 048 unités de route.
+TRONCON=7*2048
 def lecon(v) = v['Distance'].div(256*2048)
 
 def verifie_lecons(route)
@@ -125,15 +125,15 @@ def verifie_lecons(route)
   end
   par_lecon=poses.group_by(&:first).transform_values{|l|l.map(&:last)}
   raise 'Hazard before its lesson' unless (0..2).none?{|k|par_lecon.key?(k)} &&
-    par_lecon.fetch(3).uniq==[1] && (10..20).none?{|k|par_lecon.key?(k)}
-  raise 'Reefs come before the wrecks' unless par_lecon.fetch(5).include?(2) && (3..6).none?{|k|par_lecon.fetch(k,[]).include?(3)}
-  requins=(20..29).map{|k|par_lecon.fetch(k,[]).count(4)}
-  raise "Shark lessons #{requins}" unless poses.none?{|k,type|type==4 && k<21} &&
-    requins[1,2].sum.between?(1,3) && requins[3,2].sum>requins[1,2].sum
+    par_lecon.fetch(3).uniq==[1] && (7..14).none?{|k|par_lecon.key?(k)}
+  raise 'Reefs come before the wrecks' unless par_lecon.fetch(4).include?(2) && (3..4).none?{|k|par_lecon.fetch(k,[]).include?(3)}
+  requins=(14..20).map{|k|par_lecon.fetch(k,[]).count(4)}
+  raise "Shark lessons #{requins}" unless poses.none?{|k,type|type==4 && k<15} &&
+    requins[1].between?(1,3) && requins[2]>requins[1]
   # La houle grossit dans le premier plan. Une accalmie coupe l'orage.
   houle=route.group_by{|v|lecon(v)}.transform_values{|l|l.last['Ampleur']}
-  raise 'Swell lessons' unless (0..9).each_cons(2).all?{|a,b|houle[a]<houle[b]} &&
-    houle[15]<houle[13]/2+10 && houle[18]>240
+  raise 'Swell lessons' unless (0..6).each_cons(2).all?{|a,b|houle[a]<houle[b]} &&
+    houle[10]<houle[8]/2+10 && houle[12]>240
 end
 
 def verifie_balises(route)
@@ -167,7 +167,7 @@ def verifie_chenal(trames,rapide)
   raise 'Missing finish' unless trames.any?{|v|v['Etat']==4}
   raise 'Camera sequence' unless mer.chunk{|v|v['PlanMer']}.map(&:first)==[0,1,2,3]
   durees=cadence(mer)
-  raise "Sea frame pacing: #{durees.tally}" unless durees.size>4500 && durees.all?{|d|d==2}
+  raise "Sea frame pacing: #{durees.tally}" unless durees.size>3950 && durees.all?{|d|d==2}
   vision=mer.select{|v|v['PlanMer']==1}
   raise 'Still not held' unless vision.map{|v|v['image']}.tally.values.max>=125 &&
     vision.map{|v|v['Chrono']}.uniq.size==1 && vision.size.between?(130,260)
@@ -219,6 +219,10 @@ def verifie_chenal(trames,rapide)
       next true if v['Surfs']==u['Surfs']
       v['Serie'].between?(1,[5,v['Surfs']].min) && v['Pieces']-u['Pieces']>=1+v['Serie']
     end
+    raise 'Missing surge or recap' unless route.any?{|v|v['RafaleSurf']>0} &&
+      route.last['EssaisSurf']>=route.last['Surfs'] && route.last['RecordRoute']==route.map{|v|v['Chaine']}.max
+    raise 'Surf counters' unless route.map{|v|v['Chaine']}.max>=10 &&
+      route.each_cons(2).all?{|u,v|v['RecordSurf']>=[v['Chaine'],u['RecordSurf']].max}
     raise 'Storm flight missing' unless large.any?{|v|v['Pluie']==60 && v['Vol']>=12 && v['Vent']>=4}
     raise 'No giant launch' unless large.any?{|v|degagement(v)>44*256 && v['Vol']>12}
     raise 'No landing bonus' unless route.each_cons(2).any? do |u,v|
@@ -227,10 +231,10 @@ def verifie_chenal(trames,rapide)
     end
     raise 'Hit while jumping over hazards' unless route.last['Heurts']==0
     raise 'No barrel bonus' unless route.each_cons(2).any? do |u,v|
-      v['Bris']>u['Bris'] && v['Pieces']>=u['Pieces']+3 && v['Heurts']==u['Heurts']
+      v['Bris']>u['Bris'] && v['Pieces']>=u['Pieces']+3 && v['Heurts']==u['Heurts'] && v['Survent']>=50
     end
     raise 'Missed gold arcs' unless route.last['Pieces']>=800 && large.last['Pieces']-large.first['Pieces']>=50
-    raise "Sharks dodged #{route.last['Esquives']}" unless route.last['Esquives']>=8
+    raise "Sharks dodged #{route.last['Esquives']}" unless route.last['Esquives']>=5
   else
     # Même avec l'étrave immergée au-delà de l'enfoncement normal au large
     # (640/256 pixel), la coque dans
@@ -253,7 +257,7 @@ CHARGE_CRIQUE=42
 # ou deux trames plus tard selon sa phase, donc selon la taille du programme.
 # Sans pilotage fin, un choc de plus ou de moins déplace alors l'arrivée.
 # La mesurer d'abord, puis exiger la même au passage complet.
-TRAVERSEES=(12000..24000)
+TRAVERSEES=(8000..17000)
 # Une impulsion vers le haut par vague : ici toutes les 24 trames, feu tenu.
 def impulsions(de,a) = (de...a).step(24).flat_map{|t|[[t,'81'],[t+8,'80']]}.to_h
 
@@ -281,7 +285,7 @@ def verifie(trames,t,traversee)
   menu=r+5200
   etats=[42,80,120,240,300,940].map{|i|trames[menu+i]['Etat']}
   raise "Menu or demo failed: #{etats}" unless etats==[0,3,3,1,0,3]
-  raise 'Demo not sailing' unless trames[menu+60..menu+160].any?{|v|v['Allure']>=640}
+  raise 'Demo not sailing' unless trames[menu+70..menu+170].any?{|v|v['Allure']>=640}
   jeu=trames[t-250..menu+950]
   suite=trames[s..r].index{|v|v['Etape']==1 && v['TempsPlage']==2}
   raise 'Second coast room missing' unless suite && suite.between?(905,1040)
@@ -351,7 +355,7 @@ def verifie(trames,t,traversee)
     large=v['PlanMer']==2
     raise "Constraint drift: #{longueur}" unless (longueur-(large ? 14 : 44)).abs<0.2
     limites=large ? (-90*256..38*256) : (-68*256..24*256)
-    raise 'Unstable ship' if !limites.cover?(h) || pente.abs>(large ? 6 : 15)*256
+    raise "Unstable ship #{[v['Chrono'],v['PlanMer'],h/256.0,pente/256.0]}" if !limites.cover?(h) || pente.abs>(large ? 6 : 15)*256
   end
   # Vérifier la séparation réelle de la coque et de la mer, indépendamment
   # du drapeau de vol. Toutes les sondes doivent sortir en même temps.
@@ -394,7 +398,7 @@ Dir.mktmpdir('beyond') do |dir|
     sondes=%w[Temps Trames Chrono Etat Allure Assiette Hauteur Pente PenteVue Demi Poupe Proue EauAvant EauMilieu EauArriere Vol Gerbe Choc Pluie Vent TempsPlage BramX BramY Sol SauveY Butin CoffreOuvert Levee Protection Accoste Phase Pose Camera Geste Garde Charge Course Elan Regard Etape Suite Tintement Puissance TempsGeste EauEcrasee].flat_map do |nom|
       ['--probe',"#{nom}=#{(base+SYM.fetch(nom)).to_s(16)}:2"]
     end
-    sondes+=%w[Pieces Parfaits Surfs Serie Plongee VoileTenue Voilure Direction Demande Conseil BarreVol DepartVol Survent Appel Bris Esquives Heurts MessageMer Eclair Tonnerre PlanMer AppuiMer Accord Ampleur Onde].flat_map do |nom|
+    sondes+=%w[Pieces Parfaits Surfs Serie RafaleSurf EssaisSurf RecordRoute Chaine RecordSurf Plongee VoileTenue Voilure Direction Demande Conseil BarreVol DepartVol Survent Appel Bris Esquives Heurts MessageMer Eclair Tonnerre PlanMer AppuiMer Accord Ampleur Onde].flat_map do |nom|
       ['--probe',"#{nom}=#{(base+SYM.fetch(nom)).to_s(16)}:2"]
     end
     %w[Tonneau Obstacle].each_with_index do |nom,i|
@@ -407,44 +411,44 @@ Dir.mktmpdir('beyond') do |dir|
     sondes+=['--probe',"Distance=#{(base+SYM.fetch('Distance')).to_s(16)}:4"]
     # Présenter le paquet avant le premier des deux pas à Temps=302.
     t=depart+300
-    # Les gestes sont exprimés relativement au débarquement prévu.
-    # Les changements du temps de traversée se voient dans la sonde.
-    # Partir à froid, comme le passage complet : un état rechargé n'a pas
-    # la même phase de clavier et peut arriver cent trames plus tard.
-    essai=mesure(cmd,t+TRAVERSEES.max+10,
-      *%w[Etat TempsPlage].flat_map{|nom|['--probe',"#{nom}=#{(base+SYM.fetch(nom)).to_s(16)}:2"]},
-      *{0=>'80',400=>'88',800=>'84',1664=>'80'}.flat_map{|dt,j|['--joy-at',(t+dt).to_s,j]})
-    rive=essai.index{|v|v['Etat']==4 && v['TempsPlage']==2}
-    # L'état 1 suit l'appui de deux à trois trames, comme dans verifie.
-    lance=essai.index{|v|v['Etat']==1}
-    raise "Unexpected crossing time #{rive && rive-lance}" unless rive && TRAVERSEES.cover?(rive-lance)
-    traversee=rive-lance
-    s=t+traversee
-    r=s+1070
-    mer={0=>'80',400=>'88',800=>'84',1664=>'80',traversee-CHARGE_CRIQUE-30=>'00'}
     plage={42=>'08',68=>'09',76=>'08',165=>'01',226=>'04',267=>'05',277=>'04',
            312=>'05',322=>'04',358=>'01',420=>'80',426=>'00',466=>'04',
            487=>'08',528=>'09',536=>'08',581=>'01',642=>'08',652=>'00',
            655=>'02',664=>'00',668=>'82',676=>'00',692=>'81',702=>'00',
            732=>'80',788=>'00',810=>'04',818=>'00',820=>'01',828=>'00',832=>'80',840=>'00',
            877=>'08',882=>'00',887=>'08',890=>'09',903=>'08',943=>'00'}
-    # Lâcher assez tôt : un bond en cours à cet instant retarde le freinage.
-    retour=impulsions(300,4990).merge(5000=>'00')
-    menu=r+5200
-    demo={30=>'08',36=>'00',42=>'08',48=>'00',54=>'08',60=>'80',70=>'00',210=>'80',220=>'00'}
-    # Touche 2 au milieu de la démo. Laisser le coffre intact et courir
-    # jusqu'à la herse. Revenir au menu et essayer aussi le choix joystick.
-    direct=menu+960+CHARGE_CRIQUE
-    sans_coffre=plage.reject{|dt,_|dt.between?(420,487)}.merge(420=>'00',512=>'08').sort.to_h
-    reprise={1040=>'08',1056=>'80',1064=>'00',1140=>'08',1196=>'00'}
-    gestes=[[t,mer],[s,plage],[r,retour],[menu,demo],[direct,sans_coffre],[direct,reprise]].flat_map do |origine,parcours|
-      parcours.flat_map{|dt,j|['--joy-at',(origine+dt).to_s,j]}
-    end
-    touches={s+860=>'2a',r=>'01',r+40=>'39',r+70=>'13',r+180=>'13',menu=>'01',menu+270=>'01',
-             direct-CHARGE_CRIQUE=>'03',direct+1000=>'01',direct+1270=>'01',direct+1330=>'01'}
-    clavier=touches.flat_map{|trame,k|['--scancode-at',trame.to_s,k]}
     Parcours.new(cmd,base,etat).joue(plage) if parties.include?('terre')
     if parties.include?('mer')
+      # Les gestes sont exprimés relativement au débarquement prévu.
+      # Les changements du temps de traversée se voient dans la sonde.
+      # Partir à froid, comme le passage complet : un état rechargé n'a pas
+      # la même phase de clavier et peut arriver cent trames plus tard.
+      essai=mesure(cmd,t+TRAVERSEES.max+10,
+        *%w[Etat TempsPlage].flat_map{|nom|['--probe',"#{nom}=#{(base+SYM.fetch(nom)).to_s(16)}:2"]},
+        *{0=>'80',400=>'88',800=>'84',1664=>'80'}.flat_map{|dt,j|['--joy-at',(t+dt).to_s,j]})
+      rive=essai.index{|v|v['Etat']==4 && v['TempsPlage']==2}
+      # L'état 1 suit l'appui de deux à trois trames, comme dans verifie.
+      lance=essai.index{|v|v['Etat']==1}
+      raise "Unexpected crossing time #{rive && rive-lance}" unless rive && TRAVERSEES.cover?(rive-lance)
+      traversee=rive-lance
+      s=t+traversee
+      r=s+1070
+      mer={0=>'80',400=>'88',800=>'84',1664=>'80',traversee-CHARGE_CRIQUE-30=>'00'}
+      # Lâcher assez tôt : un bond en cours à cet instant retarde le freinage.
+      retour=impulsions(300,4990).merge(5000=>'00')
+      menu=r+5200
+      demo={30=>'08',36=>'00',42=>'08',48=>'00',54=>'08',58=>'00',64=>'08',70=>'80',78=>'00',210=>'80',220=>'00'}
+      # Touche 2 au milieu de la démo. Laisser le coffre intact et courir
+      # jusqu'à la herse. Revenir au menu et essayer aussi le choix joystick.
+      direct=menu+960+CHARGE_CRIQUE
+      sans_coffre=plage.reject{|dt,_|dt.between?(420,487)}.merge(420=>'00',512=>'08').sort.to_h
+      reprise={1040=>'08',1056=>'80',1064=>'00',1140=>'08',1196=>'00'}
+      gestes=[[t,mer],[s,plage],[r,retour],[menu,demo],[direct,sans_coffre],[direct,reprise]].flat_map do |origine,parcours|
+        parcours.flat_map{|dt,j|['--joy-at',(origine+dt).to_s,j]}
+      end
+      touches={s+860=>'2a',r=>'01',r+40=>'39',r+70=>'13',r+180=>'13',menu=>'01',menu+270=>'01',
+               direct-CHARGE_CRIQUE=>'03',direct+1000=>'01',direct+1270=>'01',direct+1330=>'01'}
+      clavier=touches.flat_map{|trame,k|['--scancode-at',trame.to_s,k]}
       trames=mesure(cmd,direct+1390,*sondes,*gestes,'--key-hold','6',*clavier)
       raise "TOS exit failed on #{m}" unless trames.last['v']==boot[depart-1]['v']
       puts "#{m.upcase} AUTO, keyboard and TOS exit OK"
@@ -490,7 +494,7 @@ Dir.mktmpdir('beyond') do |dir|
       # Tenir la proue vers l'avant du haut du vol jusqu'après la gerbe,
       # et piquer au troisième saut de l'orage. La voile reste bordée.
       barreur=Barreur.new(cmd,etat,sondes)
-      temoins=barreur.traverse(rapide-boot.size,appui:14,suite:24)
+      temoins=barreur.traverse(rapide,appui:14,suite:24)
       course=barreur.trace
       verifie_chenal(course,true)
       raise 'Lost sail on a trim or dive' if course.any? do |v|
@@ -517,19 +521,28 @@ Dir.mktmpdir('beyond') do |dir|
       poses=course.select{|v|v['Etat']==1 && v['PlanMer']!=1 && v['Trames']==1}
       contacts=poses.each_cons(3).select{|u,v,_|v['Surfs']>u['Surfs']}
       ecarts=contacts.map{|c|c.map{|v|[v['Chrono'],signe(v['Assiette'])]}}
-      raise "Trim lost on landing: #{contacts.size} #{ecarts.reject{|c|c.all?{|_,a|a==-16}}}" unless contacts.size>=80 &&
+      raise "Trim lost on landing: #{contacts.size} #{ecarts.reject{|c|c.all?{|_,a|a==-16}}}" unless contacts.size>=52 &&
         contacts.flatten.all?{|v|signe(v['Assiette'])==-16}
-      # Le troisième tremplin porte moins que le quatrième. Dans chaque
-      # paire courte puis longue, le second vol dure plus longtemps, de
-      # 120 ms en moyenne. Comparer à allure de surf : un
-      # départ ralenti par un tonneau plane plus longtemps.
-      alternances=contacts.map(&:first).each_cons(2).select do |u,v|
+      # Le quatrième tremplin doit toujours porter plus haut que le
+      # troisième. Au-delà de 58 px le vent freine la montée (Poussee).
+      # Pour la durée, comparer les vols sans ce frein ni accélération
+      # entre les deux réceptions. Le second doit durer 120 ms de plus
+      # en moyenne, soit trois images.
+      sommets=poses.group_by{|x|x.values_at('PlanMer','DepartVol')}.transform_values do |vol|
+        vol.map{|x|-signe(x['Hauteur'])}.max
+      end
+      sommet=->(v){sommets.fetch(v.values_at('PlanMer','DepartVol'))}
+      paires=contacts.map(&:first).each_cons(2).select do |u,v|
         u['PlanMer']!=2 && u['PlanMer']==v['PlanMer'] && u['DepartVol']/256%8==4 &&
           v['DepartVol']/256==u['DepartVol']/256+2 && [u,v].all?{|x|x['Allure']>=1175}
       end
-      raise "Uniform coastal jumps: #{alternances.map{|u,v|[u['PlanMer'],u['Vol'],v['Vol'],u['Allure'],v['Allure']]}}" unless alternances.size>=3 &&
-        alternances.all?{|u,v|v['Vol']>u['Vol']} &&
-        alternances.sum{|u,v|v['Vol']-u['Vol']}>=6*alternances.size
+      hauteurs=paires.map{|u,v|[sommet.call(u),sommet.call(v)]}
+      raise "Uniform launch heights: #{hauteurs}" unless hauteurs.all?{|u,v|v>u+2*256}
+      alternances=paires.select{|u,v|sommet.call(v)<=58*256 && v['Allure']<=u['Allure']}
+      ecarts=alternances.map{|u,v|v['Vol']-u['Vol']}
+      raise "Uniform coastal jumps: #{ecarts}" unless ecarts.size>=6 &&
+        ecarts.all?(&:positive?) && ecarts.sum>=6*ecarts.size
+      puts "Coastal jumps: #{hauteurs.size} higher launches, #{ecarts.size} longer flights"
       aides=poses.reject{|v|v['Conseil']==0}
       raise 'Late or misplaced flight cue' unless aides.all? do |v|
         (v['BarreVol']&v['Conseil'])==0 && v['Vol']>0 &&
@@ -591,7 +604,7 @@ Dir.mktmpdir('beyond') do |dir|
     reprise.call do
       # Un autre barreur, plus tardif à chaque saut, sur la même route.
       tardif=Barreur.new(cmd,etat,sondes)
-      tardif.traverse(rapide-boot.size,appui:26,suite:24,large:44)
+      tardif.traverse(rapide,appui:26,suite:24,large:44)
       verifie_chenal(tardif.trace,true)
       puts 'Late trim on the whole crossing OK'
     end if parties.include?('tardif')

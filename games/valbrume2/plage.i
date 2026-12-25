@@ -35,7 +35,7 @@ Debarque
     ; Deux pointeurs découverts à partir des sentinelles du plan.
     lea Terrain,a0
     bsr Pointeurs
-    bsr RangDebut
+    bsr DebutSalle
     move.w #680,Note
     move.w #10,Duree
     rts
@@ -87,6 +87,16 @@ PasPlage
     beq.s .pas
     subq.w #1,Protection
 .pas
+    tst.w Abri
+    beq.s .meca
+    move.w Direction,d0
+    and.w #$ce,d0
+    beq.s .abri
+    clr.w Abri
+    bra.s .meca
+.abri
+    subq.w #1,Abri
+.meca
     bsr MecaPas
     bsr RouagesPas
     bsr EnigmePas
@@ -100,6 +110,10 @@ PasPlage
     tst.w Sol
     beq .bord
     move.w #6,BordSaut
+    ; Espace permet de sauter même si haut est encore enfoncé.
+    btst #6,d6
+    bne .course
+.echelles
     tst.w Catalogue
     bne .course
     tst.w Geste
@@ -120,10 +134,25 @@ PasPlage
     beq .course
     move.w BramX,d0
     sub.w (a0),d0
-    add.w #9*16,d0
-    cmp.w #18*16,d0
+    ; Ne tenir compte de l'élan qu'à l'approche du pied ou du sommet.
+    ; En vol ou à l'arrêt, il faut être à portée du barreau.
+    move.w d0,d1
+    bpl.s .distance
+    neg.w d1
+.distance
+    cmp.w #9*16,d1
+    bls.s .hauteur
+    cmp.w #14*16,d1
     bhi.s .suite
+    tst.w Sol
+    beq.s .suite
+    move.w Elan,d1
+    beq.s .suite
+    eor.w d1,d0
+    bpl.s .suite
+.hauteur
     move.w Sol,d0
+    beq.s .attrape
     btst #0,d6
     beq.s .descend
     cmp.w 2(a0),d0
@@ -133,18 +162,28 @@ PasPlage
     beq.s .suite
     cmp.w 4(a0),d0
     beq.s .saisit
+    bra.s .suite
+.attrape
+    ; Réserver les huit derniers pixels au saut anticipé à la réception.
+    move.w BramY,d0
+    cmp.w 4(a0),d0
+    blt.s .suite
+    add.w #8*16,d0
+    cmp.w 2(a0),d0
+    ble.s .saisit
 .suite
     lea 6(a0),a0
-    bra.s .cherche
+    bra .cherche
 .saisit
     move.l a0,Echelle
-    ; Prendre l'échelle immédiatement. Rattraper les neuf pixels de
-    ; tolérance à l'écran sans déplacer les appuis ni la zone de contact.
+    ; Prendre l'échelle immédiatement. Rattraper l'écart à l'écran
+    ; sans déplacer les appuis ni la zone de contact.
     move.w BramX,d0
     sub.w (a0),d0
     move.w d0,RaccordX
     move.w (a0),BramX
     clr.w Elan
+    clr.w Chute
     clr.w Sol
     clr.w BordSaut
     clr.w DoublePas
@@ -155,8 +194,18 @@ PasPlage
     bra .grimpe
 .bord
     tst.w BordSaut
-    beq .course
+    beq.s .rattrape
     subq.w #1,BordSaut
+    bra.s .course
+.rattrape
+    ; Un nouvel appui droit vers le haut pendant la descente. Garder
+    ; haut pour rebondir, sauter en diagonale ou avec Espace reste libre.
+    tst.w Chute
+    ble.s .course
+    cmp.w #1,d6
+    bne.s .course
+    btst #0,Front+1
+    bne .echelles
 .course
     bsr AllureBram
 .inertie
@@ -267,6 +316,8 @@ PasPlage
     cmp.w 2(a0),d2
     bgt .autre
     move.w 4(a0),d0
+    cmpa.l PontCasse,a0
+    beq .autre
     cmp.w d0,d1
     bgt .autre
     cmp.w BramY,d0
@@ -299,20 +350,34 @@ PasPlage
     move.w d0,BramY
     move.w d0,Sol
     clr.w Chute
-    bra.s .objets
+    bra .objets
 .autre
     lea 6(a0),a0
     bra .troncon
 .chute
     cmp.w #181*16,BramY
     bgt Reprend
-    bra.s .objets
+    bra .objets
 .grimpe
     move.l Echelle,a0
     clr.w Demande
     move.w Direction,d6
+    btst #1,d6
+    bne.s .baisse
+    ; Saut depuis un barreau. Passer par la même accélération et le
+    ; même arc qu'au sol. Seule la montée à son terme valide le palier.
+    move.w Front,d0
+    and.w #$c0,d0
+    beq.s .monte
+    clr.l Echelle
+    clr.w RaccordX
+    clr.w Abri
+    move.w #1,Demande
+    move.w #1,BordSaut
+    bra .course
+.monte
     btst #0,d6
-    beq.s .baisse
+    beq.s .objets
     sub.w #16,BramY
     move.w 4(a0),d0
     cmp.w BramY,d0
@@ -321,8 +386,12 @@ PasPlage
     move.w d0,SauveY
     bra.s .sort
 .baisse
-    btst #1,d6
-    beq.s .objets
+    ; Bas seul descend à un pixel par pas. Feu permet de glisser,
+    ; puis de s'arrêter sur un barreau en relâchant le manche.
+    btst #7,d6
+    beq.s .lent
+    add.w #32,BramY
+.lent
     add.w #16,BramY
     move.w 2(a0),d0
     cmp.w BramY,d0
@@ -330,6 +399,9 @@ PasPlage
 .sort
     clr.w RaccordX
     clr.l Echelle
+    ; Tant que le manche reste neutre à la sortie, le joueur peut
+    ; observer la ronde. Le premier mouvement rend les contacts.
+    move.w #60,Abri
     bra .pose
 .objets
     bsr SuiviBram
@@ -345,6 +417,9 @@ PasPlage
     bsr Guette
 .sortie
     bsr VaguePas
+    bsr RoiPas
+    bsr MagmaPas
+    bsr PiegesPas
     bsr RangPas
     bsr RetourPas
     bsr EiraPas
@@ -411,6 +486,11 @@ OuvreCoffre
 .contact
     bsr FrappeActive
     beq.s .fin
+    cmp.w #4,Etape
+    bne.s .ouvre
+    btst #0,Butin+1
+    beq.s .fin
+.ouvre
     st CoffreOuvert
     move.w #220,Note
     move.w #18,Duree
@@ -470,6 +550,23 @@ Patrouille
     tst.w 10(a2)
     beq.s .actif
     bmi.s .dos
+    ; Après un étourdissement, laisser Bram finir sa réception et
+    ; s'écarter. La garde de Deep Throne suit son propre compte à rebours.
+    cmp.w #1,10(a2)
+    bne.s .attente
+    cmp.w #SalleVagues,Etape
+    beq.s .attente
+    move.w BramY,d0
+    sub.w 8(a2),d0
+    add.w #24*16,d0
+    cmp.w #36*16,d0
+    bhi.s .attente
+    move.w BramX,d0
+    sub.w (a2),d0
+    add.w #24*16,d0
+    cmp.w #48*16,d0
+    bls .fin
+.attente
     subq.w #1,10(a2)
     rts
 .dos
@@ -485,10 +582,16 @@ Patrouille
     bra.s .corps
 .actif
     bsr AvanceCrabe
+    tst.w Abri
+    bne .fin
     tst.w Protection
     bne .fin
     bsr ContactBram
-    tst.w 10(a2)
+    ; À moins de quinze pixels, le corps et l'écu peuvent toucher
+    ; au même pas. Ne pas traiter une seconde fois un contact que
+    ; l'écu ou la carapace vient déjà de repousser.
+    move.w 10(a2),d0
+    or.w Protection,d0
     bne .fin
 .corps
     tst.w 8(a2)
@@ -517,7 +620,7 @@ Patrouille
     ble.s .heurte
     cmp.w d1,d0
     blo.s .heurte
-    move.w #-40,Chute
+    bsr RebondBram
     tst.w 10(a2)
     bmi Elimine
     bsr ImpactFiche
@@ -531,6 +634,9 @@ Patrouille
     bmi.s .fin
     neg.w 2(a2)
 Blesse
+    ; Un coup interrompu ne doit pas rendre une attaque retardée.
+    clr.w FeuRetenu
+    clr.w ReversBref
     bsr RangTouche
     ; Après la crique les parcours se resserrent. Deux chocs à encaisser
     ; sur place, au troisième retour au dernier palier.
@@ -546,6 +652,7 @@ Blesse
     beq.s .fin
     clr.w Elan
     clr.w Charge
+    clr.w Garde
     clr.w Course
     clr.w Demande
     move.w #208,Geste
@@ -557,6 +664,11 @@ Blesse
 Reprend
     bsr RangTouche
 DernierPalier
+    ; Un feu mémorisé avant la chute ne doit pas frapper au réveil.
+    clr.w FeuRetenu
+    clr.w DelaiCombo
+    clr.w ReversBref
+    clr.w DoublePas
     clr.w FlecheX
     clr.w Tension
     move.w #70,Recharge
@@ -595,8 +707,8 @@ PrepareSalle
     move.w #199,d7
     bsr Copie
     lea Empreintes,a0
-    lea 20(a0),a1
-    rept 5
+    lea TaillePage(a0),a1
+    rept TaillePage/4
     move.l (a0)+,(a1)+
     endr
     bra CadreMer
@@ -634,8 +746,8 @@ DessinePlage
     move.w PagePlage,d0
     lea Empreintes,a2
     adda.w d0,a2
-    add.w #20,d0
-    cmp.w #40,d0
+    add.w #TaillePage,d0
+    cmp.w #2*TaillePage,d0
     blo.s .page
     moveq #0,d0
 .page
@@ -800,11 +912,13 @@ DessinePlage
     lea 160(a0),a0
     dbra d7,.flammeches
 .objets
+    bsr MagmaEfface
     bsr Lumiere
     bsr DecorsCrique
     bsr MecaDessine
     bsr TapisDessine
     bsr EnigmeSols
+    bsr MagmaDessine
     move.w BramY,d0
     asr.w #4,d0
     add.w Camera,d0
@@ -828,6 +942,7 @@ DessinePlage
     move.l Efface,a0
     move.w d0,(a0)+
     move.l a0,Efface
+    bsr PiegesDessine
     bsr Compteur
     bsr RetourDessine
     move.l Tresors,a2
@@ -873,6 +988,7 @@ DessinePlage
     beq.s .heros
     bsr DessineArcher
 .heros
+    bsr DessineRoi
     bsr ImpactDessine
     move.l Efface,a0
     clr.w (a0)
@@ -1263,6 +1379,25 @@ Compteur
     bne.s .butin
     tst.w Etape
     beq.s .butin
+    ; Le haut des salles fixes échappe aux restaurations du décor.
+    ; Garder les icônes tant que vie, butin et clé n'ont pas changé
+    ; sur cette page. Zéro désigne une page encore vierge.
+    move.w Blessures,d0
+    lsl.w #4,d0
+    or.w Butin,d0
+    tst.w PorteCle
+    beq.s .etat
+    bset #3,d0
+.etat
+    addq.w #1,d0
+    lea EtatIcones,a0
+    tst.w PagePlage
+    beq.s .page
+    addq.l #2,a0
+.page
+    cmp.w (a0),d0
+    beq .fin
+    move.w d0,(a0)
     lea Coeurs,a1
     move.w Blessures,d0
     lsl.w #7,d0
@@ -1290,6 +1425,24 @@ Compteur
     movem.l d0-d6/a4,(a0)
     lea 160(a0),a0
     dbra d7,.ligne
+    tst.l Enigme
+    beq.s .fin
+    lea IconeCle,a1
+    tst.w PorteCle
+    bne.s .cle
+    btst #2,Butin+1
+    beq.s .place
+.cle
+    lea 192(a1),a1
+.place
+    lea 160+144(a6),a0
+    moveq #11,d7
+.icone
+    movem.l (a1)+,d0-d3
+    movem.l d0-d3,(a0)
+    lea 160(a0),a0
+    dbra d7,.icone
+.fin
     rts
 
 ; Un point de vue au sommet. Les lumières de la mine restent au loin.

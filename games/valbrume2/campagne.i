@@ -22,7 +22,7 @@ RazTerre
     bsr ImpactDebut
     clr.b DemiManche
     lea TempsPlage,a0
-    moveq #(Pixels-TempsPlage)/2-1,d0
+    move.w #(Pixels-TempsPlage)/2-1,d0
 .raz
     clr.w (a0)+
     dbra d0,.raz
@@ -141,17 +141,28 @@ EtapePrete
     move.l (sp)+,a0
     clr.w Trames
 .pret
+    bsr DebutSalle
+    jsr PrepareDefi
+    move.w #142,Note
+    move.w #10,Duree
+    bra Pointeurs
+
+; Même entrée pour la crique et les salles fixes. Ces états vivent
+; hors du bloc de RazTerre. En particulier, une clé oubliée masquerait
+; le troisième coquillage après un changement de défi. Conserve A0.
+DebutSalle
+    clr.w EcuPrecis
+    clr.w ReposEcu
+    clr.w Renvoi
     bsr RangDebut
     bsr ReactionDebut
     bsr MecaDebut
     bsr RouagesDebut
     bsr VagueDebut
+    bsr RoiDebut
     bsr RetourDebut
     bsr EiraDebut
-    bsr EnigmeDebut
-    move.w #142,Note
-    move.w #10,Duree
-    bra Pointeurs
+    bra EnigmeDebut
 
 ; A6 est la page en cours de composition. Restaurer les sept lignes
 ; de chaque reflet avant de redessiner les objets mobiles et le héros.

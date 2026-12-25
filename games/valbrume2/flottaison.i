@@ -300,6 +300,7 @@ Pas
 .contact
     clr.w Plongee
     move.w Vol,d1
+    jsr ConseilPose
     clr.w Vol
     cmp.w #8,d1
     blo .fin
@@ -639,7 +640,18 @@ Poussee
     rts
 .voile
     cmp.w #2,PlanMer
-    bne .fin
+    beq.s .hauteMer
+    ; À la côte, le vent faiblit au-dessus des très hautes crêtes.
+    ; Freiner la montée sans déplacer la coque ni couper son élan.
+    cmp.w #-58*256,Hauteur
+    bge .fin
+    move.w AncienY,d2
+    sub.w Hauteur,d2
+    ble .fin
+    asr.w #3,d2
+    add.w d2,d0
+    rts
+.hauteMer
     lsr.w #1,d0
     tst.w Voilure
     beq.s .pesant

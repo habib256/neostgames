@@ -23,6 +23,10 @@ LeveEcu
 
 ; Un pas des deux compteurs. Conserve tous les registres.
 PasEcu
+    tst.w AvisParade
+    beq.s .ecu
+    subq.w #1,AvisParade
+.ecu
     tst.w EcuPrecis
     beq.s .repos
     subq.w #1,EcuPrecis
