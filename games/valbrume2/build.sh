@@ -13,4 +13,10 @@ ruby musique.rb
 JEU=1 sh montee/build.sh
 ruby colis.rb
 "$asm" -quiet -m68000 -Ftos -nosym -no-opt -o out/VALBRUM2.PRG lanceur.s
+mkdir -p out/HDD
+"$asm" -quiet -DDISQUEDUR -m68000 -Ftos -nosym -no-opt -o out/HDD/VALBRUM2.PRG lanceur.s
+# Nom court pour le démarrage automatique sous TOS 1.62. Conserver
+# aussi le nom habituel pour les installations et raccourcis existants.
+cp out/HDD/VALBRUM2.PRG out/HDD/VAL2.PRG
+cp out/SEA.PAK out/BRAM.PAK out/CLIMB.PAK out/HDD/
 sh ../../sdk/tools/disque.sh out/Beyond.st VALBRUME2 out/VALBRUM2.PRG out/SEA.PAK out/BRAM.PAK out/CLIMB.PAK

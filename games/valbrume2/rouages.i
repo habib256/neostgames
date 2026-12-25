@@ -10,9 +10,15 @@ DureeRessort equ 12
 
 ; Entrée de salle. Conserve A0.
 RouagesDebut
-    move.l a0,-(sp)
     clr.w DetenteRessort
     move.w Etape,d0
+    bne.s .salle
+    ; Aucune fiche de ressort ni de tapis dans la crique.
+    clr.w RessortV
+    clr.w TapisSol
+    rts
+.salle
+    move.l a0,-(sp)
     subq.w #1,d0
     mulu #18,d0
     lea Rouages,a0

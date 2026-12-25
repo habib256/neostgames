@@ -116,10 +116,18 @@ RetourPorte
     rts
 
 ; A6 = page de travail. Les secondes remplacent le mot SHELLS ou GEMS,
-; colonnes 208 à 255 et lignes 3 à 9. Les trois trésors sont déjà pris.
-; Détruit D0-D7/A0-A3.
+; colonnes 208 à 255 et lignes 3 à 9. Le contre-la-montre occupe
+; les mêmes cases dès le départ, jusqu'à la limite de 1 200 secondes.
+; Détruit D0-D7/A0-A5.
 PlaceRebours equ 3*160+104
 RetourDessine
+    cmp.w #2,Defi
+    bne.s .normal
+    lea PlaceRebours(a6),a0
+    moveq #0,d0
+    move.w RangTemps,d0
+    bra.s .secondes
+.normal
     tst.w ReboursPages
     beq .fin
     lea PlaceRebours(a6),a0
@@ -140,6 +148,7 @@ RetourDessine
 .chiffres
     moveq #0,d0
     move.w Rebours,d0
+.secondes
     divu #5,d0
     and.l #$ffff,d0
     divu #10,d0
@@ -152,8 +161,28 @@ RetourDessine
     lea Chiffres,a1
     move.l a1,a2
     move.l a1,a3
+    lea ChiffreVide(pc),a4
+    move.l a4,a5
+    cmp.w #10,d0
+    blo.s .court
+    ; Au-delà de 99 s, le zéro des dizaines reste visible.
+    and.l #$ffff,d0
+    divu #10,d0
+    move.w d0,d4
+    swap d0
+    cmp.w #10,d4
+    blo.s .centaines
+    lea 7(a1),a5
+    sub.w #10,d4
+.centaines
+    mulu #7,d4
+    lea (a1,d4.w),a4
+    mulu #7,d0
+    bra.s .dizaines
+.court
     mulu #7,d0
     beq.s .unites
+.dizaines
     adda.w d0,a1
     bra.s .place
 .unites
@@ -169,26 +198,29 @@ RetourDessine
 .ligne
     ; Encre 6, comme les autres mots du bandeau, sur fond noir.
     clr.w (a0)
-    move.b (a1)+,d0
-    move.w d0,d1
-    and.w #$ff,d1
+    moveq #0,d1
+    move.b (a5)+,d1
     move.w d1,2(a0)
     move.w d1,4(a0)
     clr.w 6(a0)
     clr.w 8(a0)
+    move.b (a4)+,d1
+    lsl.w #8,d1
+    move.b (a1)+,d1
+    move.w d1,10(a0)
+    move.w d1,12(a0)
+    move.l d3,14(a0)
     move.b (a2)+,d1
     lsl.w #8,d1
     move.b (a3)+,d1
-    move.w d1,10(a0)
-    move.w d1,12(a0)
-    move.w d3,14(a0)
-    move.l d3,16(a0)
-    move.l d3,20(a0)
+    move.w d1,18(a0)
+    move.w d1,20(a0)
+    move.w d3,22(a0)
     lea 160(a0),a0
     dbra d7,.ligne
     ; Point entre les secondes et les dixièmes.
-    or.w #$80,-160+10(a0)
-    or.w #$80,-160+12(a0)
+    or.w #$80,-160+18(a0)
+    or.w #$80,-160+20(a0)
     rts
 
 ChiffreVide ds.b 8

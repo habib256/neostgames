@@ -101,8 +101,7 @@ VaguePas
     move.w #18,Duree
     bra.s .fin
 .victoire
-    clr.w Verrou
-    move.w #100,VagueFete
+    ; Le gardien prend la relève. Lui seul ouvre la herse.
     move.w #8,Tintement
 .fin
     movem.l (sp)+,d0-d4/a0-a3
@@ -225,10 +224,17 @@ Postes
     dc.w 154*16,212*16,92*16
 
 ; D0 = temps de retrait non nul. Z=0 si la silhouette doit rester cachée.
-; Ici, les gardes annoncés clignotent avant de devenir dangereux.
+; Les patrouilles clignotent pendant les 24 derniers pas et tant que
+; Bram occupe la place. Les gardes du trône gardent leur annonce commune.
 Clignote
     cmp.w #SalleVagues,Etape
-    bne.s .cache
+    beq.s .garde
+    cmp.w #24,d0
+    bhi.s .cache
+    move.w TempsPlage,d0
+    and.w #4,d0
+    rts
+.garde
     cmp.w #Annonce,d0
     bhi.s .cache
     not.w d0

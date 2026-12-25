@@ -87,6 +87,12 @@ end
 File.binwrite('out/bram.bin',(adresses+index).pack('n*'))
 File.binwrite('out/lignes.bin',flux.pack('n*'))
 File.binwrite('out/motifs.bin',plans.pack('C*'))
+# Les motifs entièrement opaques sont déjà en tête. Leur masque nul
+# est implicite dans les deux lecteurs. Ne garder que les contours.
+pleins=masques.index{|m|m!=0}
+masques=masques.drop(pleins)
+raise 'Solid patterns must come first' if masques.include?(0)
+File.write('out/pleins.i',"MotifsPleins equ #{pleins}\n")
 # Longueur paire : la banque ferme les données des programmes.
 masques << 255 if masques.size.odd?
 File.binwrite('out/masques.bin',masques.pack('C*'))

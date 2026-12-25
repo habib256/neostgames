@@ -193,12 +193,14 @@ class Essai
     raise "Ice slide #{d},#{e},#{s}" unless d.between?(12*16,24*16) && e==0 && s==134
     d,=glissade(20,176,'R*20')
     raise "Beach slide #{d}" unless d<6*16
-    # Lâcher la course à chaque distance du bord. Ne jamais tomber.
+    # Lâcher la course à chaque distance du bord. La glissade seule
+    # ne fait jamais tomber Bram. Sur le tronçon fragile, mesurer après
+    # le freinage mais avant la rupture au bout de 52 pas (test_salles).
     20.times do |k|
       _,e,s=glissade(236+2*k,92,'R*3 .*3 R*20',60)
       raise "Pushed off the ice from #{236+2*k}" unless [e,s]==[0,92]
-      _,e,s=glissade(145-k,92,'R*10',60)
-      raise 'Pushed off the ledge' unless s==92 && e==0 || mot('BramX')>180*16
+      _,e,s=glissade(145-k,92,'R*10',38)
+      raise 'Pushed off the ledge' unless [e,s]==[0,92] && mot('TempsPiege')>100
     end
     # Demi-tour plus long que sur le sable, mais toujours obéi.
     envoie('load 1'); debout(60,134); pose('Crabes',0,8); pose('Crabes',0,20)

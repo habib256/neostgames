@@ -5,7 +5,7 @@ set -eu
 cd "$(dirname "$0")"
 mkdir -p out ../out
 asm=${VASM:-../../../tools/bin/vasmm68k_mot}
-[ -f ../out/motifs.bin ] || (cd .. && ruby bram.rb)
+[ -f ../out/pleins.i ] || (cd .. && ruby bram.rb)
 [ -f ../out/musique.i ] || (cd .. && ruby musique.rb)
 cp ../out/musique.i out/musique.i
 ruby genere.rb

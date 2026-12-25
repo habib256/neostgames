@@ -8,7 +8,7 @@
     section text
     include "../../../sdk/asm/common/systeme.i"
     include "out/tour.i"
-    include "out/motifs.i"
+    include "../out/pleins.i"
 Haut equ 16                  ; première ligne du champ
 Lignes_ equ 170              ; seize lignes de titre, quatorze de consignes
 Base equ 169                 ; ligne de l'altitude Camera
@@ -38,6 +38,7 @@ Demarre
     move.l d0,Face
     bsr Bandeau
     bsr Recommence
+    bsr ReprendSeuil
     clr.w Trames
     NgPalette Palette
     move.l #Vertical,$70.w
@@ -45,8 +46,26 @@ NG_IKBD_ETAT equ 1
 NG_IKBD_COMPACT equ 1
     NgBrancheIkbd Vecteur,Masque,Reception
 Boucle
+    tst.b Touches+$19
+    beq.s .esc
+    move.w Etat,d0
+    or.w Porte,d0
+    bne.s .esc
+    bsr PauseJeu
+    tst.w d0
+    beq.s .esc
+    bsr Rappelle
+.esc
     tst.b Touches+1
+    beq.s .joue
+    tst.w Etat
     bne Menu
+    tst.w Porte
+    bne.s .joue
+    bsr MenuLocal
+    tst.w Retour
+    bne Menu
+.joue
     tst.w Retour
     bne Fin
     bsr Pas
@@ -69,7 +88,7 @@ Boucle
 .montre
     bsr Presente
     bsr Musique
-    bra.s Boucle
+    bra Boucle
 
     ifd BANC
 ; Deux cents appels de chaque routine, durée en trames PAL dans Couts.
@@ -112,6 +131,8 @@ BancPas
 ; Échap ramène au menu du jeu, ou au bureau sans lanceur.
 Menu
     move.l Partage,a0
+    move.w Chutes,34(a0)
+    move.l Chrono,36(a0)
     move.w #3,(a0)
 Fin
     move.w #$2700,sr
@@ -204,7 +225,17 @@ Pas
     bne Traverse
     tst.w Rappel
     beq.s .libre
-    ; Le puits défile jusqu'à la porte avant de rendre la main.
+    ; Huit pas pour retrouver le seuil. Seul un nouvel appui permet
+    ; d'écourter le rappel, jamais le manche tenu pendant la chute.
+    cmp.w #42,Rappel
+    bhi.s .attente
+    move.w Front,d0
+    and.w #$cd,d0
+    beq.s .attente
+    clr.w Rappel
+    bsr CadreSeuil
+    bra.s .libre
+.attente
     subq.w #1,Rappel
     bra Suivi
 .libre
@@ -251,6 +282,22 @@ Pas
     move.w #15,DoublePas
 .vise
     moveq #0,d0
+    moveq #0,d5
+    btst #1,d6
+    beq.s .normal
+    tst.w Sol
+    beq.s .normal
+    move.w Garde,d1
+    or.w Charge,d1
+    or.w Geste,d1
+    bne.s .normal
+    ; Pas prudent au sol. Ne pas préparer une course en se plaçant.
+    moveq #1,d5
+    moveq #10,d1
+    clr.w Course
+    clr.w DoublePas
+    bra.s .gauche
+.normal
     moveq #24,d1
     tst.w Course
     beq.s .gauche
@@ -315,6 +362,10 @@ Pas
     move.w Elan,d0
     muls #13,d0
     asr.l #1,d0
+    tst.w d5
+    beq.s .avance
+    bsr SondeBord
+.avance
     add.w d0,Angle
     ; La rafale ne porte que ce qui vole.
     tst.w Sol
@@ -326,8 +377,8 @@ Pas
     beq.s .bord
     subq.w #1,Amorti
 .bord
-    ; Haut devant une porte : traverser. Sinon sauter, avec une demande
-    ; mémorisée huit pas et six pas de grâce au bord d'une dalle.
+    ; Haut seul traverse. Une diagonale saute même devant une porte.
+    ; Huit pas de mémoire avant la réception, six de grâce au bord.
     tst.w Sol
     beq.s .enAir
     move.w #6,Grace
@@ -343,6 +394,9 @@ Pas
 .pret
     btst #0,d7
     beq.s .demande
+    move.w Direction,d0
+    and.w #$4e,d0
+    bne.s .demande
     bsr CherchePorte
     tst.w d0
     beq.s .demande
@@ -351,6 +405,9 @@ Pas
     bne EntrePorte
     bra.s .vol
 .enAir
+    ; Haut + feu lance la clé ou frappe, même juste avant la réception.
+    btst #7,d6
+    bne.s .retenu
     tst.w Grace
     beq.s .demande
     subq.w #1,Grace
@@ -403,6 +460,7 @@ Pas
     bsr Dalle
     beq .tombe
 .touche
+    move.l a0,Support
     cmp.w #-6,Chute
     bgt.s .doux
     move.w #8,Amorti
@@ -411,22 +469,41 @@ Pas
     move.w d3,Cote
     move.w d3,Appui0
     st Sol
+    cmp.w #25*384,d3
+    bne.s .ordinaire
+    cmp.w #25*384,SauveCote
+    bne Balcon
+.ordinaire
     tst.w SurLift
     bne Suivi
     cmp.w #2,4(a0)
-    bne.s Suivi
+    bne Suivi
     bsr Fragilise
-    bra.s Suivi
+    bra Suivi
 .tombe
     ; Plus de trois étages sous le dernier appui : la corde ramène Bram
     ; à la dernière porte.
     move.w Appui0,d0
     sub.w Cote,d0
     cmp.w #3*Marche*16+8,d0
-    ble.s Suivi
+    ble Suivi
+Rappelle
     addq.w #1,Chutes
     bsr RendCle
+    clr.l Support
+    clr.w ReposTour
+    clr.w Choc
+    clr.w Course
+    clr.w DoublePas
+    clr.w DelaiCombo
+    clr.w ReversBref
+    clr.w EcuPrecis
     clr.w Geste
+    clr.w Charge
+    clr.w Garde
+    clr.w Demande
+    clr.w SurLift
+    clr.w FeuRetenu
     move.w SauveAngle,Angle
     move.w SauveCote,Cote
     move.w SauveCote,Appui0
@@ -474,6 +551,33 @@ Suivi
     move.w #CameraMax,d0
 .note
     move.w d0,Camera
+    rts
+
+; Bas tenu. Le plateau et les tronçons commencent par les mêmes deux
+; mots. Vérifier les deux pieds dans le repère circulaire du dernier
+; appui, sans jamais forcer le contact si la dalle vient de céder.
+SondeBord
+    move.l Support,d1
+    beq.s .fin
+    move.l d1,a0
+    move.w Angle,d1
+    add.w d0,d1
+    sub.w #417,d1
+    move.w d1,d2
+    lsr.w #7,d1
+    sub.w (a0),d1
+    and.w #511,d1
+    cmp.w 2(a0),d1
+    blo.s .fin
+    add.w #834,d2
+    lsr.w #7,d2
+    sub.w (a0),d2
+    and.w #511,d2
+    cmp.w 2(a0),d2
+    blo.s .fin
+    clr.w Elan
+    moveq #0,d0
+.fin
     rts
 
 ; D0 = angle, D4 = étage. A0 = tronçon porteur, Z si vide. Détruit D0-D2.
@@ -548,8 +652,10 @@ Eboulements
     bra.s .suite
 Fragiles incbin "out/fragiles.bin"
 
-; D0 = 0, 3 porte ou 4 sortie sous les pieds. A0 = sa fiche.
+; D0 = genre du seuil sous les pieds ou 0. A0 = sa fiche.
+; D2 = direction de la porte aller à cet étage, même si on l'a dépassée.
 CherchePorte
+    moveq #0,d2
     moveq #0,d4
     move.w Cote,d4
     divu #Marche*16,d4
@@ -562,6 +668,13 @@ CherchePorte
     move.w Angle,d1
     lsr.w #7,d1
     sub.w 2(a0),d1
+    tst.w d2
+    bne.s .axe
+    moveq #DitPassageD,d2
+    btst #8,d1
+    bne.s .axe
+    moveq #DitPassageG,d2
+.axe
     addq.w #8,d1
     and.w #511,d1
     cmp.w #16,d1
@@ -580,6 +693,10 @@ EntrePorte
     clr.w Geste
     clr.w Garde
     clr.w Charge
+    clr.w FeuRetenu
+    clr.w Demande
+    clr.w ReposTour
+    clr.l Support
     ; Se placer dans l'axe, puis passer : douze pas pour entrer, 64 pour
     ; un demi-tour du pilier, douze pour ressortir.
     move.w 2(a0),d0
@@ -605,13 +722,14 @@ Traverse
 .sort
     cmp.w #12+64+12,Porte
     blo.s .fin
-    ; La neige finit de tomber avant que Bram ne sorte.
+    ; Attendre seulement le niveau des dalles, jamais la fin de la neige.
     move.w #12+64+12,Porte
-    tst.l PasseSuite
-    bne.s .fin
+    bsr PalierNeige
+    bhs.s .fin
     clr.w Porte
     move.w Angle,SauveAngle
     move.w Cote,SauveCote
+    bsr NoteSeuil
 .fin
     rts
 
@@ -681,6 +799,7 @@ Dessine
     bsr Portes
     bsr Couronnes
     bsr Objets
+    bsr Apparition
     bsr Flocons
     ; Une dalle devant Bram n'existe pas : il est toujours au premier plan.
     move.w Porte,d0
@@ -713,6 +832,7 @@ Dessine
     bsr BramFixe
     bsr CleEnMain
 .cache
+    bsr JaugeTour
     bra Textes
 
 ; Mêmes poses que dans les salles : repos, marche, course, saut, réception.
@@ -743,6 +863,20 @@ Anime
     add.w #560,d0
     rts
 .sol
+    btst #1,Direction+1
+    beq.s .reception
+    tst.l CleTenue
+    bne.s .reception
+    moveq #88,d0
+    tst.w Elan
+    beq.s .finBas
+    move.w MarchePas,d0
+    lsr.w #2,d0
+    and.w #7,d0
+    add.w #280,d0
+.finBas
+    rts
+.reception
     move.w Amorti,d0
     beq.s .foulee
     tst.w Elan
@@ -826,8 +960,10 @@ Anime
     moveq #100,d0
     rts
 
-; Paroi à gauche et à droite, fût au milieu. Quatre MOVEM de dix registres
-; par ligne, comme NgCopie160. La paroi défile moins vite que le pilier.
+; Les 48 pixels de chaque bord ne bougent qu'avec la paroi. Par page,
+; retenir la source, la fin de la pile et au plus 24 groupes de flocons.
+; Les dalles et les objets restent dans les 224 pixels du milieu.
+TailleParoi equ 8+24*12
 Decor
     move.w #CameraMax,d0
     sub.w Camera,d0
@@ -837,6 +973,30 @@ Decor
     lea Puits,a1
     adda.l d0,a1
     move.l Dos,a0
+    lea Parois,a6
+    cmpa.l Face,a0
+    blo.s .page
+    lea TailleParoi(a6),a6
+.page
+    move.l a6,Paroi
+    ; Dépiler en sens inverse si deux flocons se sont superposés.
+    cmpa.l (a6),a1
+    bne.s .neuve
+    move.l 4(a6),a3
+    lea 8(a6),a2
+.efface
+    cmpa.l a2,a3
+    bls.s .suite
+    move.l -(a3),d1
+    move.l -(a3),d0
+    move.l -(a3),a5
+    move.l d0,(a5)+
+    move.l d1,(a5)
+    bra.s .efface
+.neuve
+    move.l a1,(a6)
+    suba.l a6,a6
+.suite
     lea Haut*160(a0),a0
     ; Ligne de pierre en haut du champ : l'altitude croît vers le haut.
     move.w #Base-Haut+1,d0
@@ -868,6 +1028,22 @@ Decor
 .tranche
     sub.w d7,ResteLignes
     subq.w #1,d7
+    move.l a6,d0
+    beq.s .entiere
+    ; Les deux bandes de 32 pixels se touchent dans la source.
+.milieu
+    movem.l 24(a1),d0-d6/a2
+    movem.l d0-d3,24(a0)
+    movem.l d4-d6/a2,120(a0)
+    movem.l (a4)+,d0-d6/a2-a3/a5
+    movem.l d0-d6/a2-a3/a5,40(a0)
+    movem.l (a4)+,d0-d6/a2-a3/a5
+    movem.l d0-d6/a2-a3/a5,80(a0)
+    lea 80(a1),a1
+    lea 160(a0),a0
+    dbra d7,.milieu
+    bra .finBande
+.entiere
     ; Quarante-huit lignes déroulées : entrer au bon endroit.
     neg.w d7
     add.w #2*Marche-1,d7
@@ -885,6 +1061,7 @@ Decor
     movem.l d0-d6/a2-a3/a5,120(a0)
     lea 160(a0),a0
     endr
+.finBande
     move.l DebutPierre,a4
     move.w #2*Marche,d7
     tst.w ResteLignes
@@ -1260,6 +1437,7 @@ Rangee
 
 ; Tronçon avant de genre D0 entre les crans relatifs D3 et D4.
 Face1
+    clr.w Fente
     move.w LigneEtage,Y0
     move.w d0,d1
     bsr Solide
@@ -1270,6 +1448,7 @@ Face1
     lsr.w #1,d1
     and.w #1,d1
     add.w d1,Y0
+    move.w 6(a4),Fente
     moveq #2,d0
 .calme
     ; Banques : bronze, fragile, neige, braise, quartz, monte-charge.
@@ -1305,6 +1484,10 @@ Face1
     bne .contour
     movem.w d3-d4,-(sp)
     bsr Bloc
+    tst.w Fente
+    beq.s .intacte
+    bsr Fissure
+.intacte
     movem.w (sp)+,d3-d4
     ; Tranche tournée vers le centre : elle donne l'épaisseur. Un seul
     ; côté peut se voir, elle ne recouvre jamais la face.
@@ -1412,12 +1595,12 @@ BramFixe
     lea 64(a6),a6           ; x = 128
     lea Lignes,a5
     lea Motifs,a1
-    lea Masques,a4
+    lea Masques-MotifsPleins,a4
     lea Avant(pc),a0
     tst.w Regard
     beq.s .sens
     lea MotifsG,a1
-    lea MasquesG,a4
+    lea MasquesG-MotifsPleins,a4
     lea Envers(pc),a0
 .sens
     move.l a0,SensBram
@@ -1523,7 +1706,7 @@ octet set octet+1
 Avant  dc.w 0,1,1,7,8,1,9,7,16,1,17,7,24,1,25,7
 Envers dc.w 25,1,24,7,17,1,16,7,9,1,8,7,1,1,0,7
 
-; Les motifs et les masques vus dans l'autre sens, une fois au départ.
+; Les motifs et les masques vus dans l’autre sens, après chaque projection.
 PrepareEnvers
     lea Motifs,a0
     lea MotifsG,a1
@@ -1543,9 +1726,10 @@ PrepareEnvers
     rts
 
 Averse dc.w 3,5,7,15,23        ; braises puis flocons, moins un
-; Braises en bas, neige en haut. Vingt points, aucun effacement : le
-; champ est neuf à chaque image. Leur nombre suit le niveau.
+; Sauver seulement les groupes hors du milieu, avant de les modifier.
 Flocons
+    move.l Paroi,a2
+    lea 8(a2),a3
     lea Graines(pc),a1
     move.w Temps,d6
     move.w Camera,d5
@@ -1571,7 +1755,7 @@ Flocons
     add.w d5,d1
     and.w #$ff,d1
     cmp.w #Lignes_,d1
-    bhs.s .suite
+    bhs .suite
     move.w d6,d2
     lsr.w #2,d2
     add.w d1,d2
@@ -1585,6 +1769,13 @@ Flocons
     lsr.w #4,d2
     lsl.w #3,d2
     adda.w d2,a0
+    sub.w #24,d2
+    cmp.w #112,d2
+    blo.s .trace
+    move.l a0,(a3)+
+    move.l (a0),(a3)+
+    move.l 4(a0),(a3)+
+.trace
     and.w #15,d0
     move.w #$8000,d1
     lsr.w d0,d1
@@ -1604,6 +1795,7 @@ Flocons
     and.w d1,(a0)
 .suite
     dbra d7,.un
+    move.l a3,4(a2)
     rts
 Graines
 gx set 5
@@ -1695,8 +1887,10 @@ ligne set ligne+160
     include "pilier.i"
     include "couronne.i"
     include "givre.i"
+    include "reprise.i"
     include "../musique.i"
     include "../partage.i"
+    include "../pause.i"
 
     section data
 Palette incbin "out/palette.bin"
@@ -1712,6 +1906,7 @@ Embrasures incbin "out/embrasures.bin"
 SinusNez incbin "out/sinus.bin"
 SinusFut equ SinusNez+1024
 Lettres incbin "out/lettres.bin"
+Bandeaux incbin "out/bandeaux.bin"
 Puits   incbin "out/puits.bin"
 Miroir  incbin "../out/miroir.bin"
     even
@@ -1749,6 +1944,8 @@ Front ds.w 1
 Periode ds.w 1
 TempsSon ds.w 1
 ; Dessin
+Parois ds.b 2*TailleParoi
+Paroi ds.l 1
 DebutPierre ds.l 1
 ResteLignes ds.w 1
 Source ds.l 1
@@ -1770,6 +1967,8 @@ Chute ds.w 1
 Elan ds.w 1
 Sol ds.w 1
 Appui0 ds.w 1
+Support ds.l 1               ; dernier tronçon de Plan ou plateau de Lifts
+ReposTour ds.w 1
 Regard ds.w 1
 Course ds.w 1
 DernierPas ds.w 1
@@ -1825,14 +2024,25 @@ Rondes ds.w NbRondes*6
 Cles ds.w NbCles*7
 Gemmes ds.w NbGemmes*3
 FinObjets
+TailleSeuil equ 18+FinObjets-Portail
+    ifgt TailleSeuil-320
+    fail "Door snapshot overflow"
+    endc
+
 RangLift ds.w 16             ; un tronçon, trois places vides
+Fente ds.w 1
 Efface ds.w 1
 Entete ds.b 40
 Temoin ds.w 1
 AEcrire ds.w 1
 Annonce ds.w 1
 AAnnoncer ds.w 1
+EffaceJauge ds.w 1
+AlerteTour ds.w 1
 MotifsG ds.b FinMotifs-Motifs
+    iflt FinMotifs-Motifs-(FinProjection-MotifsG)
+    fail "Projection scratch overflow"
+    endc
 MasquesG ds.b FinMasques-Masques
     even
 Retour ds.w 1

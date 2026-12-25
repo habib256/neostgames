@@ -238,7 +238,8 @@ class Impact
     envoie('key break 03')
     400.times{envoie('run 1');break if mot('Etat')==4 && mot('TempsPlage')>40}
     archer
-    [[2,118],[10,143]].each do |n,x|
+    # Tests de recul sur sol fixe. Les rondins de la salle 2 cassent.
+    [[1,128],[10,143]].each do |n,x|
       salle(n)
       @x=x
       pose('Archer',0)

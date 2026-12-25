@@ -24,11 +24,11 @@ Dangers dc.b 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0   ; 0, eau libre
         dc.b 0,0,4,0,0,0,0,0,0,0,4,0,0,0,0,0   ; 4, un requin de temps en temps
         dc.b 0,0,4,0,1,0,4,0,0,0,4,0,4,0,1,0   ; 5, requins et tonneaux
         dc.b 0,0,4,0,1,0,3,1,0,0,4,0,2,0,1,0   ; 6, tout à la fois
-; Une leçon toutes les 2 048 unités de route, dix par plan. Dangers posés,
+; Une leçon toutes les 2 048 unités de route, sept par plan. Dangers posés,
 ; puis conseil affiché pendant la première moitié (numéro dans Avis).
-Lecons  dc.b 0,16, 0,17, 0,18, 1,19, 1,0, 2,20, 2,0, 3,0, 3,0, 3,0
-        dc.b 0,0, 0,21, 0,0, 0,22, 0,0, 0,0, 0,23, 0,0, 0,22, 0,0
-        dc.b 0,0, 4,24, 4,0, 5,0, 5,0, 6,25, 6,0, 6,0, 3,0, 0,26
+Lecons  dc.b 0,16, 0,17, 0,18, 1,19, 2,20, 3,0, 3,0
+        dc.b 0,0, 0,21, 0,22, 0,23, 0,0, 0,22, 0,0
+        dc.b 0,0, 4,24, 5,0, 6,25, 6,0, 3,0, 0,26
 ArcOr   dc.b 102,86,80,86,102,84,66,59,68,92
 SonsOr  dc.w 213,169,142,106,84
 SonsSurf dc.w 106,95,84,71,53
@@ -257,7 +257,10 @@ Balise
     addq.w #1,Bris
     cmp.w #Planage,Allure
     blo.s .lent
+    ; Le tonneau sert de relance au ras de la lame.
     addq.w #3,Pieces
+    move.w #1408,Allure
+    move.w #52,Survent
     move.w #4,MessageMer
     move.w #71,Timbre
     rts
@@ -276,6 +279,8 @@ Balise
     move.w d3,MessageMer
     addq.w #1,Heurts
     clr.w Serie
+    clr.w Chaine
+    clr.w RafaleSurf
     clr.w Survent
     move.w #1500,Timbre
     move.w Allure,d0
@@ -319,8 +324,14 @@ ReceptionNette
     bhs .fin
     addq.w #1,Parfaits
     move.w #42,Survent
+    cmp.w #36,DureeMer
+    bne.s .parfait
+    cmp.w #28,MessageMer
+    bhs.s .son
+.parfait
     move.w #1,MessageMer
     move.w #34,DureeMer
+.son
     move.w #95,Timbre
     move.w #14,SonMer
     ; Une crête franchie en vol et un contact sur le dos de la suivante.
@@ -347,7 +358,7 @@ ReceptionNette
     move.w EauAvant,d3
     sub.w EauArriere,d3
     cmp.w #2*256,d3
-    blt.s .prime
+    blt .prime
     ; Un tremplin sur deux. Une paire manquée ou un choc casse
     ; la série. Au changement de plan le premier appel porte le n° 0.
     addq.w #1,Surfs
@@ -356,7 +367,22 @@ ReceptionNette
     cmp.w ProchainSurf,d3
     beq.s .suivi
     clr.w Serie
+    clr.w Chaine
 .suivi
+    addq.w #1,Chaine
+    move.w Chaine,d4
+    cmp.w #10,d4
+    bne.s .record
+    move.w #24,RafaleSurf
+.record
+    cmp.w RecordRoute,d4
+    bls.s .session
+    move.w d4,RecordRoute
+.session
+    cmp.w RecordSurf,d4
+    bls.s .suite
+    move.w d4,RecordSurf
+.suite
     addq.w #2,d3
     move.w d3,ProchainSurf
     cmp.w #5,Serie
@@ -371,7 +397,16 @@ ReceptionNette
     lea SonsSurf(pc),a0
     move.w -2(a0,d3.w),Timbre
 .prime
+    ; Une réception pilotée prolonge la poussée. Au neutre on
+    ; garde les pièces, mais la relance est courte.
+    cmp.w #-10,Assiette
+    ble.s .barre
+    move.w #8,Survent
+    add.w #80,Allure
+    bra.s .limite
+.barre
     add.w #240,Allure
+.limite
     cmp.w #1408,Allure
     bls.s .fin
     move.w #1408,Allure
@@ -438,8 +473,8 @@ DessineChenal
 
 ; Deux colonnes pour un tonneau, trois pour un récif, quatre
 ; pour l'épave. Le requin montre son aileron, puis bondit gueule ouverte
-; près de la nef. La table de chaque type compte seize phases.
-DebutsBalises dc.w 0,2*16*2,(2+3)*16*2,(2+3+4)*16*2,(2+3+4+3)*16*2
+; près de la nef. La table de chaque type compte huit phases de deux pixels.
+DebutsBalises dc.w 0,2*8*2,(2+3)*8*2,(2+3+4)*8*2,(2+3+4+3)*8*2
 GroupesBalises dc.b 1,2,3,2,3,0
 DessineBalise
     move.w (a4),d3
@@ -462,13 +497,12 @@ DessineBalise
     lsl.w #3,d3
     sub.w d3,d4
     move.w d4,d0
-    and.w #15,d0
+    and.w #14,d0
     asr.w #4,d4
     lsl.w #3,d4
     move.w d7,d1
     addq.w #1,d1
     mulu d1,d0
-    add.w d0,d0
     move.w d2,d1
     add.w d1,d1
     lea DebutsBalises-2(pc),a0
@@ -573,7 +607,7 @@ CielBlanc dc.w $223,$234,$345,$456,$567,$667,$777,$777
           dc.w $235,$346,$457,$567,$677,$523,$743,$765
 CielBleu  dc.w $112,$123,$234,$345,$456,$567,$677,$777
           dc.w $114,$225,$346,$457,$577,$412,$732,$753
-Eclairs   dc.w Grain,Grain+2560,Grain+5248,Grain+7936,Grain+14080,Grain+16000,Grain+17792,Accalmie,65535
+Eclairs   dc.w Grain,Grain+1792,Grain+3584,Grain+5376,Grain+9472,Grain+10816,Grain+12032,Accalmie,65535
 Orage
     tst.b Sec
     bne .eteint
@@ -642,6 +676,7 @@ SignauxMer
     beq .fin
     bsr Eclats
     bsr GuideVol
+    jsr FileOr
     lea $ffff8800.w,a0
     move.w Tonnerre,d0
     beq.s .piece
@@ -674,6 +709,13 @@ SignauxMer
     tst.w Plongee
     bne .mot
     move.w MessageMer,d0
+    tst.w RafaleSurf
+    beq.s .bonus
+    cmp.w #7,d0
+    bne.s .bonus
+    moveq #30,d0
+    bra .mot
+.bonus
     cmp.w #7,d0
     bne.s .duree
     add.w Serie,d0
@@ -687,7 +729,7 @@ SignauxMer
     ; Pendant les trois premières leçons, dire quand appeler le saut.
     cmp.l #3*2048*256,Distance
     bhs.s .conseil
-    tst.w Voilure
+    tst.b Feu
     beq.s .conseil
     tst.w Appel
     bne.s .conseil
@@ -699,7 +741,7 @@ SignauxMer
     cmp.w #132,d1
     bhi.s .conseil
     moveq #27,d0
-    bra.s .mot
+    bra .mot
 .conseil
     btst #2,Distance+1
     bne.s .vague

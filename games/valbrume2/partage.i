@@ -16,5 +16,7 @@ CherchePartage
     rts
     section bss
 Partage ds.l 1
-PartageMuet ds.w 4
+PartageMuet ds.w 11
+    ds.b 320
+    ds.b 80
     section text

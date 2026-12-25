@@ -6,7 +6,7 @@ class Pilote
   CELLULE=2048
   attr_reader :e,:n,:images
   def initialize(m,dir)
-    @m=m;@e=Essai.new(m,dir);@images=Hash.new(0);@n=0;@porte=0
+    @m=m;@e=Essai.new(m,dir);@images=Hash.new(0);@n=0
     @table=->(nom,rang,taille,mot){e.lit(nom,(rang*taille+mot)*2)}
   end
   def rate(t) = raise("#{@m}: #{t} at #{(e.mot('Cote')/384.0).round(2)}/#{(e.mot('Angle')/2048.0).round(2)}, hits #{@chocs}, falls #{e.mot('Chutes')}")
@@ -14,8 +14,7 @@ class Pilote
   def pas(j=0)
     e.tient('%02x'%j);e.envoie('run 2');@n+=1
     d=e.mot('Duree');@images[d]+=1
-    rate("frame of #{d}") if d>2 && @strict && e.mot('Porte')==0 && @porte==0
-    @porte=e.mot('Porte')
+    rate("frame of #{d}") if d>2 && @strict
     rate('stuck') if @n>12000
   end
   def attend(t,max=400)
@@ -67,7 +66,8 @@ class Pilote
     va(c);pas;pas
     3.times{pas(1) if e.mot('Porte')==0}
     verifie(e.mot('Porte')!=0,'door ignored')
-    pas until e.mot('Porte')==0
+    # 88 pas, deux par image. La neige ne doit pas retarder la sortie.
+    attend('door exit',45){e.mot('Porte')==0}
   end
   def feu = (pas(0x80);pas(0x80);pas;pas)
   def tourne(sens) = (3.times{pas(sens)};attend('stop'){e.mot('Elan')==0})
@@ -99,6 +99,108 @@ class Pilote
   end
   def monte_charge(i,haut) = attend('lift',200){e.mot('SurLift')==i && e.mot('Cote')==haut*384}
 
+  CONSIGNES=File.read('out/consignes.i').scan(/^Dit(\w+) equ (\d+)$/).to_h{|n,i|[i.to_i,n]}
+  def indication = CONSIGNES[e.mot('Annonce')]
+  def indice(nom)
+    attend("hint #{nom}",6){indication==nom}
+  end
+  def vue(nom) = (e.photo("#{ENV['VUES']}/#{nom}-#{@m}.ppm") if ENV['VUES'])
+  def aides
+    # Repartir du même état pour chaque essai. Les commandes et les
+    # collisions sont celles du jeu, seule la dalle de départ change.
+    pas
+    e.envoie('save 0')
+    lieu=lambda do |c,r|
+      e.envoie('load 0')
+      {'Angle'=>angle(c),'Cote'=>r*384,'Appui0'=>r*384,'ReposTour'=>0}.each{|k,v|e.pose(k,v)}
+      3.times{pas}
+    end
+    strict(true)
+    lieu[29.5,5]
+    e.envoie('key make 23')
+    indice('CleForge')
+    18.times{pas};vue('forge')
+    e.envoie('key break 23')
+    pas;pas
+    verifie(indication=='Serrure','hint stuck')
+    pas(9);pas(9)
+    verifie(e.mot('Porte')==0 && e.mot('Cote')>5*384,'diagonal at lock')
+    lieu[2.7,9]
+    e.envoie('key make 23');indice('PassageD')
+    va(6.5);indice('PassageG')
+    va(4.5);indice('Passage')
+    e.envoie('key break 23')
+    pas(5);pas(5)
+    verifie(e.mot('Porte')==0 && e.mot('Cote')>9*384,'diagonal at open door')
+    lieu[13,12]
+    39.times{pas}
+    verifie(indication!='Braise','early idle hint')
+    10.times{pas};indice('Braise')
+    pas(8);pas(8)
+    verifie(e.mot('ReposTour')==0,'idle hint not reset')
+    lieu[20.5,13]
+    verifie(cle(1)==1,'missing quartz key')
+    e.envoie('key make 23')
+    indice('SautG')
+    e.pose('Angle',angle(13.2));e.pose('Cote',12*384)
+    pas;pas;indice('Depose')
+    pose_cle;indice('Inverse')
+    10.times{pas};vue('levier')
+    frappe_levier(11.5,12.4);va(13.2)
+    attend('picked key',10){cle(1)==1}
+    indice('Quartz')
+    e.envoie('key break 23')
+    # Les deux bords de la même dalle, de part et d'autre du nord.
+    [6,10].each do |j|
+      lieu[0,24]
+      48.times{pas(j)}
+      bord=e.mot('Angle')
+      4.times{pas(j)}
+      verifie(e.mot('Sol')!=0 && e.mot('Angle')==bord && e.mot('Elan')==0,'walked off the edge')
+      verifie(ecart(j==6 ? 30 : 1).abs.between?(345,417),'stopped too early')
+      vue('bord') if j==6
+      3.times{pas(j&12)}
+      verifie(e.mot('Sol')==0,'stuck at the edge')
+    end
+    lieu[16,9]
+    46.times{pas(6)}
+    verifie(e.mot('SurLift')==1 && e.mot('Cote')==11*384,'lift lost Bram')
+    e.envoie('key make 23');indice('SautG');e.envoie('key break 23')
+    lieu[30,7]
+    verifie(e.mot('AlerteTour')!=0,'no brittle warning')
+    8.times{pas(2)};indice('FissureG');vue('fissure')
+    12.times{pas(2)}
+    verifie(e.mot('Sol')==0 && e.mot('EffaceJauge')==0,'brittle ledge held')
+    # Sous la fissure du 7e, la forge rattrape Bram. Au 19e, c'est
+    # la corde qui le ramène. Tenir le manche pendant toute la chute.
+    lieu[7,19]
+    20.times do
+      pas(8)
+      break if e.mot('Rappel')>0
+    end
+    6.times{pas(8)}
+    verifie(e.mot('Rappel')>0,'held direction skipped recall')
+    pas;pas(1);pas(1)
+    verifie(e.mot('Rappel')==0 && e.mot('Cote')>0,'fresh jump ignored on recall')
+    verifie(e.mot('Camera')==0,'camera missed the first jump')
+    vue('rappel')
+    lieu[20,21]
+    e.pose('PhaseVent',168);e.pose('DureeAvis',90)
+    12.times{pas};indice('VentD');vue('avis')
+    18.times{pas};vue('vent')
+    verifie(e.mot('Vent')>0 && e.mot('EffaceJauge')==2,'missing wind meter')
+    45.times{pas}
+    verifie(e.mot('EffaceJauge')==0,'wind meter stuck')
+    lieu[2,0]
+    26.times{pas(128)}
+    verifie(e.mot('Charge')>=48 && e.mot('EffaceJauge')==2,'no charge meter')
+    vue('charge')
+    3.times{pas};pas(130)
+    attend('buffered low kick',16){e.mot('Geste')==288}
+    verifie(e.mot('FeuRetenu')==0,'attack repeated')
+    puts "Passed #{@m}: hints, lever, door jumps, careful steps, recall, meters and queued kick"
+  end
+
   def grimpe
     saute(3.5,5.5,1);saute(7,9.5,2);saute(11,12.9,3);chasse(0)
     # Le premier cadenas refuse, puis la clé.
@@ -125,29 +227,56 @@ class Pilote
     saute(11,9,20);saute(7,5,21);porte(3.5)
     # La neige : ne sauter qu'entre les rafales.
     saute(22,24.5,22);saute(26,28,23,70);saute(29,31.3,24);saute(33,35.2,25);chasse(3)
+    verifie(e.mot('SauveCote')==25*384,'missing rest point')
     frappe_levier(3.5,4.6);saute(9,11,26);saute(12,12.9,27);chasse(4)
-    va(14.5);attend('key',10){cle(2)==1}
+    va(15.5);attend('key',10){cle(2)==1}
     saute(12,11,26);saute(10,8,25);va(6);pose_cle;frappe_levier(3.5,4.6)
     va(6);attend('key',10){cle(2)==1}
     saute(2,0.3,26);saute(30,28,27,70);saute(26,24,28);saute(25,27,29);saute(29,31,30)
+    verifie(e.mot('Vent')==0 && e.mot('PhaseVent')==0,'wind at summit')
     va(0.5);pas;pas;3.times{pas(1) if e.mot('Etat')==0}
     verifie(e.mot('Etat')!=0 && cle(2)==3,'summit door ignored')
   end
   def pilier = banque('Pilier',245760)
   def banque(nom,taille)
-    adr=e.base+Essai::SYM[nom]
+    memoire(e.base+Essai::SYM.fetch(nom),taille)
+  end
+  def memoire(adr,taille)
     (0...taille).step(4096).map{|o|[e.envoie("peek #{(adr+o).to_s(16)} #{[4096,taille-o].min}").split.last].pack('H*')}.join
+  end
+  # Rejouer les mêmes trames avec et sans réemploi des deux marges.
+  # Au sommet, les flocons passent devant Eira puis sa silhouette disparaît.
+  def parois
+    e.tient('00')
+    {'Cote'=>27*384,'CameraFine'=>(27*24-44)*16,'Temps'=>236,'Niveau'=>5,'Rappel'=>600}.each{|k,v|e.pose(k,v)}
+    e.envoie('save 1')
+    pages=Essai::SYM.fetch('Parois')
+    taille=(Essai::SYM.fetch('Paroi')-pages)/2
+    normal,entier=[false,true].map do |forcer|
+      e.envoie('load 1')
+      28.times.map do
+        if forcer
+          2.times{|i|e.envoie("poke #{(e.base+pages+i*taille).to_s(16)} ffffffff")}
+        end
+        e.envoie('run 2')
+        face=memoire(e.base+Essai::SYM.fetch('Face'),4).unpack1('N')
+        memoire(face+16*160,170*160)
+      end
+    end
+    normal.each_with_index{|vue,i|verifie(vue==entier[i],"wall mismatch on frame #{i}")}
   end
   def strict(v) = @strict=v
   def maladroit(graine) = @hasard=Random.new(graine)
 end
 
 Dir.mktmpdir do |dir|
-  ok=ENV.fetch('MACHINES','st ste').split.product(%w[tour regles maladroit]).map do |m,partie|
+  ok=ENV.fetch('MACHINES','st ste').split.product(ENV.fetch('ESSAIS_TOUR','tour regles maladroit aides').split).map do |m,partie|
     fork do
       Dir.mkdir("#{dir}/#{partie}") rescue nil
       p=Pilote.new(m,"#{dir}/#{partie}");e=p.e
-      if partie=='maladroit'
+      if partie=='aides'
+        p.aides
+      elsif partie=='maladroit'
         # Des appels de saut trop tôt de zéro à trois images, au hasard.
         p.maladroit(m=='st' ? 1 : 2);p.grimpe
         puts "Passed #{m}: clumsy climb in #{p.n/25} s, #{e.mot('Chutes')} falls"
@@ -159,7 +288,7 @@ Dir.mktmpdir do |dir|
         20.times{p.pas}
         p.verifie(e.mot('FinPas')>20,'no reunion')
         p.strict(true);200.times{p.pas};p.strict(false)
-        p.verifie(e.mot('Total')==50*e.mot('Butin'),'bad total')
+        p.verifie(e.mot('Total')==1200+150*e.mot('Butin')+[450-75*e.mot('Chutes'),0].max,'bad total')
         e.photo("#{ENV['VUES']}/aube-#{m}.ppm") if ENV['VUES']
         p.verifie(p.pilier==File.binread('out/pilier5.bin'),'wrong snow on the pillar')
         4.times{p.pas(0x80)}
@@ -174,6 +303,10 @@ Dir.mktmpdir do |dir|
         lieu[23,18,4.5,9]
         90.times{p.pas}
         p.verifie(e.mot('Chutes')==1 && e.mot('Cote')==9*384,'no return to the door')
+        # Le détour au-dessus du balcon est facultatif.
+        avant=e.mot('Butin')
+        lieu[18.5,23]
+        p.verifie(e.mot('Butin')==avant+1,'bonus ledge')
         # Un scarabée repousse Bram sans autre peine, et la clé rentre.
         lieu[28.4,8];p.verifie(p.cle(0)==1,'key out of reach')
         lieu[16.5,3]
@@ -195,7 +328,8 @@ Dir.mktmpdir do |dir|
           p.verifie(k==0 ? d>600 : d< -600,"gust moved Bram by #{d}")
           p.va(20.8)
         end
-        puts "Passed #{m}: pillar, brittle ledge, beetle, keys and wind"
+        p.parois
+        puts "Passed #{m}: pillar, brittle ledge, beetle, keys, wind and both wall margins"
       end
       e.ferme
     end

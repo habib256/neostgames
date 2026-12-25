@@ -13,12 +13,23 @@ class Passage
   end
   MER=lit('out/MER.PRG','out/mer.lst')
   TOUR=lit('montee/out/CLIMB.PRG','montee/out/montee.lst')
+  BRAM=%w[bram lignes motifs masques].map{|n|File.binread("out/#{n}.bin")}.join
+  MIROIR=File.binread('out/miroir.bin')
+  MOTIFSG=File.binread('out/motifs.bin').bytes.map{|n|MIROIR.getbyte(n)}.pack('C*')
   def initialize(m,dir)
     @m=m
     image="#{dir}/#{m}.st"
-    FileUtils.cp('out/Beyond.st',image)
-    @io=IO.popen(["#{ROOT}/build/neost-headless","#{ROOT}/roms/tos#{m=='st' ? 104 : 162}uk.img",'--machine',m,'--mem','1m',
-      '--disk',image,'--disk-ro','--server'],'r+',err:File::NULL)
+    if ENV['HDD']=='1'
+      # Sous TOS 1.62 le retour au bureau échoue avec le nom long
+      # dans le DESKTOP.INF du démarrage automatique.
+      raise 'Mismatched HDD launchers' unless FileUtils.compare_file('out/HDD/VALBRUM2.PRG','out/HDD/VAL2.PRG')
+      disque=['--gemdos',File.expand_path('out/HDD'),'--gemdos-ro','--no-disk','--auto','VAL2.PRG']
+    else
+      FileUtils.cp('out/Beyond.st',image)
+      disque=['--disk',image,'--disk-ro']
+    end
+    @io=IO.popen(["#{ROOT}/build/neost-headless","#{ROOT}/roms/tos#{m=='st' ? 104 : 162}uk.img",'--machine',m,'--mem',ENV['HDD']=='1' ? '2m' : '1m',
+      *disque,'--server'],'r+',err:File::NULL)
   end
   def envoie(o)
     @io.puts(o);r=@io.gets
@@ -29,8 +40,18 @@ class Passage
   def lit(n,taille=2) = envoie("peek #{(@base+@p.sym.fetch(n)).to_s(16)} #{taille}").split.last.hex
   def pose(n,v) = envoie("poke #{(@base+@p.sym.fetch(n)).to_s(16)} #{'%04x'%v}")
   def attend(t,max=3000,pas=2)
-    (max/pas).times{return if yield;envoie("run #{pas}")}
+    (max/pas).times{|i|return i*pas if yield;envoie("run #{pas}")}
     raise "#{@m}: waited for #{t}"
+  end
+  # Une copie partielle peut laisser le premier dessin correct et gâter
+  # une animation bien plus tard. Comparer toute la banque à chaque passage.
+  def banque(nom,reference)
+    adr=@base+@p.sym.fetch(nom)
+    (0...reference.bytesize).step(4096) do |debut|
+      voulu=reference.byteslice(debut,4096)
+      lu=envoie("peek #{(adr+debut).to_s(16)} #{voulu.size}").split.last
+      raise "#{@m}: #{nom} mismatch at block #{debut}" unless [lu].pack('H*')==voulu
+    end
   end
   # Le programme rend ses vecteurs, puis le suivant prend les siens.
   def entre(p,t)
@@ -41,6 +62,8 @@ class Passage
     end
     @p=p;@base=vbl-p.vertical
     envoie('run 60')
+    banque('Images',BRAM)
+    banque('MotifsG',MOTIFSG) if p==TOUR
     n
   end
   def sort = attend('exit',600){vbl>=0xe00000}
@@ -50,7 +73,7 @@ class Passage
   def joue
     demarrage=entre(MER,'sea')
     # Sortir de Deep Throne avec 5 200 points et un ancien record.
-    pose('RangTotal',5200);pose('RangMeilleur',5300);pose('Suite',19)
+    pose('Maximum',10000);pose('RangTotal',5200);pose('RangMeilleur',5300);pose('Suite',19)
     attend('Deep Throne'){lit('Etat')==4 && lit('Etape')==19 && lit('Suite')==0 && lit('TempsPlage')>60}
     x,y=lit('PorteX'),lit('PorteY')
     attend('gate') do
@@ -59,38 +82,76 @@ class Passage
     end
     sort
     envoie('run 60');vue('chargement')
-    montee=entre(TOUR,'climb');vue('montee')
+    montee=60+entre(TOUR,'climb');vue('montee')
     partage=lit('Partage',4)
     total=envoie("peek #{(partage+2).to_s(16)} 2").split.last.hex
     raise "#{@m}: total lost #{total}" unless total>5200
-    # Échap au pied de la tour, puis Continue.
-    touche('01');sort
+    # Traverser la porte libre du neuvième étage. Vérifier la pause
+    # avant de rendre la main au lanceur, puis la neige à la reprise.
+    pose('Angle',9*1024);pose('Cote',9*384);pose('Appui0',9*384)
+    pose('Butin',2)
+    envoie('play U*6 .*6')
+    attend('door'){lit('SauveCote')==9*384 && lit('Porte')==0}
+    point=%w[SauveCote SauveAngle Niveau Butin].map{|k|lit(k)}
+    verifie('frost',lit('Niveau'),3)
+    touche('19');envoie('run 6')
+    temps=lit('Chrono',4)
+    envoie('run 60')
+    verifie('paused climb',lit('Chrono',4),temps)
+    touche('19');envoie('run 8')
+    touche('01'); envoie('run 10')
+    verifie('local menu',lit('Suspendu')!=0,true)
+    vue('local')
+    touche('39');envoie('run 12')
+    verifie('resume without disk',lit('Suspendu'),0)
+    touche('01');envoie('run 10');touche('13');envoie('run 12')
+    verifie('local retry',lit('Chutes'),1)
+    verifie('same checkpoint',lit('SauveCote'),point[0])
+    touche('01');envoie('run 10');touche('01');sort
     retour=entre(MER,'menu')
     verifie('resume',lit('Reprise'),22);verifie('kept total',lit('RangTotal'),total)
     5.times{envoie('play R*6 .*6')}
-    verifie('Continue',lit('Choix'),4)
-    envoie('play F*6 .*2');sort;entre(TOUR,'climb again')
-    # Six gemmes au sommet : 300 points et un nouveau record.
+    verifie('Continue',lit('Choix'),5)
+    envoie('play F*6 .*2');sort;reprise=entre(TOUR,'climb again')
+    verifie('checkpoint',%w[Cote Angle Niveau Butin].map{|k|lit(k)},point)
+    vue('seuil')
+    # Six gemmes et un rappel en route : 2 475 points et un nouveau record.
     pose('Butin',6);pose('Etat',0xffff)
     attend('reunion'){lit('FinPas')>=250}
     vue('aube')
-    verifie('final total',lit('Total'),total+300)
+    verifie('final total',lit('Total'),total+2475)
+    verifie('climb record',lit('RecordTour'),total+2475)
+    verifie('full route',lit('Plafond'),10000)
     pages=30.times.map{envoie('run 1');lit('Face',4)}
     durees=pages.chunk_while{|a,b|a==b}.map(&:size)[1..-2]
     raise "#{@m}: ending pace #{durees}" unless durees.all?{|d|d==2}
     envoie('play F*6 .*2');sort;entre(MER,'menu after the end')
     vue('menu')
-    verifie('best',lit('RangMeilleur'),total+300);verifie('no resume',lit('Reprise'),0)
+    verifie('modes unlocked',envoie("peek #{(lit('Partage',4)+342).to_s(16)} 2").split.last.hex!=0,true)
+    verifie('best',lit('RangMeilleur'),total+2475);verifie('no resume',lit('Reprise'),0)
     # La montée se lance aussi du menu, au manche, avec un total neuf.
-    2.times{envoie('play R*6 .*6')}
-    verifie('Climb entry',lit('Choix'),2)
+    3.times{envoie('play R*6 .*6')}
+    verifie('Climb entry',lit('Choix'),3)
     envoie('play F*6 .*2');sort;entre(TOUR,'climb from the menu')
+    verifie('fresh climb',lit('SauveCote'),0)
     verifie('new total',envoie("peek #{(lit('Partage',4)+2).to_s(16)} 2").split.last.hex,0)
-    touche('01');sort;entre(MER,'last menu')
+    pose('Butin',3)
+    touche('01');envoie('run 10')
+    # Une tour neuve doit effacer la neige et reconstituer les motifs
+    # en miroir, même si les banques étaient déjà remplies.
+    pose('Pilier',0xffff);pose('Dalles',0xffff);pose('MotifsG',0xffff)
+    touche('31')
+    neuf=6+attend('local restart',1500){lit('Suspendu')==0 && lit('Butin')==0}
+    verifie('tower resident',vbl,@base+TOUR.vertical)
+    banque('Pilier',File.binread('montee/out/pilier1.bin'))
+    banque('Dalles',File.binread('montee/out/dalles.bin'))
+    banque('MotifsG',MOTIFSG)
+    touche('01');envoie('run 10');touche('01');sort;entre(MER,'last menu')
     touche('01');sort
     envoie('run 600');vue('bureau')
     raise "#{@m}: no desktop" unless vbl>=0xe00000 && envoie('regs')!~/halted=1/
-    puts "#{@m}: title after #{demarrage/50} s, climb after #{montee/50} s, back in #{retour/50} s, reunion, best total and desktop OK"
+    puts "#{@m}: title #{demarrage/50.0} s, climb #{montee/50.0} s, menu #{retour/50.0} s, " \
+         "continue #{reprise/50.0} s, local restart #{neuf/50.0} s, graphics, reunion, best total and desktop OK"
   ensure
     @io.close
   end
