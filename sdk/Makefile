@@ -16,6 +16,7 @@ test: all
 	ruby tests/diagnostic.rb
 	ruby tests/ui.rb
 test-video: test-inputs test-restore
+	ruby tests/raid_fast.rb
 	ruby tests/dense_tos.rb
 	ruby tests/dense_safe.rb
 	ruby tests/select.rb --video

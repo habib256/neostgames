@@ -16,13 +16,15 @@ NgInterleave
     movea.l a1,a3
     move.w d6,d5
 .merge
+NgMergeOffset set 0
     rept 4
     move.l (a3)+,d0
     move.l (a0)+,d1
-    movep.l d0,0(a2)
-    movep.l d1,1(a2)
-    addq.l #8,a2
+    movep.l d0,NgMergeOffset(a2)
+    movep.l d1,NgMergeOffset+1(a2)
+NgMergeOffset set NgMergeOffset+8
     endr
+    lea 32(a2),a2
     dbra d5,.merge
     dbra d7,NgInterleave
     rts

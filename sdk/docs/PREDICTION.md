@@ -117,13 +117,24 @@ tampons distincts pour une banque RaidPack venant du disque.
 Avec `NG_PACK_FAST` dans le programme, ou `--fast-raid` pour le PRG
 autoextractible, les suites de seize octets sont déroulées. Les accès
 restent séquentiels, y compris à distance un. Le code de Decompacte passe
-de 74 à 208 octets. Avec DecompacteSur, l'ensemble passe de 250 à 524
+de 74 à 180 octets. Avec DecompacteSur, l'ensemble passe de 250 à 496
 octets. Les registres et tailles de tampon sont identiques. Ce réglage
 se combine avec les trois parseurs RaidPack.
 
+Dans le lecteur interne rapide, la longueur commande directement le
+saut dans une suite de seize MOVE.B. Une copie de quatre octets évite
+le saut indexé. Pour les longueurs étendues, D3.L compte les groupes
+complets, D0.W détermine l'entrée du premier groupe. Le [test
+68000](../tests/raid_fast.rb) déplie 45 séquences sur adresses impaires,
+avec des distances de un à trois et des extensions de longueur par 255.
+Pour le même flux de 3 993 octets donnant 7 743 octets, le temps passe
+de 137 656 à 119 604 cycles sur ST et STE émulés et le code de 208 à
+180 octets. Les accès restent séquentiels. Le lecteur borné seul
+(`NG_PACK_SAFE_ONLY`, `NG_PACK_FAST`) reste identique à 316 octets.
+
 Pour les PRG, `--fast-raid` accélère également la copie vers le haut
 et l'effacement final de la BSS par blocs de 32 octets. Ces deux changements
-ajoutent 62 octets aux 134 du décodeur rapide. Les seize derniers
+ajoutent 62 octets aux 106 du décodeur rapide. Les seize derniers
 octets de code s'exécutent sur la pile du TOS. Le premier bloc est effacé
 avant la boucle pour gérer aussi une BSS de taille paire non multiple de
 32. Le [banc de démarrage](../README.md#measuring-boot-time) compare les
