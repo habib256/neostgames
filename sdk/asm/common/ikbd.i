@@ -25,7 +25,7 @@ NgDebrancheIkbd macro
     move.b \2,$fffffa15.w
     endm
 
-; NgReceptionIkbd touches[128],paquet,manche[,frontFeu[,decodeTouche[,manche0]]]
+; NgReceptionIkbd touches[128],paquet,manche[,frontFeu[,decodeTouche[,manche0[,decodeManche]]]]
 ; Les octets de travail persistent entre deux interruptions. Un paquet
 ; peut arriver en plusieurs passages. Les touches valent $FF ou zéro.
 NgReceptionIkbd macro
@@ -68,7 +68,16 @@ NgReceptionIkbd macro
     move.b d0,\4
 .manche\@
     endc
+    ifnb \7
+    ; Comme le décodeur clavier, ce rappel reçoit D0.W et A0. Il assure
+    ; lui-même l'écriture du nouvel état du port 1.
+    ifd NG_IKBD_COMPACT
+    lea \1,a0
+    endc
+    bsr \7
+    else
     move.b d0,\3
+    endc
 .ignore\@
     clr.b \2
     bra.s .lit\@
@@ -101,7 +110,13 @@ NgReceptionIkbd macro
     clr.b (a0,d0.w)
     endc
     endc
+    ; Avec deux ports, le front feu et $16, le retour peut dépasser
+    ; les 128 octets d'un saut court (PC après l'instruction).
+    ifgt *-.lit\@-126
+    bra.w .lit\@
+    else
     bra.s .lit\@
+    endc
 .midi\@
     ; Le MIDI partage cette ligne : un octet laissé là la garderait basse.
     btst #0,$fffffc04.w

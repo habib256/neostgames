@@ -23,4 +23,10 @@ require_relative 'changed'
     raise "#{paths.inspect}: expected #{wanted}, got #{actual}" unless actual == wanted
   end
 end
+[false,true].each do |long|
+  jeu='games/valbrume3/jeu.i'
+  suite=long ? 'test-long' : 'test'
+  raise 'Missing descent' unless affected_targets([jeu],long:long)==%w[test-valbrume-iii]
+  raise 'Missing descent with SDK' unless affected_targets([jeu,'sdk/asm/common/ikbd.i'],long:long)==[suite,'test-valbrume-iii']
+end
 puts 'Changed file selection OK'

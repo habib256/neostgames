@@ -23,6 +23,7 @@ asm/common/ligne.i
 asm/common/menu.i
 asm/common/nuage.i
 asm/common/pack.i
+asm/common/pack_move.i
 asm/common/pairs.i
 asm/common/pal.i
 asm/common/prediction.i

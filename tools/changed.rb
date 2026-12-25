@@ -11,6 +11,7 @@ def affected_targets(paths, long: false)
   targets=paths.flat_map do |path|
     case path
     when %r{^games/valbrume2/} then 'test-valbrume-ii'
+    when %r{^games/valbrume3/} then 'test-valbrume-iii'
     when %r{^games/valbrume/(raid/generators/compagne\.rb$|mouvements/[^/]+\.rb$|animations/|salle/(banques|bond|coups|puissance|foulee|reprise|garde_nain|assaut|braise|exercices)\.rb$)}
       %w[test-valbrume test-valbrume-ii]
     when %r{^games/valbrume/} then 'test-valbrume'
@@ -22,6 +23,8 @@ def affected_targets(paths, long: false)
     else 'test'
     end
   end.uniq
+  # Le prototype a sa propre suite, hors de test et test-long.
+  descente=targets.delete('test-valbrume-iii')
   targets=['test'] if targets.include?('test')
   # Le test court lance le PRG brut. Tester aussi le démarrage pour les
   # modifications du conditionnement de la disquette et du prologue.
@@ -39,6 +42,7 @@ def affected_targets(paths, long: false)
   ]
   targets << 'test-valbrume-disk' unless (paths & disk_files).empty?
   targets=['test-long'] if !targets.empty? && long
+  targets << descente if descente
   targets
 end
 

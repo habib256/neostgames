@@ -8,6 +8,8 @@ D2 = demos/neostmegademo2
 V = games/valbrume
 V2 = games/valbrume2
 .PHONY: valbrume-ii run-valbrume-ii test-valbrume-ii
+V3 = games/valbrume3
+.PHONY: valbrume-iii run-valbrume-iii test-valbrume-iii
 E = games/etincelle
 .PHONY: all sdk c demos games megademo belier megademo2 scrolling etincelle valbrume prototypes run-valbrume run-etincelle test-sdk test-valbrume test-etincelle test-demos test test-long test-changed check bench release snapshot
 .PHONY: forge run-forge test-forge bake-forge kaykit run-kaykit hybrid run-hybrid hybrid-disk
@@ -17,14 +19,14 @@ all: sdk demos games
 help:
 	@printf '%s\n' \
 	  'Play      make play-valbrume (released disk, no build)' \
-	  'Run       make run-valbrume-i | run-valbrume-ii | run-valbrume | run-etincelle | run-vibe' \
+	  'Run       make run-valbrume-i | run-valbrume-ii | run-valbrume-iii | run-valbrume | run-etincelle | run-vibe' \
 	  'Forge     make run-forge | test-forge | bake-forge | run-kaykit | run-hybrid | hybrid-disk' \
 	  'Studio    make animations | run-animations | test-animations' \
-	  'Games     make games | valbrume | valbrume-i | valbrume-ii | update-valbrume | etincelle | prototypes' \
+	  'Games     make games | valbrume | valbrume-i | valbrume-ii | valbrume-iii | update-valbrume | etincelle | prototypes' \
 	  'Demos     make demos | megademo | belier | megademo2 | scrolling | vibe' \
 	  'SDK       make sdk | c | test-sdk | bench | bench-poses' \
 	  'Check     make check (rebuild and compare with releases/ and local out/ references)' \
-	  'Tests     make test | test-long | test-changed | test-court | test-valbrume-i | test-valbrume-ii | test-valbrume-story | test-valbrume | test-valbrume-disk | test-etincelle | test-vibe | test-demos' \
+	  'Tests     make test | test-long | test-changed | test-court | test-valbrume-i | test-valbrume-ii | test-valbrume-iii | test-valbrume-story | test-valbrume | test-valbrume-disk | test-etincelle | test-vibe | test-demos' \
 	  'Package   make release (finished productions to releases/) | snapshot (development disks to out/tests/)'
 vibe:
 	sh demos/vibedemo/build.sh
@@ -99,6 +101,13 @@ run-montee: montee
 	sh tools/run.sh $(V2)/montee/out/Montee.st
 test-montee: montee
 	ruby $(V2)/montee/test.rb
+# Prototype : hors de games, de test et des disquettes publiées pour l'instant.
+valbrume-iii:
+	sh $(V3)/build.sh
+run-valbrume-iii: valbrume-iii
+	sh tools/run.sh $(V3)/out/Descent.st
+test-valbrume-iii: valbrume-iii
+	ruby $(V3)/test.rb
 valbrume-i:
 	VALBRUME_I=1 sh $(V)/raid/build.sh
 # Le jeu démarre depuis AUTO, comme sur la disquette : le bureau GEM lui
