@@ -1,14 +1,14 @@
 # Bandeaux à une seule phase, chiffres et barre d'état.
 require_relative '../../sdk/tools/toile'
 require_relative '../../assets/valbrume/lettres'
-FONT.merge!('5'=>[31,16,30,1,1,17,14],'6'=>[14,16,30,17,17,17,14],'7'=>[31,1,2,4,8,8,8],
+FONT.merge!('+'=>[0,4,4,31,4,4,0],'5'=>[31,16,30,1,1,17,14],'6'=>[14,16,30,17,17,17,14],'7'=>[31,1,2,4,8,8,8],
             '8'=>[14,17,17,14,17,17,14],'9'=>[14,17,17,15,1,1,14])
 OR=[7,7,10,10,10,9,9]
 NEIGE=[15,15,15,14,14,14,14]
 # Ces exploits paient et sonnent, sans texte : l'écran reste au jeu.
 MUETS=%w[Saisie Trone Moulinet Plane Poirier Ecart Envol Pont Cable Coffre Fracas Foret Glacier Royaume Grotte But Serie Ami]
 BANDEAUX={
-  'Logo'=>['VALBRUME III',3,OR],  'Feu'=>['PRESS FIRE',2,NEIGE],'Salto'=>['BACKFLIP',2,OR],
+  'Logo'=>['VALBRUME III',2,NEIGE],'Salto'=>['BACKFLIP',2,OR],
   'Double'=>['DOUBLE FLIP',2,OR],'Avant'=>['FRONTFLIP',2,OR],
   'Super'=>['SUPER SPEED',2,[7,7,10,10,13,13,13]],'Franc'=>['PERFECT',2,NEIGE],'Triple'=>['MEGA FLIP',2,[7,7,10,10,13,13,13]],'Raven'=>['RAVEN - HOLD FIRE',2,NEIGE],
   'Rude'=>['LEVEL THE BOARD',1,OR],
@@ -16,12 +16,12 @@ BANDEAUX={
   'Souffle'=>['BOOST DOWN DOWN / SPACE',2,OR],
   'Sauve'=>['PERFECT SAVE',2,OR],'Frole'=>['CLOSE CALL',2,NEIGE],
   'Sommet'=>['HIGH LINE',1,OR],'Abri'=>['SHELTER',1,OR],
-  'Choix'=>['DOWN FOR CHEST / HOLD FIRE FOR GOLD',1,NEIGE],
+  'Choix'=>['DOWN CHEST / HOLD FIRE GOLD',1,NEIGE],
   'Lache'=>['RELEASE UP',1,OR],
   'AppelOurs'=>['DOWN - POLAR BEAR',1,OR],'AppelDragon'=>['DOWN - FROST DRAGON',1,OR],
   'AppelLievre'=>['DOWN - SNOW HARE',1,OR],
-  'Ours'=>['BEAR - SMASH ROCKS',1,NEIGE],'Lievre'=>['HARE - TAP FIRE THREE TIMES',1,NEIGE],
-  'Dragon'=>['FIRE TO CLIMB / DOWN TO DIVE',1,NEIGE],
+  'Ours'=>['BEAR - SMASH ROCKS',1,NEIGE],'Lievre'=>['HARE - TAP FIRE X3',1,NEIGE],
+  'Dragon'=>['FIRE CLIMB / DOWN DIVE',1,NEIGE],
   'TripleBond'=>['TRIPLE HOP',1,OR],'Ciel'=>['HIGH FLIGHT',1,OR],
   'Loup'=>['WOLF - FIRE TWICE',1,NEIGE],'Yeti'=>['YETI - BREAK ROCKS',1,NEIGE],
   'Ram'=>['RAM - BREAK ICE',2,NEIGE],'Mission'=>['GOAL CLEAR',2,OR],
@@ -45,22 +45,22 @@ table=defis.map do |compteur,but,texte,court|
   "    dc.w C_#{compteur}*2,#{but}\n    dc.b '   #{texte.ljust(25)}'\n    dc.b '   #{court.ljust(16)} 000/000 '\n"
 end
 File.write('out/defis.i',"NbSeries equ #{defis.size/3}\nObjectifs\n"+table.join)
-# Les deux lignes d'une chute tiennent dans les 28 pixels de ciel
-# disponibles. La consigne de récupération reste au même emplacement.
-causes={'Chute'=>'BAD LANDING','Obstacle'=>'HIT OBSTACLE','Plante'=>'HEAD FIRST'}
-causes.each_key{|nom|BANDEAUX[nom]=['GET UP',2,[15,15,13,13,13,13,13]]}
+# La consigne de récupération apparaît déjà à côté de la jauge.
+{'Chute'=>'BAD LANDING','Obstacle'=>'HIT OBSTACLE','Plante'=>'HEAD FIRST'}.each do |nom,mot|
+  BANDEAUX[nom]=[mot,1,NEIGE]
+end
 sources=BANDEAUX.map do |nom,(mots,z,c)|
   # Petite ligne sous la barre. Seul le logo du titre garde ses grandes lettres.
   mots=mots.sub(/^\d - /,'') if nom.start_with?('Niv')
   z=1 unless nom=='Logo'
-  cause=causes[nom]
-  w=([mots.size*z,cause.to_s.size].max*6+4+15)/16*16
+  w=(mots.size*z*6+4+15)/16*16
   raise "Banner too wide: #{mots}" if w>320
-  h=nom=='Logo' ? 22 : 7*z+4+(cause ? 9 : 0)
+  h=7*z+4
   raise 'Banner too tall' if h>28
   l=Array.new(h){Array.new(w,-1)}
-  texte(l,(w-cause.size*6+1)/2,2,cause,1,NEIGE) if cause
-  texte(l,(w-mots.size*6*z+z)/2,nom=='Logo' ? 0 : h-7*z-2,mots,z,c.flat_map{|v|[v]*z})
+  x=(w-mots.size*6*z+z)/2
+  texte(l,x,2,mots,z,c.flat_map{|v|[v]*z})
+  texte(l,x+9*6*z,2,'III',z,OR.flat_map{|v|[v]*z}) if nom=='Logo'
   t=Toile.new(w,h)
   h.times{|y|w.times{|x|next if l[y][x]<0;(-1..1).each{|j|(-1..1).each{|i|t.p(x+i,y+j,1) if (x+i).between?(0,w-1)}}}}
   h.times{|y|w.times{|x|t.p(x,y,l[y][x]) if l[y][x]>=0}}
@@ -69,51 +69,36 @@ sources=BANDEAUX.map do |nom,(mots,z,c)|
 end
 File.write('out/bandeaux.i',sources.join)
 File.write('out/muets.i',MUETS.map{|n|"Ban#{n} equ 0\n"}.join)
-barre=Toile.new(320,12,1)
-# Runes et niveau ; cœurs et flammes se dessinent en jeu.
-texte(barre.l,160,3,'LV',1,12)
+# Deux coins biseautés, le reste garde l'encre du ciel.
+barre=Toile.new(320,12,0)
+12.times do |y|
+  b=[0,y-6].max
+  barre.r(0,y,96-b,1,1)
+  barre.r(248+b,y,72-b,1,1)
+end
+texte(barre.l,59,3,'LV',1,12)
 # Un casque doré pour les vies à gauche des trois cœurs.
 [0x42,0x66,0x3c,0x3c,0x7e,0x24,0x18].each_with_index do |bits,y|
-  8.times{|x|barre.p(192+x,3+y,y==4 ? 7 : 10) if bits[7-x]==1}
+  8.times{|x|barre.p(256+x,3+y,y==4 ? 7 : 10) if bits[7-x]==1}
 end
-barre.disque(100,5,3,10);barre.disque(99,4,1,7)
-# Boule de neige devant la jauge de l'avalanche.
-barre.disque(245,5,4,14);barre.disque(244,4,2,15)
 File.open('out/barre.bin','wb'){|f|barre.export(f)}
-# Au bilan, deux lisières au bord de l'écran. Quatre touches gravées
-# dans la bande du bas, sans panneau sur le décor ni sur le personnage.
+# Au bilan, cause et score en haut, choix en bas.
 entete=Toile.new(320,12,1)
-entete.r(0,11,320,1,3)
-[7,106,225,312].each do |x|
-  [1,3,5,3,1].each_with_index{|l,y|entete.r(x-l/2,3+y,l,1,y<2 ? 7 : 10)}
-end
 texte(entete.l,196,2,'PTS',1,12)
 texte(entete.l,292,2,'M',1,12)
 File.open('out/entete.bin','wb'){|f|entete.export(f)}
-def touche(t,x,mot,doree=false)
-  w=mot.size*6+5
-  c=doree ? 10 : 12
-  t.r(x+1,3,w-2,12,c)
-  t.r(x,4,w,10,c)
-  t.r(x+1,3,w-2,1,doree ? 7 : 15)
-  t.r(x+1,14,w-2,1,doree ? 9 : 8)
-  texte(t.l,x+3,5,mot,1,1)
-end
 File.open('out/actions.bin','wb') do |f|
   [['NEW RUN','RETRY','MENU'],['RETRY','MENU','NEXT'],['CONTINUE','RESET','MENU']].each do |principal,gauche,droite|
     t=Toile.new(320,17,1)
-    t.r(0,0,320,1,3)
-    touche(t,6,'FIRE',true)
-    texte(t.l,40,5,principal,1,15)
-    [[92,gauche,-1],[177,droite,1]].each do |x,action,sens|
-      touche(t,x,'  FIRE')
-      [1,3,5,7].each_with_index{|l,i|t.r(x+5+sens*(2-i),8-l/2,1,l,1)}
-      t.r(x+10,8,5,1,1)
-      t.r(x+12,6,1,5,1)
-      texte(t.l,x+46,5,action,1,15)
+    texte(t.l,7,5,'FIRE',1,10)
+    texte(t.l,37,5,principal,1,15)
+    [[96,gauche,-1],[177,droite,1]].each do |x,action,sens|
+      [1,3,5,7].each_with_index{|l,i|t.r(x+3+sens*(2-i),8-l/2,1,l,12)}
+      texte(t.l,x+9,5,'+FIRE',1,12)
+      texte(t.l,x+44,5,action,1,15)
     end
-    touche(t,259,'UP')
-    texte(t.l,281,5,'STATS',1,15)
+    texte(t.l,262,5,'UP',1,12)
+    texte(t.l,280,5,'STATS',1,15)
     t.export(f)
   end
 end

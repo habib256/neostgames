@@ -6,7 +6,7 @@ const noms=Object.keys(require('./bram.js'))
 const couleurs=['ffbf55','88efff','ff8c77']
 function paysage(){
   const font=fs.readFileSync('out/police.bin')
-  const sommets=fs.readFileSync('out/foret.ppm').subarray(-320*188*3)
+  const sommets=fs.readFileSync('out/sommets.ppm').subarray(-320*188*3)
   const b=Buffer.alloc(W*H*3)
   const point=(x,y,c)=>b.writeUIntBE(parseInt(c,16),(x+y*W)*3,3)
   function bloc(x,y,w,h,c){for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++)point(i,j,c)}
@@ -54,7 +54,7 @@ function paysage(){
 function defile(geant,RVB,ecrit,magick){
   const w=320,h=118,centres=[51,160,266]
   const noms=['POLAR BEAR','FROST DRAGON','SNOW HARE']
-  const sommets=fs.readFileSync('out/foret.ppm').subarray(-320*188*3)
+  const sommets=fs.readFileSync('out/sommets.ppm').subarray(-320*188*3)
   const font=fs.readFileSync('out/police.bin')
   const fond=Buffer.alloc(w*h*3)
   const point=(b,x,y,c)=>b.set(c,(y*w+x)*3)

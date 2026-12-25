@@ -391,19 +391,15 @@ function motif(nom,c,w,h,haut,ay,{ax=w/2,contour=false,D=E,teintes=RVB}={}){
   g.pose({p:D,x0,y0,x1,y1,a:[(x0+x1)/2,y1],b:[(x0+x1)/2,y0],k},v(w/2/ECH,(h-1)/ECH),v(w/2/ECH,0))
   motifs[nom]={...g.reduit(contour,[0],teintes),ax,ay}
 }
-motif('Rune',3,16,10,9,5,{D})
 motif('Rocher',2,32,14,13,11,{D,contour:true})
-motif('Arbre',0,32,36,35,33,{D})
+motif('Arbre',0,32,30,29,27,{D})
+motif('Sapin',0,16,19,18,16,{D})
 motif('Arbuste',1,32,17,15,14,{D,contour:true})
-motif('Hutte',4,32,30,29,27,{D})
 motif('Fanion',5,32,24,23,22,{ax:6,D})
 motif('Coffre',1,32,14,13,11)
-motif('Bonhomme',2,32,20,19,17)
 motif('Poteau',0,16,14,13,10)
-motif('Statue',3,32,34,33,31)
 motif('Glace',4,32,19,17,16,{teintes:GLACE,contour:true})
 motif('Mort',5,32,28,27,25)
-motif('Lanterne',6,32,22,21,19)
 motif('Cairn',7,32,17,15,14,{contour:true})
 // Balise commune aux quatre obstacles, incrustée avant les décalages.
 // Le chevron blanc reste lisible de nuit et sur un écran peu saturé.
@@ -445,6 +441,20 @@ function insigne(nom,ax,ay,lignes){
   }))
   motifs[nom]={w,h,l,ax,ay}
 }
+insigne('Rune',4,4,[
+  '    9','   9A9','  9AFA9','  9FAA9','  9AA99','   999','    9'])
+// Souffle, congère et glace. Conserver les volumes de contact et
+// les effets des anciens objets sans cacher la montagne.
+insigne('Rafale',8,9,[
+  '         CFF','        FF  F','            F','  EFFFFFFFFE',
+  '              F','     FFFFFFFFE','   EE     FF','   F  CFFFE','    FF'])
+insigne('Poudre',8,9,[
+  '      FFF','     FFFFE','    FFFFFEC','   FFFFFFFEC',' FFFFFFEFFFFF',
+  'FFFFFEFFFFFFEC','EEEFFFFFFFEEEC','CCEEFFFFEECCC8','  CCEEEECCC88','    CCCC88'])
+insigne('Givre',7,15,[
+  '       F','      FF','      FE5','      FE5','     FFE5','     FFE5   E',
+  ' F   FE55  EF',' FF  FE55 EFE',' EF5 FE55 F5','  EF5FE55EF5',
+  '  EFFFE5EF5','   EFFEE55','   EFFF555','   CCEE555','  EEFFFEEEC'])
 insigne('Couronne',7,6,[
   '       1','      1F1','  11 1FA71 11','  1F1FAA971F1',
   '  1A7AA9AA7A1','  19AAFAAA991','   1A9AA9AA1','   199999991',
@@ -460,7 +470,7 @@ insigne('Mur',8,22,[
   ' 1FEFEFECCEE81',' 1FECEEFECEE81',' 1FCCCCCCCC881',' 1FEECEEEFEE81',
   ' 1FEECEEFEEE81',' 1FEECFFEEEE81',' 1FEECCEEEEE81',' 1FCCCCCCCC881',
   ' 1FEEEEEECEE81',' 1FEEEEEECEE81',' 1FEEEEECCEE81',' 1888888888881',' 1111111111111'])
-const types=['Rune','Rocher','Arbre','Arbuste','Belier','Corbeau','Hutte','Fanion','Yeti','Loup','Coffre','Bonhomme','Poteau','Statue','Glace','Mort','Lanterne','Cairn','Couronne','Record','Coffre','Mur']
+const types=['Rune','Rocher','Arbre','Arbuste','Belier','Corbeau','Rafale','Fanion','Yeti','Loup','Coffre','Poudre','Poteau','Sapin','Glace','Mort','Givre','Cairn','Couronne','Record','Coffre','Mur']
 let source=''
 // Rogner au plus près : le décalage de quinze pixels reste dans le groupe de garde.
 for(const m of Object.values(motifs)){

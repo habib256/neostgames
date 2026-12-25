@@ -1,6 +1,7 @@
 # Parcours joués depuis la disquette. Un état enregistré au titre évite de
 # relire la disquette pour chaque essai ; les essais tournent ensemble.
 require 'open3'
+require_relative 'paysages'
 require 'tmpdir'
 require 'fileutils'
 Dir.chdir(__dir__)
@@ -15,7 +16,7 @@ MOTS=%w[Etat Images Mesure Temps Runes Saltos Culbutes Monture Chute Appui Tour 
 MOTS.concat(%w[Course PasNiveau SignalSaut Allure Fenetre Reprises Lueur Reussis Accalmie Voile Epargne])
 # Après la première VBL du titre avec le lecteur accéléré,
 # avant le point de synchronisation Temps=150 utilisé par controles.
-DEPART={'st'=>1150,'ste'=>1650}
+DEPART={'st'=>1360,'ste'=>1860}
 TRAMES=1800
 # Toutes les fautes d'une série sont relevées avant de conclure.
 FAUTES=Queue.new
@@ -76,6 +77,10 @@ def controles(m,etat,base)
       apprentissage(m,lire,jeu,total)
       ordre.('load 5')
     end
+    panoramas(m,base,ordre,lire,jeu)
+    ordre.('load 5')
+    ski_libre(m,ordre,lire,jeu,poser)
+    ordre.('load 5')
     jeu.('80',4)
     jeu.('00',36)
     jeu.('08',120)
@@ -93,7 +98,7 @@ def controles(m,etat,base)
     fige=-> { %w[Temps Course PasNiveau Vol Fenetre Selle Souffles].map{|k|lire.(k)}+
       %w[PivotX PivotY Avalanche Score LitAir].map{|k|lire.(k,4)} }
     avant=fige.()
-    FAUTES << "#{m}: pause panel" unless lire.('EnPause')==1 && lire.('PanHaut')==95 && lire.('Vol')>0
+    FAUTES << "#{m}: pause panel" unless lire.('EnPause')==1 && lire.('PanHaut')==77 && lire.('Vol')>0
     ordre.('run 15')
     ordre.('key break 19')
     jeu.('00',10)
@@ -179,7 +184,7 @@ def controles(m,etat,base)
     end
     reference=glisse.()
     libre=reference[1]
-    %w[ARBRE MORT STATUE LANTERNE].each do |type|
+    %w[ARBRE MORT SAPIN GIVRE].each do |type|
       ordre.('load 0')
       objet.(type,48,14)
       FAUTES << "#{m}: scenery affects skiing: #{type}" unless glisse.()==reference
@@ -473,6 +478,48 @@ def endurance(m,base,ordre,lire,jeu)
   end
   FAUTES << "#{m}: endurance stalled" if trames<350_000 || images*20<trames*9 || max_retard>6
 end
+# Le serveur accepte au plus 4 Kio par lecture. Ne pas avancer la
+# machine entre les morceaux du même tampon.
+def octets(ordre,adresse,taille)
+  donnees=''.b
+  while donnees.bytesize<taille
+    debut=adresse+donnees.bytesize
+    n=[4096,taille-donnees.bytesize].min
+    hex=ordre.("peek #{debut.to_s(16)} #{n}").split.last
+    raise 'Short read from NeoST' unless hex.size==2*n
+    donnees << [hex].pack('H*')
+  end
+  donnees
+end
+# Lire la vraie banque et le premier tampon entièrement préparé. Chacun
+# des quatre plans avance d'un pixel, y compris au raccord des deux bords.
+def panoramas(m,base,ordre,lire,jeu)
+  pas=EQU.fetch('PAS_FOND')
+  ciel=EQU.fetch('HAUT')+EQU.fetch('CIEL_VIDE')
+  origine=base+SYM.fetch('Fond')
+  fond=-> {lire.('PhaseFond',4)+ciel*pas}
+  FAUTES << "#{m}: title landscape" unless fond.call==origine && lire.('PanHaut')==23 &&
+    %w[Face Dos].all?{|page|octets(ordre,lire.(page,4),pas*6).bytes.all?(&:zero?)}
+  ordre.('key make 23')
+  jeu.('00',15)
+  FAUTES << "#{m}: missing keyboard help" unless lire.('PanHaut')==41
+  ordre.('key break 23')
+  jeu.('00',15)
+  FAUTES << "#{m}: help still open" unless lire.('PanHaut')==23
+  jeu.('80',8)
+  80.times do
+    jeu.('00',3)
+    break if fond.call!=origine
+  end
+  tampon=fond.call
+  FAUTES << "#{m}: stalled panorama" unless tampon==origine+EQU.fetch('TAILLE_VUE')
+  [12,35,59,86,EQU.fetch('H_PAYS')-1].each do |y|
+    mots=File.binread('out/sommets.bin',pas,y*pas).unpack('n*')
+    attendus=mots.each_with_index.map{|v,i|((v<<1)&65535)|mots[(i+4)%mots.size][15]}
+    FAUTES << "#{m}: panorama row #{y}" unless octets(ordre,tampon+y*pas,pas)==attendus.pack('n*')
+  end
+end
+
 def relief(m,base,ordre,lire,jeu,poser)
   # Seule l'inclinaison de la neige devant Bram change. La tangente
   # reste continue sous ses deux pieds et les tiges gardent leur élan.
@@ -492,73 +539,99 @@ def relief(m,base,ordre,lire,jeu,poser)
   puts "#{m}  position after 60 steps uphill, flat, downhill #{distances.inspect}"
   FAUTES << "#{m}: gravity did not follow slope" unless distances.each_cons(2).all?{|a,b|b-a>15}
   ordre.('load 0')
-  # Rejoindre les deux fondus de chaque niveau de la campagne. Les
+  # Rejoindre les fondus de chaque niveau de la campagne. Les
   # parcours sans écriture mémoire vérifient ensuite la durée réelle.
   intervalle=nil
+  # Une seule lecture complète par dessin. L'adresse de la réserve
+  # change au fil des échanges avec les deux tampons de défilement.
+  verifies={}
+  reserve=lambda do |i|
+    next false unless lire.('VueReserve')==i && lire.('BandesVue')==0
+    verifies[i] ||= octets(ordre,lire.('ReserveFond',4),EQU.fetch('TAILLE_VUE'))==
+      File.binread("out/#{PAYSAGES.fetch(i).first}.bin")
+  end
   EQU.fetch('NbNiveaux').times do |rang|
+    versant,vallee,col=ITINERAIRES.fetch(rang)
+    FAUTES << "#{m}: landscape #{rang+1}" unless lire.('DecorActif')==versant &&
+      lire.('PrepReste').between?(0,EQU.fetch('H_PAYS'))
     avant=intervalle
     intervalle=lire.('Intervalle')
     cible=[1400,1050,800,650,600][rang]
     cible=100 if rang==49
     FAUTES << "#{m}: obstacle spacing at level #{rang+1}" if (cible && intervalle!=cible) ||
       (avant && intervalle>avant)
-    poser.('Repit',200)
+    # Ne sauter que l'attente, jamais le chargement, le fondu ni le dessin.
+    # Chaque vue doit être prête avant le passage au blanc. Le skieur
+    # conserve ses collisions et ne reçoit aucun répit au milieu.
+    poser.('Repit',400)
+    poser.('PasNiveau',2360)
+    jeu.('00',35)
+    FAUTES << "#{m}: valley not ready #{rang+1}" unless reserve.(vallee) && lire.('DecorActif')==versant
+    jeu.('00',28)
+    FAUTES << "#{m}: valley fade #{rang+1}" unless lire.('Brume')>0 && lire.('Voile')==0 && lire.('DecorActif')==versant
+    jeu.('00',116)
+    FAUTES << "#{m}: wrong valley #{rang+1}" unless lire.('DecorActif')==vallee && lire.('Brume')==0 &&
+      lire.('Voile')==0 && lire.('Zone')==rang%3 && lire.('Accalmie')==0 &&
+      reserve.(col)
     poser.('PasNiveau',4770)
     jeu.('00',15)
-    FAUTES << "#{m}: premature cave #{rang+1}" unless lire.('Zone')==rang%3 && lire.('Voile')==0 && lire.('Niveau')==rang+1
+    FAUTES << "#{m}: premature pass #{rang+1}" unless lire.('Zone')==rang%3 && lire.('Voile')==0 && lire.('Niveau')==rang+1
     jeu.('00',75)
-    FAUTES << "#{m}: cave #{rang+1}" unless lire.('Zone')==3 && lire.('Niveau')==rang+1
+    FAUTES << "#{m}: pass #{rang+1}" unless lire.('Zone')==3 && lire.('DecorActif')==col && lire.('Niveau')==rang+1
     if rang==2
-      # La grotte préparait déjà le niveau 4. Une vie de réserve doit
-      # ramener au début du niveau 3 sans attendre un nouveau panorama.
+      # Depuis le col, une vie de réserve ramène au début du niveau 3.
       ordre.('save 8')
       poser.('Avalanche',lire.('PivotX',4),4)
       poser.('Chute',12)
       jeu.('00',90)
-      FAUTES << "#{m}: cave checkpoint not prepared" unless lire.('Etat')==2 && lire.('Vies')==2 &&
-        lire.('Zone')==3 && lire.('Preparee')==2 && lire.('PrepReste')==0
+      FAUTES << "#{m}: pass checkpoint not prepared" unless lire.('Etat')==2 && lire.('Vies')==2 &&
+        lire.('Zone')==3 && lire.('DecorActif')==col && reserve.(versant)
       jeu.('80',6)
       jeu.('00',154)
-      FAUTES << "#{m}: slow cave checkpoint" unless lire.('Etat')==1 && lire.('Niveau')==3 &&
-        lire.('PasNiveau').between?(154,164) && lire.('Vies')==2 && lire.('Vie')==6 && lire.('Zone')==2
+      FAUTES << "#{m}: slow pass checkpoint" unless lire.('Etat')==1 && lire.('Niveau')==3 &&
+        lire.('PasNiveau').between?(154,164) && lire.('Vies')==2 && lire.('Vie')==6 && lire.('Zone')==2 && lire.('DecorActif')==versant
       ordre.('load 8')
     end
+    jeu.('00',30)
     poser.('PasNiveau',5385)
-    jeu.('00',84)
+    jeu.('00',90)
     if rang==49
       FAUTES << "#{m}: no summit" unless lire.('Etat')==2 && lire.('Victoire')==1 && lire.('Vies')==3 && lire.('Niveau')==50
       break
     end
     FAUTES << "#{m}: wrong level after #{rang+1}" unless lire.('PasNiveau')<100 && lire.('Niveau')==rang+2 &&
-      lire.('Zone')==(rang+1)%3 && lire.('Preparee')==lire.('Zone') && lire.('Famille').between?(0,7) &&
+      lire.('Zone')==(rang+1)%3 && lire.('DecorActif')==ITINERAIRES.fetch(rang+1).first && lire.('Famille').between?(0,7) &&
       lire.('LimiteFront')==650+11*(rang+1) && lire.('Vies')==3
     if rang==1
-      # Après la dernière vie dans le royaume, le fondu vers la forêt
-      # ne doit pas figer la partie pendant la préparation des décalages.
+      # Après la dernière vie au lac, revenir aux sommets sans attente.
       ordre.('save 8')
       poser.('Vies',1)
       poser.('Avalanche',lire.('PivotX',4),4)
       jeu.('00',90)
-      FAUTES << "#{m}: missing game over" unless lire.('Etat')==2 && lire.('Vies')==0 && lire.('Zone')==2
+      FAUTES << "#{m}: missing game over" unless lire.('Etat')==2 && lire.('Vies')==0 && lire.('Zone')==2 && reserve.(0)
       jeu.('80',6)
       jeu.('00',154)
-      FAUTES << "#{m}: slow forest restart" unless lire.('Niveau')==1 && lire.('Course').between?(154,160) &&
-        lire.('Zone')==0 && lire.('Preparee')==0 && lire.('PrepReste')==0 && lire.('Vies')==3
+      FAUTES << "#{m}: slow peaks restart" unless lire.('Niveau')==1 && lire.('Course').between?(154,160) &&
+        lire.('Zone')==0 && lire.('DecorActif')==0 && lire.('Vies')==3
       verifie_coeurs(m,ordre,lire)
       ordre.('load 8')
     end
     if rang==8
       ordre.('save 8')
       score=lire.('Score',4)
+      avant_reprise=lire.('PasFond',4)
       poser.('Avalanche',lire.('PivotX',4),4)
       jeu.('00',90)
       FAUTES << "#{m}: avalanche did not cost a life" unless lire.('Etat')==2 && lire.('Vies')==2 && lire.('Deferle')==0
       jeu.('80',12)
       FAUTES << "#{m}: checkpoint lost" unless lire.('Etat')==1 && lire.('Niveau')==10 && lire.('Vies')==2 &&
         lire.('Vie')==6 && lire.('Score',4)<=score && lire.('Zone')==0 && lire.('PasNiveau')<30
+      FAUTES << "#{m}: stale camera after retry" unless lire.('PasFond',4)<avant_reprise &&
+        lire.('DecorActif')==ITINERAIRES[9].first
       ordre.('load 8')
     end
   end
+  FAUTES << "#{m}: incomplete panorama bank" unless verifies.values.count(true)==PAYSAGES.size
   ordre.('load 0')
 end
 # Même avec le clignotement du dernier cœur, le plan 2 doit toujours
@@ -567,7 +640,7 @@ def verifie_coeurs(m,ordre,lire)
   vie=lire.('Vie')
   motif=File.binread('out/coeurs.bin',28,28*vie)
   %w[Face Dos].each do |page|
-    debut=lire.(page,4)+3*160+104
+    debut=lire.(page,4)+3*160+EQU.fetch('COEURS_X')/2
     image=[ordre.("peek #{debut.to_s(16)} 976").split.last].pack('H*')
     dessin=7.times.map{|y|image[160*y+4,2]+image[160*y+12,2]}.join
     FAUTES << "#{m}: stale hearts on #{page}, expected #{vie}" unless dessin==motif
@@ -721,8 +794,62 @@ def figures(m,base,ordre,lire,jeu,total,poser)
   jeu.('00',42)
   FAUTES << "#{m}: landing did not renew combo" unless lire.('Combo')==6 && lire.('Fenetre')>100
 end
-# Dix passages complets, sans modifier la mémoire. Réagir aux signaux
-# du jeu avec un retard de 240 à 360 ms, comme au joystick.
+# Sélection au clavier et au manche, puis départ depuis le sommet.
+# Seules l'arrivée de l'avalanche et la fin de piste sont accélérées.
+def ski_libre(m,ordre,lire,jeu,poser)
+  tap=->(v){jeu.(v,10);jeu.('00',10)}
+  ordre.('key make 25')
+  ordre.('run 26')
+  ordre.('key break 25')
+  jeu.('00',10)
+  FAUTES << "#{m}: K did not open free ski" unless lire.('DepartLibre')==1 && lire.('PanHaut')==41
+  tap.('04')
+  FAUTES << "#{m}: previous level" unless lire.('DepartLibre')==50
+  jeu.('00',75)
+  FAUTES << "#{m}: preview of last level" unless lire.('DecorActif')==ITINERAIRES.last.first && lire.('Etat')==0
+  tap.('08')
+  FAUTES << "#{m}: next level" unless lire.('DepartLibre')==1
+  jeu.('08',55)
+  jeu.('00',10)
+  FAUTES << "#{m}: free ski repeat" unless lire.('DepartLibre').between?(3,12)
+  tap.('02')
+  FAUTES << "#{m}: free ski back" unless lire.('DepartLibre')==0 && lire.('Etat')==0
+  tap.('02')
+  tap.('04')
+  tap.('80')
+  jeu.('00',150)
+  FAUTES << "#{m}: last slope start" unless lire.('Niveau')==50 && lire.('Famille')==7 && lire.('Etat')==1 &&
+    lire.('Zone')==1 && lire.('DecorActif')==ITINERAIRES.last.first && lire.('Vies')==3 &&
+    lire.('Vie')==6 && lire.('Exercice',4)==0 && lire.('LimiteFront')==1189
+  ordre.('save 8')
+  poser.('Avalanche',lire.('PivotX',4),4)
+  jeu.('00',90)
+  FAUTES << "#{m}: free ski records" unless lire.('Etat')==2 && lire.('Vies')==2 &&
+    lire.('RecordsLibres',4,49*8)==lire.('Score',4) && lire.('RecordsLibres',4,49*8+4)==lire.('Metres') &&
+    lire.('Metres')>0 && lire.('Record',4)==0 && lire.('RecordMetres')==0
+  tap.('80')
+  FAUTES << "#{m}: free ski checkpoint" unless lire.('Niveau')==50 && lire.('Vies')==2 && lire.('Etat')==1
+  ordre.('load 8')
+  poser.('PasNiveau',5385)
+  jeu.('00',95)
+  FAUTES << "#{m}: free ski finish" unless lire.('Etat')==2 && lire.('Victoire')==1 && lire.('Record',4)==0
+  tap.('88')
+  tap.('02')
+  FAUTES << "#{m}: last level forgotten" unless lire.('DepartLibre')==50
+  tap.('04')
+  tap.('80')
+  FAUTES << "#{m}: penultimate slope start" unless lire.('Niveau')==49 && lire.('Zone')==0 && lire.('Repere',4)==0
+  ordre.('key make 19')
+  ordre.('run 26')
+  ordre.('key break 19')
+  FAUTES << "#{m}: free ski pause" unless lire.('EnPause')==1 && lire.('PanHaut')==77
+  tap.('84')
+  FAUTES << "#{m}: free ski menu" unless lire.('EnPause')==0 && lire.('Etat')==0 && lire.('DepartLibre')==0
+  tap.('80')
+  FAUTES << "#{m}: free ski leaked into campaign" unless lire.('Niveau')==1 && lire.('Vies')==3 &&
+    lire.('Record',4)==0 && lire.('RecordMetres')==0 && lire.('Repere',4)==0
+  puts "#{m}  free ski, level selection, records and checkpoint tested"
+end
 # Avancer seulement l'horloge du niveau. Le visiteur, la commande,
 # la prise en selle et le retour au bouclier suivent le jeu normal.
 def geants(m,base,ordre,lire,jeu,poser,objet,total)
@@ -758,6 +885,8 @@ def geants(m,base,ordre,lire,jeu,poser,objet,total)
   end
   ordre.('load 0')
 end
+# Dix passages complets, sans modifier la mémoire. Réagir aux signaux
+# du jeu avec un retard de 240 à 360 ms, comme au joystick.
 def ecole(m,ordre,lire,jeu)
   attendre=lambda do |nom,valeur|
     450.times do
@@ -839,7 +968,7 @@ def ecole(m,ordre,lire,jeu)
   ordre.('key make 19')
   ordre.('run 26')
   ordre.('key break 19')
-  FAUTES << "#{m}: practice pause" unless lire.('Choix')==1 && lire.('EnPause')==1 && lire.('PanHaut')==95
+  FAUTES << "#{m}: practice pause" unless lire.('Choix')==1 && lire.('EnPause')==1 && lire.('PanHaut')==77
   jeu.('84',18)
   FAUTES << "#{m}: practice menu" unless lire.('Etat')==0 && lire.('Choix')==0 && lire.('Exercice',4)==0 && lire.('EnPause')==0
   jeu.('00',10)
@@ -1051,8 +1180,6 @@ Dir.mktmpdir('valbrume3') do |dir|
             FAUTES << "#{m} #{nom}: physics drift by #{ecart} steps" if ecart.abs>3
           end
         end
-        # Seul arrêt admis : la forêt se prépare sous l'écran blanc, au départ de
-        # chaque descente, donc dans ses trente premiers mètres.
         FAUTES << "#{m} #{nom}: stalled frames #{lentes}" if arrets.any?{|g|g.size>30 || g[0]['Metres']>30}
       end
       d=r[:demo]
@@ -1060,7 +1187,7 @@ Dir.mktmpdir('valbrume3') do |dir|
       FAUTES << "#{m}: demo without all mounts" unless d.map{|f|f['Monture']}.uniq.sort==[0,1,2,3,4]
       FAUTES << "#{m}: demo without all tricks" unless d.map{|f|f['Figure']}.uniq.sort==[*0..6]
       FAUTES << "#{m}: demo without flips or rope" if d.last['Saltos']<3 || d.map{|f|f['CordeTemps']}.max<12
-      FAUTES << "#{m}: demo without cave or rune goal" unless d.any?{|f|f['Zone']==3} && d.map{|f|f['ButRunes']}.max>30
+      FAUTES << "#{m}: demo without pass or rune goal" unless d.any?{|f|f['Zone']==3} && d.map{|f|f['ButRunes']}.max>30
       FAUTES << "#{m}: ropes never bend" unless r.values.any?{|v|v.each_cons(2).any?{|a,b|b['SurCorde']>0 && a['CordeN']==b['CordeN'] && (b['CordeP_96']-a['CordeP_96']).abs>512}}
       FAUTES << "#{m}: no backflip" unless r.values.any?{|v|v.last['Saltos']>0}
       FAUTES << "#{m}: no crash" unless r.values.any?{|v|v.last['Culbutes']>0}
@@ -1072,4 +1199,4 @@ Dir.mktmpdir('valbrume3') do |dir|
   end.each(&:join)
 end
 abort FAUTES.size.times.map{FAUTES.pop}.join("\n") unless FAUTES.empty?
-puts 'Descent, ten practice courses, trick links, aerial feedback, pause, controls, queued jumps, jump cues, timed push, forks, combo tiers, close calls, ropes, mounts, giants, 50 levels, checkpoints, lives, hearts, both boosts, rescue, goals, replay, record, demo and exit OK'
+puts "Descent, #{PAYSAGES.size} panoramas, free ski, ten practice courses, trick links, aerial feedback, pause, controls, queued jumps, jump cues, timed push, forks, combo tiers, close calls, ropes, mounts, giants, #{ITINERAIRES.size} levels, checkpoints, lives, hearts, both boosts, rescue, goals, replay, record, demo and exit OK"

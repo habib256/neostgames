@@ -1,7 +1,7 @@
 # Tronçons de piste. Un nœud tous les 16 pixels : dénivelé en 1/256 pixel vers
 # le bas, puis objet (type en octet faible, hauteur en octet fort).
-RUNE,ROCHER,ARBRE,ARBUSTE,MONTURE,_,HUTTE,FANION=*1..8
-COFFRE,BONHOMME,GLACE,PONT,CABLE=11,12,15,19,20
+RUNE,ROCHER,ARBRE,ARBUSTE,MONTURE,_,RAFALE,FANION=*1..8
+COFFRE,POUDRE,GLACE,PONT,CABLE=11,12,15,19,20
 SOMMET,MUR,PALIER,BELIER,CORBEAU,YETI,LOUP,BLOC=21,22,23,24,25,26,27,28
 BASE=5.4
 def lisse(*l) = l.each_cons(2).flat_map{|(a,n),(b,_)|n.times.map{|i|a+(b-a)*(1-Math.cos(Math::PI*i/n))/2}}
@@ -27,13 +27,13 @@ GARDE=->(_,objet,_){objet}
 # Le tirage dépend du niveau.
 PISTES=[
   # Pente douce, runes au sol.
-  piste([BASE]*28,{2=>[ARBRE],12=>[BONHOMME],20=>[ARBUSTE],24=>[ARBRE]}.merge(arc(6,6,14,14),&GARDE)),
+  piste([BASE]*28,{2=>[ARBRE],12=>[POUDRE],20=>[ARBUSTE],24=>[ARBRE]}.merge(arc(6,6,14,14),&GARDE)),
   # Bosses régulières : bon terrain pour un premier saut.
   piste(3.times.flat_map{lisse([BASE,4],[8.5,4],[BASE,3],[0.5,3],[BASE,1])},{0=>[ARBUSTE],16=>[ARBRE],30=>[ARBUSTE]}.merge(arc(20,5,18,44),&GARDE)),
   # Grand schuss : une longue pente à dévaler ramassé, puis le tremplin.
-  piste(lisse([BASE,4],[11,10],[13,16],[12,6],[3,5],[-4,4],[-5,1])+[16,24,22,16]+lisse([12,8],[BASE,2]),{1=>[HUTTE],5=>[ARBRE],42=>[FANION]}.merge(arc(10,12,14,14),&GARDE).merge(arc(45,5,60,70),&GARDE)),
+  piste(lisse([BASE,4],[11,10],[13,16],[12,6],[3,5],[-4,4],[-5,1])+[16,24,22,16]+lisse([12,8],[BASE,2]),{1=>[RAFALE],5=>[ARBRE],42=>[FANION]}.merge(arc(10,12,14,14),&GARDE).merge(arc(45,5,60,70),&GARDE)),
   # Tremplin : la rampe remonte puis le sol se dérobe.
-  piste(lisse([BASE,6],[7,4],[-5,5],[-6,1])+[22,30,26,18,12]+lisse([10,8],[BASE,1])+[BASE]*6,{1=>[HUTTE],9=>[FANION],33=>[BONHOMME]}.merge(arc(15,6,40,62),&GARDE)),
+  piste(lisse([BASE,6],[7,4],[-5,5],[-6,1])+[22,30,26,18,12]+lisse([10,8],[BASE,1])+[BASE]*6,{1=>[RAFALE],9=>[FANION],33=>[POUDRE]}.merge(arc(15,6,40,62),&GARDE)),
   # Pont suspendu : le tablier plie sous Bram et le renvoie.
   piste([BASE]*6+lisse([14,4],[18,5],[4,5],[-7,7],[-4,3],[BASE,1])+[BASE]*6,{4=>[ARBUSTE],6=>[PONT,24],33=>[COFFRE]}.merge(arc(9,8,20,64),&GARDE)),
   # Raidillon dans la forêt.
@@ -43,32 +43,32 @@ PISTES=[
   # Toboggan : de longues vagues raides, on décolle à chaque crête.
   piste(lisse([BASE,4],[13,8],[5,5],[14,9],[5,5],[15,9],[BASE,5],[BASE,1]),{2=>[ARBRE],12=>[ARBUSTE],27=>[ARBRE],40=>[COFFRE]}.merge(arc(5,4,14,14),&GARDE).merge(arc(16,5,20,46),&GARDE).merge(arc(30,5,20,46),&GARDE)),
   # Rochers isolés.
-  piste([BASE]*8+lisse([BASE,8],[7,8],[BASE,10],[BASE,1]),{8=>[ROCHER],15=>[HUTTE],22=>[ROCHER]}.merge(arc(4,5,20,50),&GARDE).merge(arc(19,4,24,50),&GARDE)),
+  piste([BASE]*8+lisse([BASE,8],[7,8],[BASE,10],[BASE,1]),{8=>[ROCHER],15=>[RAFALE],22=>[ROCHER]}.merge(arc(4,5,20,50),&GARDE).merge(arc(19,4,24,50),&GARDE)),
   # Terrasses.
-  piste(4.times.flat_map{[1.5]*4+[13,15,11]},{3=>[ARBUSTE],9=>[RUNE,30],10=>[RUNE,40],16=>[RUNE,30],17=>[RUNE,40],20=>[MONTURE],25=>[BONHOMME]}),
+  piste(4.times.flat_map{[1.5]*4+[13,15,11]},{3=>[ARBUSTE],9=>[RUNE,30],10=>[RUNE,40],16=>[RUNE,30],17=>[RUNE,40],20=>[MONTURE],25=>[POUDRE]}),
   # Ravin : prendre la rampe avec de l'élan, ou remonter la pente d'en face.
-  piste(lisse([BASE,8],[8,5],[-5,6],[-5,1])+[34,40,34,20,8,0,-8,-12,-12,-8]+lisse([0,6],[BASE,4]),{3=>[HUTTE],10=>[FANION]}.merge(arc(17,7,60,110),&GARDE)),
+  piste(lisse([BASE,8],[8,5],[-5,6],[-5,1])+[34,40,34,20,8,0,-8,-12,-12,-8]+lisse([0,6],[BASE,4]),{3=>[RAFALE],10=>[FANION]}.merge(arc(17,7,60,110),&GARDE)),
   # Champ de rochers et son coffre.
   piste(lisse([BASE,6],[7,20],[7,8],[BASE,2]),{7=>[ROCHER],17=>[ROCHER],28=>[ROCHER],32=>[COFFRE]}.merge(arc(10,4,22,48),&GARDE).merge(arc(20,4,22,48),&GARDE)),
   # Demi-lune : descendre, remonter, s'envoler.
-  piste(lisse([BASE,4],[20,6],[14,4],[-9,9],[-10,2])+[26,30,26,20,15,12]+lisse([10,8],[BASE,4])+[BASE]*6,{1=>[HUTTE],22=>[FANION],35=>[MONTURE]}.merge(arc(26,8,56,96),&GARDE)),
+  piste(lisse([BASE,4],[20,6],[14,4],[-9,9],[-10,2])+[26,30,26,20,15,12]+lisse([10,8],[BASE,4])+[BASE]*6,{1=>[RAFALE],22=>[FANION],35=>[MONTURE]}.merge(arc(26,8,56,96),&GARDE)),
   # Long pont, puis câble.
   piste([BASE]*4+lisse([20,5],[16,5],[3,8],[-6,9],[-3,4],[BASE,1])+[BASE]*6,{2=>[ARBRE],4=>[PONT,31],38=>[COFFRE]}.merge(arc(8,11,18,70),&GARDE)),
   # Grand tremplin.
   piste(lisse([BASE,6],[12,10],[12,4],[-8,8],[-9,1])+[30,38,38,30,24,18,14]+lisse([12,10],[BASE,4]),{2=>[ARBRE],19=>[FANION],41=>[MONTURE]}.merge(arc(24,8,60,100),&GARDE)),
   # Slalom de montures : sauter de l'une à l'autre.
-  piste(lisse([BASE,6],[8,10],[6,10],[9,8],[BASE,4]),{4=>[MONTURE],14=>[ROCHER],18=>[MONTURE],26=>[BONHOMME],32=>[MONTURE]}.merge(arc(8,3,16,30),&GARDE).merge(arc(21,5,20,44),&GARDE)),
+  piste(lisse([BASE,6],[8,10],[6,10],[9,8],[BASE,4]),{4=>[MONTURE],14=>[ROCHER],18=>[MONTURE],26=>[POUDRE],32=>[MONTURE]}.merge(arc(8,3,16,30),&GARDE).merge(arc(21,5,20,44),&GARDE)),
   # Longue glisse : deux vagues douces, sans rien sur le chemin.
-  piste(lisse([BASE,4],[8.5,10],[BASE,6],[8,8],[BASE,5]),{3=>[ARBRE],27=>[HUTTE]}.merge(arc(12,6,14,14),&GARDE)),
+  piste(lisse([BASE,4],[8.5,10],[BASE,6],[8,8],[BASE,5]),{3=>[ARBRE],27=>[RAFALE]}.merge(arc(12,6,14,14),&GARDE)),
   # Faux plat après une courte descente, puis deux petits rouleaux.
   piste(lisse([BASE,5],[8,7],[0.2,10],[3,4],[7,4],[2,4],[BASE,1]),
-    {1=>[ARBRE],12=>[BONHOMME],28=>[ARBRE]}.merge(arc(7,12,14,14),&GARDE)),
+    {1=>[ARBRE],12=>[POUDRE],28=>[ARBRE]}.merge(arc(7,12,14,14),&GARDE)),
   # Combe arrondie, longue remontée sans rupture.
   piste(lisse([BASE,7],[10,10],[4,6],[-1,6],[1,6],[BASE,1]),
-    {5=>[HUTTE],24=>[FANION],32=>[COFFRE]}.merge(arc(6,10,14,40),&GARDE)),
+    {5=>[RAFALE],24=>[FANION],32=>[COFFRE]}.merge(arc(6,10,14,40),&GARDE)),
   # Escalier de neige, trois relances successives.
   piste(3.times.flat_map{lisse([BASE,4],[10,4],[1,5],[BASE,1])},
-    {0=>[ARBRE],36=>[BONHOMME]}.merge(arc(4,14,14,24),&GARDE)),
+    {0=>[ARBRE],36=>[POUDRE]}.merge(arc(4,14,14,24),&GARDE)),
   # Bosse d'appel douce, puis série de runes à attraper en planant.
   piste(lisse([BASE,6],[9,9],[-3,5],[12,8],[6,9],[BASE,1]),
     {2=>[ARBRE],13=>[FANION],33=>[ARBRE]}.merge(arc(15,9,26,74),&GARDE)),
@@ -158,7 +158,7 @@ TIRAGES=CAMPAGNE.each_with_index.map do |(famille,*),i|
   end
   pistes
 end
-# Sous terre : peu d'obstacles, des runes partout et des coffres.
+# Au col : peu d'obstacles, des runes partout et des coffres.
 # Une rune tous les trois nœuds, soit seize pixels à l'écran.
 def vague(debut,n,bas,haut,tour) = (0...n).step(3).to_h{|i|[debut+i,[RUNE,(bas+(haut-bas)*(1-Math.cos(2*Math::PI*i/tour))/2).round]]}
 GROTTES=[
@@ -196,8 +196,9 @@ File.binwrite('out/normales.bin',(-256..255).flat_map{|i|s=i/64.0;[s/(1+s*s),1/(
 # Arc tangente du premier octant, 64 pas pour 45 degrés, tour en 256.
 File.binwrite('out/arcs.bin',(0..64).map{|i|(Math.atan(i/64.0)*128/Math::PI).round}.pack('C*')+"\0")
 require_relative 'encres'
-# Les deux palettes à ciel ouvert gardent chacune leur cycle entier.
-File.binwrite('out/lumieres.bin',(lumieres+lumieres(0)+lumieres(1)).pack('n*'))
+require_relative 'paysages'
+raise 'Missing landscape route' unless ITINERAIRES.size==CAMPAGNE.size
+File.binwrite('out/lumieres.bin',4.times.flat_map{|p|lumieres(p)}.pack('n*'))
 raise "Unknown track" unless TIRAGES.all?{|l|l.size==8 && l.uniq.size>2 && l.all?{|i|i<PISTES.size}}
 File.write('out/pistes.i',"NbPistes equ #{PISTES.size}\nNbGrottes equ #{GROTTES.size}\nNbLumieres equ #{LUMIERES.size*8}\n")
 File.open('out/pistes.i','a'){|f|ATELIERS.each_key.with_index{|k,i|f.puts "Piste#{k} equ #{PISTES.size-ATELIERS.size+i}"}}
@@ -207,7 +208,7 @@ File.write('out/tirages.i',"Tirages\n"+TIRAGES.map{|l|"    dc.b #{l.join(',')}\n
   "Campagne\n"+CAMPAGNE.map{|r|"    dc.w #{r.join(',')}\n"}.join)
 
 # École de glisse. Les 29 premiers nœuds sont communs à tous les départs.
-# Chaque parcours se termine avant la première grotte, sans tirage de bêtes.
+# Chaque parcours se termine avant le premier col, sans tirage de bêtes.
 EXERCICES=[
   [1,:SALTOS,2,[16,16,16,16,16], 'LAND 2 FLIPS',
    'HOLD FIRE THROUGH A JUMP', 'RELEASE AND JUMP AGAIN'],
@@ -242,4 +243,10 @@ File.open('out/ecole.i','w') do |f|
     lignes.each{|s|f.puts "    dc.b '#{s.center(28)}'"}
   end
   f.puts 'TailleExercice equ (*-Exercices)/NbExercices'
+  # Même famille et rotation des décors que le niveau de la campagne.
+  f.puts "ModDepartLibre dc.b '   FREE SKI   LEVEL 00/#{CAMPAGNE.size}   '", 'NomsPistes'
+  CAMPAGNE.each_with_index do |(famille,*),i|
+    nom="#{PAYSAGES.fetch(ITINERAIRES[i].first)[1]} - #{NIVEAUX.fetch(famille).first}"
+    f.puts "    dc.b '#{nom.center(28)}'"
+  end
 end

@@ -62,38 +62,12 @@ Demarre
     move.w #BANQUE_BLOC/32-1,d6
     move.w #BANQUE_NB-1,d7
     bsr NgInterleave
-    ; La phase zéro de chaque panorama reste dans la banque. Les trois autres
-    ; tiennent dans deux places : l'air libre et la grotte.
-    lea Panoramas,a3
-    lea Phases,a4
-    moveq #3,d3
-.contree
-    move.l (a3)+,(a4)+
-    lea Fond,a1
-    tst.w d3
-    bne.s .place
-    lea FondGrotte,a1
-.place
-    moveq #2,d2
-.phase
-    move.l a1,(a4)+
-    adda.l #PAS_FOND*H_PAYS,a1
-    dbra d2,.phase
-    dbra d3,.contree
+    move.l #Fond+2*PAS_FOND*H_PAYS,FondCourant
+    move.l #Fond+PAS_FOND*H_PAYS,SuivantFond
+    move.l #Fond,ReserveFond
+    move.w #-1,DecorActif
+    move.w #-1,VueReserve
     move.w #3,PasImage
-    move.w #-1,Preparee
-    moveq #3,d1
-    bsr Assure
-    moveq #0,d1
-    bsr Assure
-    move.l Dos,a0
-    move.l Face,a1
-    lea Barre,a2
-    move.w #HAUT*40-1,d0
-.barre
-    move.l (a2),(a0)+
-    move.l (a2)+,(a1)+
-    dbra d0,.barre
     move.l #Lumieres,Lumiere
     move.w #1,Mult
     move.l #-1,Sale
@@ -156,18 +130,24 @@ FinCalcul
     cmp.w Trames,d4
     ble.s .echeance
     ; Le temps libre prépare le prochain panorama, une ligne à la fois.
-    moveq #1,d7
     bsr Prepare
     bra.s .avant
 .echeance
     move.l Dos,d0
     NgAfficheEcran
     move.w Trames,d3
+    tst.w BandesVue
+    beq.s .apres
+    move.w d3,-(sp)
+    bsr LitBande
+    move.w (sp)+,d3
+    cmp.w Trames,d3
+    bne.s .retourVbl
 .apres
-    moveq #1,d7
     bsr Prepare
     cmp.w Trames,d3
     beq.s .apres
+.retourVbl
     ; Une image lourde coûte trois trames. La rattraper dès l'image
     ; suivante, sans accumuler de retard lors du chargement d'un décor.
     move.w Trames,d0
@@ -197,7 +177,7 @@ Vbl
     move.l Lumiere,a0
     tst.w EnPause
     beq.s .palette
-    lea Lumieres,a0           ; garder le texte lisible même pendant un fondu
+    move.l Source,a0         ; garder le texte lisible même pendant un fondu
 .palette
     movem.l (a0)+,d0-d7
     movem.l d0-d7,$ffff8240.w
@@ -207,7 +187,7 @@ Vbl
     move.w (a0)+,TeinteCiel
     move.l a0,Bande
     addq.w #1,Trames
-    NgArmeRaster 5
+    NgArmeRaster 7
     tst.w EnPause
     bne.s .tempo
     bsr Musique
@@ -221,7 +201,7 @@ Vbl
 .tempo
     movem.l (sp)+,d0-d7/a0-a2
     rte
-; Le ciel change de teinte toutes les cinq lignes, jusqu'à la ligne 75.
+; Le ciel change de teinte toutes les sept lignes, jusqu’à la ligne 105.
 Ciel
     ; Écrire dès la première instruction, dans la bordure gauche.
     ; Charger ensuite la teinte suivante, sauf à la dernière bande.
@@ -293,12 +273,17 @@ Initialise
     clr.w (a0)+
     dbra d0,.vide
     move.w d6,Etat
-    ; Après un retour du glacier ou du royaume, préparer la forêt dès
-    ; le départ à l'arrêt, pendant que l'ancienne contrée s'estompe.
-    cmp.w #3,d6
-    beq.s .piste
+    clr.w Zone
+    move.l #-1,Sale
     moveq #0,d0
-    bsr Commence
+    move.w DepartLibre,d0
+    beq.s .piste
+    subq.w #1,d0
+    move.w d0,Etage
+    divu #3,d0
+    swap d0
+    move.w d0,Pays
+    move.w d0,Zone
 .piste
     move.w #3,Vies
     bsr Reglage
@@ -312,6 +297,10 @@ Initialise
     move.w #-1,Dernier
     move.l #212,Prochain
     move.w #1,PhasePiste
+    tst.w Etage
+    beq.s .atelier
+    clr.w PhasePiste          ; ouverture du niveau avec sa monture
+.atelier
     ; Cycle des quatre ateliers, tiré une fois pour la montagne.
     move.w Graine,Atelier
     cmp.w #1,Etat
@@ -324,7 +313,8 @@ Initialise
     clr.w Temps                ; mêmes pas pairs à chaque essai
     bra.s .sansRecord
 .descente
-    move.l RecordMetres,d0
+    bsr Meilleurs
+    move.l 4(a5),d0
     beq.s .sansRecord
     lsl.l #3,d0
     add.l #Depart0,d0
@@ -367,7 +357,7 @@ Initialise
     dbra d7,.point
     move.l d5,d0
     bsr Tiers
-    sub.l #104*256,d0
+    sub.l #114*256,d0
     move.l d0,VueY
     move.l #(Depart0-420)*256,Avalanche
     move.w #480,Poussee
@@ -383,7 +373,8 @@ Initialise
     move.w #30,ButRunes
     move.w #30,PasRunes
     move.w #-1,Bete
-    bra Physique
+    bsr Physique
+    bra OuvreVue
 Placement
     dc.l 3584,-256,-3584,-256,0,-7424
     dc.l 0,-5000,-1152,-5000,-2304,-5000,-3456,-5000,-4608,-5000,-5760,-5000
@@ -442,13 +433,18 @@ Commandes
 .pause
     or.b d0,d2
     beq .fin
-    tst.l Exercice
-    beq.s .reprend
     tst.b d0
     beq.s .reprend
+    tst.l Exercice
+    bne.s .choixPause
+    tst.w DepartLibre
+    beq.s .reprend
+.choixPause
     bsr LisDirections
     btst #2,d1
     bne RetourMenu
+    tst.l Exercice
+    beq.s .reprend
     btst #3,d1
     bne LanceExercice
 .reprend
@@ -505,6 +501,8 @@ Commandes
     move.w DepartTemps,Temps
     bra.s .depart
 .autre
+    tst.w DepartLibre
+    bne.s .lance
     addq.w #1,SerieDefis
     cmp.w #NbSeries,SerieDefis
     blo.s .lance
@@ -829,6 +827,7 @@ DemoSauts
 
 LanceDemo
     clr.w Choix
+    clr.w DepartLibre
     move.w GraineDemo,Graine
     clr.w Temps
     moveq #3,d6
@@ -1170,11 +1169,6 @@ Pas
     cmp.w #3,Etat
     beq .retour
     subq.w #1,Vies            ; une seule fois, quand le front a rejoint Bram
-    beq.s .bilan
-    ; Dans la grotte, la place de plein air contient déjà le décor
-    ; suivant. Profiter du bilan pour rétablir celui du point de reprise.
-    move.w Pays,d0
-    bsr Commence
 .bilan
     clr.w Repit               ; au bilan, Bram ne clignote plus
     clr.w Dir
@@ -1602,241 +1596,7 @@ Gerbe
     movem.l (sp)+,d5-d7/a5
     rts
 
-; Une fois par image : heure du jour, un palier tous les 1 024 pixels. Au
-; passage d'une contrée à l'autre un blizzard blanchit tout, le panorama
-; change au plus fort du voile, puis l'air s'éclaircit.
-Suite
-    move.l PivotX,d0
-    moveq #18,d1
-    lsr.l d1,d0
-    move.l d0,-(sp)
-    bsr ZoneDe                ; lieu sous la planche
-    move.w d0,d1
-    move.l (sp)+,d0
-    ; En descente, un seul cycle de lumière sur les 96 secondes.
-    ; Les teintes de grotte sont réservées au véritable passage sous terre.
-    lea Lumieres,a0
-    cmp.w #3,Etat
-    beq.s .circuitCiel
-    move.w #5,d0
-    cmp.w #3,d1
-    beq.s .lumiere
-    lea NbLumieres*64(a0),a0
-    cmp.w #1,d1
-    bne.s .jour
-    lea NbLumieres*64(a0),a0
-.jour
-    moveq #0,d0
-    move.w PasNiveau,d0
-    divu #100,d0
-    bra.s .lumiere
-.circuitCiel
-    divu #NbLumieres,d0
-    swap d0
-.lumiere
-    lsl.w #6,d0
-    adda.w d0,a0
-    tst.w Voile
-    bne.s .voile
-    cmp.w Zone,d1
-    bne.s .leve
-    move.l a0,Lumiere
-    move.l a0,Source
-    bra Regles
-.leve
-    move.w #1,Voile
-    ; On entre sous terre dans le noir, on en sort ébloui.
-    cmp.w #3,d1
-    seq Ombre3
-.voile
-    move.w Voile,d2
-    cmp.w #8,d2
-    bne.s .milieu
-    move.w d1,Zone
-    move.l #-1,Sale
-    move.l a0,Source
-    ; La forêt peut défiler dès sa phase zéro, présente dans la banque.
-    tst.w d1
-    bne.s .charge
-    moveq #0,d0
-    bsr Commence
-    bra.s .surface
-.charge
-    bsr Assure
-    cmp.w #3,d1
-    bne.s .surface
-    ; Sous terre, préparer par petits morceaux la contrée suivante.
-    cmp.w #3,Etat
-    beq.s .circuit
-    bsr PaysSuivant
-    bra.s .prepare
-.circuit
-    move.l PivotX,d0
-    moveq #18,d2
-    lsr.l d2,d0
-    addq.l #3,d0
-    bsr ZoneDe
-.prepare
-    cmp.w #3,d0
-    beq.s .surface
-    bsr Commence
-.surface
-    move.w Voile,d2
-    tst.w Joue
-    beq.s .milieu
-    lsl.w #2,d1
-    lea NomsContrees,a0
-    move.l (a0,d1.w),a0
-    bsr Message
-.milieu
-    addq.w #1,Voile
-    cmp.w #16,Voile
-    blo.s .force
-    clr.w Voile
-    move.w #50,Accalmie
-.force
-    ; D3 = force de 1 à 8, au plus fort au milieu.
-    move.w d2,d3
-    cmp.w #8,d3
-    ble.s .monte
-    neg.w d3
-    add.w #16,d3
-.monte
-    move.w d3,d5
-    lsl.w #3,d5
-    lea Fondus,a3
-    tst.b Ombre3
-    beq.s .blanc
-    lea Noircis,a3
-.blanc
-    adda.w d5,a3
-    lea Teintes,a1
-    btst #0,d2
-    beq.s .tampon
-    lea 64(a1),a1
-.tampon
-    move.l a1,a2
-    move.l Source,a0
-    moveq #31,d7
-.encre
-    move.w (a0)+,d0
-    moveq #0,d4
-    moveq #2,d6
-.canal
-    lsl.w #4,d0
-    move.w d0,d1
-    lsr.w #8,d1
-    lsr.w #4,d1
-    and.w #7,d1
-    lsl.w #4,d4
-    or.b (a3,d1.w),d4
-    dbra d6,.canal
-    move.w d4,(a1)+
-    dbra d7,.encre
-    move.l a2,Lumiere
-    bra Regles
-; Force 0 à 8, puis valeur 0 à 7 : la part de blanc.
-Fondus
-    dc.b 0,1,2,3,4,5,6,7
-    dc.b 0,1,2,3,4,5,6,7
-    dc.b 1,2,3,4,4,5,6,7
-    dc.b 2,3,3,4,5,5,6,7
-    dc.b 3,4,4,5,5,6,6,7
-    dc.b 4,4,5,5,5,6,6,7
-    dc.b 5,5,5,6,6,6,6,7
-    dc.b 6,6,6,6,6,6,6,7
-    dc.b 7,7,7,7,7,7,7,7
-; Même table vers le noir.
-Noircis
-    dc.b 0,1,2,3,4,5,6,7
-    dc.b 0,0,1,2,3,4,5,6
-    dc.b 0,0,1,2,3,3,4,5
-    dc.b 0,0,1,1,2,3,3,4
-    dc.b 0,0,1,1,2,2,3,3
-    dc.b 0,0,0,1,1,1,2,2
-    dc.b 0,0,0,0,1,1,1,1
-    dc.b 0,0,0,0,0,0,0,0
-    dc.b 0,0,0,0,0,0,0,0
-NomsContrees dc.l BanForet,BanGlacier,BanRoyaume,BanGrotte
-Panoramas dc.l Foret,Glacier,Royaume,Grotte
-
-; Phases décalées d'un panorama, ligne par ligne. La grotte garde sa place ;
-; les trois contrées se partagent l'autre, remplie pendant la grotte.
-LIGNES_PREP equ 3*H_PAYS
-; D0.W = contrée à préparer dans la place de l'air libre. Conserve D1.
-Commence
-    cmp.w Preparee,d0
-    beq.s Deja
-    move.w d0,Preparee
-    lea Fond,a1
-; D0.W = lieu, A1 = place.
-Commence2
-    lsl.w #2,d0
-    lea Panoramas,a0
-    move.l (a0,d0.w),PrepSource
-    move.l a1,PrepCible
-    move.w #LIGNES_PREP,PrepReste
-Deja
-    rts
-; D1.W = lieu qui doit être prêt. Conserve D1.
-Assure
-    move.w d1,-(sp)
-    cmp.w #3,d1
-    bne.s .surface
-    tst.b GrottePrete
-    bne.s .prete
-    st GrottePrete
-    moveq #3,d0
-    lea FondGrotte,a1
-    bsr.s Commence2
-    bra.s .tout
-.surface
-    move.w d1,d0
-    bsr.s Commence
-.tout
-    move.w #LIGNES_PREP,d7
-    bsr.s Prepare
-.prete
-    move.w (sp)+,d1
-    rts
-; D7.W = nombre de lignes au plus. Quatre pixels de plus par phase : chaque
-; phase se déduit de la précédente. Détruit D0-D2, D7 et A0-A1.
-Prepare
-    move.w PrepReste,d2
-    beq .fin
-    move.l PrepSource,a0
-    move.l PrepCible,a1
-    subq.w #1,d7
-.ligne
-    ; La première phase part de la banque, les suivantes de la place même.
-    cmp.w #2*H_PAYS,d2
-    bne.s .suit
-    move.l a1,a0
-    suba.l #PAS_FOND*H_PAYS,a0
-.suit
-    ; Le groupe de droite emprunte les quatre pixels du groupe zéro.
-DecaleGroupe macro
-    rept 4
-    move.w (a0)+,d0
-    swap d0
-    move.w \1(a0),d0
-    rol.l #4,d0
-    swap d0
-    move.w d0,(a1)+
-    endr
-    endm
-    moveq #19-1,d1
-.groupe
-    DecaleGroupe 6
-    dbra d1,.groupe
-    DecaleGroupe 6-PAS_FOND
-    subq.w #1,d2
-    dbeq d7,.ligne
-    move.w d2,PrepReste
-    move.l a0,PrepSource
-    move.l a1,PrepCible
-.fin
-    rts
+    include "vues.i"
 
 ; D0 = période. Voix A, extinction en quatorze images.
 ; D0.W = numéro S_, qui vaut aussi priorité. Conserve les autres registres.
@@ -1996,14 +1756,14 @@ Air incbin "out/air.bin"
 Coeurs incbin "out/coeurs.bin"
 Flammes incbin "out/flammes.bin"
 Police incbin "out/police.bin"
-ModAide dc.b ' AZQSWX / I START    P GOALS'
+ModAide dc.b 'AZQSWX/I GO   P PAUSE D DEMO'
 ModSki dc.b ' J BRAKE    K TUCK    L PUSH'
 ModSaut dc.b ' TAP FIRE TO JUMP  HOLD FLIP'
 ModTouches dc.b 'IJKL FIRE'
 BitsTouches dc.b 0,2,1,3
 ModPause dc.b ' PAUSED   P / FIRE TO RESUME'
 ModRunes dc.b 'RUNES 000000  NEXT  000000  '
-ModRelance dc.b '  DOWN ON LANDING FOR SPEED '
+ModLance dc.b '   FIRE  SKI     H  KEYS    '
 ModBoost dc.b ' 3 FLIPS  DOWN DOWN TO BOOST'
 ModRecord dc.b '        BEST 000000         '
 ModScore dc.b '       SCORE 000000         '
@@ -2025,7 +1785,8 @@ ModDefis dc.b '         RUN GOALS          '
     include "out/muets.i"
     include "out/types.i"
     include "out/banque.i"
-    ifgt BANQUE_BLOC/2-PAS_FOND*H_PAYS*3
+    include "out/paysages.i"
+    ifgt BANQUE_BLOC/2-TAILLE_VUE*3
     fail "Not enough workspace in Fond"
     endc
     ; La banque se déplie sur elle-même et déborde dans le début du BSS :
@@ -2057,7 +1818,8 @@ Presse ds.w 1
 RangPiste ds.w 1
 RangGrotte ds.w 1
 PhaseFond ds.l 1
-ColFond ds.w 1
+PasFond ds.l 1
+SuivantFond ds.l 1
 Epargne ds.w 1
 PageSale ds.l 1
 Voulu ds.l 1
@@ -2069,13 +1831,18 @@ Voile ds.w 1
 Source ds.l 1
 FinCiel ds.l 1
 TeinteCiel ds.w 1
-Phases ds.l 16
 PrepSource ds.l 1
 PrepCible ds.l 1
 PrepReste ds.w 1
-Preparee ds.w 1
-Ombre3 ds.b 1
-GrottePrete ds.b 1
+DecorActif ds.w 1
+Brume ds.w 1
+NouveauFond ds.w 1
+FondCourant ds.l 1
+ReserveFond ds.l 1
+VueReserve ds.w 1
+BandesVue ds.w 1
+FluxVue ds.l 1
+CibleVue ds.l 1
 Teintes ds.w 64
 PageBord ds.l 1
 PageEclats ds.l 1
@@ -2272,8 +2039,13 @@ RecordMetres ds.l 1
 DepartGraine ds.w 1
 DepartTemps ds.w 1
 SerieDefis ds.w 1
-Choix ds.w 1                 ; 0 = descente, 1..7 = école
+Choix ds.w 1                 ; 0 = descente, 1..NbExercices = école
+AideMenu ds.w 1
 DirMenu ds.w 1
+DepartLibre ds.w 1           ; 0 = hors ski libre, sinon premier niveau de la série
+DernierNiveau ds.w 1         ; dernier niveau joué, proposé à la prochaine visite
+RepeteMenu ds.w 1
+RecordsLibres ds.l 2*NbNiveaux  ; score et distance par niveau de départ
 RecordsEcole ds.l NbExercices
 PanSuite ds.l 1
 PanHaut ds.w 1
@@ -2290,8 +2062,7 @@ Tenu ds.b 1
 Mix ds.b 1
 Ports ds.b 1
     even
-Fond ds.b PAS_FOND*H_PAYS*3
-FondGrotte ds.b PAS_FOND*H_PAYS*3
+Fond ds.b TAILLE_VUE*3
 Panneau ds.b PAN_PAS*PAN_H
 Pixels ds.b 64256
     end

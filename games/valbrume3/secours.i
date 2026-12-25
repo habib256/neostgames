@@ -115,8 +115,7 @@ SurveilleFront
 .fin
     rts
 
-; Trois zones à la même hauteur que le combo. La jauge et la consigne
-; de droite ne sont nécessaires qu'à terre, sans figure ni série.
+; Pendant la chute, la jauge et sa consigne remplacent les alertes.
 AfficheSecours
     tst.w Deferle
     bne .fin
@@ -132,11 +131,7 @@ AfficheSecours
 .fin
     rts
 .chute
-    bsr JaugeReprise
-    move.l InfoVie,a0
-    tst.l Exercice
-    beq.s .texte
-    lea SansPerte,a0
+    bra JaugeReprise
 .texte
     move.l Dos,a1
     lea 43*160+8(a1),a1
@@ -229,7 +224,6 @@ Pertes dc.b ' -0.5 HEART '
     dc.b ' -2 HEARTS  '
 GainCoeur dc.b '  &1 HEART  '
 GainDemi dc.b ' &0.5 HEART '
-SansPerte dc.b '  PRACTICE  '
 ViseOr dc.b 'FIRE ON GOLD'
 FeuVif dc.b '  FIRE NOW  '
 FeuSimple dc.b '  TAP FIRE  '

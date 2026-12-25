@@ -139,7 +139,12 @@ Dessine
 .avance
     add.l d2,d1
 .centre
-    sub.l #104*256,d1
+    ; Au titre, le regard porte plus loin sur la vallée.
+    sub.l #114*256,d1
+    tst.w Etat
+    bne.s .suivi
+    sub.l #15*256,d1
+.suivi
     sub.l VueY,d1
     asr.l #2,d1
     add.l d1,VueY
@@ -208,43 +213,7 @@ Dessine
     move.w d1,(a2)+
     dbra d7,.cote
 
-    ; Panorama, moitié de la vitesse, par quarts d'écran. Chaque quart
-    ; s'arrête à la neige la plus haute ; Tranche complète les colonnes.
-    move.l VueX,d0
-    lsr.l #1,d0
-    divu #320,d0
-    swap d0
-    moveq #12,d1
-    and.w d0,d1
-    move.w Zone,d2
-    ; Pendant un redémarrage, la phase zéro de chaque paysage reste
-    ; disponible. Ne jamais afficher une phase décalée encore incomplète.
-    cmp.w #3,d2
-    beq.s .phase
-    cmp.w Preparee,d2
-    bne.s .phaseZero
-    tst.w PrepReste
-    beq.s .phase
-    move.l #LIGNES_PREP,d3
-    sub.w PrepReste,d3
-    divu #H_PAYS,d3
-    lsl.w #2,d3
-    cmp.w d3,d1
-    bls.s .phase
-    move.w d3,d1
-    bra.s .phase
-.phaseZero
-    moveq #0,d1
-.phase
-    lsl.w #4,d2
-    add.w d2,d1
-    and.w #$fff0,d0
-    lsr.w #1,d0
-    move.w d0,ColFond
-    lea Phases,a4
-    move.l (a4,d1.w),a0
-    lea -(HAUT+CIEL_VIDE)*PAS_FOND(a0),a0
-    move.l a0,PhaseFond
+    bsr Panoramique
     ; Le ciel vide ne se recopie que sur une page où un motif l'a touché.
     lea Sale,a5
     move.l Dos,d1
@@ -284,6 +253,8 @@ Dessine
     move.l #BanLogo,d1
     bra .voulu
 .course2
+    cmp.w #3,Etat
+    beq .voulu
     tst.w Chute
     beq.s .annonce
     move.l #BanDeferle,d1
@@ -342,13 +313,14 @@ Dessine
     move.l Annonce,d1
     bra.s .voulu
 .defi
-    ; En campagne, consulter les objectifs dans la pause ou au bilan.
+    ; La leçon rappelle brièvement le but, puis seule la jauge reste.
     tst.l Exercice
     beq.s .voulu
-    move.l Exercice,d1
+    cmp.w #150,Course
+    bhs.s .voulu
     tst.w Reussis
-    beq.s .voulu
-    move.l #BanMission,d1
+    bne.s .voulu
+    move.l Exercice,d1
 .voulu
     move.l d1,Voulu
     lea BanPages,a0
@@ -403,12 +375,6 @@ Dessine
     lea FondBas,a4
     moveq #0,d7               ; 0,40,80,120 octets dans la page
 .quart
-    move.w ColFond,d2
-    add.w d7,d2
-    cmp.w #160,d2
-    blo.s .source
-    sub.w #160,d2
-.source
     move.w (a5),d0
     moveq #4,d1
 .max
@@ -437,41 +403,16 @@ Dessine
     adda.w d7,a1
     adda.w d1,a1
     move.l PhaseFond,a0
-    adda.w d2,a0
+    adda.w d7,a0
     adda.w d1,a0
     moveq #HAUT+CIEL_VIDE,d1
     sub.w d0,d1
-    cmp.w #120,d2
-    bls.s .entier
-    ; À cheval sur le raccord : deux lectures sur la même ligne.
-    ; Laisser au plus sept lignes au tracé par colonne.
-    neg.w d1
-    move.w d1,d3
-    and.w #7,d3
-    sub.w d3,-2(a4)
-    lsr.w #3,d1
-    beq.s .vide
-    move.w d1,d7
-    subq.w #1,d7
-    mulu #160,d3
-    suba.w d3,a0
-    suba.w d3,a1
-    sub.w #128,d2
-    lsr.w #2,d2
-    lea Raccords,a2
-    adda.w (a2,d2.w),a2
-    move.l a4,-(sp)
-    jsr (a2)
-    move.l (sp)+,a4
-    bra.s .vide
-.entier
     move.w d1,d2
     add.w d1,d1
     add.w d2,d1
     lsl.w #2,d1
     lea FinBande,a2
     jsr (a2,d1.w)
-.vide
     move.w (sp)+,d7
 .suivant
     add.w #40,d7
@@ -750,11 +691,6 @@ Tranche
     lea (a6,d1.w),a1
     move.w d5,d4
     lsl.w #3,d4
-    add.w ColFond,d4
-    cmp.w #160,d4
-    blo.s .dedans
-    sub.w #160,d4
-.dedans
     add.w d4,d1
     move.l PhaseFond,a0
     adda.w d1,a0
@@ -790,33 +726,6 @@ LE set LE+160
     endr
 FinBande
     rts
-
-; Les quatre façons de répartir les cinq colonnes de part et d'autre
-; du bord de la source. D7 = nombre de blocs de huit lignes moins un.
-Raccord macro
-.serie\@
-Lr set -8*160
-    rept 8
-    movem.l Lr(a0),\2
-    movem.l Lr+\1*8-160(a0),\3
-    movem.l d0-d6/a2-a4,Lr(a1)
-Lr set Lr+160
-    endr
-    lea -8*160(a0),a0
-    lea -8*160(a1),a1
-    dbra d7,.serie\@
-    rts
-    endm
-Raccords
-    dc.w .quatre-Raccords,.trois-Raccords,.deux-Raccords,.un-Raccords
-.quatre
-    Raccord 4,d0-d6/a2,a3-a4
-.trois
-    Raccord 3,d0-d5,d6/a2-a4
-.deux
-    Raccord 2,d0-d3,d4-d6/a2-a4
-.un
-    Raccord 1,d0-d1,d2-d6/a2-a4
 
 ; Cadrage commun : D0 à D1 exclu, A3 masques. Saute la ligne si vide.
 Cadre macro
@@ -1073,6 +982,9 @@ Projette
     rts
 
 Acteurs
+    ; Au titre, seulement Bram et le paysage.
+    tst.w Etat
+    beq .corde
     ; Décor derrière Bram.
     move.l VueMY,d6
     asr.l #8,d6
@@ -1669,17 +1581,12 @@ Cadrage
     add.w #PoseCorbeau,d0
     rts
 
-; Voyants au menu et dans les leçons. Or pendant l'appui,
-; y compris un appui bref déjà relâché au dessin de cette image.
+; Test des touches pendant l'aide au titre, y compris les appuis brefs.
 Temoin
     move.l Dos,a1
     move.l PageSale,a0
     st (a0)
-    lea 29*160+8(a1),a1
-    tst.w Etat
-    bne.s .montre
-    lea 10*160(a1),a1
-.montre
+    lea 32*160+56(a1),a1
     lea ModTouches,a0
     lea BitsTouches,a4
     move.w #160,d3
@@ -1703,15 +1610,14 @@ Bandeau
     bra TraceFixe
 ; Dernières valeurs peintes sur chaque page, hors de la sauvegarde de
 ; niveau. A6 reste réservé à la barre jusqu'à la fin des jauges.
-BRRunes equ 0
-BRNiveau equ 2
-BRVies equ 4
-BRFlammes equ 6
-BRCoeurs equ 8
-BRFront equ 10
-BRSelle equ 12
-BRAmis equ 14
-BRTaille equ 16
+BRNiveau equ 0
+BRVies equ 2
+BRFlammes equ 4
+BRCoeurs equ 6
+BRSelle equ 8
+BRAmis equ 10
+BRTaille equ 12
+COEURS_X equ 272
 Etiquettes
     lea MemBarres,a6
     cmp.l #Sale,PageSale
@@ -1722,13 +1628,20 @@ Etiquettes
     beq.s .prete
     subq.w #1,RestaureBarre
     moveq #-1,d0
-    move.l d0,BRRunes(a6)
-    move.l d0,BRVies(a6)
-    move.l d0,BRCoeurs(a6)
+    move.l d0,BRNiveau(a6)
+    move.l d0,BRFlammes(a6)
     move.l d0,BRSelle(a6)
-    lea Barre,a0
     move.l Dos,a1
     move.w #HAUT*40-1,d0
+    cmp.w #1,Etat
+    beq.s .coins
+    moveq #0,d1
+.efface
+    move.l d1,(a1)+
+    dbra d0,.efface
+    bra.s .prete
+.coins
+    lea Barre,a0
 .barre
     move.l (a0)+,(a1)+
     dbra d0,.barre
@@ -1766,54 +1679,32 @@ Etiquettes
     tst.w Joue
     bne .etat
     cmp.w #2,Etat
-    beq.s .bilan
-    tst.w Choix
-    beq.s .titre
-    move.w #138,d0
+    beq Resultats
+    move.w #196,d0
+    sub.w PanHaut,d0
     bsr MontrePanneau
-    bra.s .depart
-.titre
-    ; Quatre lignes en bas, les objectifs restent dans la pause.
-    move.w #155,d0
-    bsr MontrePanneau
-.depart
-    lea BanFeu,a1
-    moveq #38,d0
-    bsr Bandeau
-    bra .etat
-.bilan
-    bra Resultats
+    tst.b AideMenu
+    bne Temoin
+    rts
 .etat
     cmp.w #3,Etat
-    bne.s .pasDemo
-    ; La démonstration se nomme en bas de l'écran.
+    bne.s .joueur
     lea TexteDemo,a0
     move.l Dos,a1
     lea 188*160+56(a1),a1
     move.w #160,d3
     moveq #0,d5
     moveq #5,d7
-    bsr EcritTexte
-.pasDemo
-    tst.w Etat
-    beq.s .voyants
-    tst.l Exercice
-    beq.s .suite
-    tst.b Entrees
-    beq.s .suite
-.voyants
-    bsr Temoin
-.suite
-    cmp.w #1,Etat
-    bne.s .chaine
+    bra EcritTexte
+.joueur
     bsr IndicationVol
     bsr AfficheSecours
-.chaine
-    ; Chaîne en cours, sous le bandeau.
-    tst.w Joue
-    beq.s .sansChaine
-    tst.w Combo
-    beq.s .sansChaine
+    cmp.w #2,Combo
+    blo .sansChaine
+    tst.w Chute
+    bne .sansChaine
+    tst.w DureeGain
+    bne .sansChaine
     move.b Combo+1,d0
     add.b #'0',d0
     lea TexteGain,a0
@@ -1880,7 +1771,7 @@ Etiquettes
     lea 2*160+1(a1),a1
     moveq #5,d7
     bsr CompteurCourt
-    bra.s .runes
+    bra.s .niveau
 .tient
     divu #1000,d6
     move.l d6,-(sp)
@@ -1894,32 +1785,10 @@ Etiquettes
     lea 2*160+24(a0),a0
     moveq #2,d7
     bsr Nombre
-.runes
-    moveq #0,d6
-    move.w Runes,d6
-    cmp.w BRRunes(a6),d6
-    beq.s .niveau
-    move.w d6,BRRunes(a6)
-    cmp.w #999,d6
-    bls.s .unites
-    move.l d6,d0
-    lea Ligne+5,a1
-    moveq #4,d1
-    bsr Chiffre
-    lea Ligne,a0
-    move.b #'K',2(a0)
-    move.l Dos,a1
-    lea 2*160+49(a1),a1
-    moveq #2,d7
-    bsr CompteurCourt
-    bra.s .niveau
-.unites
-    move.l Dos,a0
-    lea 2*160+57(a0),a0
-    moveq #2,d7
-    bsr Nombre
 .niveau
     move.w Niveau,d6
+    bne.s .numero
+    move.w DepartLibre,d6
     bne.s .numero
     moveq #1,d6
 .numero
@@ -1927,7 +1796,7 @@ Etiquettes
     beq.s .vies
     move.w d6,BRNiveau(a6)
     move.l Dos,a0
-    lea 2*160+89(a0),a0
+    lea 2*160+40(a0),a0
     moveq #1,d7
     bsr Nombre
 .vies
@@ -1936,32 +1805,15 @@ Etiquettes
     beq.s .jauges
     move.w d6,BRVies(a6)
     move.l Dos,a0
-    lea 2*160+97(a0),a0
+    lea 2*160+129(a0),a0
     moveq #0,d7
     bsr Nombre
 .jauges
-    ; À pied, remplir la barre d'or depuis le dernier palier de runes.
-    ; À dos de bête, y compter le temps restant et les compagnons.
+    ; Temps de selle et compagnons seulement à dos de bête.
     moveq #0,d0
     moveq #0,d2
     tst.w Monture
-    bne.s .monte
-    move.w PasRunes,d0
     beq.s .selle
-    sub.w ButRunes,d0
-    add.w Runes,d0
-    ble.s .vide
-    lsl.l #4,d0
-    divu PasRunes,d0
-    moveq #16,d1
-    sub.w d0,d1
-    moveq #-1,d0
-    lsl.w d1,d0
-    bra.s .selle
-.vide
-    moveq #0,d0
-    bra.s .selle
-.monte
     move.w Selle,d0
     lsl.l #4,d0
     subq.l #1,d0
@@ -1985,9 +1837,11 @@ Etiquettes
     move.w d0,BRSelle(a6)
     move.w d2,BRAmis(a6)
     move.l Dos,a0
-    lea 4*160+64(a0),a0
+    lea 4*160+48(a0),a0
     move.w d0,d3
+    beq.s .sansMonture
     not.w d3
+.sansMonture
     move.w d2,d4
     and.w #$1010,d4
     move.w d2,d1
@@ -2014,36 +1868,25 @@ SL set SL+160
     move.w d2,3*160+12(a0)
     move.w d2,3*160+14(a0)
 .flammes
-    ; Trois flammes : dorées quand elles sont chargées, pâles sinon. Pleines,
-    ; elles clignotent : Espace est prêt.
+    ; Les flammes gagnées restent allumées jusqu'au départ du turbo.
     move.w Souffles,d0
-    cmp.w #CHARGES,d0
-    blt.s .charge
-    btst #2,Images+1
-    beq.s .charge
-    moveq #0,d0
-.charge
     cmp.w BRFlammes(a6),d0
     beq .mode
     move.w d0,BRFlammes(a6)
     mulu #28,d0
     lea Flammes,a1
     lea (a1,d0.w),a2
-    lea CHARGES*28(a1),a1
     move.l Dos,a0
-    lea 3*160+32(a0),a0
+    lea 3*160+64(a0),a0
     moveq #6,d1
 .flamme
 FL set 0
     rept 2
-    move.w (a1)+,d0
-    move.w (a2)+,d2
+    move.w (a2)+,d0
     move.w d0,FL+6(a0)
-    move.w d2,FL+2(a0)
-    eor.w d0,d2
-    move.w d2,FL+4(a0)
-    not.w d0
-    move.w d0,FL(a0)
+    move.w d0,FL+2(a0)
+    clr.w FL+4(a0)
+    clr.w FL(a0)
 FL set FL+8
     endr
     lea 160(a0),a0
@@ -2065,13 +1908,13 @@ FL set FL+8
     sub.w d3,d2
     add.w d0,d2               ; deux états par demi-cœur, selon le clignotement
     cmp.w BRCoeurs(a6),d2
-    beq .avance
+    beq.s .fin
     move.w d2,BRCoeurs(a6)
     mulu #28,d0
     lea Coeurs,a1
     adda.w d0,a1
     move.l Dos,a0
-    lea 3*160+104(a0),a0
+    lea 3*160+COEURS_X/2(a0),a0
     lea Coeurs+6*28,a2
     moveq #6,d1
 .coeur
@@ -2091,39 +1934,6 @@ FL set FL+8
     move.w d0,6(a0)
     lea 160(a0),a0
     dbra d1,.coeur
-.avance
-    ; Huit segments couvrent toute la distance au front, de 0 à 600.
-    move.l PivotX,d0
-    sub.l Avalanche,d0
-    asr.l #8,d0
-    add.w #37,d0
-    divu #75,d0
-    cmp.w BRFront(a6),d0
-    beq.s .fin
-    move.w d0,BRFront(a6)
-    move.l Dos,a0
-    lea 3*160+128(a0),a0
-    moveq #3,d1
-.jauge
-    move.w #$7e7e,d2
-    tst.w d0
-    bgt.s .reste
-    moveq #0,d2
-    bra.s .allume
-.reste
-    cmp.w #1,d0
-    bne.s .allume
-    move.w #$7e00,d2
-.allume
-JL set 0
-    rept 5
-    move.w d2,JL+4(a0)
-    move.w d2,JL+6(a0)
-JL set JL+160
-    endr
-    subq.w #2,d0
-    addq.l #8,a0
-    dbra d1,.jauge
 .fin
     rts
 
