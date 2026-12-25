@@ -161,9 +161,11 @@ ImpactParade
     movem.l (sp)+,d0-d1
     rts
 
-; Flèche renvoyée. Conserve tous les registres.
+; Seul le renvoi gèle le jeu. Une garde tenue produit le même
+; éclat au contact, sans interrompre le déplacement.
 ImpactTrait
     move.w #PasGel,Gel
+EclatTrait
     move.w FlecheX,Eclat
     move.w FlecheY,Eclat+2
     move.w #DureeEclat,Eclat+4

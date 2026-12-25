@@ -20,14 +20,16 @@ Guette
 .pret
     tst.w Tension
     bne.s .bande
+    ; Garder le sens du tir jusqu'à la sortie du trait, même quand
+    ; la recharge de l'archer est déjà terminée.
+    tst.w FlecheX
+    bne.s .fin
     bsr OrienteArc
     ; Ne pas viser un autre étage, un joueur encore sur l'échelle
     ; ou trop près pour avoir le temps d'esquiver.
     tst.w Sol
     beq.s .fin
     tst.w Protection
-    bne.s .fin
-    tst.w FlecheX
     bne.s .fin
     cmp.w #48*16,d0
     blo.s .fin
@@ -133,12 +135,7 @@ AvanceTrait
     bhi.s .fin
     tst.w Accroupi
     bne.s .fin
-    ; Regard vaut 1 ou un octet à $ff. Comparer les deux sens, pas les mots.
-    tst.w Regard
-    sne d0
-    tst.w SensArc
-    sne d1
-    cmp.b d0,d1
+    bsr FaceAuTrait
     bne.s .touche
     bsr PareJuste
     beq.s .garde
@@ -153,9 +150,11 @@ AvanceTrait
     clr.w FlecheX
     bra Blesse
 .garde
-    clr.w FlecheX
     tst.w Garde
-    beq Blesse
+    beq.s .touche
+    bsr EclatTrait
+    clr.w FlecheX
+    move.w #20,AvisParade
     move.w #71,Note
     move.w #10,Duree
 .fin
@@ -172,11 +171,22 @@ AvanceTrait
     clr.w FlecheX
     rts
 
-; Frise avant l'impact. Suivre le trait même si l'archer est tombé.
+; Z=1 si l'écu fait face au tireur. Regard vaut 1 ou un octet à $ff.
+; Détruit D0-D1. Même côté pour le conseil et le contact.
+FaceAuTrait
+    tst.w Regard
+    sne d0
+    tst.w SensArc
+    sne d1
+    cmp.b d0,d1
+    rts
+
+; Suivre le trait même si l'archer est tombé.
 ; À l'encoche, inclure le temps avant le lâcher. Le sens est déjà
 ; verrouillé. La jauge estime le délai si Bram reste sur place.
-; Z=0, A1 = douze lettres, D0-D2 détruits.
-AlerteArc
+; D0 = axe vers le tir (4 ou 8), zéro hors danger. D1 = délai en pas.
+; Détruit D2. Aucun effet sur la frise pendant la lecture du manche.
+MenaceArc
     tst.w Sol
     beq .non
     move.w Protection,d0
@@ -230,25 +240,57 @@ AlerteArc
     cmp.w #48,d1
     bhs.s .non
     addq.w #1,d1
-    move.w d1,TempsAide
-    lea ArcDroite(pc),a1
     tst.w SensArc
-    beq.s .action
-    lea ArcGauche(pc),a1
-.action
-    cmp.w #18,d1
-    bhi.s .oui
-    lea ArcBaisse(pc),a1
-    move.w #2,ManetteAide
-.oui
-    moveq #1,d0
+    bne.s .gauche
+    moveq #8,d0
+    rts
+.gauche
+    moveq #4,d0
     rts
 .non
     moveq #0,d0
     rts
 
+; Z=0, A1 = douze lettres, D0-D2 détruits.
+AlerteArc
+    bsr MenaceArc
+    beq.s .fin
+    move.w d1,TempsAide
+    tst.w Garde
+    beq.s .approche
+    bsr FaceAuTrait
+    bne.s .oriente
+    lea ArcGarde(pc),a1
+    bra.s .oui
+.approche
+    cmp.w #18,d1
+    bls.s .baisse
+    cmp.w #34,d1
+    bls.s .oriente
+    lea ArcDroite(pc),a1
+    tst.w SensArc
+    beq.s .oui
+    lea ArcGauche(pc),a1
+    bra.s .oui
+.oriente
+    lea PareDroite(pc),a1
+    tst.w SensArc
+    beq.s .oui
+    lea PareGauche(pc),a1
+    bra.s .oui
+.baisse
+    lea ArcBaisse(pc),a1
+    move.w #2,ManetteAide
+.oui
+    moveq #1,d0
+.fin
+    rts
+
 ArcGauche dc.b " ARROW LEFT "
 ArcDroite dc.b "ARROW RIGHT "
+PareDroite dc.b "FIRE + RIGHT"
+PareGauche dc.b "FIRE + LEFT "
+ArcGarde dc.b " HOLD SHIELD"
 ArcBaisse dc.b "  DUCK NOW  "
 
 ; Déplier une fois le profil droit au chargement. A0 et A1 parcourent

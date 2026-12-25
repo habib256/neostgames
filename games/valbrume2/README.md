@@ -39,9 +39,9 @@ Bram's animations load once per session, even on a 1 MiB ST. With enough free me
 | Down | Crouch. Add left or right to creep up to a ledge. In the air, drop faster. |
 | Fire or Ctrl on land | Tap to swing the hammer. Hold at neutral, then release for a charged smash. |
 | Up + fire / down + fire | Uppercut / low kick. Hold Down and tap Fire to strike at ankle height. |
-| Forward + fire | Thrust with the dagger. Press fire during a sprint to lead with the shoulder. |
+| Forward + fire | Thrust with the dagger. Press fire during a sprint to lead with the shoulder. During an arrow warning, pressing towards the shot with fire raises the shield. |
 | Fire in the air | Dive with the hammer. |
-| Hold fire, then push left or right | Raise the shield on that side, as in the first Valbrume. It stops everything from the front. Back + fire and Shift raise it at once. Let go within 0.12 seconds of back + fire for a backhand. |
+| Hold fire, then push left or right | Raise the shield on that side. Shift + left or right turns and guards in one move. Shift alone or Back + fire guards the side Bram faces. Let go within 0.12 seconds of back + fire for a backhand. |
 | Tap Down with the shield already raised | Step back behind the shield. Keep holding fire or Shift to stay on guard. |
 | Fire three times | Hammer, backhand, overhead smash. |
 | H in a room or in the tower | Hold for a hint. With a joystick, stand still for two seconds. |
@@ -125,9 +125,11 @@ Each gate needs **three treasures from its own room**. Look for shells on the co
 
 After Coral Cove, Bram starts each room with three hearts. Crabs and beetles take one on contact. Jump onto them from above or use the hammer. Losing the last heart or falling into a gap returns Bram to the start of the room or the last ladder he climbed. His hearts refill and the treasures already found in this room are safe. After four frames at the checkpoint, tap a direction, jump or fire to get moving again. Holding a direction through the fall keeps the usual recovery time. You can also tap jump in the last 0.12 seconds of an ordinary hit to spring away as soon as Bram recovers.
 
-**Read the arrow warning.** The bottom strip shows **ARROW LEFT** or **ARROW RIGHT** for the side the shot comes from. The gold bar shrinks as the arrow approaches. When **DUCK NOW** appears, hold Down until the shot passes.
+**Block an arrow.** The bottom strip shows **ARROW LEFT** or **ARROW RIGHT** for the side the shot comes from. Hold **fire** and push towards that side, in either order. On the keyboard, press **Shift** and the corresponding arrow key together. When **HOLD SHIELD** appears, centre the stick and keep holding fire or Shift. **BLOCKED** confirms a safe stop. Bram’s back stays exposed.
 
-**Watch the goblin archers on raised platforms.** They appear in Shipwreck, Windmills and Night Watch, then in Drowned City, Stone Kings, Great Forge and Deep Throne. Watch the bow draw back and the arrowhead flash. Crouch under the shot, jump over it or face the archer with your shield up. Raise the shield in the last 0.24 seconds to send the arrow back. **REFLECTED** confirms a successful parry. At close range a low kick works well. An archer who is hit falls off his platform and stays down until Bram leaves the room.
+**Time a reflection.** The gold bar shrinks as the arrow approaches. Raise the shield in the last 0.24 seconds to send the shot back. **REFLECTED** confirms the parry. Turning an already raised shield keeps the original timing. To duck instead, hold Down when **DUCK NOW** appears.
+
+**Watch the goblin archers on raised platforms.** They appear in Shipwreck, Windmills and Night Watch, then in Drowned City, Stone Kings, Great Forge and Deep Throne. Watch the bow draw back and the arrowhead flash. You can also jump over the shot. At close range a low kick works well. An archer who is hit falls off his platform and stays down until Bram leaves the room.
 
 The coastal crabs use the original walk and pincer animations from Valbrume. Jump on the shell or strike before the claws reach Bram. The beetles live underground.
 

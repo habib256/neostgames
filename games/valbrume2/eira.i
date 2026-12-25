@@ -79,9 +79,15 @@ MotsEira
 TexteFrise
     tst.w RoiVie
     bne TexteRoi
-    lea TexteParade(pc),a1
     tst.w AvisParade
+    beq.s .signal
+    lea TexteParade(pc),a1
+    tst.w Renvoi
     bne.s .alerte
+    lea TexteBlocage(pc),a1
+    moveq #1,d0
+    rts
+.signal
     tst.w SignalEira
     bne.s MotEira
     lea TexteBotte(pc),a1
@@ -153,6 +159,7 @@ TexteRetrait dc.b " BACK DODGE "
 TexteRecule dc.b "DOWN  DODGE "
 TexteBotte dc.b " DOWN FIRE  "
 TexteParade dc.b " REFLECTED  "
+TexteBlocage dc.b "  BLOCKED   "
     even
 
     section data
