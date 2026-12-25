@@ -25,6 +25,9 @@ Dir.mktmpdir do |w|
   raise 'Incorrect pixels' unless pose.rows==t.l
   raise 'Sparse encoder mismatch' unless pose.sparse==Nga.new(sparse).pose(1)
   raise 'Missing opaque store' unless pose.source('Hero').include?('move.l #')
+  # Une paire de plans uniformes opposés doit être traitée mot par mot.
+  asm=pose.source('Hero')
+  raise 'Missing word masks' unless %w[and or].all?{|op|asm.match?(/#{op}\.w [^,]+,\(a0\)\+/)}
   %w[benchmarks tools].each do |dir|
     code=IO.popen([RbConfig.ruby,"#{dir}/pose_compiler.rb",'--inside',"#{w}/masked.nga",'1','Hero'], &:read)
     raise 'Inconsistent pose compiler' unless $?.success? && code==pose.source('Hero',inside:true)
@@ -53,6 +56,13 @@ Dir.mktmpdir do |w|
     raise 'Missing sprite measurements' unless rows.size==12 && rows.all? do |r|
       r['ram_bytes']==r['code_bytes']+r['data_bytes'] && r['raid_bytes']>0 &&
         r['max_cycles']>=r['mean_cycles'] && r['max_frame_pct']==100.0*r['max_cycles']/160256
+    end
+    # Budgets mesurés sur la pose de référence avec et sans cadrage.
+    # La version avec cadrage inclut les pixels des phases masquées.
+    rows.select{|r|r['renderer']=='Compiled'}.each do |r|
+      raise "Drawing regression #{r}" unless r['max_cycles']<=2100
+      limit = r['shifts']==8 ? 3000 : 5600
+      raise "Compiled code too large #{r}" if r['code_bytes']>limit
     end
     next unless previous
     rows.each do |r|

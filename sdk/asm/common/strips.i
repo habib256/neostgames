@@ -5,6 +5,9 @@
 NgStripsHeight equ NG_STRIPS_FULL
     ifd NG_STRIPS_SAVE
 NgStripsStep equ 152
+    else
+; D3 porte l'indice de saut, D2 le pas de ligne jusqu'en fin de colonne.
+NgStripsDirect equ 1
     endc
     else
     ifd NG_STRIPS_UNROLL
@@ -167,20 +170,26 @@ NgStripsFetch
     moveq #0,d3
     move.b (a2)+,d3
     moveq #0,d1
+    ifd NG_STRIPS_FULL
+    moveq #-1,d2
+    endc
     move.b (a2)+,d1
     ifd NG_STRIPS_FULL
-    ; Avec sauvegarde, une ligne occupe 8 octets de code au retour
-    ; et 24 au dessin. Le même indice sert donc aux deux sauts.
-    moveq #NgStripsHeight,d2
-    sub.w d1,d2
+    beq.s .span
+    ; Préparer le déplacement dans le code une seule fois par colonne.
+    ; Le dessin entre directement à la première ligne utile.
     ifd NG_STRIPS_SAVE
+    moveq #3*NgStripsHeight,d2
+    sub.w d1,d2
+    sub.w d1,d2
+    sub.w d1,d2
     lsl.w #3,d2
     else
-    add.w d2,d2
+    moveq #NgStripsHeight,d2
+    sub.w d1,d2
+    mulu #20,d2
     endc
     subq.w #1,d1
-    bpl.s .span
-    moveq #-1,d2
 .span
     move.w d2,(a0)+
     else
@@ -188,7 +197,16 @@ NgStripsFetch
     move.w d1,(a0)+
     endc
     bmi.s .empty
+    ifd NgStripsDirect
+    ; Décalage de la première ligne dans la colonne source, en octets.
+    move.w d3,d2
+    add.w d3,d3
+    add.w d3,d3
+    add.w d2,d3
+    add.w d3,d3
+    else
     mulu #10,d3
+    endc
     lea (a3,d3.w),a4
     lea (a4,d4.w),a5
     ; Aux deux bords, remplacer la colonne absente par le même vide.
@@ -261,7 +279,11 @@ NgStripsRow macro
     ifd NgStripsStep
     adda.w d5,a3
     else
+    ifd NG_STRIPS_FULL
+    adda.w d2,a3
+    else
     lea 152(a3),a3
+    endc
     endc
     endm
 
@@ -304,7 +326,11 @@ NgStrips
     move.w #NgStripsStep,d5
     endc
 .column
+    ifd NgStripsDirect
+    move.w (a2)+,d3
+    else
     move.w (a2)+,d2
+    endc
     bmi .next
     cmp.w #160,d0
     bhs .skip
@@ -312,19 +338,10 @@ NgStrips
     adda.w (a2)+,a3
     ifd NG_STRIPS_FULL
     ifd NG_STRIPS_SAVE
-    move.w d2,d3
-    add.w d3,d3
-    add.w d2,d3
-    jmp .rows(pc,d3.w)
+    jmp .rows(pc,d2.w)
     else
-    move.w .jumps(pc,d2.w),d3
+    move.w #152,d2
     jmp .rows(pc,d3.w)
-.jumps
-NgStripsCount set 0
-    rept NgStripsHeight
-    dc.w NgStripsCount*(.second-.rows)
-NgStripsCount set NgStripsCount+1
-    endr
     endc
 .rows
     NgStripsRow
@@ -332,6 +349,10 @@ NgStripsCount set NgStripsCount+1
     ifd NG_STRIPS_SAVE
     ifne .second-.rows-24
     fail "Strip drawing row must be 24 bytes"
+    endc
+    else
+    ifne .second-.rows-20
+    fail "Strip drawing row must be 20 bytes"
     endc
     endc
     rept NgStripsHeight-1
@@ -372,6 +393,8 @@ NgStripsCount set NgStripsCount-1
     ifd NG_STRIPS_SAVE
     move.l a3,(a4)+
     ifd NG_STRIPS_FULL
+    ; 24 octets de dessin pour 6 octets de restauration.
+    lsr.w #2,d2
     move.w d2,(a4)+
     else
     move.w d5,(a4)+
@@ -385,12 +408,15 @@ NgStripsCount set NgStripsCount-1
 .skip
     ifd NG_STRIPS_FULL
     ifd NG_STRIPS_SAVE
-    suba.w d2,a2
     lsr.w #1,d2
-    else
-    mulu #6,d2
-    endc
     suba.w d2,a2
+    else
+    ; Convertir 20 octets de code en 12 de données. Le produit haut
+    ; avec 39322 = plafond(65536 * 12/20) est exact de 0 à 32 lignes.
+    mulu #39322,d3
+    swap d3
+    suba.w d3,a2
+    endc
     lea 2+12*NgStripsHeight(a2),a2
     else
     mulu #12,d2
@@ -404,15 +430,31 @@ NgStripsCount set NgStripsCount-1
 ; A4 revient juste après la sentinelle. Détruit D0/A3 et CCR,
 ; ainsi que D1 lorsque la copie est déroulée.
 NgStripsUndoRow macro
+    ifd NG_STRIPS_FULL
+    suba.w d1,a3
+    else
     lea -152(a3),a3
+    endc
     move.l -(a4),-(a3)
     move.l -(a4),-(a3)
     endm
 NgStripsRestore
-    move.w -(a4),d0
-    bpl.s .column
-    addq.l #2,a4
-    rts
+    ifd NG_STRIPS_FULL
+    move.w #NgStripsStep,d1
+    ; Tester la sentinelle en bas du corps déroulé pour ne faire
+    ; qu'un branchement par colonne, y compris avec des superpositions.
+    iflt NgStripsHeight-21
+    bra.s .next
+    else
+    bra .next
+    endc
+    else
+    ifd NG_STRIPS_UNROLL
+    bra .next
+    else
+    bra.s .next
+    endc
+    endc
 .column
     movea.l -(a4),a3
     ifd NG_STRIPS_FULL
@@ -428,13 +470,28 @@ NgStripsRestore
 .row
     NgStripsUndoRow
     dbra d0,.row
-    bra.s NgStripsRestore
+    ifd NG_STRIPS_UNROLL
+    bra .next
+    endc
     endc
     ifd NgStripsHeight
 .rows
     rept NgStripsHeight
     NgStripsUndoRow
     endr
-    bra NgStripsRestore
+    ifd NG_STRIPS_FULL
+    ifne *-.rows-6*NgStripsHeight
+    fail "Strip restore row must be 6 bytes"
     endc
+    endc
+    endc
+.next
+    move.w -(a4),d0
+    iflt *-.column-126
+    bpl.s .column
+    else
+    bpl .column
+    endc
+    addq.l #2,a4
+    rts
     endc

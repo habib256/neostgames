@@ -26,12 +26,12 @@ donnée en octets bruts puis comprimés séparément avec RaidPack.
 
 | Pose | Méthode | Entrées | Table | Octets copiés | Enregistrement | Restauration | Total moyen | Pire total |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Dense | Rectangle | 1 | 16 / 14 | 1 776 | 616 | 12 892 | 13 508 | 13 612 |
-| Dense | Lignes | 32 | 256 / 135 | 1 776 | 18 160 | 15 992 | 34 152 | 34 256 |
-| Dense | Bandes | 1 | 8 / 8 | 1 776 | 552 | 12 892 | 13 444 | 13 548 |
-| Clairsemée | Rectangle | 1 | 16 / 14 | 1 776 | 616 | 12 892 | 13 508 | 13 612 |
-| Clairsemée | Lignes | 28 | 224 / 133 | 378 | 15 888 | 6 361 | 22 249 | 22 392 |
-| Clairsemée | Bandes | 8 | 64 / 54 | 378 | 4 304 | 4 361 | 8 665 | 8 808 |
+| Dense | Rectangle | 1 | 16 / 14 | 1 776 | 604 | 12 892 | 13 496 | 13 600 |
+| Dense | Lignes | 32 | 256 / 135 | 1 776 | 17 652 | 15 992 | 33 644 | 33 748 |
+| Dense | Bandes | 1 | 8 / 8 | 1 776 | 540 | 12 892 | 13 432 | 13 536 |
+| Clairsemée | Rectangle | 1 | 16 / 14 | 1 776 | 604 | 12 892 | 13 496 | 13 600 |
+| Clairsemée | Lignes | 28 | 224 / 133 | 378 | 15 444 | 6 361 | 21 805 | 21 948 |
+| Clairsemée | Bandes | 8 | 64 / 54 | 378 | 4 180 | 4 361 | 8 541 | 8 684 |
 
 Le chronométrage commence avec A0 et A2 prêts. L’enregistrement inclut
 la lecture de la table, les appels et la remise en place du fond dans A1.
@@ -41,26 +41,26 @@ alignée sur seize pixels avant la copie, puis la remise à zéro du compteur,
 les 32 lignes restaurées et deux lignes de garde.
 
 Sur la diagonale, les lignes économisent 79 % des octets mais coûtent
-65 % de cycles supplémentaires au total. Les huit bandes économisent
-36 % des cycles face au rectangle. Le gain dépend des répétitions de
+62 % de cycles supplémentaires au total. Les huit bandes économisent
+37 % des cycles face au rectangle. Le gain dépend des répétitions de
 l’intervalle horizontal. Une pente qui change à chaque ligne perd cet
 avantage. Garder le rectangle par défaut et mesurer les bandes sur des
 poses réelles avant de proposer un format.
 
-Les branchements courts et le calcul de l'index par additions économisent
-68 cycles par enregistrement sur ces six cas. Le pas de ligne plus court
-économise huit cycles par rectangle restauré. Les huit bandes passent
-ainsi de 9 273 à 8 665 cycles. En cas de saturation, le 68000 utilise
-quatre MOVEM avec déplacements fixes. Sans IRQ, `make test-traces` passe
-de 153 000 à 150 600 cycles pour 32 000 octets, soit 0,212 octet par
-cycle. NG_TRACES seul passe de 350 à 326 octets de TEXT, de 319 à 314
-après RaidPack, à pile et BSS identiques.
+Le calcul de la largeur avant conversion en octets et le stockage groupé
+des trois mots économisent 12 cycles sur le premier enregistrement et
+16 sur les suivants dans ces essais. Les huit bandes passent de 8 665
+à 8 541 cycles. En cas de saturation, le 68000 recopie 250 blocs de
+128 octets avec trois paires de MOVEM par bloc. Sans IRQ, `make test-traces`
+passe de 150 600 à 150 228 cycles pour 32 000 octets. NG_TRACES seul passe
+de 326 à 314 octets de TEXT et reste à 314 après RaidPack. Seule la copie
+intégrale demande davantage de pile, 28 octets au lieu de 20 hors retour.
 
 ### Copie déroulée
 
 Avec NG_TRACE_UNROLL, le nombre de groupes sélectionne le point d'entrée
 dans une suite de vingt paires de MOVE.L. L'assemblage du module seul
-passe de 326 à 412 octets et de 314 à 327 comprimés. Aucune BSS
+passe de 314 à 400 octets et de 314 à 327 comprimés. Aucune BSS
 supplémentaire. Comparer `make bench-traces` et `make bench-traces UNROLL=1`.
 `make test-traces UNROLL=1` contrôle les vingt largeurs en bas de page.
 
@@ -73,7 +73,7 @@ supplémentaire. Comparer `make bench-traces` et `make bench-traces UNROLL=1`.
 
 Le rectangle passe de 0,138 à 0,169 octet par cycle. Sur les petites
 traces, le calcul du saut peut absorber le gain. Garder la boucle
-compacte par défaut. La copie de secours passe de 150 600 à 150 604
+compacte par défaut. La copie de secours passe de 150 228 à 150 232
 cycles à cause de la portée des branchements.
 
 ## Copie et travail en parallèle

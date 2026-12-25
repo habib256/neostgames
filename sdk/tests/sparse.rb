@@ -9,9 +9,10 @@ require_relative 'probe'
 Dir.mktmpdir do |w|
   t = fixture
   File.binwrite("#{w}/sprite.png",indexed_png(t.l))
-  [8,16].product([:plain,:cache,:compact]).each do |shifts,mode|
+  [8,16].product([:plain,:cache,:compact,:direct]).each do |shifts,mode|
     cache = mode==:cache
-    compact = mode==:compact
+    direct = mode==:direct
+    compact = mode==:compact || direct
     ref = StringIO.new(''.b)
     t.decalages(ref,pas:16/shifts)
     File.binwrite("#{w}/ref.bin",ref.string)
@@ -41,9 +42,9 @@ Dir.mktmpdir do |w|
       NG_COLUMNS equ 1
       NG_COLUMNS_PACKED equ 1
       NG_STRIPS equ 1
-      NG_STRIPS_SAVE equ 1
+      #{'NG_STRIPS_SAVE equ 1' unless direct}
       #{cache ? 'NG_STRIPS_CACHE equ 1' : ''}
-      #{compact ? "NG_STRIPS_COMPACT equ 1\nNG_STRIPS_FULL equ #{t.h}" : (shifts == 16 ? 'NG_STRIPS_UNROLL equ 10' : '')}
+      #{compact ? "NG_STRIPS_COMPACT equ 1\nNG_STRIPS_FULL equ #{direct ? 32 : t.h}" : (shifts == 16 ? 'NG_STRIPS_UNROLL equ 10' : '')}
       NG_RUNS equ 1
       #{shifts == 8 ? 'NG_SPRITE_PAIRS equ 1' : ''}
           section text
@@ -119,6 +120,9 @@ Dir.mktmpdir do |w|
           move.l d1,2400(a1)
           move.l d1,4800(a1)
           move.l d1,7200(a1)
+          ifnd NG_STRIPS_SAVE
+          move.l d1,9600(a1)
+          endc
           move.l d1,(a1)+
           dbra d0,Remplit
           move.w (a5),d0
@@ -218,8 +222,9 @@ Dir.mktmpdir do |w|
           cmp.l (a6)+,d1
           bne Echec
           dbra d0,Compare
-          ; Poser une seconde image en chevauchement puis dépiler les deux.
           move.w (a5)+,d0
+          ifd NG_STRIPS_SAVE
+          ; Poser une seconde image en chevauchement puis dépiler les deux.
           addq.w #3,d0
           moveq #1,d1
           lea PageE+160,a0
@@ -227,7 +232,9 @@ Dir.mktmpdir do |w|
           bsr NgStrips
           tst.l EndSaved
           bne Echec
+      Restore
           bsr NgStripsRestore
+      FinRestore
           cmpa.l #Saved+2,a4
           bne Echec
           lea PageE,a0
@@ -237,6 +244,10 @@ Dir.mktmpdir do |w|
           cmpm.l (a0)+,(a1)+
           bne Echec
           dbra d0,CheckPage
+          else
+          cmpa.l #Saved+2,a4
+          bne Echec
+          endc
           subq.w #1,Compteur
           bpl Dessine
       Succes
@@ -279,6 +290,7 @@ Dir.mktmpdir do |w|
     ASM
     labels = %w[Normal FinNormal Sparse FinSparse Columns FinColumns Init FinInit Expand FinExpand Strips FinStrips]
     labels += %w[Predict FinPredict] if cache
+    labels += %w[Restore FinRestore] unless direct
     probe(w,labels,240) do |machine,times|
       means = %w[Normal Sparse Columns Strips].map do |k|
         raise 'Incomplete timing' unless times[k].size == xs.size && times['Fin'+k].size == xs.size
@@ -291,7 +303,12 @@ Dir.mktmpdir do |w|
         raise 'Missing cache hits' unless prediction.size==xs.size && means.last<5000
         puts "#{machine} prediction cycles=#{prediction.min}..#{prediction.max}"
       end
-      puts "#{machine} #{shifts} shifts #{mode}: #{xs.size} identical renders, cycles (masked/sparse/columns/strips+save) #{means.join('/')}, init=#{init}/#{expand}"
+      unless direct
+        restore = times.fetch('FinRestore').zip(times.fetch('Restore')).map{|a,b|a-b}
+        raise 'Incomplete restore timing' unless restore.size==xs.size
+        puts "#{machine} two overlapping sprites restore cycles=#{restore.first(16).sum/16.0}"
+      end
+      puts "#{machine} #{shifts} shifts #{mode}: #{xs.size} identical renders, cycles (masked/sparse/columns/strips#{'+save' unless direct}) #{means.join('/')}, init=#{init}/#{expand}"
     end
   end
 end
