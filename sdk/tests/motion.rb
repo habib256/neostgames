@@ -3,12 +3,60 @@ require_relative 'probe'
 require 'open3'
 
 def motion_tool(*args, reject: false)
-  _,err,rc = Open3.capture3(NGTOOL,*args)
+  out,err,rc = Open3.capture3(NGTOOL,*args)
   raise "#{args}: #{err}" unless rc.exitstatus == (reject ? 1 : 0)
+  reject ? err : out
 end
 
 Dir.mktmpdir do |w|
   Dir.chdir(w) do
+    # Le dernier pixel coloré se trouve au-delà du premier mot de présence.
+    tile = Toile.new(16,9)
+    tile.r(0,0,16,1,0)
+    tile.p(0,8,7)
+    File.binwrite('mask.png',indexed_png(Toile.new(16,9).l+tile.l))
+    %w[masked sparse].product([8,16]).each do |format,shifts|
+      motion_tool('anim','mask.png','--frame','16x9','--shifts',shifts.to_s,'--format',format,'-o','mask')
+      sparse = format=='sparse'
+      header = "frame,shift,empty,mixed,opaque,bytes\n"
+      rows = 2.times.map do |i|
+        shifts.times.map do |k|
+          mixed,opaque = i.zero? ? [0,0] : k.zero? ? [1,1] : [3,0]
+          bytes = sparse ? 6+10*(mixed+opaque) : 180
+          [i,k*16/shifts,18-mixed-opaque,mixed,opaque,bytes].join(',')+"\n"
+        end.join
+      end
+      raise 'Phase layout' unless motion_tool('phases','mask')==header+rows.join
+      raise 'Selected frame' unless motion_tool('phases','mask','--frame','1')==header+rows.last
+      motion_tool('phases','mask','--frame','2',reject:true)
+      raw = File.binread('mask')
+      start = raw.unpack1('@20N')
+      pos = start+(sparse ? raw.unpack1("@#{start+2}n")+4 : 180)
+      # Altérer le masque ou le premier plan sans toucher aux longueurs.
+      [pos,pos+2].each do |byte|
+        bad = raw.dup
+        bad.setbyte(byte,bad.getbyte(byte)^1)
+        File.binwrite('bad',bad)
+        err = motion_tool('phases','bad',reject:true)
+        raise 'Missing corrupt phase' unless err.include?("frame=1 shift=#{16/shifts} group=0")
+      end
+      # La phase zéro est elle-même contrôlée. Ajouter une couleur sous
+      # le masque de la ligne 8, puis remplir le débordement à droite.
+      last = start+(sparse ? shifts*2+4+10 : 16*10)
+      bad = raw.dup
+      bad.setbyte(last+3,1)
+      File.binwrite('bad',bad)
+      raise 'Nonzero transparent pixel' unless motion_tool('phases','bad',reject:true).include?('shift=0 group=16 word=1')
+      unless sparse
+        bad = raw.dup
+        bad.setbyte(start+10,0x7f)
+        File.binwrite('bad',bad)
+        raise 'Invalid padding' unless motion_tool('phases','bad',reject:true).include?('shift=0 group=1 word=0')
+      end
+      File.binwrite('bad',raw.chop)
+      motion_tool('phases','bad',reject:true)
+    end
+    puts 'NGTool: phase masks, planes, sparse maps and byte counts OK'
     shape = Toile.new(32,13)
     shape.r(3,2,11,7,0)
     shape.p(17,9,13)
@@ -46,6 +94,15 @@ Dir.mktmpdir do |w|
     puts 'NGTool: rectangles, sequences, YM effects and nested validation OK'
   end
   next unless ARGV.include?('--video')
+  # 16 et 18 groupes utiles, tous présents. Les 14 bits de remplissage
+  # de la dernière carte ne doivent pas compter, même lorsqu'ils valent 1.
+  [8,9].each do |height|
+    map = [65535].pack('n')*((height*2+15)/16)
+    phase = map+"\0"*(height*20)
+    header = ['NGA1',1,16,height,0,0,8,1,20].pack('a4n5CCN')
+    index = 8.times.map{|i|16+i*phase.size}.pack('n*')
+    File.binwrite("#{w}/full#{height}",header+index+phase*8)
+  end
   File.write("#{w}/test.s",<<~ASM)
     NG_SYSTEME equ 1
     NG_PAL equ 1
@@ -75,6 +132,31 @@ Dir.mktmpdir do |w|
         tst.l d0
         bpl Echec
     Bornes
+        lea FullWord,a0
+        move.l #Tail-FullWord,d0
+        bsr NgValideAnim
+        tst.l d0
+        bne Echec
+        lea Tail,a0
+        move.l #Fixed-Tail,d0
+        bsr NgValideAnim
+        tst.l d0
+        bne Echec
+        bclr #6,38(a0)
+        move.l #Fixed-Tail,d0
+        bsr NgValideAnim
+        tst.l d0
+        bpl Echec
+        lea Fixed,a0
+        move.l #EndFixed-Fixed-2,d0
+        bsr NgValideAnim
+        tst.l d0
+        bpl Echec
+        addq.l #2,20(a0)
+        move.l #EndFixed-Fixed,d0
+        bsr NgValideAnim
+        tst.l d0
+        bpl Echec
         lea Limites,a1
         lea Liste,a2
         moveq #1,d4
@@ -171,6 +253,10 @@ Dir.mktmpdir do |w|
         section data
     Banque incbin "#{w}/bank"
     Mauvaise incbin "#{w}/badbank"
+    FullWord incbin "#{w}/full8"
+    Tail incbin "#{w}/full9"
+    Fixed incbin "#{w}/masked"
+    EndFixed
     Limites incbin "#{w}/bounds"
     Etapes incbin "#{w}/steps"
     Effet incbin "#{w}/fx"
@@ -183,6 +269,7 @@ Dir.mktmpdir do |w|
     Voix ds.b NG_YMFX_BYTES
   ASM
   probe(w,%w[Controle Bornes Sequence Pas Son Mix Apres]) do |m,times|
+    puts "#{m} valid and malformed bank checks: #{times['Bornes'][0]-times['Controle'][0]} cycles"
     puts "#{m} nested NGA, bounds, loop, events and YM priority OK, mix cycles=#{times['Apres'][0]-times['Mix'][0]}"
   end
 end

@@ -98,6 +98,7 @@ def measure(w,name,rows)
     NG_SPARSE equ 1
     NG_BOUNDS equ 1
     NG_TRACE_MAX equ 32
+    #{'NG_TRACE_UNROLL equ 1' if ENV['UNROLL']=='1'}
         section text
         include "include/asm/neost.i"
     Demarre

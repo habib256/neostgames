@@ -14,22 +14,25 @@ NG_TRACE_BYTES equ 2+6*NG_TRACE_MAX
 ; A2 = liste. D0/D1 = X/Y signés, D2/D3 = largeur/hauteur positives.
 ; Borner avant d'additionner, y compris si l'origine est très négative.
 NgTrace
-    tst.w (a2)
-    bmi .fin
+    move.w (a2),d4
+    bmi.s .vide
     cmp.w #320,d0
-    bge .fin
+    bge.s .vide
     cmp.w #200,d1
-    bge .fin
+    bge.s .vide
     subq.w #1,d2
     cmp.w #319,d2
-    bhi .fin
+    bhi.s .vide
     subq.w #1,d3
     cmp.w #199,d3
-    bhi .fin
+    bhi.s .vide
     add.w d0,d2
-    bmi .fin
+    bmi.s .vide
     add.w d1,d3
-    bmi .fin
+    bpl.s .droite
+.vide
+    rts
+.droite
     cmp.w #319,d2
     ble.s .bas
     move.w #319,d2
@@ -55,13 +58,15 @@ NgTrace
     mulu #160,d1
     lsl.w #3,d0
     add.w d1,d0
-    move.w (a2),d4
     cmp.w #NG_TRACE_MAX,d4
-    bhi .plein
-    mulu #6,d4
+    bhi.s .plein
+    ; Six octets par entrée. Le dernier ADD laisse Z pour la liste vide.
+    move.w d4,d5
+    add.w d4,d4
+    add.w d5,d4
+    add.w d4,d4
     lea 2(a2,d4.w),a3
     ; Fusion en temps constant avec la dernière trace si même bande.
-    tst.w d4
     beq.s .ajoute
     cmp.w -2(a3),d3
     bne.s .ajoute
@@ -103,10 +108,18 @@ NgTrace
 ; Ne pas modifier le fond entre l'enregistrement et la restauration.
 NgRestaureTraces
     move.w (a2),d0
+    ifd NG_TRACE_UNROLL
+    beq .fin
+    else
     beq.s .fin
+    endc
     clr.w (a2)
     cmp.w #NG_TRACE_MAX,d0
+    ifd NG_TRACE_UNROLL
+    bhi .tout
+    else
     bhi.s .tout
+    endc
     lea 2(a2),a3
     subq.w #1,d0
 .rect
@@ -115,10 +128,26 @@ NgRestaureTraces
     lea (a1,d1.w),a5
     move.w (a3)+,d2
     move.w (a3)+,d3
-    move.w d2,d4
+    moveq #20,d4
+    sub.w d2,d4
+    ifd NG_TRACE_UNROLL
+    ; Entrer dans la copie au premier groupe utile. Chaque groupe
+    ; occupe quatre octets de code et huit octets de la ligne écran.
+    cmp.w #19,d4
+    bhi.s .tout
+    lsl.w #2,d4
+    move.w d4,d1
+    add.w d4,d4
+    subq.w #1,d3
+.ligne
+    jmp .groupes(pc,d1.w)
+.groupes
+    rept 20
+    move.l (a5)+,(a4)+
+    move.l (a5)+,(a4)+
+    endr
+    else
     lsl.w #3,d4
-    neg.w d4
-    add.w #160,d4
     subq.w #1,d2
     subq.w #1,d3
 .ligne
@@ -127,6 +156,7 @@ NgRestaureTraces
     move.l (a5)+,(a4)+
     move.l (a5)+,(a4)+
     dbra d1,.groupe
+    endc
     adda.w d4,a4
     adda.w d4,a5
     dbra d3,.ligne
@@ -139,11 +169,15 @@ NgRestaureTraces
     movea.l a0,a4
     move.w #199,d7
 .copie
-    rept 4
     movem.l (a1)+,d0-d6/a3/a5-a6
     movem.l d0-d6/a3/a5-a6,(a4)
-    lea 40(a4),a4
+NgTraceOffset set 40
+    rept 3
+    movem.l (a1)+,d0-d6/a3/a5-a6
+    movem.l d0-d6/a3/a5-a6,NgTraceOffset(a4)
+NgTraceOffset set NgTraceOffset+40
     endr
+    lea 160(a4),a4
     dbra d7,.copie
     movem.l (sp)+,d5-d7/a1/a6
     rts

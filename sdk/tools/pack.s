@@ -12,12 +12,20 @@ Debut
     adda.l #Memoire-1024-ReserveDense,a2
     move.l a2,a5
     suba.l #Fin-Lance,a5
+    ifd NG_PACK_FAST
+    include "pack_move.i"
+    movea.l a1,a0
+    movea.l a2,a1
+    NgPackMove Fin-Flux
+    movea.l a1,a0
+    else
     move.l #(Fin-Flux)/2,d0
 .haut
     move.w -(a1),-(a2)
     subq.l #1,d0
     bne.s .haut
     move.l a2,a0
+    endc
     move.l a6,a1
     move.l #TailleFlux,d0
     jmp (a5)
@@ -92,12 +100,26 @@ Lance
     bra.s .suite
 .nettoie
     ; Effacer aussi le décodeur en fin de BSS. La dernière boucle tient
-    ; dans douze octets sur la pile. Retour à la pile TOS avant le saut.
+    ; sur la pile. Retour à la pile TOS avant le saut.
     move.l a6,a0
     adda.l #TailleImage,a0
     move.l a6,a1
     adda.l #Memoire,a1
+    ifd NG_PACK_FAST
+    ; La marge du chargeur dépasse toujours 32 octets. Initialiser
+    ; les huit registres à partir des 32 premiers octets effacés.
+    moveq #0,d0
+    moveq #7,d1
+.zero
+    move.l d0,(a0)+
+    dbra d1,.zero
+    movem.l -32(a0),d0-d7
+    lea ((Memoire-TailleImage)&31)-32(a0),a0
+    endc
     lea Fin(pc),a2
+    ifd NG_PACK_FAST
+    move.l -(a2),-(sp)
+    endc
     move.l -(a2),-(sp)
     move.l -(a2),-(sp)
     move.l -(a2),-(sp)
@@ -118,10 +140,22 @@ TablePrediction incbin "prediction.bin"
     ifd SPLIT
     include "interleave.i"
     endc
+    ifd NG_PACK_FAST
+    ; Seize octets copiés sur la pile. Le dernier MOVEM rejoint
+    ; exactement A0 et peut recouvrir une partie du premier bloc.
+    nop
+.boucle
+    movem.l d0-d7,-(a1)
+    cmpa.l a0,a1
+    bhi.s .boucle
+    lea 16(sp),sp
+    jmp (a6)
+    else
 .boucle
     clr.w (a0)+
     cmpa.l a1,a0
     blo.s .boucle
     lea 12(sp),sp
     jmp (a6)
+    endc
 Fin

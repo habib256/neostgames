@@ -11,6 +11,7 @@ Dir.mktmpdir do |w|
     NG_ANIM equ 1
     NG_TRACES equ 1
     NG_TRACE_MAX equ 2
+    #{'NG_TRACE_UNROLL equ 1' if ENV['UNROLL']=='1'}
         section text
         include "include/asm/neost.i"
     Trace macro
@@ -126,6 +127,43 @@ Dir.mktmpdir do |w|
         cmpm.l (a0)+,(a1)+
         bne Echec
         dbra d0,Compare
+        ; Vérifier tous les points d'entrée de la copie, sur deux
+        ; lignes. La dernière colonne aboutit au bout de la page.
+        lea PageB,a0
+        lea Fond,a1
+        moveq #1,d7
+    Largeur
+        lea 31680(a0),a3
+        moveq #79,d0
+    Efface
+        clr.l (a3)+
+        dbra d0,Efface
+        move.w #1,(a2)
+        move.w #31680,2(a2)
+        move.w d7,4(a2)
+        move.w #2,6(a2)
+        bsr NgRestaureTraces
+        lea 31680(a0),a3
+        moveq #1,d0
+    Ligne
+        moveq #0,d1
+    Groupe
+        moveq #0,d2
+        cmp.w d7,d1
+        bhs.s Verifie
+        move.l #\$12345678,d2
+    Verifie
+        cmp.l (a3)+,d2
+        bne Echec
+        cmp.l (a3)+,d2
+        bne Echec
+        addq.w #1,d1
+        cmp.w #20,d1
+        blo.s Groupe
+        dbra d0,Ligne
+        addq.w #1,d7
+        cmp.w #20,d7
+        bls.s Largeur
         tst.l Garde
         bne Echec
         tst.l Limite

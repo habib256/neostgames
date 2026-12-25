@@ -14,20 +14,31 @@ static unsigned component(unsigned c, int ste)
     return (c >> 5) | ((c & 16) >> 1);
 }
 
-/* Le premier pixel occupe le bit 15. Le masque conserve le fond sur un bit à 1. */
-static unsigned block(const uint8_t *row, int x, int width, uint8_t *out, int mask)
+/* Convertir une seule fois les seize indices. Le cinquième mot indique
+   les pixels opaques, ce qui donne deux groupes de garde entièrement nuls. */
+static void block(const uint8_t *row, uint16_t *planes)
 {
-    unsigned planes[4] = {0}, transparent = 0;
-    for (int i = 0; i < 16; ++i, ++x) {
-        unsigned c = x < 0 || x >= width ? 255 : row[x];
+    unsigned a = 0, b = 0, c = 0, d = 0, opaque = 0;
+    for (unsigned i = 0; i < 16; ++i) {
+        unsigned v = row[i];
+        if (v == 255) continue;
         unsigned bit = 0x8000u >> i;
-        if (c == 255) transparent |= bit;
-        else for (int p = 0; p < 4; ++p)
-            if (c & (1u << p)) planes[p] |= bit;
+        opaque |= bit;
+        if (v & 1) a |= bit;
+        if (v & 2) b |= bit;
+        if (v & 4) c |= bit;
+        if (v & 8) d |= bit;
     }
-    if (mask) word(out, transparent);
-    for (int p = 0; p < 4; ++p) word(out + 2*(mask+p), planes[p]);
-    return transparent;
+    planes[0] = a;
+    planes[1] = b;
+    planes[2] = c;
+    planes[3] = d;
+    planes[4] = opaque;
+}
+
+static uint16_t shifted(uint16_t left, uint16_t right, unsigned shift)
+{
+    return (uint16_t)((((uint32_t)left << 16) | right) >> shift);
 }
 
 Bank convert(const Image *img, Format format, unsigned shifts)
@@ -46,30 +57,66 @@ Bank convert(const Image *img, Format format, unsigned shifts)
         return bank;
     }
 
-    int mask = format != IMAGE;
+    if (!img->width || img->width%16 || !img->height) return bank;
+    if (format == IMAGE) {
+        bank.size = (size_t)img->width * img->height / 2;
+        bank.data = malloc(bank.size);
+        if (!bank.data) return bank;
+        for (size_t i = 0; i < bank.size; i += 8) {
+            uint16_t planes[5];
+            block(img->pixels + i*2, planes);
+            for (unsigned p = 0; p < 4; ++p) word(bank.data+i+2*p, planes[p]);
+        }
+        return bank;
+    }
+
+    /* Les sprites sont limités à 320 pixels. Garder une seule ligne
+       en mémoire et avancer indépendamment dans chaque phase. */
+    if (img->width > 320 || (shifts != 8 && shifts != 16)) return bank;
     int sparse = format == SPARSE;
-    unsigned groups = img->width/16 + mask;
+    unsigned groups = img->width/16 + 1;
     size_t count = (size_t)groups * img->height;
     size_t flags = sparse ? 2*((count+15)/16) : 0;
-    size_t stride = mask ? 10 : 8;
-    bank.size = sparse ? 2*shifts : 0;
-    bank.data = calloc(bank.size + shifts*(flags + count*stride), 1);
+    size_t stride = flags + count*10;
+    size_t index = sparse ? 2*shifts : 0;
+    bank.data = calloc(index + shifts*stride, 1);
     if (!bank.data) return bank;
-    for (unsigned phase = 0; phase < shifts; ++phase) {
-        uint8_t *bits = bank.data + bank.size;
-        if (sparse) {
-            word(bank.data + 2*phase, (unsigned)bank.size);
-            /* Un bloc vide de la phase précédente a pu écrire ici. */
-            memset(bits, 0, flags);
+    uint16_t line[22][5] = {{0}};
+    uint8_t *cursor[16];
+    for (unsigned k = 0; k < shifts; ++k)
+        cursor[k] = bank.data + index + k*stride + flags;
+    for (unsigned y = 0; y < img->height; ++y) {
+        const uint8_t *row = img->pixels + y*img->width;
+        for (unsigned j = 1; j < groups; ++j) block(row+16*(j-1), line[j]);
+        for (unsigned k = 0; k < shifts; ++k) {
+            unsigned shift = k*(16/shifts);
+            uint8_t *bits = bank.data + index + k*stride;
+            uint8_t *out = cursor[k];
+            for (unsigned j = 0; j < groups; ++j) {
+                unsigned opaque = shifted(line[j][4],line[j+1][4],shift);
+                if (sparse) {
+                    if (!opaque) continue;
+                    unsigned i = y*groups + j;
+                    bits[i/8] |= 0x80u >> (i%8);
+                }
+                word(out, ~opaque);
+                for (unsigned p = 0; p < 4; ++p)
+                    word(out+2+2*p, shifted(line[j][p],line[j+1][p],shift));
+                out += 10;
+            }
+            cursor[k] = out;
         }
-        bank.size += flags;
-        for (size_t i = 0; i < count; ++i) {
-            const uint8_t *row = img->pixels + i/groups*img->width;
-            int x = (int)(i%groups)*16 - (int)(phase*16/shifts);
-            unsigned m = block(row, x, img->width, bank.data + bank.size, mask);
-            if (sparse && m == 0xffff) continue;
-            if (sparse) bits[i/8] |= 0x80u >> (i%8);
-            bank.size += stride;
+    }
+    bank.size = index + shifts*stride;
+    if (sparse) {
+        /* Rapprocher les phases sans deuxième banque ni carte temporaire. */
+        bank.size = index;
+        for (unsigned k = 0; k < shifts; ++k) {
+            uint8_t *start = bank.data + index + k*stride;
+            size_t bytes = (size_t)(cursor[k] - start);
+            word(bank.data+2*k, (unsigned)bank.size);
+            memmove(bank.data+bank.size, start, bytes);
+            bank.size += bytes;
         }
     }
     return bank;

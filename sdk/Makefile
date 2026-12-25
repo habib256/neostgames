@@ -37,7 +37,7 @@ test-inputs: inputs
 	ruby tests/ikbd.rb
 	ruby tests/sortie.rb
 
-.PHONY: ngtool test-ngtool test-sparse
+.PHONY: ngtool test-ngtool test-sparse test-clip
 ngtool:
 	cmake -S tools/ngtool -B out/ngtool -DCMAKE_BUILD_TYPE=Release
 	cmake --build out/ngtool --config Release
@@ -47,6 +47,8 @@ test-ngtool: ngtool
 	ruby tests/compat.rb
 	ruby tests/ngtool.rb
 	ruby tests/assets.rb
+	ruby tests/columns.rb
+	ruby tests/strips.rb
 	ruby tests/bank.rb
 	ruby tests/verify_bank.rb
 	ruby tests/manifest.rb
@@ -55,6 +57,9 @@ test-ngtool: ngtool
 
 test-sparse: test-ngtool
 	ruby tests/sparse.rb
+
+test-clip: ngtool
+	ruby tests/clip.rb
 
 .PHONY: test-traces bench-anim
 test-traces: test-ngtool
@@ -68,7 +73,7 @@ bench-anim: ngtool
 preview:
 	ruby examples/preview/build.rb "$(ANIM)" "$(PAL)" "$(SEQ)" "$(BOXES)"
 
-test-scenes: test-diagnostic test-ngtool test-assets test-cutscene test-menu
+test-scenes: test-diagnostic test-ngtool test-assets test-cutscene test-menu test-clip test-sparse
 	ruby tests/scenes.rb
 	ruby tests/preview.rb
 	ruby tests/editor.rb
@@ -148,6 +153,9 @@ bench-profile:
 test-compiled: ngtool
 	ruby tests/compiled.rb
 
+ifeq ($(PHASES),1)
+bench-compiled: ngtool
+endif
 bench-compiled:
 	ruby benchmarks/compiled.rb "$(ANIM)"
 

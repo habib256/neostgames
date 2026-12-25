@@ -93,6 +93,16 @@ Compiled
     bsr FastPose
 EndCompiled
     lea PageC,a0
+    ifd InsideOnly
+    lea Visible,a3
+    move.w Index,d0
+    tst.b (a3,d0.w)
+    bne.s .visible
+    ; Même les pixels de la partie visible doivent rester intacts.
+    bsr CheckRestore
+    bra Advance
+.visible
+    endc
     bsr Verify
     cmp.w #16,Index
     bhs Advance
@@ -166,6 +176,10 @@ Compare
 Raw incbin "masked"
 Compact incbin "sparse"
 Cases incbin "cases"
+    ifd InsideOnly
+Visible incbin "visible"
+    even
+    endc
 TableRect incbin "Rect"
 TableBands incbin "Bands"
 TableColumns incbin "Columns"

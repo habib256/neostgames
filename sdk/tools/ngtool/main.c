@@ -27,13 +27,14 @@ static void usage(void)
          "  ngtool sprite input.png [--shifts 8|16] [--format masked|sparse] -o output.bin\n"
          "  ngtool palette input.png [--target st|ste] -o output.pal\n"
          "  ngtool anim input.png --frame WxH [--first N] [--count N] [--pivot X,Y]\n"
-         "      [--mirror] [--rotate DEG] [--steps N] [sprite options] -o output.nga\n"
+         "      [--mirror] [--rotate DEG] [--steps N] [--trim] [sprite options] -o output.nga\n"
          "  ngtool budget [--ram BYTES] [--reserve BYTES] [--prg game.prg] [assets...]\n"
          "  ngtool budget --transition manifest.txt FROM TO [--screens N] [--audio N] [--stack N] [--scratch N]\n"
          "  ngtool manifest manifest.txt --format asm|c -o output\n"
          "  ngtool cutscene script.txt --manifest assets.txt --scene BIT -o scene.ngc\n"
          "  ngtool audit manifest.txt replay1.log [replay2.log ...]\n"
          "  ngtool bounds input.nga -o output.ngd\n"
+         "  ngtool phases input.nga [--frame N]\n"
          "  ngtool sequence steps.txt --anim input.nga [--loop] -o output.ngs\n"
          "  ngtool fx steps.txt -o output.ngf\n"
          "  ngtool sample input.wav --rate HZ -o output.ngp\n"
@@ -137,6 +138,12 @@ int main(int argc, char **argv)
     if (argc == 2 && !strcmp(argv[1],"--version")) { puts("NGTool " NGTOOL_VERSION); return 0; }
     if (argc == 2 && !strcmp(argv[1],"--help")) { usage(); return 0; }
     if (argc < 3) { usage(); return 1; }
+    if (!strcmp(argv[1],"phases")) {
+        if (argc!=3 && (argc!=5 || strcmp(argv[3],"--frame")))
+            fail("expected phases input.nga [--frame N]");
+        report_phases(argv[2],argc==5 ? number(argv[4],65534) : UINT32_MAX);
+        return 0;
+    }
     int bounds = !strcmp(argv[1],"bounds"), seq = !strcmp(argv[1],"sequence");
     if (bounds || seq || !strcmp(argv[1],"fx")) {
         const char *animation = NULL, *dst = NULL;
@@ -197,6 +204,7 @@ int main(int argc, char **argv)
     const char *output = NULL;
     for (int i = 3; i < argc;) {
         if (anim && !strcmp(argv[i],"--mirror")) { a.mirror = 1; ++i; continue; }
+        if (anim && !strcmp(argv[i],"--trim")) { a.trim = 1; ++i; continue; }
         if (i+1 == argc || inspect) fail("unexpected or incomplete option");
         const char *opt = argv[i], *value = argv[i+1];
         i += 2;

@@ -3,6 +3,7 @@ require_relative '../benchmarks/pose_compiler'
 require_relative '../tools/pack'
 require_relative '../tests/probe'
 require_relative 'regions'
+require_relative 'phases'
 
 # Oracle pixel par pixel à partir de la seule phase zéro. Les huit octets de
 # chaque groupe touché sont ensuite contrôlés et remis à leur valeur initiale.
@@ -34,18 +35,20 @@ def column_regions(rows)
   end
 end
 
-def footprint(w,pose,source)
+def footprint(w,pose,source,inside)
   %w[Masked Sparse Compiled].to_h do |kind|
     asm = "    section text\n"
-    asm << "    include \"asm/common/#{kind=='Sparse' ? 'sparse' : 'silhouette'}.i\"\n"
+    standalone = inside && kind=='Compiled'
+    asm << "    include \"asm/common/#{kind=='Sparse' ? 'sparse' : 'silhouette'}.i\"\n" unless standalone
     asm << source if kind=='Compiled'
-    asm << "    section data\n    incbin \"#{kind=='Sparse' ? 'sparse' : 'masked'}\"\n"
+    asm << "    section data\n    incbin \"#{kind=='Sparse' ? 'sparse' : 'masked'}\"\n" unless standalone
     File.write("#{w}/size.s",asm)
     system(ENV.fetch('VASM','vasmm68k_mot'),'-quiet','-m68000','-Ftos','-no-opt','-nosym',
            '-o',"#{w}/size.prg","#{w}/size.s",exception:true)
     binary = File.binread("#{w}/size.prg")
     code,data = binary.unpack('@2N2')
-    raise 'Unexpected data size' unless data==(kind=='Sparse' ? pose.sparse.size : pose.masked.size)
+    expected = kind=='Sparse' ? pose.sparse.size : pose.masked.size
+    raise 'Unexpected data size' unless data==(standalone ? 0 : expected)
     payload = binary.byteslice(28,code+data)
     [kind,[code,data,RaidPack.compresse(payload).size]]
   end
@@ -53,6 +56,7 @@ end
 
 def measure(path,frame)
   pose = CompiledPose.new(File.binread(path),frame)
+  report = PhaseReport.new(path,frame) if ENV['PHASES']=='1'
   rows = pose.rows
   shapes = regions(rows)
   rect,bands = shapes.fetch('Rect').first,shapes.fetch('Bands')
@@ -62,7 +66,8 @@ def measure(path,frame)
   cases += [[-pose.width,y0],[320,y0],[-512,y0],[512,y0],[88,-pose.height],[88,200],
             [83,-2],[87,199],[-1,-1],[317,198]]
   Dir.mktmpdir do |w|
-    source = pose.source('FastPose')
+    inside = ENV['INSIDE']=='1'
+    source = pose.source('FastPose',inside:inside)
     File.write("#{w}/fast.i",source)
     File.binwrite("#{w}/masked",pose.masked)
     File.binwrite("#{w}/sparse",pose.sparse)
@@ -80,9 +85,14 @@ def measure(path,frame)
     tables['Columns'] = index+data
     tables.each{|name,list|File.binwrite("#{w}/#{name}",list.pack('n*'))}
     puts "#{File.basename(path)} #{pose.width}x#{pose.height} pivot=#{pose.px},#{pose.py} visible=#{rows.flatten.count{|c|c>=0}}"
-    footprint(w,pose,source).each{|k,(c,d,z)|puts "#{k} code=#{c} data=#{d} raw=#{c+d} packed=#{z}"}
+    footprint(w,pose,source,inside).each{|k,(c,d,z)|puts "#{k} code=#{c} data=#{d} raw=#{c+d} packed=#{z}"}
     config = {Px:pose.px,Py:pose.py,Groups:pose.groups,Height:pose.height,
               CasesCount:cases.size,NG_TRACE_MAX:[bands.size,pose.groups].max}
+    if inside
+      config[:InsideOnly] = 1
+      visible = cases.map{|x,y|x.between?(0,320-pose.width) && y.between?(0,200-pose.height) ? 1 : 0}
+      File.binwrite("#{w}/visible",visible.pack('C*'))
+    end
     File.write("#{w}/test.s",config.map{|k,v|"#{k} equ #{v}\n"}.join+File.read('benchmarks/compiled.s'))
     kinds = %w[Masked Sparse Compiled]
     tables['BlitCols'] = tables.fetch('Columns')
@@ -93,6 +103,7 @@ def measure(path,frame)
       finish = t['Succes'].first
       labels.each{|label|t[label].select!{|c|c.between?(start,finish)}}
       raise 'Unexpected Blitter path' unless t['Hardware'].size==(m=='ste' ? 16 : 0)
+      cycles = {}
       (kinds+tables.keys).each do |k|
         n = k=='Compiled' ? cases.size : kinds.include?(k) ? 50 : 16
         keys = [k,"End#{k}"]
@@ -100,8 +111,9 @@ def measure(path,frame)
         raise "Invalid #{k} counts #{t.transform_values(&:size)}" unless keys.all?{|label|t[label].size==n}
         lengths = t["End#{k}"].zip(t[k]).map{|a,b|a-b}
         center = lengths.take(16)
+        cycles[k] = center if kinds.include?(k)
         details = if kinds.include?(k)
-                    ' edges=%.1f'%(lengths[16,32].sum/32.0)
+                    inside && k=='Compiled' ? ' whole sprites only' : ' edges=%.1f'%(lengths[16,32].sum/32.0)
                   else
                     bytes = tables[k].pack('n*')
                     recording = t["Recorded#{k}"].zip(t[k]).sum{|a,b|a-b}/16.0
@@ -109,6 +121,7 @@ def measure(path,frame)
                   end
         puts "%s %-8s cycles mean=%.1f max=%d%s"%[m,k,center.sum/16.0,center.max,details]
       end
+      report&.print_cycles(m,cycles)
     end
   end
 end

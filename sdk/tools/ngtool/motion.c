@@ -8,6 +8,26 @@ static unsigned word(const uint8_t *p) { return p[0]*256u+p[1]; }
 static unsigned offset(const uint8_t *p) { return word(p)*65536u+word(p+2); }
 static void put(uint8_t *p, unsigned v) { p[0]=(uint8_t)(v>>8); p[1]=(uint8_t)v; }
 
+/* Curseur sur une phase validée. La carte ne repart pas à chaque ligne. */
+typedef struct {
+    const uint8_t *bits, *block;
+} Phase;
+
+static Phase phase_start(const uint8_t *frame, unsigned groups, unsigned sparse, unsigned k)
+{
+    if (!sparse) return (Phase){NULL,frame+10*groups*k};
+    const uint8_t *bits=frame+word(frame+2*k);
+    return (Phase){bits,bits+2*((groups+15)/16)};
+}
+
+static const uint8_t *next_block(Phase *phase, unsigned j)
+{
+    if (phase->bits && !(phase->bits[j/8] & (128u>>(j%8)))) return NULL;
+    const uint8_t *block=phase->block;
+    phase->block+=10;
+    return block;
+}
+
 /* Les bits de présence suivent les groupes sur toute la pose. On ne lit
    les masques de la phase zéro qu'après vérification de toutes les phases. */
 void validate_anim(const uint8_t *p, size_t size, uint8_t *bounds)
@@ -36,13 +56,12 @@ void validate_anim(const uint8_t *p, size_t size, uint8_t *bounds)
             if (pos!=length) fail("invalid sparse payload");
         } else if (length!=10*groups*shifts) fail("invalid masked payload");
         if (!bounds) continue;
-        const uint8_t *bits=frame+2*shifts;
-        const uint8_t *block=sparse ? bits+map : frame;
+        Phase phase=phase_start(frame,groups,sparse,0);
         unsigned left=w, top=h, right=0, bottom=0;
         for (unsigned j=0; j<groups; ++j) {
-            if (sparse && !(bits[j/8] & (128u>>(j%8)))) continue;
+            const uint8_t *block=next_block(&phase,j);
+            if (!block) continue;
             unsigned mask=word(block);
-            block+=10;
             for (unsigned b=0; b<16; ++b) {
                 unsigned x=j%cols*16+b, y=j/cols;
                 if (x>=w || (mask & (32768u>>b))) continue;
@@ -65,6 +84,55 @@ static uint8_t *load(const char *path, size_t *len)
     unsigned err=lodepng_load_file(&data,len,path);
     if (err) fail(lodepng_error_text(err));
     return data;
+}
+
+/* Inverser le masque pour décaler les cinq mots avec le même remplissage
+   nul. Une encre zéro opaque conserve ainsi son bit de présence. */
+static unsigned plane(const uint8_t *block, unsigned p)
+{
+    return block ? word(block+2*p) ^ (p ? 0u : 65535u) : 0;
+}
+
+void report_phases(const char *path, unsigned selected)
+{
+    size_t size;
+    uint8_t *data=load(path,&size);
+    validate_anim(data,size,NULL);
+    unsigned n=word(data+4), cols=word(data+6)/16+1, groups=cols*word(data+8);
+    unsigned shifts=data[14], sparse=data[15];
+    if (selected!=UINT32_MAX && selected>=n) fail("frame outside animation");
+    puts("frame,shift,empty,mixed,opaque,bytes");
+    for (unsigned i=0; i<n; ++i) {
+        if (selected!=UINT32_MAX && i!=selected) continue;
+        const uint8_t *frame=data+offset(data+16+4*i);
+        for (unsigned k=0; k<shifts; ++k) {
+            unsigned shift=k*16/shifts, empty=0, opaque=0;
+            Phase base=phase_start(frame,groups,sparse,0), phase=phase_start(frame,groups,sparse,k);
+            const uint8_t *start=phase.block, *prev=NULL;
+            for (unsigned j=0; j<groups; ++j) {
+                const uint8_t *src=next_block(&base,j), *block=next_block(&phase,j);
+                if (j%cols==0) prev=NULL;
+                unsigned visible=plane(block,0);
+                empty+=visible==0;
+                opaque+=visible==65535;
+                for (unsigned p=0; p<5; ++p) {
+                    unsigned expected=(plane(prev,p)<<16 | plane(src,p))>>shift;
+                    unsigned actual=plane(block,p);
+                    if (actual!=(expected&65535) || (actual & ~visible) ||
+                        (!k && j%cols==cols-1 && actual)) {
+                        fprintf(stderr,"ngtool: inconsistent sprite frame=%u shift=%u group=%u word=%u\n",
+                                i,shift,j,p);
+                        exit(EXIT_FAILURE);
+                    }
+                }
+                prev=src;
+            }
+            /* Compter aussi l'offset de phase et la carte de présence sparse. */
+            size_t bytes=sparse ? 2+(phase.block-phase.bits) : phase.block-start;
+            printf("%u,%u,%u,%u,%u,%zu\n",i,shift,empty,groups-empty-opaque,opaque,bytes);
+        }
+    }
+    free(data);
 }
 
 Bank visible_rects(const char *path)
