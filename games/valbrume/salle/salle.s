@@ -170,8 +170,7 @@ Demarre
     ; L'arène installe le quartier choisi dès la lecture de la côte.
     cmp.w #Arene,Epreuve
     bne.s .initialise
-    moveq #0,d0
-    move.b LieuArene,d0
+    move.w LieuArene,d0
     subq.w #6,d0
     bmi.s .initialise
     jsr InstalleQuartier

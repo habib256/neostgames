@@ -24,9 +24,15 @@ Boot a writable copy on a 1 MB color Atari ST or STE. The game follows the TOS v
 
 [Two ways to interrupt the captain](../../docs/valbrume-rc24.png) · Run `VALBRUME_I=1 ruby tools/disks.rb check` from the repository root to compare the first disk with `releases/Valbrume.st`. Any difference is an error.
 
+## Arena
+
+In the development build, highlight **Arena** in the main menu, press **Left** or **Right** to choose any of the eleven locations and press **Fire** to fight. Your **Play** stage stays selected. The game draws opponents at random for each match. Only one shooter can join a pair. The Goblin King and the captain fight alone.
+
+Win two rounds to take the match. The verdict shows your time and your best time against that pair. **Fire** starts a new draw at the same location. **Esc** returns to the Arena row. The Goblin King keeps his single duel. Switching between the valley and the coast reads the disk.
+
 ## RC30
 
-**Arena** replaces Combat School: pick one of the eleven places, two foes and their life, then win two rounds. The menu is three short pages, coins wait off screen at jump height and only your own walking brings them in and the market thief is gone. When a move lands in the arena, the HUD names it for a second in place of the round: thrust, combo, uppercut, low kick, kick guard, counter and more. With one hammer lit, the storm now throws a bolt at every engaged foe. With two, the hammers land on the foes around Bram and lightning runs along the ground. The harbor water has been redrawn in perspective, and a coin taken while an arrow or a bomb is in flight no longer leaves a copy behind.
+**Arena** replaced Combat School. Coins wait off screen at jump height until you walk towards them. The market thief is gone. When a move lands in the arena, the HUD names it for a second in place of the round: thrust, combo, uppercut, low kick, kick guard, counter and more. With one hammer lit, the storm now throws a bolt at every engaged foe. With two, the hammers land on the foes around Bram and lightning runs along the ground. The harbor water has been redrawn in perspective, and a coin taken while an arrow or a bomb is in flight no longer leaves a copy behind.
 
 The shield stops everything that comes from the front, at any height. Raising it at the last moment gives the perfect parry, with a window of six ticks on Easy, four on Normal and three on Hard.
 
@@ -34,7 +40,7 @@ RC30 also follows an adversarial review of the rules. The plunging strike needs 
 
 The game was too easy, so the three levels move up one step. The former Normal is now **Easy**, the former Hard is now **Normal** and the default, and **Hard** is new: four health points, a three-tick parry and faster shooters. On Normal and Hard the first swordsman of every encounter can raise a guard, on Hard from your very first thrust. Answer with a low kick, an uppercut, a charge, a plunging strike or a blow from behind. [RAID.md](RAID.md) lists each rule with its old and new value.
 
-The HUD is now a single bar over a frameless text line. Bram's life is a bar of segments instead of hearts, and the words BRAM, BEST, SCORE and MAG are gone. The main menu is centred, shows the stage on its own line, and **Quit** returns to the title by default and saves your profile either way. The arena starts with everything on **Random**.
+The HUD is now a single bar over a frameless text line. Bram's life is a bar of segments instead of hearts, and the words BRAM, BEST, SCORE and MAG are gone. The main menu is centred. **Quit** returns to the title by default and saves your profile either way.
 
 The idle demo lasts about six minutes and stays in the valley. Each of its sixteen sequences opens like the title screen, the two goblins panic and flee, then Bram fights and names the technique shown. Opening a chest plays a fanfare and throws gold sparks. The barrel is one still drawing with a turning yellow bung. The sentry interceptions are removed with the thief: on the coast you walk the obstacle route, then meet the patrol.
 
@@ -74,7 +80,7 @@ Only the shipyard, foundry and lock have crane hooks. Look for an extra high coi
 
 ## RC26
 
-Since RC30, the menu has three short pages. The home page offers **Play**, **Arena**, **Options** and **Quit**. Left and right on Play pick the stage. **Options** holds the mode, the difficulty and the rune. Arrows mark the lines you can set, and an amber bar shows the cursor. **Arena** replaces Combat School. It opens a page where you choose one of the eleven places, a first and a second foe and their life, then press Fire. From the fields to the city you meet the swordsman, lancer, veteran, archer, bomber and Goblin King. From the quays to the beacon you meet the sailor, crab, cabin boy, archer, bomber and captain. Only one shooter fits in a fight, and the king and the captain fight alone. Pick **Nobody** as second foe for a duel, or **Random** to let the game draw. **Foe Life** doubles their life or cuts it to one point. A match is won in two rounds, shown as **ROUND 1** to **ROUND 3**. The verdict gives the rounds, the match time and the best time for that pair. Fire starts a rematch and Esc returns to the page. Moving between the valley and the coast reads the disk.
+The home menu offers **Play**, **Arena**, **Options** and **Quit**. Left and right on **Play** select an unlocked stage. **Options** still holds the mode, difficulty and rune.
 
 ![Stage rank, forest fight, foundry shortcut and the captain’s salute](../../docs/valbrume-exploits.png)
 

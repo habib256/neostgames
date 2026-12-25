@@ -20,6 +20,11 @@ EntreeRoi
     addq.w #4,Paysage
     bra.s .pretDecor
 .local
+    ifd CONTINENT
+    ; En arène, ChoisitEtape a déjà installé le décor du duel.
+    tst.w EnArene
+    bne.s .pretDecor
+    endc
     clr.w Paysage
 .pretDecor
     ; La caméra se verrouille. Construire une fois la cape et les jambes

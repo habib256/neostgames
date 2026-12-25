@@ -62,6 +62,9 @@ DecaleArche
     lea PontBrut,a1
     moveq #45,d7
 LignesArche
+    ; Les trois dernières phases du pont recouvrent CacheChemin.
+    ; Invalider dès la première tranche, même si Échap coupe le calcul.
+    clr.b CheminPret
     moveq #7,d3
     bra DecaleAvecRaccord
 

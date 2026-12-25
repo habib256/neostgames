@@ -1,4 +1,4 @@
-; Huit lignes sur une page immobile. On ne la redessine qu'à
+; Quatre lignes sur une page immobile. On ne la redessine qu'à
 ; l'ouverture ou lors d'un changement confirmé par la manette.
 DessineMenu
     clr.w ARepeindre
@@ -44,13 +44,10 @@ DessineMenu
     bsr Fronton
     cmp.w #1,Panneau
     bne FicheBilan
-    ; Trois pages : accueil et réglages de quatre lignes, arène de cinq.
-    bsr PageCourante
+    ; D5 = 0 à l'accueil, 1 dans les réglages.
+    move.w PageOptions(pc),d5
     lea NomsMenu(pc),a2
     tst.w d5
-    beq.s .noms
-    lea 4*14(a2),a2
-    cmp.w #2,d5
     beq.s .noms
     lea 4*14(a2),a2
 .noms
@@ -67,20 +64,6 @@ DessineMenu
     move.l a2,-(sp)
     bsr ValeurMenu
     move.l a2,a1
-    move.w d5,d0
-    or.w d4,d0
-    bne.s .meme
-    ; À l'accueil, le niveau occupe sa propre ligne, sous PLAY.
-    move.l a1,-(sp)
-    bsr MontreLigne
-    move.l (sp)+,a1
-    lea 12*160(a4),a4
-    lea TamponMenu(pc),a3
-    bsr AjouteValeur
-    bsr MontreLigne
-    lea -12*160(a4),a4
-    bra.s .ecrite
-.meme
     cmp.b #' ',(a1)
     beq.s .seule
     move.b #' ',(a3)+
@@ -88,7 +71,6 @@ DessineMenu
     bsr AjouteValeur
 .seule
     bsr MontreLigne
-.ecrite
     move.l (sp)+,a2
     cmp.w LigneMenu,d4
     bne.s .suivante
@@ -109,17 +91,12 @@ DessineMenu
     lea 160(a3),a3
     dbra d7,.barre
 .suivante
-    ; Cinq lignes se serrent un peu plus que quatre.
     lea 24*160(a4),a4
-    cmp.w #1,d5
-    bne.s .pas
-    lea -5*160(a4),a4
-.pas
     addq.w #1,d4
-    cmp.b DerniereLigne,d4
+    cmp.w #DerniereLigne,d4
     bls .ligne
     ; Une seule aide. Sur PLAY en récit, le rang du niveau la remplace.
-    ; Sur ARENA, dire que c'est l'endroit où essayer les coups.
+    ; Sur ARENA, annoncer le tirage automatique des adversaires.
     lea AideMenu(pc),a2
     tst.w d5
     bne.s .texte
@@ -193,39 +170,30 @@ MontreLigne
     rts
 TamponMenu dcb.b 30,0
 
-; D5 = page affichée : 0 accueil, 1 arène, 2 réglages. Préserve D0.
-PageCourante
-    moveq #1,d5
-    move.b #4,DerniereLigne
-    tst.b PageArene
-    bne.s .fin
-    move.b #3,DerniereLigne
-    moveq #2,d5
-    tst.b PageOptions
-    bne.s .fin
-    moveq #0,d5
-.fin
-    rts
-
 ; D5 = page, D4 = ligne. Sortie A2 = valeur de 14 lettres.
 ; Détruit D0-D1/A0.
 ValeurMenu
     lea ValeursMenu(pc),a2
     moveq #0,d0
-    cmp.b DerniereLigne,d4
+    cmp.w #DerniereLigne,d4
     bne.s .reglable
     tst.w d5
     bne.s .valeur
     ; QUIT rend l'écran titre ou, au choix, le bureau.
     moveq #17,d0
-    move.b SortieChoix(pc),d1
+    move.w SortieChoix(pc),d1
     beq.s .valeur
     moveq #18,d0
     bra.s .valeur
 .reglable
-    cmp.w #1,d5
-    beq ValeurArene
-    bhi.s .options
+    tst.w d5
+    bne.s .options
+    cmp.w #1,d4
+    bne.s .jouer
+    move.w LieuArene(pc),d0
+    bsr IndexNiveau
+    bra.s .valeur
+.jouer
     tst.w d4
     bne.s .valeur
     ; PLAY montre le niveau du récit, ou le défi choisi dans les réglages.
@@ -393,13 +361,8 @@ NomsMenu
     dc.b 'DIFFICULTY    '
     dc.b 'RUNE          '
     dc.b 'BACK          '
-    dc.b 'PLACE         '
-    dc.b 'FIRST FOE     '
-    dc.b 'SECOND FOE    '
-    dc.b 'FOE LIFE      '
-    dc.b 'BACK          '
 ; Un bit par ligne réglable, une page par octet.
-ReglagesMenu dc.b %1001,%1111,%0111
+ReglagesMenu dc.b %1011,%0111
     even
 ; Garder contigus les libellés existants des difficultés et des défis.
 IndexNiveau
@@ -438,7 +401,7 @@ EscalesMenu
 AideMenu
     dc.b ' UP DOWN / LEFT RIGHT / FIRE TO GO  '
 AideArene
-    dc.b '           TRY YOUR MOVES           '
+    dc.b '    RANDOM FOES / FIRE TO FIGHT     '
 MessageFin
     dc.b '    THE RAID IS OVER    '
     dc.b '  BACK TO THE MAIN MENU '

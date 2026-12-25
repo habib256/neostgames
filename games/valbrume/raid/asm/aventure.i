@@ -16,18 +16,13 @@ Record dc.w 0
 ButinVague dc.w 0
 ScoreVague dc.w 0
 ModeMenu dc.w 0
-; Arène : page du menu affichée, lieu de 1 à 11, puis les deux
-; adversaires. Ces deux mots suivent le relais du lanceur.
-PageArene dc.b 0
-LieuArene dc.b 1
-; Par défaut les deux adversaires sont tirés au sort.
-FoesArene dc.b PersonneArene,HasardArene
-; Page des réglages affichée, puis choix de QUIT : zéro pour le bureau.
-PageOptions dc.b 0
-SortieChoix dc.b 0
-; Vie des adversaires de l'arène, puis dernière ligne de la page affichée.
-VieArene dc.b 0
-DerniereLigne dc.b 3
+; Le lanceur conserve le mode du combat (0 Play, 1 Arena) et le lieu.
+; Même le duel du roi reste hors classement quand il vient de l'arène.
+EnArene dc.w 0
+LieuArene dc.w 1
+PageOptions dc.w 0
+SortieChoix dc.w 0            ; zéro pour le titre, sinon le bureau
+DerniereLigne equ 3           ; Quit à l'accueil, Back dans les réglages
 Panneau dc.w 0                ; 1 menu, 2 reprise, 3 fin de partie
 ARepeindre dc.w 0
 LigneMenu dc.w 0
@@ -89,7 +84,9 @@ OuvreMenu
     clr.w Flacon
     clr.w Rejoue
     clr.w Transition
-    clr.w LigneMenu
+    ; Revenir sur Arena après un match pour changer de lieu ou rejouer.
+    move.w EnArene,LigneMenu
+    clr.w EnArene
     clr.w ReserveDuel
     move.w #5,Bilan
     move.w #1,Panneau
@@ -181,7 +178,7 @@ PiloteMenu
 .menu
     tst.w d0
     beq .fin
-    bsr PageCourante
+    move.w PageOptions(pc),d5
     btst #6,d0
     beq.s .choisit
     ; Esc referme la page ouverte et ne rejoint le titre que de l'accueil.
@@ -197,23 +194,16 @@ PiloteMenu
     bne.s .descend
     btst #7,d0
     beq.s .option
-    cmp.b DerniereLigne+0(pc),d1
+    cmp.w #DerniereLigne,d1
     beq.s .derniere
     tst.w d5
-    beq.s .accueil
-    ; Feu lance l'arène, ou règle comme la droite.
-    cmp.w #1,d5
-    beq LanceChoix
-    bra.s .droite
-.accueil
-    tst.w d1
-    beq LanceChoix
-    lea PageArene(pc),a0
-    cmp.w #1,d1
+    bne.s .droite
+    cmp.w #2,d1
     beq.s .ouvre
-    lea PageOptions(pc),a0
+    move.w d1,EnArene
+    bra LanceChoix
 .ouvre
-    st (a0)
+    move.w #1,PageOptions
 .haut
     lea LigneMenu(pc),a0
     clr.w (a0)
@@ -222,16 +212,14 @@ PiloteMenu
     tst.w d5
     beq.s .quitte
     ; BACK referme la page.
-    lea PageArene(pc),a0
-    clr.b (a0)
-    clr.b PageOptions-PageArene(a0)
+    clr.w PageOptions
     bra.s .haut
 .quitte
     ; Par défaut QUIT rend l'écran titre. Le bureau se choisit.
     ; Enregistrer ici : qui revient au titre éteint souvent la machine
     ; sans jamais repasser par le bureau.
     jsr EcritProfil
-    tst.b SortieChoix
+    tst.w SortieChoix
     beq RetourTitre
     move.w #1,SortieMenu
     rts
@@ -239,8 +227,7 @@ PiloteMenu
     moveq #-1,d2
 .descend
     lea LigneMenu(pc),a0
-    moveq #0,d3
-    move.b DerniereLigne(pc),d3
+    moveq #DerniereLigne,d3
     bra.s .boucle
 .option
     btst #2,d0
@@ -249,20 +236,21 @@ PiloteMenu
 .droite
     and.w #$8c,d0
     beq.s .fin
-    cmp.b DerniereLigne+0(pc),d1
+    cmp.w #DerniereLigne,d1
     bne.s .regle
     ; QUIT choisit entre le bureau et l'écran titre.
     tst.w d5
     bne.s .fin
-    not.b SortieChoix
+    not.w SortieChoix
     bra.s .son
 .regle
-    cmp.w #1,d5
-    bhi.s .reglages
-    bne.s .niveau
-    bsr ChoixArene
-    bra.s .son
-.niveau
+    tst.w d5
+    bne.s .reglages
+    ; Arena a accès aux onze lieux sans changer le départ du récit.
+    lea LieuArene(pc),a0
+    moveq #11,d3
+    cmp.w #1,d1
+    beq.s .limiteNiveau
     tst.w d1
     bne.s .fin
     ; Changer de chapitre sélectionne toujours la campagne.
@@ -320,15 +308,14 @@ LanceChoix
     clr.l ScoreComplet
     clr.w Panneau
     clr.w Rejoue
-    tst.b PageArene
+    tst.w EnArene
     beq.s .mode
     ; Arène : un match en deux manches gagnantes, sans reprise.
     ; Le roi garde son duel dans la vallée.
     clr.w Reprises
     bsr OuvreMatch
     move.w d0,Epreuve
-    moveq #0,d0
-    move.b LieuArene(pc),d0
+    move.w LieuArene(pc),d0
     subq.w #5,d0
     blo .terre
     tst.w Port
@@ -428,8 +415,8 @@ RetourTitre
     rts
 .pret
     clr.w Epreuve
-    clr.b PageArene
-    clr.b PageOptions
+    clr.w EnArene
+    clr.w PageOptions
     bsr FabriquePont
     bsr NouvellePartie
     ; Recouvrir toute la zone du menu dès le premier balayage.
@@ -528,11 +515,16 @@ DepartVague
     move.w NiveauDepart,d0
     tst.w Epreuve
     beq.s .lieu
-    cmp.w #Arene,Epreuve
-    bne.s .fin
-    ; L'arène prend le décor du lieu choisi.
+    ; La démo utilise ses propres lieux sans changer le choix de l'arène.
+    tst.w Exhibition
+    beq.s .arene
     moveq #0,d0
-    move.b LieuArene(pc),d0
+    move.b LieuDemo,d0
+    bra.s .lieu
+.arene
+    tst.w EnArene
+    beq.s .fin
+    move.w LieuArene(pc),d0
 .lieu
     cmp.w #5,d0
     bhs.s .fin

@@ -40,7 +40,7 @@ RetourVal
     move.w NiveauDepart,(a0)+
     move.w NiveauMax,(a0)+
     move.w ModeMenu,(a0)+
-    move.w PageArene,(a0)+
+    move.w EnArene,(a0)+
     move.w Difficulte,(a0)+
     move.w Serment,(a0)+
     move.w Record,(a0)+
@@ -55,11 +55,8 @@ RetourVal
 .rangs
     move.b (a1)+,(a0)+
     dbra d0,.rangs
-    ; Quatre octets de plus, toujours avant l'entête du programme.
-    move.w FoesArene,(a0)+
-    move.w VieArene,(a0)
-    ; L'octet bas porte DerniereLigne, recalculé avant tout usage.
-    move.b SortieChoix,1(a0)
+    move.w LieuArene,(a0)+
+    move.w SortieChoix,(a0)
     move.w #$5642,-(sp)
     move.w #$4c,-(sp)
     trap #1
@@ -72,7 +69,7 @@ RecoitRetour
     move.w (a0)+,NiveauDepart
     move.w (a0)+,NiveauMax
     move.w (a0)+,ModeMenu
-    move.w (a0)+,PageArene
+    move.w (a0)+,EnArene
     move.w (a0)+,Difficulte
     move.w (a0)+,Serment
     move.w (a0)+,Record
@@ -87,9 +84,8 @@ RecoitRetour
 .rangs
     move.b (a0)+,(a1)+
     dbra d0,.rangs
-    move.w (a0)+,FoesArene
-    move.w (a0),VieArene
-    move.b 1(a0),SortieChoix
+    move.w (a0)+,LieuArene
+    move.w (a0),SortieChoix
     move.w #1,RetourDirect
     move.w Record,Meilleur
     bra.s RechargeVal
