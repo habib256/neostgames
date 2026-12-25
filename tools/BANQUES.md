@@ -256,7 +256,7 @@ programme complet, le compteur du marché indique 16 trames (320 ms)
 pour ce profil. Les écarts de lecture entre machines et entre placements
 de fichiers justifient un dernier essai sur la disquette du jeu.
 
-## Autres consommateurs
+## Essais sur des versions antérieures
 
 **Valbrume II**. Sur un CLIMB.PRG autonome de 432 407 octets, le premier
 vecteur VBL installé par le jeu arrive aux trames ci-dessous. Démarrage
@@ -285,6 +285,61 @@ est exclu de la longueur passée au décodeur.
 | Optimal + rapide | 247 776 | 28 | 107 | 0 |
 | Optimal + rapide et séparation par 8 Kio | 211 766 | 24 | 108 | 46 |
 
-Ces deux comparaisons utilisent des copies locales. Les sources de ces
-jeux restent sur leurs formats de production. Pour le jeu intégré au SDK,
-voir les [mesures d'Étincelle](../games/etincelle/README.md#performance).
+## Démarrage des jeux
+
+Chaque comparaison ci-dessous conserve les mêmes données de jeu et
+inclut le code de décompression. Le [banc du SDK](../sdk/benchmarks/boot.rb)
+démarre une copie en lecture seule de la disquette avec le lecteur à
+vitesse normale dans NeoST, ST et STE PAL à 1 Mio. Il s'arrête à la
+première trame où le vecteur VBL pointe sur les instructions du jeu après
+relogement. Cette durée inclut le TOS. Le premier affichage complet et
+la cadence en jeu sont des mesures distinctes.
+
+| Jeu et variante | PRG brut | AUTO | TEXT + DATA + BSS | Trame ST | Trame STE |
+|---|---:|---:|---:|---:|---:|
+| Étincelle, colonnes contiguës | 15 943 | 8 694 | 111 392 | 285 | 786 |
+| Étincelle, table reconstruite | 15 579 | 8 508 | 109 168 | 285 | 785 |
+| Montée autonome, anticipation | 456 995 | 284 244 | 944 880 | 1 824 | 2 325 |
+| Montée, optimal rapide, séparation par 8 Kio, ancien chargeur | 456 995 | 269 912 | 944 880 | 1 767 | 2 268 |
+| Montée, même flux et nouveau chargeur | 456 995 | 269 974 | 944 880 | 1 713 | 2 213 |
+| Montée de 2edbd45, anticipation | 457 852 | 284 712 | 946 450 | 1 815 | 2 316 |
+| Montée de 2edbd45, optimal rapide, séparation par 8 Kio | 457 852 | 270 418 | 946 450 | 1 704 | 2 204 |
+| Valbrume III, banque avec anticipation | 368 784 | 368 784 | 867 750 | 2 026 | 2 526 |
+| Valbrume III, banque optimale rapide et séparation par 8 Kio | 324 083 | 324 083 | 868 028 | 1 824 | 2 325 |
+
+**Étincelle** réutilise la source des sprites pour deux tampons de
+restauration et conserve Dense pour son petit programme. La table de
+phases est construite au démarrage. Voir les [cycles par image](../games/etincelle/README.md#performance).
+
+**Valbrume II** utilise `--optimal --fast-raid --auto-filters` pour la
+montée seule. Avec le même flux, le déplacement par blocs et l'effacement
+de la BSS par MOVEM coûtent 62 octets et gagnent 54 et 55 trames.
+Par rapport à `--lazy`, le gain total est de 14 270 octets et 2,22 s
+sur ST, 2,24 s sur STE. La version issue de `2edbd45` économise
+14 294 octets avec les mêmes gains de temps. La campagne utilise son
+propre lanceur. Relancer le sélecteur après une modification du jeu.
+Sur le PRG brut de 440 286 octets de `7d98c0c`, il choisit la séparation
+par 16 Kio et réduit le programme dans AUTO de 275 338 à 260 338 octets.
+
+**Valbrume III** intègre la banque directement au PRG. Le flux de 204 097
+octets occupe 204 098 octets avec bourrage, contre 249 080 auparavant.
+La zone de dépliage reste de 486 112 octets. La remise en ordre emprunte
+4 096 octets au futur décor. Le chargeur et les relogements ramènent le
+gain net à 44 701 octets. Il faut 278 octets résidents supplémentaires.
+Le banc compare les 486 102 octets restitués à la banque d'origine sur
+chaque machine. Le gain de 202 et 201 trames représente 4,04 s et 4,02 s.
+
+À la racine du dépôt, `make bench-boot` reconstruit ces trois disquettes
+et lance les mesures. Prévoir un compilateur C99 sur l’hôte et les deux
+ROM locales. Pour mesurer un seul jeu déjà construit, exporter les chemins
+puis exécuter la commande Ruby correspondante.
+
+```sh
+export VASM="$PWD/tools/bin/vasmm68k_mot" NEOST_ROOT="$(cd ../neost && pwd)"
+e=games/etincelle/out
+m=games/valbrume2/montee/out
+d=games/valbrume3/out
+ruby sdk/benchmarks/boot.rb "$e/Etincelle.st" "$e/SPARK.PRG" "$e/spark.lst" Vbl
+ruby sdk/benchmarks/boot.rb "$m/Montee.st" "$m/CLIMB.PRG" "$m/montee.lst" Vertical
+ruby sdk/benchmarks/boot.rb "$d/Descent.st" "$d/SNOW.PRG" "$d/glisse.lst" Vbl "Banque=$d/banque.bin"
+```

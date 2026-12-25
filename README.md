@@ -81,7 +81,7 @@ Every build uses GNU Make and Motorola-syntax VASM. Set `VASM` to an absolute ex
 
 | To build | Also install |
 | --- | --- |
-| Étincelle | Ruby, mtools |
+| Étincelle | Ruby, host C99 compiler, mtools |
 | Valbrume I | Ruby, mtools, Node.js 20 |
 | Valbrume II | Ruby, host C compiler, mtools, Node.js 20, ImageMagick 7 and [Pack68](sdk/tools/pack68/UTILISATION.md) |
 | All demos | Ruby, mtools, Python 3 with Pillow, host C and C++17 compilers, m68k-elf GCC and binutils, LZ4 (library and CLI), ImageMagick 7, patch |
@@ -103,6 +103,8 @@ See the [toolchain notes](demos/neostmegademo/README.md) for the VASM revision. 
 | `make test-valbrume-disk` | Boot the rebuilt Valbrume disk on emulated ST and STE |
 | `make -C sdk test` | Test the SDK without an emulator |
 | `make bench` | Run the benchmarks |
+| `make bench-poses COLUMNS=1 STRIPS=1 COMPACT=1 FULL=1` | Compare renderer costs across all shifts of two game sprites |
+| `make bench-boot` | Rebuild Étincelle, the standalone climb and Valbrume III and [measure disk startup, RAM and program sizes](tools/BANQUES.md#démarrage-des-jeux) on emulated ST and STE |
 
 The [performance log](games/valbrume/raid/BANC.md) separates emulator measurements from tests on physical hardware.
 

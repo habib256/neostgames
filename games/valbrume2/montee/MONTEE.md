@@ -4,6 +4,8 @@ Troisième et dernière partie de Valbrume II, à la façon de Nebulus. Bram res
 
 [`../build.sh`](../build.sh) assemble la montée en `CLIMB.PRG` et la range sur la disquette du jeu. Le menu du jeu l'ouvre aussi directement avec **Climb**. Seule, elle se construit avec `make montee`, se lance avec `make run-montee` et se vérifie avec `make test-montee`.
 
+La disquette autonome utilise le [compacteur du SDK](../../../sdk/docs/PREDICTION.md) avec `--optimal --fast-raid --auto-filters`. Prévoir un compilateur C99 sur l’hôte (`HOSTCC=cc` par défaut) et du temps pour comparer les filtres. Les [mesures de démarrage](../../../tools/BANQUES.md#démarrage-des-jeux) incluent la lecture sur disquette. La campagne utilise `JEU=1` et récupère le programme brut avant cette étape.
+
 ## Passage de la mer à la montée
 
 [`../lanceur.s`](../lanceur.s) reste en mémoire et enchaîne les deux programmes. Il garde la demande suivante, le total, le meilleur total et la reprise. Les dessins de Bram ne sont qu'une fois sur la disquette, dans `BRAM.PAK` : [`../colis.rb`](../colis.rb) les retire des deux programmes et le lanceur les remet à leur place avant le départ. Une somme de contrôle suit chaque dépliage. Échap ramène au menu du jeu, ou au bureau si la montée est lancée seule.

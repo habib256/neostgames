@@ -1,4 +1,7 @@
 # Le ciel de cuivre. Outils de dessin hors ligne, indices de palette ST.
+require_relative '../../sdk/tools/strips'
+require_relative '../../sdk/tools/runs'
+require 'stringio'
 srand(734)
 def toile(w,h,c=nil)
   @p=Array.new(h){Array.new(w,c)}
@@ -101,12 +104,18 @@ rect(0,0,320,20,0)
 [3,12,10,1].each_with_index{|c,i|rect(0,18+i,320,1,c);rect(0,183-i,320,1,c)}
 mot(9,2,'ETINCELLE',OR,3)
 mot(196,7,'SCORE',GLACE,1)
-File.open('out/tiles','wb') do |f|
+def bandeau(y,s,c)
+  mot(161-4*s.size,y,s,c)
+  [22,293].each{|x|3.times{|i|disque(x+i*5,y+4,2,10+i)}}
+end
+# Le titre appartient au décor des deux pages. Seules dix lignes changent.
+rect(0,184,320,16,0)
+bandeau(187,'FIRE TO FLY',OR)
+StringIO.open(''.b) do |f|
   sortie(f)
-  ['FIRE TO FLY','GRAB ICE   DODGE FIRE','GAME OVER   FIRE TO RETRY'].each do |s|
-    toile(320,16,0)
-    mot(161-4*s.size,3,s,s.start_with?('GRA') ? GLACE : OR)
-    [22,293].each{|x|3.times{|i|disque(x+i*5,7,2,10+i)}}
+  [['GRAB ICE   DODGE FIRE',GLACE],['GAME OVER   FIRE TO RETRY',OR]].each do |s,c|
+    toile(320,10,0)
+    bandeau(0,s,c)
     sortie(f)
   end
   10.times{|i|toile(16,12,0);mot(5,1,i.to_s,OR);sortie(f)}
@@ -116,6 +125,8 @@ File.open('out/tiles','wb') do |f|
     [4,10].each{|x|disque(x,4,3,k==0 ? 2 : 10);rect(x-1,2,2,1,k==0 ? 3 : 14)}
     sortie(f)
   end
+  raise 'Invalid scenery geometry' unless f.size==32000+4352
+  File.binwrite('out/scene.rle',NgRuns.encode(f.string))
 end
 File.open('out/wings','wb') do |f|
   [0,5,12,5].each do |phase|
@@ -148,4 +159,18 @@ File.open('out/drops','wb') do |f|
   [0,9,10,13,14].each_with_index{|c,i|disque(6,8,6-i,c)}
   [3,6,10].each{|y|fil(9,y+1,15,y-2,10);fil(8,y+2,14,y,12)}
   disque(5,8,2,15);sortie(f,true)
+end
+
+# Garder les phases masquées comme références pour le banc de poses.
+File.open('out/strips.i','w') do |f|
+  [['wings',32,24,'Dragon'],['drops',16,16,'Obus']].each do |name,w,h,label|
+    stride = (w/16+1)*h*160
+    data = File.binread("out/#{name}")
+    frames = (data.size/stride).times.map{|i|data.byteslice(i*stride,stride)}
+    packed,bytes,save = NgStrips.encode(frames,w,h,compact:true)
+    f.puts "Hauteur#{label} equ #{h}"
+    File.binwrite("out/#{name}.bin",packed)
+    f.puts "Taille#{label} equ #{bytes}"
+    f.puts "Sauve#{label} equ #{save}"
+  end
 end

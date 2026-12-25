@@ -11,5 +11,5 @@ cp ../out/musique.i out/musique.i
 ruby genere.rb
 "$asm" ${BANC:+-DBANC} -quiet -m68000 -Ftos -nosym -no-opt -L out/montee.lst -o out/CLIMB.PRG montee.s
 [ -z "${JEU:-}" ] || exit 0
-ruby ../../../sdk/tools/pack.rb "$asm" out/CLIMB.PRG out/PACKED.PRG --lazy
+ruby ../../../sdk/tools/pack.rb "$asm" out/CLIMB.PRG out/PACKED.PRG --optimal --fast-raid --auto-filters
 sh ../../../sdk/tools/disque.sh out/Montee.st CLIMB out/PACKED.PRG

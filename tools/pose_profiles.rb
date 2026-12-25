@@ -1,5 +1,5 @@
-# Compter les appels par adresse de pose. Les deux productions utilisent
-# le format masqué à seize phases, sans en-tête NGA1.
+# Compter les appels par adresse de pose ou par banque et index, puis
+# retrouver les seize phases masquées d'origine pour le banc commun.
 require 'tmpdir'
 
 def sample(w,dir,source,vertical,banks)
@@ -11,13 +11,18 @@ def sample(w,dir,source,vertical,banks)
   symbols = File.binread("#{w}/sym").scan(/^(\w+) +0([01]):([0-9A-F]{8})$/).to_h do |name,section,offset|
     [name,offset.hex+(section=='1' ? text_size : 0)]
   end
+  renderer = %w[NgStrips NgColumns Silhouette].find{|name|symbols.key?(name)}
+  indexed = renderer!='Silhouette'
+  draw = symbols.fetch(renderer)
   poses = {}
   banks.each do |label,(path,width,height)|
     data = File.binread("#{dir}/out/#{path}")
     stride = (width/16+1)*height*160
     raise 'Unexpected pose bank' unless data.size%stride==0
     (data.size/stride).times do |i|
-      poses[symbols.fetch(label)+stride*i] = ["#{label}#{i}",width,height,data.byteslice(i*stride,stride)]
+      base = symbols.fetch(label)
+      key = indexed ? [base,i] : base+stride*i
+      poses[key] = ["#{label}#{i}",width,height,data.byteslice(i*stride,stride)]
     end
   end
   cmd = ["#{root}/build/neost-headless","#{root}/roms/tos104uk.img",'--machine','st','--mem','1m',
@@ -37,9 +42,10 @@ def sample(w,dir,source,vertical,banks)
         base = line[0,8].hex-symbols.fetch(vertical)
         irq = false
       end
-      next unless base && line[0,8].hex==base+symbols.fetch('Silhouette')
+      next unless base && line[0,8].hex==base+draw
       address = line[/\bA1=(\h+)/,1].hex-base
-      counts[address] += 1 if poses.key?(address)
+      key = indexed ? [address,line[/\bD1=(\h+)/,1].hex&65535] : address
+      counts[key] += 1 if poses.key?(key)
     end
   end
   raise "No pose trace for #{source}" unless $?.success? && !counts.empty?
@@ -57,5 +63,12 @@ Dir.mktmpdir do |w|
   poses = [sample(w,'games/etincelle','vol.s','Vbl',{'Dragon'=>['wings',32,24],'Obus'=>['drops',16,16]}),
            sample(w,'demos/neostmegademo2','givre/neige.s','Vertical',
                   {'Cabine'=>['gCabine.bin',32,28],'Pylone'=>['gPylone.bin',32,64],'Sapins'=>['gSapins.bin',112,58]})]
-  system({'FRAME'=>'0'},'ruby','benchmarks/compiled.rb',*poses,chdir:'sdk',exception:true)
+  if ENV['COLUMNS']=='1' || ENV['STRIPS']=='1'
+    poses.each do |path|
+      puts File.basename(path)
+      system({'FRAME'=>'0'},'ruby','benchmarks/anim.rb',path,chdir:'sdk',exception:true)
+    end
+  else
+    system({'FRAME'=>'0'},'ruby','benchmarks/compiled.rb',*poses,chdir:'sdk',exception:true)
+  end
 end
