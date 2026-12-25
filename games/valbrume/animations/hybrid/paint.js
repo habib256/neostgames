@@ -161,10 +161,11 @@ function paint(g,pose,action,k){
       g.rect(x,y,length,1,ink)
     }
   }
-  if(rise&&k>=8&&k<=11){
-    const trail=[[43,38],[48,36],[52,33],[55,28],[56,22],[55,16],[52,12],[48,7]]
-    const end=[3,5,6,7][k-8]
-    for(let i=end-3;i<end;i++)g.line(...trail[i],...trail[i+1],[3,5,10][i-end+3])
+  if(rise&&k>=8&&k<=12){
+    // Reflet sur le bord extérieur de l'arc. Il s'éteint au freinage.
+    const trail=[[41,39],[48,38],[54,35],[58,30],[59,24],[58,18],[55,12],[51,7],[44,4]]
+    const end=[3,5,6,7,8][k-8]
+    for(let i=end-3;i<end;i++)g.line(...trail[i],...trail[i+1],(k===12?[2,3,5]:[3,5,10])[i-end+3])
   }
   if(dive&&k>=2&&k<=5){
     // Reflets brefs sur la trajectoire qui précède le fer.
@@ -208,7 +209,7 @@ function paint(g,pose,action,k){
     const end={x:w.x-tail*Math.cos(angle),y:w.y-tail*Math.sin(angle)}
     link(end,m,1,7,9)
     // Élargir le fer au milieu du geste, sans déplacer le point de contact.
-    const puissant=(hit&&k>=7&&k<=10)||(rise&&k>=2&&k<=4)||(dive&&k>=2&&k<=4)
+    const puissant=(hit&&k>=7&&k<=10)||(rise&&k>=8&&k<=10)||(dive&&k>=2&&k<=4)
     if(hit&&(k===7||k===8)){
       const x=round(m.x),y=round(m.y)
       g.line(x-12,y+4,x-8,y,9)
@@ -216,8 +217,10 @@ function paint(g,pose,action,k){
       g.line(x-9,y+6,x-5,y+2,5)
     }
     const axe=puissant?6:5
-    cel(puissant?'masse':'fer',m.x,m.y,false,angle*180/Math.PI,axe,axe)
-    cel('poing',w.x-4,w.y-3)
+    const leve=rise&&k>=11&&k<=13
+    if(leve)cel('ferLeve',m.x,m.y,false,angle*180/Math.PI+90,7,4)
+    else cel(puissant?'masse':'fer',m.x,m.y,false,angle*180/Math.PI,axe,axe)
+    cel(leve?'gantHaut':'poing',w.x-4,w.y-3)
     if(hit&&k===8)for(const [x,y] of [[-6,-6],[4,-9],[9,-3],[8,3]])g.line(m.x+x,m.y+y,m.x+1.3*x,m.y+1.3*y,10)
   }
   if(behind)profile()

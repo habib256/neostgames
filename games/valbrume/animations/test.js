@@ -33,7 +33,21 @@ for(let k=0;k<rise.n;k++){
   assert.ok(Object.values(p.miss).every(d=>d<.01))
   assert.deepEqual([p.foot,p.backFoot].map(f=>[Math.round(f.x),Math.round(f.y)]),[[36,40],[20,40]])
   assert.ok(Math.abs(Math.hypot(p.hammer.x-p.hand.x,p.hammer.y-p.hand.y)-13)<.01)
-  if(k>=7&&k<=11)assert.ok(p.hammer.y<rise.pose(k-1).hammer.y)
+  if(k>=6&&k<=12)assert.ok(p.hammer.y<rise.pose(k-1).hammer.y)
+}
+// Garder la portée et la hauteur du contact. Le bras continue à monter
+// après les deux poses actives et le fer reste dégagé du casque.
+assert.deepEqual([9,10].map(k=>{
+  const {hammer}=rise.pose(k)
+  return [Math.round(hammer.x),Math.round(hammer.y)]
+}),[[52,16],[52,12]])
+const peak=rise.pose(12)
+assert.ok(rise.pose(5).hammer.y-peak.hammer.y>=33)
+assert.ok(peak.shoulder.y>peak.elbow.y && peak.elbow.y>peak.hand.y)
+for(const k of [12,13]){
+  const {hammer,hand,head}=rise.pose(k)
+  assert.ok(Math.abs(hammer.x-hand.x)<1 && hammer.y<=5.1)
+  assert.ok(head.y-hammer.y>=11 && hammer.x-head.x>=15)
 }
 const leap=require('./hybrid/leap')
 for(let k=0;k<leap.n;k++){
