@@ -71,9 +71,8 @@ Dir.mktmpdir do |w|
   labels = %w[Cpu EndCpu Blit EndBlit NgBlitStart NgBlitIdle Hardware Serial EndSerial Blocking EndBlocking Parallel Work Barrier EndParallel
               CpuMask EndCpuMask BlitMask EndBlitMask CpuClear EndCpuClear BlitClear EndBlitClear]
   probe(w,labels,420,ym:true,joystick:true) do |m,t|
-    ym = File.binread("#{w}/#{m}.ym").byteslice(34..).split("\0",4).last
-    frames = ym.bytes.each_slice(16).count do |regs|
-      regs[7] &= 63 if regs.size==16
+    frames = NgHeadless.ym_frames("#{w}/#{m}.ym").count do |regs|
+      regs[7] &= 63
       regs.first(11)==[91,1,14,2,63,3,7,56,8,7,6]
     end
     raise "#{m}: missing YM playback" unless frames>=100

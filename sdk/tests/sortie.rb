@@ -1,10 +1,9 @@
 # Une touche laissée dans l'ACIA ne doit pas rendre le TOS sourd.
 require 'tmpdir'
+require_relative '../tools/headless'
 root=ENV.fetch('NEOST_ROOT')
 Dir.mktmpdir do |w|
-  disk="#{w}/empty.st"
-  File.open(disk,'wb'){|f|f.truncate(720*1024)}
-  system('mformat','-i',disk,'-a','-t','80','-h','2','-s','9','::',exception:true)
+  disk = NgHeadless.blank_disk(w)
   {'silent'=>[],'polled'=>['-DLECTURE=1']}.each do |variante,options|
     Dir.mkdir("#{w}/#{variante}")
     system(ENV.fetch('VASM','vasmm68k_mot'),'-quiet','-m68000','-Ftos','-nosym','-no-opt',*options,
@@ -21,11 +20,10 @@ Dir.mktmpdir do |w|
                '--auto','EXIT.PRG','--frames',(t+500).to_s,'--console-log',log,
                *captures,*args.map(&:to_s),out:File::NULL,err:"#{w}/err",exception:true)
         rouges=Dir["#{dossier}/x*.ppm"].sort.map do |f|
-          data=File.binread(f)
+          data=NgHeadless.screen(f)
           File.delete(f)
-          raise 'Unexpected screen' unless data.start_with?("P6\n416 285\n255\n")
           # La bordure montre la couleur 0, quel que soit le contenu du bureau.
-          r,v,b=data.byteslice(15+3*(140*416+10),3).bytes
+          r,v,b=data.byteslice(3*(140*416+10),3).bytes
           r>200 && v==0 && b==0
         end
         texte=File.binread(log)

@@ -25,7 +25,7 @@ demande une nouvelle signature et une procédure de conversion.
 Les variantes en évaluation restent facultatives. Cela comprend NGA1
 sparse, NG_CLIP, NG_COLUMNS, NG_STRIPS, NG_PAIRS, NG_RUNS, NG_INTERLEAVE,
 NG_DENSE_SAFE, les lecteurs générés par select.rb,
-NG_ASSET et son journal, NGC1, NGM1,
+NG_ASSET et son journal, NGC1, NGM1, NG_INPUT, NG_SAVE,
 NG_RANDOM, les mesures JSON, le pilote Blitter et les réglages du mixeur
 DMA. Conserver les sources de création et régénérer les données de ces
 variantes avec la même version que le lecteur. Les bandes et colonnes de restauration,

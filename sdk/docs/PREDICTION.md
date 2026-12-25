@@ -153,6 +153,13 @@ coût minimal tient compte des extensions de longueur par 255. Le format
 et le décodeur 68000 restent identiques. Mesurer aussi les cycles, car
 deux découpages de même taille peuvent avoir des durées différentes.
 
+Sur l'hôte, `RaidPack.verifie(flux, expected: taille_brute)` renvoie les
+octets dépliés. La taille attendue borne chaque copie et doit être
+atteinte exactement, comme avec DecompacteSur. Sans `expected:`, seule
+la structure du flux est contrôlée. Dans les deux cas, fournir le flux
+sans bourrage et conserver le dernier jeton, même sans littéraux.
+`ruby tests/raid_fast.rb --host` vérifie les cas de rejet sans ROM.
+
 Pour une banque **interne de confiance** qui partage son tampon avec la
 sortie, préparer les réservations sur l'hôte.
 

@@ -36,6 +36,16 @@ variantes. ZX0 et DEFLATE peuvent demander plusieurs minutes sur l’hôte.
 Les lignes JSON contiennent les tailles en octets, les cycles et la pile
 observée, adresse de retour comprise pour les données.
 
+### Réutiliser un bloc comprimé
+
+`Pack68.cached_stream('zx0', donnees, chemin)` renvoie les octets utiles
+et les conserve dans le fichier indiqué. Le répertoire parent doit exister.
+Le chargeur réserve les huit octets de garde séparément. Le fichier voisin
+`.sha256` dépend des données, du codec, de L-Packer, du décodeur et du
+flux produit. L'absence de l'un des deux fichiers ou un écart d'empreinte
+relance la compression. Seuls les codecs explicites de L-Packer sont admis.
+Chaque production décide combien de blocs garder.
+
 ## Choisir un format
 
 - Données avec L-Packer — auto compare LZ4, ZX0 et DEFLATE selon la taille

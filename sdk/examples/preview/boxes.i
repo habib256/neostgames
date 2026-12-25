@@ -43,7 +43,7 @@ ShowBoxes
 .advance
     addq.w #1,d1
     cmp.w d3,d1
-    bls.s .row
+    ble.s .row
     move.w -6(a4),d1
     add.w Y,d1
     move.w a3,d0
@@ -63,9 +63,11 @@ ShowBoxes
     bne .next
 .done
     rts
-; Inverser les quatre plans. Le cadrage vertical est garanti au chargement.
+; Couper les traits au bord de l'écran sans fermer le rectangle tronqué.
 .pixel
     cmp.w #320,d0
+    bhs.s .return
+    cmp.w #200,d1
     bhs.s .return
     move.w d1,d4
     mulu #160,d4

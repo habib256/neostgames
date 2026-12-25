@@ -8,7 +8,7 @@ data = File.binread(path)
 raise 'Preview supports up to 512 KiB' if data.size>524288
 bank = Nga.new(data)
 bank.n.times{|i|bank.pose(i)}
-colors = palette.to_s.empty? ? %w[012 777 700 070 007 770 707 077 444 222 555 753 357 537 375 666].map(&:hex).pack('n*') : File.binread(palette)
+colors = palette.to_s.empty? ? Nga::PREVIEW_PALETTE.pack('n*') : File.binread(palette)
 raise 'Expected a 32-byte palette' unless colors.size == 32
 dest = ENV.fetch('PREVIEW_OUT','out/PREVIEW.PRG')
 FileUtils.mkdir_p(File.dirname(dest))

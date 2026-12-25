@@ -19,6 +19,22 @@ Dir.mktmpdir do |dir|
   info=Pack68.pack('arj7',sample,bundle)
   data=File.binread("#{bundle}/data.bin")
   raise 'Missing padding' unless data.size==info[:packed]+8 && data.end_with?("\0"*8)
+  # Le cache contient exactement le flux envoyé au chargeur. Un hit ne
+  # réécrit pas le bloc. Modifier ensuite chaque entrée indépendamment.
+  path="#{dir}/sample.LZ"
+  stream=Pack68.cached_stream('zx0',sample,path)
+  sizes=Pack68.pack('zx0',sample,"#{dir}/reference")
+  raise 'Cached stream padding' unless stream.size==sizes[:packed] &&
+    File.binread("#{dir}/reference/data.bin")==stream+"\0"*8
+  File.utime(0,0,path)
+  raise 'Cache miss' unless Pack68.cached_stream('zx0',sample,path)==stream && File.mtime(path).to_i.zero?
+  File.binwrite(path,stream.reverse)
+  raise 'Stale stream' unless Pack68.cached_stream('zx0',sample,path)==stream && File.binread(path)==stream
+  reversed=Pack68.cached_stream('zx0',sample.reverse,path)
+  raise 'Stale input' if reversed==stream
+  raise 'Stale codec' if Pack68.cached_stream('lz4-normal',sample.reverse,path)==reversed
+  text='école'*80
+  raise 'Invalid input byte count' unless Pack68.pack('zx0',text).fetch(:original)==text.bytesize
   File.binwrite("#{dir}/wrong",sample.reverse)
   raise 'Mismatch accepted' if system("#{Pack68::HOME}/probe","#{bundle}/decode.bin",
     "#{bundle}/data.bin","#{dir}/wrong",out:File::NULL,err:File::NULL)

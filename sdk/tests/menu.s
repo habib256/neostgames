@@ -15,7 +15,7 @@ Step macro
     endm
 Rank macro
     move.w #\1,d0
-    move.w #\2,Number
+    move.w #\2,d5
     bsr CoastRank
     cmp.l #\3,d0
     bne Echec
@@ -200,5 +200,4 @@ Log ds.b 80
 Length ds.l 1
 Scores ds.w 7
 Times ds.w 7
-Number ds.w 1
 Previous ds.b 1

@@ -84,6 +84,9 @@ end
 scripted = menu || ENV["COAST_SCRIPT"]=="1"
 if menu
   require_relative 'menu'
+  # Une clé stable par scène, indépendante de l'ordre des ressources.
+  keys = {curtain:'CU',checker:'CH',dissolve:'DS',center:'CE',blinds:'BL',diagonal:'DG'}
+  File.binwrite("#{dir}/keys.bin",NgUI::CLASSIC_WIPES.map{|scene|keys.fetch(scene)}.join)
   %w[settings scenes].zip(coast_pages){|name,data| File.binwrite("#{dir}/#{name}.ngm",data)}
   help = font.layout('ARROWS / ENTER / ESC',y:184,center:true)
   File.binwrite("#{dir}/help.bin",help)

@@ -1,3 +1,5 @@
+require 'stringio'
+
 # Pixels indexés, export planaire ST et seize variantes décalées.
 class Toile
   attr_reader :l,:w,:h
@@ -19,8 +21,21 @@ class Toile
     (-a..a).each{|j|b=Math.sqrt(a*a-j*j).floor;r(x-b,y+j,2*b+1,1,c)}
   end
   def export(f,masque=false)
-    l.each do |ligne|
+    Toile.export(f,l,masque)
+  end
+  # Variante en mémoire pour la compression et l'assemblage de plusieurs blocs.
+  def self.planar(lignes,masque=false)
+    io=StringIO.new(''.b)
+    export(io,lignes,masque)
+    io.string
+  end
+  # Accepter aussi les matrices de pixels préparées par un autre dessinateur.
+  def self.export(f,lignes,masque=false)
+    lignes.each do |ligne|
       ligne.each_slice(16) do |bloc|
+        # Le pixel de gauche occupe toujours le bit 15. Compléter à droite
+        # sans effacer le fond lors d'un dessin masqué.
+        bloc.fill(-1,bloc.size...16) if bloc.size<16
         plans=4.times.map{|b|bloc.reduce(0){|m,c|m*2+(c<0 ? 0 : c[b])}}
         plans.unshift(bloc.reduce(0){|m,c|m*2+(c<0 ? 1 : 0)}) if masque
         f.write(plans.pack('n*'))

@@ -63,39 +63,6 @@ SelectStep
     move.w (a0),Index
     rts
 
-; Cadrage en longs avant réduction, même pour les deltas extrêmes.
-MovePose
-    ext.l d2
-    move.w X,d0
-    ext.l d0
-    add.l d2,d0
-    cmp.l #-112,d0
-    bge.s .right
-    moveq #-112,d0
-.right
-    cmp.l #318,d0
-    ble.s .x
-    move.l #318,d0
-.x
-    move.w d0,X
-    ext.l d3
-    moveq #0,d0
-    move.w Y,d0
-    add.l d3,d0
-    bpl.s .bottom
-    moveq #0,d0
-.bottom
-    move.w #200,d1
-    sub.w Banque+8,d1
-    cmp.w d1,d0
-    bls.s .y
-    move.w d1,d0
-.y
-    move.w d0,Y
-    mulu #160,d0
-    move.w d0,Ligne
-    rts
-
 ; Tab, pavé + et -, L, S, Home. Verrouiller pendant la capture et le rejeu.
 EditKeys dc.b $0f,$4e,$4a,$26,$1f,$47
 Edit

@@ -6,7 +6,7 @@ Dir.mktmpdir do |w|
   File.write("#{w}/test.s",File.read('tests/dma.s'))
   probe(w,%w[Tick Trigger Playing Fallback],210,ym:true,sound:true) do |m,t|
     raise "#{m}: wrong driver" unless t['Playing'].size==(m=='ste' ? 2 : 0) && t['Fallback'].size==(m=='st' ? 2 : 0)
-    rows = File.binread("#{w}/#{m}.ym").byteslice(34..).split("\0",4).last.bytes.each_slice(16).to_a
+    rows = NgHeadless.ym_frames("#{w}/#{m}.ym")
     first = rows.index{|r|r.first(4)==[120,2,43,3]}
     raise "#{m}: missing score" unless first
     51.times do |i|

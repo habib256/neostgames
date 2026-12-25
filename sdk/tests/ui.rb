@@ -6,6 +6,15 @@ require 'stringio'
 
 fixed = NgUI::Font.new(fixed:6)
 font = NgUI::Font.new
+pixels = Toile.new(24,14,9)
+NgUI::Font.draw_5x7(pixels.l,0,0,'A!',(0..13).to_a,scale:2)
+raise 'Glyph scale or gradient' unless pixels.l[0]==[9]*2+[0]*6+[9]*8+[0]*2+[9]*6 &&
+  pixels.l[1][2,6]==[1]*6 && pixels.l[13][16,2]==[13]*2
+raise 'Glyph override' unless NgUI::Font::FIVE_BY_SEVEN['I'].frozen?
+out = StringIO.new(''.b)
+pixels.export(out)
+raise 'Planar buffer' unless Toile.planar(pixels.l)==out.string
+raise 'Planar mask' unless Toile.planar([[0,-1,15]],true).unpack('n*')==[0x5fff,0x2000,0x2000,0x2000,0x2000]
 raise 'Metrics' unless fixed.width('III')==18 && font.width('III')==12
 dialog = font.layout("HI ST\nI!",x:8,y:4,width:20,center:true)
 entries = dialog.bytes.each_slice(4).map{|a|a.pack('C*').unpack('nCC')}

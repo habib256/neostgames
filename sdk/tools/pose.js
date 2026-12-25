@@ -80,7 +80,8 @@ const Pose = (() => {
       Array.isArray(q)&&q.length===2&&q.every(v=>Number.isFinite(v)&&Math.abs(v)<2048)))
     if(!Array.isArray(t)||t.length!==c.n||!t.every(r=>r&&Number.isInteger(r.ticks)&&r.ticks>=1&&r.ticks<=99&&
       Object.keys(curves).includes(r.curve)&&pairs(r.key)&&pairs(r.anchors)&&r.paint&&
-      Object.entries(r.paint).every(([i,v])=>/^(0|[1-9]\d*)$/.test(i)&&+i<c.w*c.h&&typeof v==='string'&&/^[.0-9a-f]$/.test(v))))
+      Object.entries(r.paint).every(([i,v])=>/^(0|[1-9]\d*)$/.test(i)&&+i<c.w*c.h&&typeof v==='string'&&
+        /^[.0-9a-f]$/.test(v)&&(v==='.'||parseInt(v,16)<(c.palette?.length??16)))))
       throw Error('Invalid motion track')
   }
   return {empty,delta,points,pixels,origin,drag,move,validate,decode,labels,parent,parents,curves}

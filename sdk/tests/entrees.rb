@@ -14,8 +14,9 @@ Dir.mktmpdir do |w|
            '--frames',(t+180).to_s,'--shot-from',t.to_s,'--shot-every','2',"#{w}/#{m}",
            '--joy-at',(t+2).to_s,'09','--joy-at',(t+18).to_s,'00',
            '--joy-at',(t+32).to_s,'80','--joy-at',(t+33).to_s,'00',
-           '--key-hold','14','--scancode-at',(t+56).to_s,'39',
-           '--scancode-at',(t+82).to_s,'01',exception:true)
+           '--key-hold','1','--scancode-at',(t+56).to_s,'39',
+           '--scancode-at',(t+80).to_s,'4b','--scancode-at',(t+104).to_s,'1c',
+           '--scancode-at',(t+126).to_s,'01',exception:true)
     frames=Dir["#{w}/#{m}*.ppm"].sort.map do |path|
       data=File.binread(path)
       raise 'Unexpected screen' unless data.start_with?("P6\n416 285\n255\n")
@@ -31,7 +32,10 @@ Dir.mktmpdir do |w|
     raise 'Lost fire edge' unless frames[16..25].any?{|f|fire.call(f[4])}
     raise 'Stuck fire' if fire.call(frames[27][4])
     raise 'Space ignored' unless frames[28..37].any?{|f|fire.call(f[4])}
+    raise 'Left ignored' unless frames[40..49].any?{|f|lit.call(f[2])}
+    raise 'Enter ignored' unless frames[52..61].any?{|f|fire.call(f[4])}
+    raise 'Stuck key' unless frames.values_at(39,51,62).all?{|f|f==frames.first}
     raise 'Escape ignored' if frames.last[5]==frames.first[5]
-    puts "#{m} diagonal, release, short fire, space and escape OK"
+    puts "#{m} diagonal, release and one-frame fire, space, left, enter and escape OK"
   end
 end

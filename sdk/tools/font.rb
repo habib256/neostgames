@@ -1,7 +1,7 @@
 module NgUI
   class Font
     # Motifs originaux de cinq colonnes, du haut vers le bas.
-    DEFAULT = ('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ .,!?:-+/'.chars.zip(%w[
+    FIVE_BY_SEVEN = ('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ .,!?:-+/'.chars.zip(%w[
       0e11131519110e 040c040404040e 0e11010204081f 1e01010e01011e 02060a121f0202
       1f10101e01011e 0e10101e11110e 1f010204080808 0e11110e11110e 0e11110f01010e
       0e11111f111111 1e11111e11111e 0f10101010100f 1e11111111111e 1f10101e10101f
@@ -11,7 +11,26 @@ module NgUI
       1111111111110e 11111111110a04 1111111515150a 11110a040a1111 11110a04040404
       1f01020408101f 00000000000000 00000000000004 00000000000408 04040404040004
       0e110102040004 00000400000400 0000001f000000 0004041f040400 01010204081010
-    ]).to_h.transform_values{|s| [s].pack('H*').bytes.map{|v| v<<3}.freeze }).freeze
+    ]).to_h.transform_values{|s| [s].pack('H*').bytes.freeze }).freeze
+    DEFAULT = FIVE_BY_SEVEN.transform_values{|rows|rows.map{|v|v<<3}.freeze}.freeze
+
+    # Dessin fixe sur une matrice indexée. Le bit 4 est à gauche. Le fond
+    # reste visible entre les traits et sous la colonne d'espacement.
+    def self.draw_5x7(rows,x,y,text,ink,scale:1,glyphs:FIVE_BY_SEVEN)
+      raise ArgumentError,'Invalid font scale' unless scale.is_a?(Integer) && scale.positive?
+      text.each_char.with_index do |char,k|
+        glyphs.fetch(char).each_with_index do |bits,j|
+          scale.times do |dy|
+            line = j*scale+dy
+            color = ink.is_a?(Array) ? ink.fetch(line) : ink
+            row = rows.fetch(y+line)
+            5.times do |i|
+              row.fill(color,x+(6*k+i)*scale,scale) if bits[4-i]==1
+            end
+          end
+        end
+      end
+    end
 
     attr_reader :data, :advances
 

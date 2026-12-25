@@ -4,6 +4,7 @@ require 'tmpdir'
 require 'json'
 require 'digest'
 require 'zlib'
+require_relative '../prg'
 
 module Pack68
   HOME = File.expand_path(ENV.fetch('PACK68_HOME'))
@@ -60,6 +61,7 @@ module Pack68
   end
 
   def pack(codec,data,dir=nil)
+    data=data.b
     raise 'Empty input' if data.empty?
     dest=File.expand_path(dir) if dir
     Dir.mktmpdir do |tmp|
@@ -86,35 +88,33 @@ module Pack68
     end
   end
 
-  # Image attendue à la base du banc, $10000. La valeur 1 prolonge
-  # le déplacement de 254 sans provoquer de correction.
-  def image(data)
-    text,init,bss,symbols=data[2,16].unpack('N4')
-    size=text+init
-    raise 'Invalid TOS segments' unless size>0 && 28+size+symbols<=data.size && size+bss<=8388608
-    bytes=data.byteslice(28,size)
-    if data[26,2]=="\0\0"
-      reloc=data.byteslice(28+size+symbols..)
-      offset=reloc.unpack1('N')
-      raise 'Missing relocation table' unless offset
-      unless offset.zero?
-        i=4
-        loop do
-          raise 'Bad relocation offset' unless offset.even? && offset+4<=size
-          bytes[offset,4]=[bytes[offset,4].unpack1('N')+0x10000].pack('N')
-          while reloc.getbyte(i)==1
-            offset+=254
-            i+=1
-          end
-          delta=reloc.getbyte(i)
-          raise 'Truncated relocation table' unless delta
-          break if delta.zero?
-          offset+=delta
-          i+=1
-        end
-      end
+  # Cache des blocs L-Packer à décodeur connu. Le fichier contient le
+  # seul flux utile. Chaque chargeur fournit ses huit octets de garde.
+  def cached_stream(codec,data,path)
+    raise 'Expected a fixed L-Packer codec' unless %w[zx0 deflate lz4-normal lz4-fastest lz4-smallest].include?(codec)
+    key=Digest::SHA256.new.update(codec).update(Digest::SHA256.digest(data))
+    %W[lp/L-Packer #{codec}.bin].each{|name|key.update(Digest::SHA256.file("#{HOME}/#{name}").digest)}
+    checksum="#{path}.sha256"
+    if File.file?(path) && File.file?(checksum)
+      stream=File.binread(path)
+      return stream if key.dup.update(stream).hexdigest==File.read(checksum)
     end
-    bytes+"\0"*bss
+    Dir.mktmpdir('pack68-',File.dirname(File.expand_path(path))) do |tmp|
+      info=pack(codec,data,"#{tmp}/block")
+      stream=File.binread("#{tmp}/block/data.bin",info.fetch(:packed))
+      File.binwrite("#{tmp}/stream",stream)
+      File.write("#{tmp}/checksum",key.update(stream).hexdigest)
+      File.rename("#{tmp}/stream",path)
+      File.rename("#{tmp}/checksum",checksum)
+      stream
+    end
+  end
+
+  # Image attendue à la base du banc, $10000.
+  def image(data)
+    program=NgPrg.new(data)
+    raise 'Invalid TOS segments' if program.ram>8388608
+    program.image(0x10000)
   end
 
   # Version figée de STrinkler. A4 et A5 pointent déjà après le

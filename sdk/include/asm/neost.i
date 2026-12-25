@@ -54,6 +54,9 @@ NG_SDK_ABI equ 1
     ifd NG_IKBD
     include "asm/common/ikbd.i"
     endc
+    ifd NG_INPUT
+    include "asm/common/input.i"
+    endc
     ifd NG_RESTORE
     include "asm/common/restore.i"
     endc
@@ -92,6 +95,9 @@ NG_SDK_ABI equ 1
     endc
     ifd NG_REPLAY
     include "asm/common/replay.i"
+    endc
+    ifd NG_SAVE
+    include "asm/common/save.i"
     endc
     ifd NG_BOUNDS
     ifnd NG_TRACES

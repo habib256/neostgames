@@ -1,8 +1,9 @@
 # Feuille de route du SDK
 
-**Priorité — éprouver les idées du SDK dans Valbrume.**
-Le record et la difficulté persistent entre deux lancements.
-Garder ce format privé jusqu’à un deuxième usage. Voir les
+**Priorité — éprouver les idées du SDK dans les jeux.**
+Après le premier profil privé pour la difficulté et le record,
+[NG_SAVE](docs/CONTRATS.md#ng_save) permet d'essayer les copies alternées
+dans Coastal Radio. Chaque jeu garde son propre format de données. Voir les
 [pistes issues de la quatrième lecture de Reservoir Gods](docs/RESERVOIR.md#quatrième-lecture-pour-la-version-10)
 et le [contrat de compatibilité 1.0](docs/VERSION.md). La validation
 physique du profil, du son STE et la piste HBL restent ouvertes.
@@ -73,7 +74,9 @@ Le seuil automatique reste provisoire en attendant les essais physiques.
 Voir le [contrat des banques](docs/CONTRATS.md#ng_asset), les [essais hôte](tests/manifest.rb)
 et la [transition sur ST et STE émulés](tests/assets_scene.rb). Le test
 mesure 440 octets de banques simultanées pour les trois banques de sa
-transition. Les NGB1 sont stockées sans compression.
+transition. Cette transition utilise des banques NGB1 sans compression.
+Pour les flux compressés, le [sélecteur de banques](docs/PREDICTION.md#banque-résidente)
+produit séparément des lecteurs bornés pour NG_BANK.
 
 - [x] Étendre [les banques](asm/common/banque.i) avec un manifeste ordonné. Générer les mêmes identifiants en VASM et en C, préciser type, intégrité, taille, banque et scènes utilisatrices. Préserver la lecture NGB1.
 - [x] Valider l'index une fois au chargement. Associer les ressources partagées à des masques de sections comme dans HotPot. Définir quand les pointeurs deviennent invalides.
@@ -96,6 +99,7 @@ transition. Les NGB1 sont stockées sans compression.
 - [x] Compiler des pages inspirées de FEBUILD et FED. Commencer par une action, une liste de choix et un curseur borné avec titre, position et valeur initiale.
 - [x] Distinguer visibilité et verrouillage. Utiliser NG_FONT et NgActions pour les entrées clavier et joystick. Préserver la sélection au retour d'une sous-page.
 - [x] Tester page vide ou entièrement verrouillée, option indisponible sur ST, maintien des directions, impulsion brève, validation et retour. Vérifier le même parcours avec NG_REPLAY.
+- [x] Partager la fusion clavier et joystick entre PAD, le menu et la visionneuse avec [NG_INPUT](docs/CONTRATS.md#ng_input). Tester les touches affectées à la même action, les appuis entre deux lectures et leur rejeu NGR1.
 - [x] Éprouver le format sur un écran de réglages et un sélecteur de scènes avant de le figer.
 - [x] Essayer un classement borné dans Coastal Radio, scores décroissants et chronos croissants, égalités stables et refus hors classement. Attendre un deuxième usage avant extraction.
 
@@ -133,8 +137,10 @@ La validation native des autres architectures reste à faire.
 - [ ] Exécuter `tests/compat.rb` sur les convertisseurs extraits sous Linux x86_64, Windows x86_64 et macOS Intel. Comparer les sept sorties binaires de référence.
 - [x] Comparer les fichiers sources et le contenu NGB1 de Coastal Radio. Détecter deux entrées permutées de même longueur et une modification de palette.
 - [x] Ajouter au diagnostic de la sonde les derniers PC relatifs, la pile des appels, la graine, le pas et l'identité du PRG. Tester deux relogements et le refus d'un listing périmé.
-- [x] Conserver la difficulté et le record de Valbrume. Tester écriture interrompue, version incompatible et support protégé sur ST et STE émulés.
-- [ ] Prévisualiser le masque dans l'atlas avec le noir opaque et les pixels transparents. Comparer la densité par phase aux coûts de dessin.
+- [x] Conserver la difficulté et le record dans un premier profil privé. Tester écriture interrompue, version incompatible et support protégé sur ST et STE émulés.
+- [x] Partager la gestion de deux copies GEMDOS entre la sonde minimale et le [profil de Coastal Radio](examples/ui/profile.i). Contrôler les réglages, les deux classements et les clés de scène indépendantes de l'ordre des ressources.
+- [x] Prévisualiser le masque dans l'atlas avec le noir opaque et les pixels transparents. [Comparer la densité par phase aux coûts de dessin](docs/RESERVOIR.md#masques-et-coût-des-décalages).
+- [x] [Cadrer les sprites sur les quatre bords](docs/RESERVOIR.md#cadrage-des-sprites-sur-les-quatre-bords) avec NG_CLIP. Tester les deux formats, les gardes mémoire, le rejeu vertical et les contours dans la visionneuse.
 
 ## Jalons réalisés
 

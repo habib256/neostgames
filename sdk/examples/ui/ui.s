@@ -7,6 +7,9 @@ NG_CUTSCENE equ 1
 NG_MENU equ 1
 NG_REPLAY equ 1
 NG_IKBD equ 1
+NG_INPUT equ 1
+NG_SAVE equ 1
+NG_SAVE_PAYLOAD equ 6+14*2
 NG_IKBD_ETAT equ 1
 NG_RESTORE equ 1
     endc
@@ -16,7 +19,13 @@ NG_FONT equ 1
 NG_FADE equ 1
 NG_WIPE equ 1
     section text
+    ifd COAST_MENU
+    bra CoastStart
+    endc
     include "include/asm/neost.i"
+    ifd COAST_MENU
+    include "examples/ui/profile.i"
+    endc
 Demarre
     NgEntreePAL Retour
     NgAligneEcran Pixels,Page
@@ -229,6 +238,12 @@ PaletteStep
 Finish
     ifd COAST_MENU
     move.w #$2700,sr
+    move.l Settings+NgMenuValues+4,Preferences
+    ; Sur ST, conserver la préférence STE sans l'activer ni l'effacer.
+    tst.b EtatExtensions+NG_RESTORE_STE
+    beq.s .ready
+    move.w Settings+NgMenuValues+8,Preferences+4
+.ready
     endc
     NgSortiePAL
 Retour
@@ -256,7 +271,8 @@ EndLabels
 SettingsPage incbin "settings.ngm"
 ScenesPage incbin "scenes.ngm"
 Enhanced incbin "enhanced.bin"
-MenuCodes dc.b $48,$50,$4b,$4d,$01,$1c
+MenuCodes dc.b $48,0,$50,1,$4b,2,$4d,3,$39,7,$1c,7,1,6
+MenuCodesEnd
     endc
 Font incbin "font.bin"
 Fixed incbin "fixed.bin"
@@ -289,13 +305,14 @@ Scenes ds.b NG_MENU_BYTES
 CurrentMenu ds.l 1
 MenuBuffer ds.l 1
 SceneTicks ds.w 1
-Scores ds.w 7
-Times ds.w 7
-MenuKeys ds.b 128
-Packet ds.b 1
-Stick ds.b 1
-Fire ds.b 1
+Profile ds.b NG_SAVE_BYTES
+Preferences equ Profile+NG_SAVE_DATA
+Scores equ Preferences+6
+Times equ Scores+14
+    even
+MenuKeys ds.b NG_INPUT_BYTES
 Held ds.b 1
+    even
 ExtraPixels ds.b 32256
     endc
 EtatSysteme ds.b NG_SYSTEM_BYTES

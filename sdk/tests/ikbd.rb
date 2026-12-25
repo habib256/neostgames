@@ -3,6 +3,7 @@
 require 'open3'
 require 'socket'
 require 'tmpdir'
+require_relative '../tools/headless'
 root=ENV.fetch('NEOST_ROOT')
 
 def port_libre
@@ -16,11 +17,10 @@ end
 # Suite des fonds : R préparation, M entrée active, N repos, B hors programme.
 def fonds(dossier)
   Dir["#{dossier}/x*.ppm"].sort.map do |f|
-    data=File.binread(f)
-    raise 'Unexpected screen' unless data.start_with?("P6\n416 285\n255\n")
+    data=NgHeadless.screen(f)
     # La bordure suit la couleur 0 même quand le TOS redessine le bureau
     # en noir au centre de l'image après la sortie.
-    r,v,b=data.byteslice(15+3*(140*416+10),3).bytes
+    r,v,b=data.byteslice(3*(140*416+10),3).bytes
     File.delete(f)
     if r>200 && v==0 && b==0 then 'R'
     elsif r>200 && v==0 && b>200 then 'M'
@@ -30,9 +30,7 @@ def fonds(dossier)
 end
 
 Dir.mktmpdir do |w|
-  disk="#{w}/empty.st"
-  File.open(disk,'wb'){|f|f.truncate(720*1024)}
-  system('mformat','-i',disk,'-a','-t','80','-h','2','-s','9','::',exception:true)
+  disk = NgHeadless.blank_disk(w)
   {'compact'=>[],'restore'=>['-DRESTAURE=1']}.each do |variante,options|
     Dir.mkdir("#{w}/#{variante}")
     system(ENV.fetch('VASM','vasmm68k_mot'),'-quiet','-m68000','-Ftos','-nosym','-no-opt',*options,

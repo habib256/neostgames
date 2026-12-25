@@ -1,22 +1,20 @@
 require_relative '../tools/diagnostic'
+require_relative '../tools/prg'
+require_relative '../tools/headless'
 
 # Repérage par le vecteur VBL installé par le programme de test.
 def probe(w, labels, duration=150, ym: false, replay: nil, joystick: false, sound: false, profile: nil)
-  root = ENV.fetch('NEOST_ROOT')
-  disk = "#{w}/empty.st"
-  File.open(disk,'wb'){|f|f.truncate(720*1024)}
-  system('mformat','-i',disk,'-a','-t','80','-h','2','-s','9','::',exception:true)
+  disk = NgHeadless.blank_disk(w)
   Dir.mkdir("#{w}/c") unless Dir.exist?("#{w}/c")
   system(ENV.fetch('VASM','vasmm68k_mot'),'-quiet','-m68000','-Ftos','-nosym','-no-opt',
          '-L',"#{w}/sym",'-o',"#{w}/c/TEST.PRG","#{w}/test.s",exception:true)
-  sym = File.binread("#{w}/sym").scan(/^(\w+) +00:([0-9A-F]{8})$/).to_h.transform_values(&:hex)
+  program = NgPrg.read("#{w}/c/TEST.PRG","#{w}/sym")
+  sym = program.text_labels
   build = NgDiagnostic.identity("#{w}/c/TEST.PRG","#{w}/sym")
-  length = File.binread("#{w}/c/TEST.PRG",4,2).unpack1('N')
-  [['st',104,250],['ste',162,750]].each do |machine,rom,frame|
-    cmd = ["#{root}/build/neost-headless","#{root}/roms/tos#{rom}uk.img",
-           '--machine',machine,'--mem','1m','--disk',disk,'--disk-ro',
+  [['st',250],['ste',750]].each do |machine,frame|
+    cmd = NgHeadless.command(machine,'--disk',disk,'--disk-ro',
            '--gemdos',"#{w}/c",'--gemdos-ro','--auto','TEST.PRG','--frames',(frame+duration).to_s,
-           '--trace-from',frame.to_s,'--trace','-','--irq']
+           '--trace-from',frame.to_s,'--trace','-','--irq')
     cmd += ["--ym-dump","#{w}/#{machine}.ym"] if ym
     cmd += ["--sound-dump","#{w}/#{machine}.wav"] if sound
     cmd += ["--joy-at",(frame+3).to_s,"08","--joy-at",(frame+220).to_s,"00"] if joystick
@@ -24,7 +22,7 @@ def probe(w, labels, duration=150, ym: false, replay: nil, joystick: false, soun
     capture = replay && (!replay[:machine] || replay[:machine]==machine)
     profiler = profile&.call(sym)
     cmd << '--regs' if capture || profiler
-    diagnostic = NgDiagnostic.new(sym,length,build)
+    diagnostic = NgDiagnostic.new(sym,program.text,build)
     samples = []
     vbl = 0
     times = Hash.new{|h,k| h[k]=[]}

@@ -46,6 +46,47 @@ r=Random.new(68000)
 end
 sample='abcd!bcdefghijklmnop?abcdefghijklmnop'
 raise 'Missed longer copy' unless RaidPack.compresse(sample,lazy:true).size<RaidPack.compresse(sample).size
+# Les tailles et les distances portent sur des octets, même pour du texte.
+text='école'*80
+raise 'Byte length' unless RaidPack.verifie(RaidPack.compresse(text),expected:text.bytesize)==text.b
+raise 'Column bytes' unless Prediction.columns(text,6)==Prediction.columns(text.b,6)
+raise 'Masked bytes' unless Prediction.masked_pairs(text)==Prediction.masked_pairs(text.b)
+raise 'Split bytes' unless Prediction.split_words(text,block:32)==Prediction.split_words(text.b,block:32)
+raise 'Shared bytes' unless Prediction.shared(text,474,text.b,0,6)==text.b.byteslice(0,474)
+predictor=Prediction.new(text+'!')
+predictor.ajouter(0,240,2,0)
+first=predictor.encoder
+raise 'Repeated prediction' unless predictor.encoder==first && first.end_with?('!')
+predictor.ajouter(240,240,2,0)
+raise 'New prediction range' unless predictor.encoder==first.byteslice(0,240)*2+'!'
+raise 'Empty token' unless RaidPack.verifie("\0",expected:0).empty?
+begin
+  RaidPack.in_place_bytes("\x11a")
+  raise 'Invalid stream used for sizing'
+rescue RuntimeError => e
+  raise unless e.message.include?('final RaidPack token')
+end
+# Un dernier groupe incomplet garde le noir opaque et les marges
+# transparentes. Ne jamais emprunter les pixels de la ligne suivante.
+[1,7,15,16,17,31,32,33].each do |width|
+  rows=[Array.new(width){|x|x%3==0 ? 9 : 0}.freeze,Array.new(width,-1).freeze]
+  [true,false].each do |mask|
+    out=StringIO.new(''.b)
+    Toile.export(out,rows,mask)
+    groups=(width+15)/16
+    words=mask ? 5 : 4
+    raise 'Partial row size' unless out.size==rows.size*groups*words*2
+    out.string.unpack('n*').each_slice(words).with_index do |record,i|
+      flags=record.shift if mask
+      16.times do |x|
+        color=rows[i/groups].fetch(i%groups*16+x,-1)
+        raise 'Partial row mask' if mask && flags[15-x]!=(color<0 ? 1 : 0)
+        ink=record.each_with_index.sum{|bits,b|bits[15-x]<<b}
+        raise 'Partial row color' unless ink==[0,color].max
+      end
+    end
+  end
+end
 t=Toile.new(16,1)
 t.p(0,0,9)
 t.p(15,0,3)
@@ -174,6 +215,53 @@ Dir.mktmpdir do |w|
   end
 end
 puts 'SDK: 320/512 scrolling, 8/16 sprite phases, clipping and YM macros OK'
+
+# Le chemin complet doit tenir dans les branches du décodeur ACIA, y
+# compris avec la demande d'état initial et le deuxième port.
+Dir.mktmpdir do |w|
+  handlers=[false,true].repeated_permutation(4).map do |fire,key,port,stick|
+    args=['Keys','Keys+NG_INPUT_PACKET','Keys+NG_INPUT_STICK',
+          fire && 'Fire',key && 'NgInputKey',port && 'Port0',stick && 'NgInputStick']
+    "    NgReceptionIkbd "+args.map{|x|x||''}.join(',').sub(/,+$/,'')
+  end
+  File.write("#{w}/input.s",<<~ASM)
+    NG_IKBD equ 1
+    NG_INPUT equ 1
+        section text
+        include "include/asm/neost.i"
+    Receive
+        NgInputReceive Keys
+    Variants
+    #{handlers.join("\n")}
+        section bss
+    Keys ds.b NG_INPUT_BYTES
+    Port0 ds.b 1
+    Fire ds.b 1
+  ASM
+  [[],%w[-DNG_IKBD_COMPACT=1]].product([[],%w[-DNG_IKBD_ETAT=1]]).each do |decoder,report|
+    system(ENV.fetch('VASM','vasmm68k_mot'),'-quiet','-m68000','-Ftos','-nosym','-no-opt',*decoder,*report,
+           '-o',"#{w}/input.prg","#{w}/input.s",exception:true)
+  end
+end
+puts 'SDK: logical actions, both joystick ports and initial report OK'
+
+# Le profil minimal s'assemble hors de tout programme en superviseur.
+Dir.mktmpdir do |w|
+  command = [ENV.fetch('VASM','vasmm68k_mot'),'-quiet','-m68000','-Ftos','-nosym','-no-opt','-o',"#{w}/save.prg"]
+  system(*command,'tests/save.s',exception:true)
+  File.write("#{w}/size.s",<<~ASM)
+    NG_SAVE equ 1
+        section text
+        include "include/asm/neost.i"
+        section bss
+    State ds.b NG_SAVE_BYTES
+  ASM
+  [2,34,16368].each{|n|system(*command,"-DNG_SAVE_PAYLOAD=#{n}","#{w}/size.s",exception:true)}
+  [0,3,16370].each do |n|
+    raise "Accepted save size #{n}" if system(*command,"-DNG_SAVE_PAYLOAD=#{n}","#{w}/size.s",err:File::NULL)
+  end
+end
+puts 'SDK: save payload and context bounds OK'
 
 # Le module de restitution fonctionne aussi sans clavier installé et peut
 # cohabiter avec le défilement STE dans les deux ordres d'inclusion.

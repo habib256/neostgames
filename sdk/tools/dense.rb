@@ -15,7 +15,7 @@ module NgDense
       yield lambda{|bytes|
         stream,log,status=Open3.capture3(exe,*(deep ? ['--deep'] : []),stdin_data:bytes,binmode:true)
         raise "Compression failed: #{log}" unless status.success?
-        raise 'Dense verification failed' unless unpack(stream)==bytes
+        raise 'Dense verification failed' unless unpack(stream)==bytes.b
         stream
       }
     end
@@ -36,6 +36,7 @@ module NgDense
   end
 
   def unpack(stream)
+    stream=stream.b
     out=''.b
     pos=0
     base=1

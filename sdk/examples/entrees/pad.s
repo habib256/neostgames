@@ -2,6 +2,7 @@
 NG_SYSTEME equ 1
 NG_PAL equ 1
 NG_IKBD equ 1
+NG_INPUT equ 1
 NG_RESTORE equ 1
 NG_IKBD_ETAT equ 1
     section text
@@ -29,29 +30,31 @@ Demarre
     Carre 208,92,$ffff0000,$ffff0000
     NgAfficheEcran
     NgPalette Palette
+    lea Touches,a0
+    lea Codes(pc),a1
+    moveq #(CodesEnd-Codes)/2,d0
+    bsr NgInputInit
+    tst.l d0
+    bmi Fin
     move.l #Vertical,$70.w
     NgRestoreIkbd Reception
 Boucle
     stop #$2300
-    tst.b Touches+1
-    bne Fin
     tst.b Pret
     beq.s Boucle
     clr.b Pret
-    NgLisManche Manche,Front
+    lea Touches,a0
+    bsr NgInputRead
+    move.b d1,d6
+    or.b d2,d6
+    btst #6,d6
+    bne Fin
     lea $ffff8242.w,a0
-    lea Touches,a1
-    lea Codes(pc),a2
     moveq #0,d1
-    moveq #0,d2
 .sens
-    move.b (a2)+,d2
     move.w #$234,d0
     btst d1,d6
-    bne.s .actif
-    tst.b (a1,d2.w)
     beq.s .couleur
-.actif
     move.w #$077,d0
 .couleur
     move.w d0,(a0)+
@@ -60,10 +63,7 @@ Boucle
     blo.s .sens
     move.w #$321,d0
     tst.b d6
-    bmi.s .feu
-    tst.b Touches+$39
-    beq.s .bouton
-.feu
+    bpl.s .bouton
     move.w #$750,d0
 .bouton
     move.w d0,(a0)
@@ -74,7 +74,7 @@ Fin
 Retour
     rts
 Reception
-    NgReceptionIkbd Touches,Paquet,Manche,Front
+    NgInputReceive Touches
 Vertical
     ; Lecture à 6,25 Hz pour rendre visible un appui très court.
     addq.b #1,Temps
@@ -84,17 +84,16 @@ Vertical
     st Pret
 .fin
     rte
-Codes dc.b $48,$50,$4b,$4d
+Codes dc.b $48,0,$50,1,$4b,2,$4d,3,$39,7,$1c,7,1,6
+CodesEnd
 Palette dc.w $001,$234,$234,$234,$234,$321
     dcb.w 10,0
     section bss
 EtatSysteme ds.b NG_SYSTEM_BYTES
 Base ds.l 1
 EtatExtensions ds.b NG_RESTORE_BYTES
-Touches ds.b 128
-Paquet ds.b 1
-Manche ds.b 1
-Front ds.b 1
+    even
+Touches ds.b NG_INPUT_BYTES
 Temps ds.b 1
 Pret ds.b 1
     even

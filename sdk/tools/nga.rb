@@ -1,5 +1,6 @@
 # Contrôler aussi les données parcourues sans garde par les routines 68000.
 class Nga
+  PREVIEW_PALETTE = %w[012 777 700 070 007 770 707 077 444 222 555 753 357 537 375 666].map(&:hex).freeze
   attr_reader :n, :width, :height, :px, :py, :shifts, :sparse
   def initialize(bank)
     @bank = bank

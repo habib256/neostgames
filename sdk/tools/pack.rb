@@ -21,14 +21,16 @@ module RaidPack
       yield lambda{|bytes|
         stream,log,status=Open3.capture3(exe,stdin_data:bytes,binmode:true)
         raise "Optimal parse failed: #{log}" unless status.success?
-        raise 'Optimal round trip failed' unless verifie(stream)==bytes.b
+        raise 'Optimal round trip failed' unless verifie(stream,expected:bytes.bytesize)==bytes.b
         stream
       }
     end
   end
 
   def compresse(data, lazy: false, depth: 32, optimal: false)
+    data=data.b
     return with_optimal{|encode|encode.call(data)} if optimal
+    raise ArgumentError,'Expected positive search depth' unless depth.is_a?(Integer) && depth.positive?
     flux=''.b
     positions={}
     precedent=Array.new(65536)
@@ -93,7 +95,7 @@ module RaidPack
     flux << ([brut,15].min*16)
     longueur(flux,brut-15) if brut>=15
     flux << data.byteslice(debut,brut)
-    raise 'Compression mismatch' unless verifie(flux)==data.b
+    raise 'Compression mismatch' unless verifie(flux,expected:data.size)==data
     flux
   end
 
@@ -107,13 +109,17 @@ module RaidPack
     (lead+flux.bytesize+flux.bytesize%2+alignment-1)/alignment*alignment
   end
 
-  def verifie(flux)
+  # Mêmes contrôles que DecompacteSur si la taille de sortie est connue.
+  # Vérifier les bornes avant chaque copie, y compris les extensions de 255.
+  def verifie(flux,expected:nil)
+    flux=flux.b
     sortie=''.b
     i=0
     lit=lambda do |n|
       if n==15
         loop do
           x=flux.getbyte(i)
+          raise 'Truncated RaidPack length' unless x
           i+=1
           n+=x
           break if x<255
@@ -123,16 +129,26 @@ module RaidPack
     end
     loop do
       code=flux.getbyte(i)
+      raise 'Missing RaidPack token' unless code
       i+=1
       n=lit.call(code>>4)
+      raise 'Truncated RaidPack literals' if i+n>flux.size
+      raise 'RaidPack output too large' if expected && sortie.size+n>expected
       sortie << flux.byteslice(i,n)
       i+=n
       yield i,sortie.size if block_given?
-      return sortie if i==flux.size
-      recul=flux.byteslice(i,2).unpack1('n')
+      if i==flux.size
+        raise 'Invalid final RaidPack token' unless (code&15).zero?
+        raise 'Short RaidPack output' if expected && sortie.size!=expected
+        return sortie
+      end
+      raise 'Truncated RaidPack distance' if i+2>flux.size
+      recul=flux.unpack1('n',offset:i)
       i+=2
       raise 'Invalid distance' unless recul.between?(1,sortie.size)
-      (4+lit.call(code&15)).times{sortie << sortie.getbyte(sortie.size-recul)}
+      n=4+lit.call(code&15)
+      raise 'RaidPack output too large' if expected && sortie.size+n>expected
+      n.times{sortie << sortie.getbyte(sortie.size-recul)}
       yield i,sortie.size if block_given?
     end
   end
@@ -140,14 +156,15 @@ end
 
 if __FILE__==$PROGRAM_NAME
   require 'tmpdir'
+  require_relative 'prg'
   asm,source,cible,*zones=ARGV
   asm=File.absolute_path(asm) if asm.include?('/')
   original=File.binread(source)
-  magic,texte,donnees,bss,symboles,_,options,absolu=original.unpack('nN6n')
-  raise 'Invalid TOS program' unless magic==0x601a && symboles==0 && absolu==0
-  image=texte+donnees
-  memoire=image+bss
-  charge=original.byteslice(28..)
+  source_prg=NgPrg.new(original)
+  raise 'Invalid TOS program' unless source_prg.symbols.zero? && source_prg.relocatable?
+  image=source_prg.size
+  memoire=source_prg.ram
+  charge=original.byteslice(NgPrg::HEADER..)
   # Les littéraux ajoutent au plus un octet pour 255, plus un jeton.
   # Pour une suite de petites copies, chacune récupère au moins un octet.
   best=zones.delete('--best')
@@ -157,8 +174,7 @@ if __FILE__==$PROGRAM_NAME
     raise 'Expected --best with --sector=1..65536' unless best && sector.between?(1,65536)
   end
   raid_ok=memoire-charge.size>4096+charge.size/255
-  raise 'Unsafe BSS margin' unless image.even? && bss.even? && (raid_ok || best)
-  raise 'Truncated TOS program' if charge.size<image+4
+  raise 'Unsafe BSS margin' unless image.even? && source_prg.bss.even? && (raid_ok || best)
   dense=zones.delete('--dense')
   deep=zones.delete('--dense-deep')
   dense ||= deep
@@ -232,7 +248,7 @@ if __FILE__==$PROGRAM_NAME
            '-o','stub.bin',chdir:w,out:File::NULL,exception:true)
     stub=File.binread("#{w}/stub.bin")
     next if stub.size-flux.size>1024
-    entete=[magic,stub.size,0,memoire-stub.size,0,0,options,0].pack('nN6n')
+    entete=[0x601a,stub.size,0,memoire-stub.size,0,0,source_prg.flags,0].pack('nN6n')
     entete+stub+"\0"*4
   end
   # Ne jamais agrandir un programme en mode automatique. À occupation
@@ -267,7 +283,7 @@ if __FILE__==$PROGRAM_NAME
       flux=encode.call(charge)
       trial.call(flux,'plain',nil,nil)
       raise 'Unexpected stub length' unless result
-      Prediction.each_layout(charge,ranges,texte,donnees,auto:auto,workspace:workspace) do |tag,data,table,layout|
+      Prediction.each_layout(charge,ranges,source_prg.text,source_prg.data,auto:auto,workspace:workspace) do |tag,data,table,layout|
         # Conserver le seuil et le parseur des anciennes constructions.
         legacy=!auto && !use_dense && !optimal
         stream=legacy ? RaidPack.compresse(data) : encode.call(data)

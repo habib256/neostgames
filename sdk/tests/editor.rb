@@ -9,8 +9,8 @@ Dir.mktmpdir do |w|
   rows = Array.new(32){|y| Array.new(16){|x| y<16 ? 2 : (x<5 ? -1 : 3)}}
   File.binwrite("#{w}/grid.png",indexed_png(rows))
   bank,seq,boxes = %w[grid.nga steps.ngs boxes.txt].map{|f| "#{w}/#{f}"}
-  File.write("#{w}/steps","1 8 0 4 2\n0 8 1 -4 -2\n")
   [['st',104,250,'masked','8'],['ste',162,750,'sparse','16']].each do |m,rom,t,format,shifts|
+    File.write("#{w}/steps","1 8 0 4 2\n0 8 1 -4 -2\n")
     dir = "#{w}/#{m}"
     dest = "#{dir}/VIEW.PRG"
     system(NGTOOL,'anim',"#{w}/grid.png",'--frame','16x16','--format',format,
@@ -60,6 +60,32 @@ Dir.mktmpdir do |w|
            '--console-log',"#{w}/console",out:File::NULL,err:"#{w}/log",exception:true)
     raise 'Overwrite guard failed' unless File.binread(file)==expected &&
       File.binread("#{w}/console").include?('Cannot save')
-    puts "#{m} preview: timing, movement, boxes, editor, save and overwrite guard OK"
+    # La pose quitte le cadre des deux côtés. Ses zones débordent sur le
+    # fond transparent. Un trait horizontal ajouté au bord serait visible.
+    File.write("#{w}/steps",[-100,200,32767,-32768,108].map{|dy|"1 12 0 0 #{dy}\n"}.join)
+    File.write(boxes,"1 2 2 10 10\n")
+    system(NGTOOL,'sequence',"#{w}/steps",'--anim',bank,'--loop','-o',seq,exception:true)
+    system(*build,exception:true)
+    system(*cmd,'--frames',(t+145).to_s,'--shot-from',t.to_s,'--shot-every','3',"#{w}/#{m}_edge",
+           '--scancode-at',(t+134).to_s,'01',out:File::NULL,err:"#{w}/log",exception:true)
+    positions = Dir["#{w}/#{m}_edge*.ppm"].sort.first(44).map do |path|
+      image = File.binread(path)
+      at = ->(x,y){image.byteslice(15+3*((38+y)*416+48+x),3).bytes}
+      rows = (0...200).select{|y|at.call(160,y)!=bg}
+      case rows
+      when (0..7).to_a then edge=0
+      when (192..199).to_a then edge=199
+      when (92..107).to_a then edge=100
+      when [] then edge=nil
+      else raise "#{m}: unexpected clipped rows #{rows.inspect}"
+      end
+      [0,199,100].each do |y|
+        raise "#{m}: stale or truncated outline" unless (at.call(154,y)!=bg)==(y==edge) && at.call(156,y)==bg
+      end
+      edge
+    end
+    runs = positions.chunk_while{|a,b|a==b}.map(&:first)
+    raise "#{m}: clipped sequence #{runs.inspect}" unless runs.each_cons(5).include?([0,199,nil,100,0])
+    puts "#{m} preview: timing, clipped movement and boxes, editor, save and overwrite guard OK"
   end
 end

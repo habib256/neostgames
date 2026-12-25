@@ -8,6 +8,10 @@ c:
 	AVEC_C=1 sh examples/scroll/build.sh
 test: all
 	ruby tests/modules.rb
+	ruby tests/prg.rb
+	ruby tests/headless.rb
+	ruby tests/build_cache.rb
+	ruby tests/raid_fast.rb --host
 	ruby tests/dense.rb
 	ruby tests/optimal.rb
 	ruby tests/select.rb
@@ -34,11 +38,12 @@ inputs:
 	mkdir -p examples/entrees/out
 	"$(VASM)" -m68000 -Ftos -no-opt -nosym -o examples/entrees/out/PAD.PRG examples/entrees/pad.s
 test-inputs: inputs
+	ruby tests/input.rb
 	ruby tests/entrees.rb
 	ruby tests/ikbd.rb
 	ruby tests/sortie.rb
 
-.PHONY: ngtool test-ngtool test-sparse test-clip
+.PHONY: ngtool test-ngtool test-sparse test-atlas test-clip
 ngtool:
 	cmake -S tools/ngtool -B out/ngtool -DCMAKE_BUILD_TYPE=Release
 	cmake --build out/ngtool --config Release
@@ -50,11 +55,15 @@ test-ngtool: ngtool
 	ruby tests/assets.rb
 	ruby tests/columns.rb
 	ruby tests/strips.rb
+	ruby tests/atlas.rb
 	ruby tests/bank.rb
 	ruby tests/verify_bank.rb
 	ruby tests/manifest.rb
 	ruby tests/motion.rb
 	ruby tests/sample.rb
+
+test-atlas: ngtool
+	ruby tests/atlas.rb --studio
 
 test-sparse: test-ngtool
 	ruby tests/sparse.rb
@@ -70,11 +79,14 @@ bench-anim: ngtool
 	out/bin/ngtool budget "$(ANIM)"
 	ruby benchmarks/anim.rb "$(ANIM)"
 
-.PHONY: preview test-scenes
+.PHONY: atlas preview test-scenes
+atlas: ngtool
+	ruby tools/atlas.rb "$(ANIM)" "$(PAL)" "$(FRAME)"
+
 preview:
 	ruby examples/preview/build.rb "$(ANIM)" "$(PAL)" "$(SEQ)" "$(BOXES)"
 
-test-scenes: test-diagnostic test-ngtool test-assets test-cutscene test-menu test-clip test-sparse
+test-scenes: test-diagnostic test-ngtool test-assets test-cutscene test-menu test-save test-clip test-sparse
 	ruby tests/scenes.rb
 	ruby tests/preview.rb
 	ruby tests/editor.rb
@@ -137,13 +149,16 @@ test-cutscene: ngtool
 	ruby tests/cutscene.rb
 	COAST_SCRIPT=1 ruby tests/coast.rb
 
-.PHONY: menu test-menu
+.PHONY: menu test-menu test-save
 menu: ngtool
 	COAST_MENU=1 UI_OUT=out/menu ruby examples/ui/build.rb
 
 test-menu: ngtool
 	ruby tests/menu.rb
 	ruby tests/menu_video.rb
+
+test-save: ngtool
+	ruby tests/save.rb
 
 .PHONY: bench-profile
 bench-profile:
