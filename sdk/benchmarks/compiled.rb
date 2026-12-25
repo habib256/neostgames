@@ -1,4 +1,6 @@
 require 'tmpdir'
+require 'digest'
+require 'json'
 require_relative '../tools/pose_compiler'
 require_relative '../tools/pack'
 require_relative '../tests/probe'
@@ -39,6 +41,7 @@ def footprint(w,pose,source,inside)
   %w[Masked Sparse Compiled].to_h do |kind|
     asm = "    section text\n"
     standalone = inside && kind=='Compiled'
+    asm << "NG_SPRITE_PAIRS equ 1\n" if pose.shifts==8 && !standalone
     asm << "NG_SPRITE equ 1\n" unless standalone || kind=='Sparse'
     asm << "    include \"asm/common/#{kind=='Sparse' ? 'sparse' : 'silhouette'}.i\"\n" unless standalone
     asm << source if kind=='Compiled'
@@ -56,7 +59,11 @@ def footprint(w,pose,source,inside)
 end
 
 def measure(path,frame)
-  pose = CompiledPose.new(File.binread(path),frame)
+  bank = File.binread(path)
+  pose = CompiledPose.new(bank,frame)
+  identity = {bank:File.basename(path),sha256:Digest::SHA256.hexdigest(bank),frame:frame,shifts:pose.shifts}
+  results = []
+  step = 16/pose.shifts
   report = PhaseReport.new(path,frame) if ENV['PHASES']=='1'
   rows = pose.rows
   shapes = regions(rows)
@@ -73,7 +80,7 @@ def measure(path,frame)
     File.binwrite("#{w}/masked",pose.masked)
     File.binwrite("#{w}/sparse",pose.sparse)
     records = cases.flat_map do |x,y|
-      [x+pose.px,y+pose.py,*reference(rows,x,y)]
+      [x+pose.px,y+pose.py,*reference(rows,x-x%step,y)]
     end
     File.binwrite("#{w}/cases",records.pack('n*'))
     tables = {'Rect'=>[1,*rect],'Bands'=>[bands.size,*bands.flatten]}
@@ -85,13 +92,15 @@ def measure(path,frame)
     end
     tables['Columns'] = index+data
     tables.each{|name,list|File.binwrite("#{w}/#{name}",list.pack('n*'))}
-    puts "#{File.basename(path)} #{pose.width}x#{pose.height} pivot=#{pose.px},#{pose.py} visible=#{rows.flatten.count{|c|c>=0}}"
-    footprint(w,pose,source,inside).each{|k,(c,d,z)|puts "#{k} code=#{c} data=#{d} raw=#{c+d} packed=#{z}"}
+    puts "#{File.basename(path)} #{pose.width}x#{pose.height} shifts=#{pose.shifts} pivot=#{pose.px},#{pose.py} visible=#{rows.flatten.count{|c|c>=0}}"
+    sizes = footprint(w,pose,source,inside)
+    sizes.each{|k,(c,d,z)|puts "#{k} code=#{c} data=#{d} raw=#{c+d} packed=#{z}"}
     config = {Px:pose.px,Py:pose.py,Groups:pose.groups,Height:pose.height,
               CasesCount:cases.size,NG_TRACE_MAX:[bands.size,pose.groups].max}
+    config[:NG_SPRITE_PAIRS] = 1 if pose.shifts==8
     if inside
       config[:InsideOnly] = 1
-      visible = cases.map{|x,y|x.between?(0,320-pose.width) && y.between?(0,200-pose.height) ? 1 : 0}
+      visible = cases.map{|x,y|(x-x%step).between?(0,320-pose.width) && y.between?(0,200-pose.height) ? 1 : 0}
       File.binwrite("#{w}/visible",visible.pack('C*'))
     end
     File.write("#{w}/test.s",config.map{|k,v|"#{k} equ #{v}\n"}.join+File.read('benchmarks/compiled.s'))
@@ -112,7 +121,15 @@ def measure(path,frame)
         raise "Invalid #{k} counts #{t.transform_values(&:size)}" unless keys.all?{|label|t[label].size==n}
         lengths = t["End#{k}"].zip(t[k]).map{|a,b|a-b}
         center = lengths.take(16)
-        cycles[k] = center if kinds.include?(k)
+        if kinds.include?(k)
+          cycles[k] = center.each_slice(step).map(&:first)
+          code,data,packed = sizes.fetch(k)
+          whole = !!(inside && k=='Compiled')
+          results << identity.merge(machine:m,renderer:k,inside_only:whole,
+            code_bytes:code,data_bytes:data,ram_bytes:code+data,raid_bytes:packed,
+            mean_cycles:center.sum/16.0,max_cycles:center.max,max_frame_pct:100.0*center.max/160256,
+            edge_mean_cycles:whole ? nil : lengths[16,32].sum/32.0)
+        end
         details = if kinds.include?(k)
                     inside && k=='Compiled' ? ' whole sprites only' : ' edges=%.1f'%(lengths[16,32].sum/32.0)
                   else
@@ -125,7 +142,25 @@ def measure(path,frame)
       report&.print_cycles(m,cycles)
     end
   end
+  results
 end
 
 abort 'Usage: ruby benchmarks/compiled.rb POSE.nga ...' if ARGV.empty?
-ARGV.each{|path|measure(path,Integer(ENV.fetch('FRAME','0'),10))}
+output,baseline = ENV.values_at('POSE_REPORT','POSE_BASELINE')
+if output && [*ARGV,baseline].compact.any?{|f|File.expand_path(f)==File.expand_path(output) || File.identical?(f,output)}
+  abort 'Use a distinct pose report path'
+end
+before = JSON.parse(File.read(baseline),symbolize_names:true).fetch(:poses) if baseline
+rows = ARGV.flat_map{|path|measure(path,Integer(ENV.fetch('FRAME','0'),10))}
+if before
+  # Seul le centre reste comparable quand on active --inside.
+  keys = %i[sha256 frame machine renderer]
+  rows.each do |row|
+    ref = before.find{|r|r.values_at(*keys)==row.values_at(*keys)}
+    abort "No matching baseline for #{row[:bank]} #{row[:machine]} #{row[:renderer]}" unless ref
+    fields = %i[ram_bytes raid_bytes mean_cycles max_cycles]
+    row[:delta] = fields.to_h{|f|[f,row.fetch(f)-ref.fetch(f)]}
+    puts "#{row[:bank]} #{row[:machine]} #{row[:renderer]} delta "+row[:delta].map{|k,v|"#{k}=#{v}"}.join(' ')
+  end
+end
+File.write(output,JSON.pretty_generate(poses:rows)+"\n") if output

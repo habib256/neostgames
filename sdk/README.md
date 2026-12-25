@@ -466,7 +466,10 @@ See the [measurements](docs/TRACES.md).
 
 The optional `make test-compiled` and `make bench-compiled ANIM=out/walk.nga FRAME=0`
 targets compare prototype code generation with generic renderers for
-masked 16-shift banks. See [benchmark constraints](docs/CONTRATS.md#poses-compilées).
+masked 8- and 16-shift banks. Generate a bank with `ngtool anim --shifts 8`
+when the sprite's left edge can snap to even pixels. The compiler reads
+the shift count from the bank. Use `NG_SPRITE_PAIRS` with that bank for
+edge clipping. See [benchmark constraints](docs/CONTRATS.md#poses-compilées).
 Use `INSIDE=1` with `bench-compiled` to measure a standalone version that
 skips the entire sprite if any edge of its cell falls outside the page.
 Generate it with `ruby tools/pose_compiler.rb --inside walk.nga 0 Hero > hero.i`.
@@ -475,6 +478,20 @@ Add `PHASES=1` to `bench-anim` or `bench-compiled` to print the group
 counts alongside measured cycles per shift on emulated ST and STE.
 The three-renderer comparison uses the central positions. Its byte
 column describes the input masked bank. See [sprite timings and sizes](docs/CONTRATS.md#poses-compilées).
+
+Save a report to compare both machines across builds. The second command
+also shows how much memory the standalone version saves for this pose.
+
+```sh
+make bench-compiled ANIM=out/walk.nga FRAME=0 POSE_REPORT=out/before.json
+make bench-compiled ANIM=out/walk.nga FRAME=0 INSIDE=1 \
+  POSE_BASELINE=out/before.json POSE_REPORT=out/after.json
+```
+
+The comparison requires the same bank contents and frame. Deltas are
+current minus baseline for resident bytes, RaidPack bytes and mean and
+peak cycles at the center. Each report also includes the peak share of
+a 50 Hz PAL frame and separate edge timings when clipping is supported.
 
 ### Preview and replay on Atari
 

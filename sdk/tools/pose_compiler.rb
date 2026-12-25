@@ -3,12 +3,12 @@ require_relative 'nga'
 # Une routine spécialisée par pose. Le chemin de bord garde les données
 # décalées d'origine et utilise Silhouette avec la phase déjà sélectionnée.
 class CompiledPose
-  attr_reader :width,:height,:px,:py,:masked,:groups
+  attr_reader :width,:height,:px,:py,:masked,:groups,:shifts
 
   def initialize(bank,frame)
     anim = Nga.new(bank)
-    raise 'Expected a masked NGA1 with 16 shifts, width <= 112' unless
-      anim.shifts==16 && anim.sparse.zero? && anim.width<=112
+    raise 'Expected a masked NGA1, width <= 112' unless anim.sparse.zero? && anim.width<=112
+    @shifts = anim.shifts
     @width,@height = anim.width,anim.height
     @px,@py = anim.px,anim.py
     @groups = width/16+1
@@ -17,7 +17,7 @@ class CompiledPose
     @phases.each_with_index do |blocks,shift|
       blocks.each_with_index do |(mask,*planes),i|
         raise 'Nonzero transparent pixels' if planes.any?{|bits|bits&mask!=0}
-        x = i%groups*16-shift
+        x = i%groups*16-shift*(16/shifts)
         outside = (0...16).sum{|b|(x+b).between?(0,width-1) ? 0 : 1<<(15-b)}
         raise 'Invalid phase padding' unless mask&outside==outside
       end
@@ -32,7 +32,7 @@ class CompiledPose
     offsets = []
     data = ''.b
     @phases.each do |blocks|
-      offsets << 32+data.size
+      offsets << 2*shifts+data.size
       bits = blocks.map{|block|block.first==65535 ? '0' : '1'}.join
       data << [bits.ljust((bits.size+15)/16*16,'0')].pack('B*')
       blocks.each{|block|data << block.pack('n5') unless block.first==65535}
@@ -54,26 +54,30 @@ class CompiledPose
     short = 32+phases.sum{|lines|lines.size*8}<32768
     size = short ? 'w' : 'l'
     edge = inside ? '.out' : '.clip'
+    # En huit phases, X pair donne déjà le déplacement dans la table
+    # de mots. L'arrondi se fait après la soustraction du pivot.
+    scale = (short ? 2 : 4)*shifts/16
+    index = {1=>'',2=>'add.w d3,d3',4=>'lsl.w #2,d3'}.fetch(scale)
     asm = <<~ASM
       ; A0 page, D0.W/D1.W coordonnées du pivot.
     ASM
     asm << <<~ASM unless inside
       ; A1 pose masquée pour les bords.
-          ifd NG_SPRITE_PAIRS
-          fail "Compiled poses need 16 shifts"
+          #{shifts==8 ? 'ifnd' : 'ifd'} NG_SPRITE_PAIRS
+          fail "Compiled pose expects #{shifts} shifts"
           endc
           iflt NG_SPRITE_GAUCHE-#{width}
           fail "Silhouette left clipping range too small"
           endc
     ASM
+    asm << "#{label}\n"
+    [px,py].each_with_index do |pivot,i|
+      asm << "    sub.w ##{pivot},d#{i}\n    bvs.s .out\n" unless pivot.zero?
+    end
+    asm << "    and.w #-2,d0\n" if shifts==8
     asm << <<~ASM
-      #{label}
-          sub.w ##{px},d0
-          bvs.s .out
-          sub.w ##{py},d1
-          bvs.s .out
-          move.w d0,d3
-          and.w #15,d3
+          moveq ##{shifts==8 ? 14 : 15},d3
+          and.w d0,d3
           ; Les deux comparaisons non signées écartent aussi X ou Y négatif.
           cmp.w ##{320-width},d0
           bhi.s #{edge}
@@ -85,7 +89,7 @@ class CompiledPose
           add.w d0,d1
           adda.w d1,a0
           lea .table(pc),a1
-          #{short ? 'add.w d3,d3' : 'lsl.w #2,d3'}
+          #{index}
           move.#{size} (a1,d3.w),d3
           jmp (a1,d3.#{size})
       .out
@@ -102,7 +106,7 @@ class CompiledPose
           cmp.w #200,d1
           bge.s .out
           move.w ##{height},d2
-          mulu ##{groups*height*10},d3
+          mulu ##{groups*height*10*shifts/16},d3
           adda.l d3,a1
           and.w #-16,d0
           tst.w d1
@@ -126,7 +130,7 @@ class CompiledPose
           jmp Silhouette
     ASM
     asm << ".table\n"
-    16.times{|i|asm << "    dc.#{size} .p#{i}-.table\n"}
+    shifts.times{|i|asm << "    dc.#{size} .p#{i}-.table\n"}
     phases.each_with_index do |lines,i|
       asm << ".p#{i}\n"
       lines.each{|line|asm << "    #{line}\n"}

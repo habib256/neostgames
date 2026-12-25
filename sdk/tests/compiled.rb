@@ -1,5 +1,6 @@
 require_relative 'ngfixture'
 require_relative '../tools/pose_compiler'
+require 'json'
 
 def reject
   yield
@@ -35,7 +36,31 @@ Dir.mktmpdir do |w|
   reject{CompiledPose.new(bank.dup.tap{|s|s.setbyte(-1,1)},1)}
   reject{pose.source("Hero\n    rts")}
   puts 'Compiled: NGA1 validation, opacity, frame index, pivot and sparse reference OK'
+  %w[masked sparse].each do |format|
+    system(NGTOOL,'anim',"#{w}/grid.png",'--frame','32x13','--pivot','7,8','--shifts','8',
+           '--format',format,'-o',"#{w}/#{format}8.nga",exception:true)
+  end
+  paired = CompiledPose.new(File.binread("#{w}/masked8.nga"),1)
+  raise 'Paired phases mismatch' unless paired.rows==pose.rows && paired.shifts==8 &&
+    paired.sparse==Nga.new(File.binread("#{w}/sparse8.nga")).pose(1)
   %w[0 1].each do |inside|
-    system({'FRAME'=>'1','PHASES'=>'1','INSIDE'=>inside},'ruby','benchmarks/compiled.rb',"#{w}/masked.nga",exception:true)
+    path="#{w}/poses#{inside}.json"
+    previous=inside=='1' ? "#{w}/poses0.json" : nil
+    system({'FRAME'=>'1','PHASES'=>'1','INSIDE'=>inside,'POSE_REPORT'=>path,'POSE_BASELINE'=>previous},
+           'ruby','benchmarks/compiled.rb',
+           "#{w}/masked.nga","#{w}/masked8.nga",exception:true)
+    rows=JSON.parse(File.read(path)).fetch('poses')
+    raise 'Missing sprite measurements' unless rows.size==12 && rows.all? do |r|
+      r['ram_bytes']==r['code_bytes']+r['data_bytes'] && r['raid_bytes']>0 &&
+        r['max_cycles']>=r['mean_cycles'] && r['max_frame_pct']==100.0*r['max_cycles']/160256
+    end
+    next unless previous
+    rows.each do |r|
+      if r['renderer']=='Compiled'
+        raise 'Invalid standalone comparison' unless r['delta']['ram_bytes']<0 && r['edge_mean_cycles'].nil?
+      else
+        raise 'Unexpected reference difference' unless r.fetch('delta').values.all?(&:zero?)
+      end
+    end
   end
 end
