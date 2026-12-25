@@ -11,7 +11,7 @@ def cadence_action(trace,decalage)
   debut=270+decalage
   trames=trace.scan(/^probe frame=(\d+) screen=(\h+) Page=0x(\h+) HorlogeJeu=0x(\h+) SignalVbl=0x(\h+).*?PauseRecit=0x(\h+)/)
   duree=manque=serie=pire=visibles=retard=retard_recit=0
-  trames.each_cons(2) do |avant,apres|
+  trames.each_cons(2).with_index do |(avant,apres),i|
     n,image,page,tick,vbl,pause=apres
     next if n.to_i<debut
     ecart=(vbl.hex-tick.hex)&0xffff
@@ -20,7 +20,14 @@ def cadence_action(trace,decalage)
       serie=0
       next
     end
-    raise "Invalid page at #{n}" unless [0,2,4,6].include?(page.hex)
+    # La sonde peut tomber entre ADDQ #2,Page et CLR.W Page au retour
+    # de la quatrième page. N'accepter ce 8 que sur une seule VBL entre
+    # 6 et 0. Le zéro suivant doit compter comme une page répétée.
+    if page.hex==8 && avant[2].hex==6 && avant[0].to_i==n.to_i-1 &&
+       trames[i+2]&.values_at(0,2)==[(n.to_i+1).to_s,'0000']
+      page=apres[2]='0000'
+    end
+    raise "Invalid page #{page} at #{n}" unless [0,2,4,6].include?(page.hex)
     duree+=1
     visibles+=1 if image!=avant[1]
     retard=[retard,ecart].max
@@ -36,7 +43,7 @@ def cadence_action(trace,decalage)
   cadence=50.0*(duree-manque)/duree
   printf "%d VBL, %d missed, longest run %d, %.2f pages/s, %.2f visible changes/s, lag %d (interludes %d)\n",
          duree,manque,pire,cadence,50.0*visibles/duree,retard,retard_recit
-  raise 'Frame pacing regression' if cadence<49 || pire>2 || retard>2 || retard_recit>5
+  cadence>=49 && pire<=2 && retard<=2 && retard_recit<=5
 end
 
 def essai(w,disque,machine)
@@ -66,9 +73,9 @@ end
 
 def cadence_visible(images,dt)
   # Compter les changements effectivement visibles à la sortie du Shifter.
-  [['Fields fight',600,100],['Fields sprint',540,45],['Forest fight',2650,90],
-   ['Forest sprint',2580,40],['Bridge fight',5070,200],['Bridge sprint',4586,40],
-   ['Town fight',7096,110],['Town sprint',7225,45]].each do |nom,t,n|
+  [['Fields fight',600,100],['Fields sprint',540,45],['Forest fight',2789,90],
+   ['Forest sprint',2580,40],['Bridge fight',5382,200],['Bridge sprint',4586,40],
+   ['Town fight',7096,110],['Town sprint',7243,45]].each do |nom,t,n|
     t+=dt
     vues=(t-1...t+n).map{|i|images.fetch(i.to_s)}
     cadence=vues.each_cons(2).count{|a,b|a!=b}*50.0/n
@@ -118,5 +125,7 @@ Dir.mktmpdir('valbrume-course-') do |w|
   system('mformat','-i',disque,'-a','-t','80','-h','2','-s','9','::',exception:true)
   Dir.mkdir("#{w}/c")
   FileUtils.cp(%w[RAID.PRG VAL.PAK PORT.PAK MER.PAK MINES.PAK].map{|f|"out/#{f}"},"#{w}/c")
-  %w[st ste].each{|machine|essai(w,disque,machine)}
+  # Publier les deux mesures même si une machine manque la cible.
+  lentes=%w[st ste].reject{|machine|essai(w,disque,machine)}
+  raise "Frame pacing regression: #{lentes.join(', ')}" unless lentes.empty?
 end

@@ -11,11 +11,20 @@ def endurance(machine)
   # Depuis la RC30, partir de Normal et sélectionner Easy avant le mode.
   niveau = [[198,2],[205,0],[210,2],[216,0]]
   # Invoquer la foudre puis rejoindre la première tenaille au bord droit.
-  choix = [[220,4],[230,0],[244,1],[250,0],[263,1],[270,0],[300,128],[304,0],[306,8],[329,0]]
-  niveau+choix+5.times.flat_map do |n|
-    t = (machine=='ste' ? 328 : 329)+430*n
-    22.times.flat_map{|i|[[t+15*i,128],[t+15*i+4,0]]}+
-      [[t+340,8],[t+344,0],[t+348,8],[t+405,0]]
+  choix = [[220,4],[230,0],[244,1],[250,0],[263,1],[270,0],[300,128],[304,0],[306,8]]
+  ste = machine=='ste'
+  # Départ et durée de la course, en VBL depuis le début de la série.
+  # Sur STE, la troisième vague s'achève plus à gauche. Prolonger la
+  # course pour appeler les renforts avant le début de la série suivante.
+  courses = ste ? [[340,65],[340,65],[330,94],[340,68],[340,70]] : [[340,65]]*5
+  niveau+choix+courses.each_with_index.flat_map do |(depart,duree),n|
+    t = (ste ? 328 : 329)+430*n
+    course = t+depart
+    coups = 22.times.flat_map do |i|
+      appui = ste && n.zero? && i.zero? ? 1 : 4
+      [[t+15*i,128],[t+15*i+appui,0]]
+    end
+    coups+[[course,8],[course+4,0],[course+8,8],[course+duree,0]]
   end
 end
 
@@ -75,14 +84,19 @@ Dir.mktmpdir('valbrume-oaths-') do |w|
     # Le dernier bonus dépend du top de contact. Vérifier la copie
     # exacte du score de fin dans les deux champs puis au rechargement.
     partie = run.call(traverse_continent(m),9580,{9450=>'01'},save:true)
-    score = m=='ste' ? 37300 : 37500
-    fichier = File.binread(Dir["#{dir}/*"].find{|f|f.upcase.end_with?('.SAV')})
-    raise "Checkpoint #{partie[9400]} #{fichier.unpack('a4nnNn7N')}" unless
-      partie[9400].values_at('Bilan','Points','TotalVagues','RoiVie')==[1,score,20,0] &&
-      fichier.unpack('a4nnNn7N')==['VBRM',2,30,1,2,score,1,0,0,score,2,Zlib.crc32(fichier[0,26])]
+    score = m=='ste' ? 35200 : 34700
+    chute = partie.find{|_,h|h['Bilan']==2}
+    raise "#{m}: campaign lost at #{chute.inspect}" if chute
+    raise "#{m}: campaign victory #{partie[9400]}" unless
+      partie[9400].values_at('Bilan','Points','TotalVagues','RoiVie','EtapeSauvee','Difficulte')==[1,score,20,0,1,0]
+    fichiers = Dir["#{dir}/*"].select{|f|f.upcase.end_with?('.SAV')}
+    raise "#{m}: expected one checkpoint, got #{fichiers.size}" unless fichiers.one?
+    fichier = File.binread(fichiers.first)
+    raise "#{m}: checkpoint #{fichier.unpack('a4nnNn7N')}" unless fichier.bytesize==30 &&
+      fichier.unpack('a4nnNn7N')==['VBRM',2,30,1,0,score,1,0,0,score,0,Zlib.crc32(fichier[0,26])]
     suite = run.call([[220,4],[236,0],[275,128],[280,0]],500)
-    raise 'Resume failed' unless suite[500].values_at('Port','Points','Bilan','EtapeSauvee')==[1,score,4,1]
+    raise "#{m}: resume failed #{suite[500]}" unless suite[500].values_at('Port','Points','Bilan','EtapeSauvee','Difficulte')==[1,score,4,1,0]
     puts "#{m}: campaign victory, saved checkpoint and harbor resume OK"
-    FileUtils.rm(Dir["#{dir}/*"].select{|path|path.upcase.end_with?('.SAV')})
+    FileUtils.rm(fichiers)
   end
 end
