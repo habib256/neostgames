@@ -14,9 +14,10 @@ Dir.mktmpdir do |w|
                '--frames',(t+1110).to_s,'--shot-from',t.to_s,'--shot-every','10',"#{w}/#{m}_",
                '--key-hold','5']
     # Maintien bas, feu très bref, retour, réouverture, validation de la scène 2.
+    # La flèche bas pendant le maintien du manche ne doit pas avancer deux fois.
     # À +122 le feu tombe pendant Entrée. La seconde page doit rester ouverte.
     {10=>'02',48=>'00',60=>'80',61=>'00',122=>'80',123=>'00'}.each{|dt,b| command.push('--joy-at',(t+dt).to_s,b)}
-    {90=>'01',120=>'1c',150=>'50',180=>'1c',1050=>'39'}.each{|dt,b| command.push('--scancode-at',(t+dt).to_s,b)}
+    {12=>'50',90=>'01',120=>'1c',150=>'50',180=>'1c',1050=>'39'}.each{|dt,b| command.push('--scancode-at',(t+dt).to_s,b)}
     system(*command,out:File::NULL,err:"#{w}/log",exception:true)
     frames = Dir["#{w}/#{m}_*.ppm"].sort.map{|path| File.binread(path)}
     settings[m] = frames.first
@@ -37,7 +38,11 @@ Dir.mktmpdir do |w|
       end
     end
     digits.call(34,302,7,'002500')
-    %w[007500 006250 005000].each_with_index{|s,i|digits.call(102,114,80+22*i,s)}
+    # Les clés DG, BL et CE redeviennent des numéros de scène à l'écran.
+    %w[007500 006250 005000].each_with_index do |s,i|
+      digits.call(102,48,80+22*i,format('%02d',6-i))
+      digits.call(102,114,80+22*i,s)
+    end
     raise 'Exit ignored' if frames[102]==frames.last
     puts "#{m}: held joystick, one-frame fire, overlapping Enter and fire, back, scene 2 and top three scores OK"
   end

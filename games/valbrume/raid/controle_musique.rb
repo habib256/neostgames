@@ -1,11 +1,10 @@
 # Comparer la sortie du PSG émulé à la partition d'origine, avant
 # compression. Les bruitages empruntent C et parfois la période du bruit.
 require_relative 'generators/partition'
+require_relative '../../../sdk/tools/headless'
 
 def controle_musique(trace,fichier,attendus)
-  ym=File.binread(fichier)
-  raise 'Invalid YM capture' unless ym.start_with?('YM6!LeOnArD!')
-  audio=ym.byteslice(34..).split("\0",4).last
+  audio=NgHeadless.ym_frames(fichier)
   acte=-1
   precedent=nil
   pistes=nil
@@ -56,7 +55,8 @@ def controle_musique(trace,fichier,attendus)
       note=Partition.cloche(accord,degre).fetch(position%6)
       [2,3,6,7,9].each_with_index{|r,i|attendu[r]=note.getbyte(i)}
     end
-    obtenu=audio.byteslice((n-1)*16,11).bytes
+    raise 'Missing previous YM frame' if n.zero?
+    obtenu=audio.fetch(n-1).first(11)
     obtenu[7]&=63
     registres=h['SonActif']==0 ? (0..10) : [0,1,2,3,8,9]
     registres.each do |r|

@@ -5,10 +5,12 @@ mkdir -p out
 asm=${VASM:-../../tools/bin/vasmm68k_mot}
 # Générateurs indépendants, lancés ensemble. Attendre chacun pour son code.
 attente=
-for outil in 'ruby pistes.rb' 'ruby fond.rb' 'ruby bandeaux.rb' 'ruby police.rb' 'ruby air.rb' 'node squelette.js'; do
-    $outil & attente="$attente $!"
+for lot in pistes fond bandeaux police air squelette; do
+    ruby fabrique.rb "$lot" & attente="$attente $!"
 done
-for pid in $attente; do wait "$pid"; done
+status=0
+for pid in $attente; do wait "$pid" || status=1; done
+[ "$status" = 0 ] || exit 1
 "$asm" -m68000 -Fbin -no-opt -quiet -L out/banque.lst -o out/banque.bin banque.s
 ruby banque.rb
 "$asm" -m68000 -Ftos -nosym -no-opt -quiet -L out/glisse.lst -o out/SNOW.PRG glisse.s

@@ -8,6 +8,11 @@ To start on any of the 50 slopes, press **Down** or **K** at the main title. Cho
 
 From the repository root, `make run-valbrume-iii` builds and plays the disk in NeoST. `make test-valbrume-iii` runs the emulated descents. Use `LONG=1 make test-valbrume-iii` to play the first four levels in full, jumping at the cues. Use `MACHINES=ste ENDURANCE=1 make test-valbrume-iii` for two hours of simulated play on the STE, or set `MACHINES=st` for the ST. The automated skier reads obstacle positions from the emulator and sends only joystick inputs. It uses spare lives and starts a new run at the end of a game. The build needs VASM, Ruby, a C99 host compiler (`HOSTCC`, default `cc`), Node.js, ImageMagick 7 and mtools.
 
+The SDK caches the tracks, landscapes, banners, font, music and sprites
+independently. Changing `BRAM` rebuilds the sprites. The bank and program
+are assembled on each build. Use `make FORCE=1 valbrume-iii` to regenerate
+all six sets.
+
 ## Controls
 
 Bram waits at the top until you start. In NeoST, give the game window focus and press **Fire**, **I**, **Up**, **Return** or **Space**. The first screen is the full descent. Left and Right at the title select short lessons.

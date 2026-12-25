@@ -490,9 +490,7 @@ module Voyage
     adresses=[]
     atlas=''.b
     motifs={}
-    Dir.mktmpdir do |w|
-      exe=File.join(w,'dense')
-      system(ENV.fetch('HOSTCC','cc'),'-std=c99','-O3','../../sdk/tools/dense.c','-o',exe,exception:true)
+    NgDense.with_encoder do |encode|
       20.times do |i|
         lignes=if i==19
           plan('vallee',320)
@@ -506,8 +504,7 @@ module Voyage
         # Le brasero du col voyage avec sa vue. Il occupe ensuite la fin
         # de la réserve commune, au lieu de rester en mémoire partout.
         raw << File.binread('out/etincelles.bin') if i==19
-        flux,err,ok=Open3.capture3(exe,stdin_data:raw,binmode:true)
-        raise "Screen #{i}: #{err}" unless ok.success? && NgDense.unpack(flux)==raw
+        flux=encode.call(raw)
         adresses<<"Atlas+#{atlas.bytesize}"
         atlas<<flux
         atlas<<"\0" if atlas.bytesize.odd?

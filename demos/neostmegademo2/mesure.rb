@@ -1,9 +1,8 @@
 # Mesure isolée sur disquette neuve : même position FAT, mêmes options,
 # copie de la RAM du ST après restitution et avant tout relogement.
-require 'tmpdir'
+require_relative '../../sdk/tools/headless'
 require 'open3'
 Dir.chdir(__dir__)
-root=File.absolute_path(ENV.fetch('NEOST_ROOT'))
 asm=ENV.fetch('VASM',File.absolute_path('../../tools/bin/vasmm68k_mot'))
 compare=ARGV.delete('--compare')
 if compare
@@ -52,9 +51,9 @@ noms.each do |nom|
       disk="#{w}/bench.st"
       system('sh','../../sdk/tools/disque.sh',disk,'BENCH',"#{w}/TEST.PRG","#{w}/DATA.LZ",exception:true)
       n=850+bloc.size/150
-      system("#{root}/build/neost-headless","#{root}/roms/tos104uk.img",'--machine','st','--mem','1m',
-             '--disk',disk,'--disk-ro','--frames',(n+1).to_s,'--dump-at',n.to_s,'0','1048576',"#{w}/ram",
-             exception:true)
+      cmd=NgHeadless.command('st','--disk',disk,'--disk-ro','--frames',(n+1).to_s,
+                             '--dump-at',n.to_s,'0','1048576',"#{w}/ram")
+      system(*cmd,exception:true)
       ram=File.binread("#{w}/ram")
       pos=ram.index('CHRONO68') or raise 'Loader missing'
       addr,a,b,c,d=ram[pos+8,20].unpack('N5')

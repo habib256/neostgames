@@ -6,6 +6,7 @@ class Prediction
   # Le choix final dépend du PRG assemblé, décodeur et alignement inclus.
   # Sans région explicite, traiter DATA ou l'image sans relogements.
   def self.each_layout(bytes,ranges,text,data,auto:,workspace:)
+    bytes = bytes.b
     layouts = {}
     layouts['requested'] = ranges unless ranges.empty?
     if auto
@@ -56,7 +57,7 @@ class Prediction
   def self.split_layout(bytes,areas,block)
     groups = areas.filter_map{|o,n|[o,n-n%block] if n>=block}
     return if groups.empty?
-    filtered = bytes.dup
+    filtered = bytes.b
     groups.each{|o,n|filtered[o,n]=split_words(bytes.byteslice(o,n),block:block)}
     yield "split-#{block}",filtered,{groups:groups,unit:block}
   end
@@ -65,6 +66,7 @@ class Prediction
   # fin de région plus courte qu'un bloc, y compris un dernier octet seul.
   def self.split_words(bytes,block:2048)
     raise ArgumentError, 'Invalid block size' unless block.between?(32,32*65536) && block%32==0
+    bytes = bytes.b
     out = ''.b
     (bytes.bytesize/block).times do |i|
       raw = bytes.byteslice(i*block,block)
@@ -93,6 +95,8 @@ class Prediction
   # Ne retirer que des octets qui existent à l'identique dans la banque
   # conservée en mémoire. Les deux intervalles peuvent avoir des bases distinctes.
   def self.shared(data,at,source,offset,n)
+    data = data.b
+    source = source.b
     raise ArgumentError,'Invalid shared region' if [at,offset,n].any?(&:negative?) ||
       at+n>data.size || offset+n>source.size || data.byteslice(at,n)!=source.byteslice(offset,n)
     data.byteslice(0,at)+data.byteslice(at+n..)
@@ -101,6 +105,7 @@ class Prediction
   # Différences en mots, puis octets de même rang. Les deux opérations
   # s'inversent séparément en mémoire sur le 68000.
   def self.columns(data,width,delta:nil)
+    data = data.b
     raise ArgumentError,'Incomplete record' unless width>0 && data.size%width==0
     if delta
       filter=new(data)
@@ -116,6 +121,7 @@ class Prediction
   # Un masque et quatre plans par groupe. Les couleurs restent contiguës
   # pour le lecteur de paires, même lorsque les masques sont transposés.
   def self.masked_pairs(data,split:false)
+    data = data.b
     raise ArgumentError,'Incomplete masked record' unless data.size%10==0
     masks=''.b
     colors=''.b
@@ -127,8 +133,8 @@ class Prediction
   end
 
   def initialize(original)
-    @original = original
-    @flux = original.dup
+    @original = original.b
+    @flux = @original
     @blocs = []
     @zones = []
   end
@@ -137,7 +143,7 @@ class Prediction
   # droite, zéro pour des trajectoires codées par différence arithmétique.
   def ajouter(offset, taille, pas, voisin)
     fin = offset + taille
-    raise 'Invalid predictor range' unless offset >= 0 && fin <= @flux.size &&
+    raise 'Invalid predictor range' unless offset >= 0 && fin <= @original.size &&
       [offset, taille, pas].all?(&:even?) && pas.between?(2,65534) &&
       pas < taille && voisin.abs*2 < pas && voisin.abs <= 127
     raise 'Overlapping banks' if @zones.any? { |a,b| a < fin && offset < b }
@@ -152,8 +158,10 @@ class Prediction
   end
 
   def transformer(inverse)
+    # Un nouvel encodage repart des mêmes octets, même après ajout de zones.
+    bytes = inverse ? @flux : @original
     # La fenêtre source peut recouvrir la cible déjà reconstruite.
-    mots = @flux.unpack('n*')
+    mots = bytes.unpack('n*')
     source = inverse ? mots : mots.dup
     @blocs.each do |offset,pas,voisin,dernier|
       debut = offset/2
@@ -169,7 +177,7 @@ class Prediction
         end
       end
     end
-    mots.pack('n*') + (@flux.size.odd? ? @flux[-1] : ''.b)
+    mots.pack('n*') + (bytes.size.odd? ? bytes[-1] : ''.b)
   end
 
   def encoder

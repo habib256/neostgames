@@ -20,6 +20,7 @@ asm/common/dense_safe.i
 asm/common/fade.i
 asm/common/font.i
 asm/common/ikbd.i
+asm/common/input.i
 asm/common/interleave.i
 asm/common/ligne.i
 asm/common/menu.i
@@ -34,6 +35,7 @@ asm/common/replay.i
 asm/common/restore.i
 asm/common/ruban.i
 asm/common/runs.i
+asm/common/save.i
 asm/common/sequence.i
 asm/common/silhouette.i
 asm/common/sparse.i
@@ -108,6 +110,7 @@ examples/scroll/scroll.s
 examples/ui/build.rb
 examples/ui/menu.i
 examples/ui/menu.rb
+examples/ui/profile.i
 examples/ui/rank.i
 examples/ui/script.i
 examples/ui/script.rb
@@ -117,7 +120,10 @@ include/c/ng_scroll.h
 tests/assets.rb
 tests/assets_scene.rb
 tests/assets_scene.s
+tests/atlas.js
+tests/atlas.rb
 tests/bank.rb
+tests/build_cache.rb
 tests/clip.rb
 tests/clip.s
 tests/columns.rb
@@ -135,10 +141,13 @@ tests/dma.rb
 tests/dma.s
 tests/editor.rb
 tests/entrees.rb
+tests/headless.rb
 tests/ikbd.rb
 tests/ikbd.s
 tests/impacts.rb
 tests/impacts.s
+tests/input.rb
+tests/input.s
 tests/manifest.rb
 tests/menu.rb
 tests/menu.s
@@ -151,12 +160,15 @@ tests/ngfixture.rb
 tests/ngtool.rb
 tests/optimal.rb
 tests/preview.rb
+tests/prg.rb
 tests/probe.rb
 tests/profile.rb
 tests/raid_fast.rb
 tests/restore.rb
 tests/restore.s
 tests/sample.rb
+tests/save.rb
+tests/save.s
 tests/scenes.rb
 tests/scroll.sh
 tests/select.rb
@@ -172,6 +184,7 @@ tests/ui.s
 tests/verify_bank.rb
 tools/atlas.html
 tools/atlas.rb
+tools/build_cache.rb
 tools/columns.rb
 tools/dense.c
 tools/dense.rb
@@ -179,6 +192,7 @@ tools/diagnostic.rb
 tools/disque.sh
 tools/font.rb
 tools/ghostty.rb
+tools/headless.rb
 tools/menu.rb
 tools/nga.rb
 tools/ngtool/CMakeLists.txt
@@ -214,6 +228,7 @@ tools/pack68/test.rb
 tools/pose.js
 tools/pose_compiler.rb
 tools/prediction.rb
+tools/prg.rb
 tools/profile.rb
 tools/profile_diff.rb
 tools/rig/engine.js
@@ -225,6 +240,7 @@ tools/rig/workbench.js
 tools/runs.rb
 tools/select.rb
 tools/selected_bank.rb
+tools/sprite.js
 tools/storage.rb
 tools/strips.rb
 tools/studio.js

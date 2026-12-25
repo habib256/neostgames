@@ -168,6 +168,18 @@ module.exports={
 .045555430
 .032222220
 ..0000000`,
+  // Le plat du marteau vu de dessous. Les deux joues restent lisibles
+  // lorsque le manche arrive à la verticale en haut du cadre.
+  ferLeve:`
+..0000...0000
+.05aa50005a540
+05a5545a5545430
+054439a9a934430
+043329a8a923320
+043327999723320
+033221787122210
+.0322100012210
+..0000...0000`,
   foulard:`
 ...........00000
 ......00000b98760

@@ -1,7 +1,6 @@
 # Imposer toutes les entrées de la boucle déroulée, avec des adresses
 # impaires et des copies qui se recouvrent. Produire le témoin en Ruby.
 require 'tmpdir'
-require_relative 'probe'
 require_relative '../tools/pack'
 
 source = ''.b
@@ -22,7 +21,7 @@ lengths.rotate(3).each_with_index do |count,i|
   (count+4).times{expected << expected.getbyte(-distance)}
 end
 source << 0
-raise 'Invalid RaidPack fixture' unless RaidPack.verifie(source)==expected
+raise 'Invalid RaidPack fixture' unless RaidPack.verifie(source,expected:expected.size)==expected
 Dir.mktmpdir do |w|
   File.binwrite("#{w}/raw",expected)
   File.binwrite("#{w}/lz",source)
@@ -35,12 +34,25 @@ Dir.mktmpdir do |w|
   long << "Z"*literal << [1].pack('n')
   RaidPack.longueur(long,count-19)
   long << 0
+  raise 'Invalid long run' unless RaidPack.verifie(long,expected:literal+count)=='Z'*(literal+count)
   File.binwrite("#{w}/long",long)
   # Distance nulle ou avant la sortie, mot incomplet, extensions tronquées,
   # longueurs hors tampon et dernier jeton avec copie annoncée.
   bad = [[[],0],[[1],0],[[0,0],4],[[0,0,1,0],4],[[16,7,0,0,0],5],
          [[16,7,0,2,0],5],[[16,7,0,1,0],4],[[16,7,0,1,0],6],
-         [[31,7,0,1,255],20],[[240,255],32],[[32,7],2],[[32,7,8],1]]
+         [[31,7,0,1,255],20],[[240,255],32],[[32,7],2],[[32,7,8],1],
+         [[17,7],1],[[16,7,0,1],5],[[16,7,0],5]]
+  bad.each do |bytes,capacity|
+    begin
+      RaidPack.verifie(bytes.pack('C*'),expected:capacity)
+    rescue RuntimeError
+      next
+    end
+    raise "Accepted invalid RaidPack stream: #{bytes.inspect}, expected #{capacity} bytes"
+  end
+  puts "RaidPack host: #{bad.size} rejections, overlapping copies and long runs OK"
+  next if ARGV==['--host']
+  require_relative 'probe'
   checks = bad.each_with_index.map do |(bytes,capacity),i|
     <<-ASM
           lea Bad#{i},a0

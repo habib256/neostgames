@@ -4,21 +4,16 @@
 Dir.chdir(__dir__)
 abort 'Set PACK68_HOME, see sdk/tools/pack68/UTILISATION.md' unless ENV['PACK68_HOME'] && File.directory?(ENV['PACK68_HOME'])
 require_relative '../../sdk/tools/pack68/pack'
+require_relative '../../sdk/tools/prediction'
 require 'fileutils'
 FileUtils.mkdir_p('out/zx0')
 FileUtils.cp("#{Pack68::HOME}/zx0.bin",'out/zx0.bin')
 
 def flux(donnees)
   nom="out/zx0/#{Digest::SHA256.hexdigest(donnees)[0,24]}"
-  unless File.file?(nom)
-    Dir.mktmpdir do |d|
-      # Pack68 ajoute huit octets de garde, remis plus bas.
-      Pack68.pack('zx0',donnees,"#{d}/flux")
-      File.binwrite(nom,File.binread("#{d}/flux/data.bin")[0..-9])
-    end
-  end
+  bloc=Pack68.cached_stream('zx0',donnees,nom)
   FileUtils.touch(nom)
-  File.binread(nom)
+  bloc
 end
 def somme(octets) = octets.unpack('N*').sum&0xffffffff
 def complete(octets) = octets+"\0"*(-octets.bytesize%4)
@@ -42,25 +37,21 @@ raise 'Uneven banks' unless images.size.even? && motifs.size%4==0
 bram=images+lignes+motifs+masques
 bram << "\0" if bram.size.odd?
 # Octets de même poids côte à côte : les flux y gagnent beaucoup.
-range=->(b,n){n.times.map{|k|(k...b.size).step(n).map{|i|b.getbyte(i)}.pack('C*')}.join}
 plans={}
-plans['BRAM']=colis('BRAM',0,0,0,range[images,2]+lignes+range[motifs,4]+masques+"\0"*(masques.size%2),0)
+plans['BRAM']=colis('BRAM',0,0,0,Prediction.columns(images,2)+lignes+Prediction.columns(motifs,4)+masques+"\0"*(masques.size%2),0)
 {'SEA'=>'out/MER.PRG','CLIMB'=>'montee/out/CLIMB.PRG'}.each do |nom,prg|
   o=File.binread(prg)
-  magic,texte,donnees,reserve,symboles,_,_,absolu=o.unpack('nN6n')
-  raise "Bad program #{prg}" unless magic==0x601a && symboles==0 && absolu==0
-  image=texte+donnees
-  trou=image-bram.size
-  raise "Bram must close the data of #{prg}" unless o.byteslice(28+trou,bram.size)==bram && trou.even?
-  table=o.byteslice(28+image..)
+  programme=NgPrg.new(o)
+  raise "Bad program #{prg}" unless programme.symbols.zero? && programme.relocatable?
+  reserve=programme.bss
+  trou=programme.size-bram.size
+  raise "Bram must close the data of #{prg}" unless o.byteslice(NgPrg::HEADER+trou,bram.size)==bram && trou.even?
   # Aucun relogement dans les dessins.
-  place=table.unpack1('N')
-  table.byteslice(4..).each_byte{|b|break if b==0;place+=b==1 ? 254 : b}
-  raise "Relocation inside Bram in #{prg}" unless place<trou
+  raise "Relocation inside Bram in #{prg}" if programme.relocations.any?{|place|place+4>trou}
   # Compteurs DBRA du nettoyage et de la copie par groupes de huit longs.
   raise "Bad BSS size in #{prg}" unless reserve.even? && reserve.between?(32,32*65536)
   raise "Bad program size in #{prg}" unless trou.between?(32,32*65536)
-  plans[nom]=colis(nom,texte,donnees,reserve,o.byteslice(28,trou)+table,trou)
+  plans[nom]=colis(nom,programme.text,programme.data,reserve,o.byteslice(NgPrg::HEADER,trou)+programme.table,trou)
 end
 # Le lanceur déplace les dessins entre deux emplacements disjoints.
 # Les deux copies des programmes ne sont gardées que si elles tiennent
@@ -95,4 +86,7 @@ File.open('out/jauges.i','w') do |f|
   end
 end
 # Ne garder que les flux récents.
-Dir['out/zx0/*'].sort_by{|f|-File.mtime(f).to_f}.drop(12).each{|f|File.delete(f)}
+Dir['out/zx0/*'].grep(%r{/\h{24}\z}).sort_by{|f|-File.mtime(f).to_f}.drop(12).each do |f|
+  File.delete(f)
+  FileUtils.rm_f("#{f}.sha256")
+end

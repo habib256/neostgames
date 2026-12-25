@@ -5,6 +5,59 @@ const editing=()=>!$('studio').hidden
 const comparing=()=>editing()&&pressed('compare')
 const duration=k=>clip.track[k].ticks
 const notify=text=>$('notice').textContent=text
+function showMask(value){
+  if(value)pause(true)
+  mark($('mask'),value)
+  $('inspector').hidden=!value
+  $('stage').parentElement.classList.toggle('inspecting',value)
+}
+function inspectMask(){
+  const {w,h}=clip,mirror=pressed('mirror')
+  const {cols,phases,masked,visible,bounds}=Sprite.analyse(Pose.pixels(clip,clip.track,frame),w,h,mirror)
+  const slider=$('shift'),n=+$('shifts').value,step=16/n
+  const dx=Math.floor(+slider.value/step)*step
+  slider.step=step;slider.max=16-step;slider.value=dx
+  $('offset').value=pad(dx)
+  const phase=phases[dx]
+  for(const key of ['empty','mixed','opaque'])$(key).textContent=phase[key]+' '+key
+  const [x,y,bw,bh]=bounds
+  $('extent').textContent=visible?visible+' px · '+bw+'×'+bh+' at '+x+','+y:'Empty frame'
+  const sparse=phases.reduce((bytes,p,i)=>i%step?bytes:bytes+p.sparse,0)
+  $('memory').textContent='Frame · Masked '+masked*n+' B · Sparse '+sparse+' B'+(sparse>65536?' (over 64 KiB)':'')
+
+  // Les trois aperçus partagent l'origine décalée, sans guides de l'éditeur.
+  const [colour,keep,groups]=['checker','keep','groups'].map(id=>{
+    const canvas=$(id)
+    canvas.width=w+16;canvas.height=h
+    return canvas.getContext('2d')
+  })
+  if(mirror){colour.translate(w+dx,0);colour.scale(-1,1)}
+  draw(colour,clip,frame,mirror?0:dx,0,w,h)
+  keep.fillStyle='white';keep.fillRect(0,0,w+16,h)
+  keep.fillStyle='black'
+  phase.masks.forEach((mask,j)=>{
+    const x=j%cols*16,y=Math.floor(j/cols)
+    groups.fillStyle=mask===65535?'#373b45':mask?'#ffbf69':'#83d6be'
+    groups.fillRect(x,y,16,1)
+    for(let b=0;b<16;b++)if(!(mask&(0x8000>>b)))keep.fillRect(x+b,y,1,1)
+  })
+  groups.fillStyle='#0002'
+  for(let col=1;col<cols;col++)groups.fillRect(16*col,0,1,h)
+}
+async function downloadPng(c,k){
+  try{
+    const single=k!==undefined,a=document.createElement('a')
+    a.download=c.actor+' - '+c.action+(single?' '+pad(k+1):'')+'.png'
+    if(!single&&!c.sheet)a.href=c.src
+    else{
+      const pixels=i=>Pose.pixels(c,c.track,i)
+      const png=await Sprite.png(c,single?[pixels(k)]:c.track.map((_,i)=>pixels(i)))
+      a.href=URL.createObjectURL(png)
+      setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+    }
+    a.click()
+  }catch(e){notify('PNG export failed: '+e.message)}
+}
 function raster(c,k){
   if(!c.sheet){
     c.sheet=document.createElement('canvas')
@@ -75,6 +128,7 @@ function loadProject(doc){
   if(clip)select(tracks.keys().next().value||clip)
 }
 function setupMotion(){
+  if(parseInt(ink,16)>=clip.palette.length)ink='0'
   $('palette').replaceChildren()
   clip.palette.forEach((color,i)=>{
     const b=button('palette','',()=>{ink=i.toString(16);$('tool').value='paint';render()})
@@ -240,7 +294,6 @@ function initStudio(){
     if(gesture?.id!==e.pointerId)return
     gesture=null;changed()
   }
-  $('sheet').onclick=()=>{$('sheet').href=clip.sheet?clip.sheet.toDataURL():clip.src}
   $('project').onclick=async()=>{
     try{
       const blob=new Blob([JSON.stringify(project())],{type:'application/json'})

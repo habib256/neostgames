@@ -1,18 +1,10 @@
 # Rangs, total de la partie et reprise. MACHINES=st ou ste. CAPTURES=dossier
 # garde les vues du menu, du bilan et des retrouvailles.
 require 'open3'
-require 'tmpdir'
-require 'fileutils'
 require_relative 'test_parcours'
 Dir.chdir(__dir__)
-ROOT=ENV.fetch('NEOST_ROOT')
-TAILLES=File.binread('out/MER.PRG',8,2).unpack('N2')
-SYM=File.read('out/mer.lst').scan(/^(\w+) +0([012]):(\h{8})$/).to_h do |nom,section,adresse|
-  [nom,adresse.hex+TAILLES.take(section.to_i).sum]
-end
 
 class Reprises < Parcours
-  def pose(nom,n) = envoie("poke #{(@base+SYM.fetch(nom)).to_s(16)} #{format('%04x',n)}")
   def verifie(nom,voulu)
     return if mot(nom)==voulu
     etat=%w[Etape Suite RangTemps RangChocs RangContres RangPrime RangTotal Reprise].map{|k|[k,mot(k)]}.to_h
@@ -238,23 +230,9 @@ class Reprises < Parcours
   end
 end
 
-def lance(cmd,fin,*options)
-  trace,log,rc=Open3.capture3(*cmd,'--frames',fin.to_s,'--probe-every','1','--probe','v=70:4',*options)
-  raise log unless rc.success? && !log.include?('halted')
-  trace.lines.grep(/^probe frame=/).last[/v=0x(\h+)/,1].hex
-end
-
-Dir.mktmpdir('rang') do |dir|
-  image=File.join(dir,'game.st')
-  FileUtils.cp('out/Beyond.st',image)
-  ENV.fetch('MACHINES','st ste').split.map do |m|
-    Thread.new do
-      cmd=["#{ROOT}/build/neost-headless","#{ROOT}/roms/tos#{m=='st' ? '104' : '162'}uk.img",
-           '--machine',m,'--mem','1m','--disk',image,'--disk-ro']
-      etat=File.join(dir,"#{m}.state")
-      vbl=lance(cmd,m=='st' ? 3800 : 4300,'--save-state',etat)
-      Reprises.new(cmd,vbl-SYM.fetch('Vertical'),etat).joue
-      puts "#{m.upcase} ranks OK"
-    end
-  end.each(&:join)
-end
+ENV.fetch('MACHINES','st ste').split.map do |m|
+  Thread.new do
+    SondeMer.demarrage(m){|cmd,base,etat|Reprises.new(cmd,base,etat).joue}
+    puts "#{m.upcase} ranks OK"
+  end
+end.each(&:join)

@@ -1,3 +1,4 @@
+require_relative '../../../sdk/tools/headless'
 require_relative 'reference'
 require_relative 'pierre'
 require_relative 'position'
@@ -10,8 +11,8 @@ fond=Toile.new(320,200,0).salle.l.map{|l|l.map{|c|rgb[c]}.join}
 %w[st ste].each do |m|
   debut=m=='st' ? 250 : 750
   images=440.times.map do |n|
-    b=File.binread(format('%s/%s%05d.ppm',ARGV.fetch(0),m,debut+n))
-    200.times.map{|y|b.byteslice(15+((38+y)*416+48)*3,960)}.join
+    b=NgHeadless.screen(format('%s/%s%05d.ppm',ARGV.fetch(0),m,debut+n))
+    NgHeadless.region(b)
   end
   # Suivre le disque blanc à travers le décor, hors des deux corps.
   [[106..116,6,7],[162..177,3,10],[338..351,6,5],[416..431,3,7]].each do |plage,pas,largeur|

@@ -19,7 +19,7 @@ Dir.mktmpdir do |w|
       raise 'Unexpected DMA' unless t['Stereo'].empty?
       next
     end
-    rows = File.binread("#{w}/ste.ym").byteslice(34..).split("\0",4).last.bytes.each_slice(16).to_a
+    rows = NgHeadless.ym_frames("#{w}/ste.ym")
     wav = File.binread("#{w}/ste.wav")
     raise 'Unexpected WAV format' unless wav.start_with?('RIFF') &&
       wav.unpack('v2V',offset:20)==[1,2,48000]

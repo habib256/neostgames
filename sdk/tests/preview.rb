@@ -21,6 +21,7 @@ Dir.mktmpdir do |w|
            '--scancode-at',(t+112).to_s,'3b',
            '--joy-at',(t+46).to_s,'02','--joy-at',(t+50).to_s,'00',
            '--scancode-at',(t+56).to_s,'13',
+           '--scancode-at',(t+65).to_s,'25',
            '--joy-at',(t+66).to_s,'08','--joy-at',(t+82).to_s,'00',
            '--scancode-at',(t+88).to_s,'13','--scancode-at',(t+98).to_s,'19',
            '--scancode-at',(t+138).to_s,'01',out:File::NULL,err:"#{w}/log",exception:true)
@@ -29,7 +30,7 @@ Dir.mktmpdir do |w|
       data = File.binread(path)
       raise 'Unexpected screen' unless data.start_with?("P6\n416 285\n255\n")
       badges << [1,9].map{|x|data.byteslice(15+3*(235*416+48+x),3).bytes.min>200}
-      [160,192,50].map{|x|data.byteslice(15+3*(138*416+48+x),3).bytes}
+      [[160,100],[192,100],[50,100],[192,112]].map{|x,y|data.byteslice(15+3*((38+y)*416+48+x),3).bytes}
     end
     [[20,true],[42,false],[63,true]].each do |i,force|
       expected = [true,force && m=='ste']
@@ -39,8 +40,8 @@ Dir.mktmpdir do |w|
     raise 'No animation' unless colors.size==2 && colors.all?{|r,g,b|b==0 && [r,g].min==0 && [r,g].max>200}
     raise 'Pause ignored' unless frames[14..21].map(&:first).uniq.size==1
     raise 'Step ignored' unless frames[27][0]!=frames[20][0] && frames[27][0]==frames[31][0]
-    raise 'Move or restoration failed' unless frames[44][1]==frames[31][0] && frames[44][0]==frames[44][2]
-    raise 'Replay did not rewind' unless frames[52][0]==frames[31][0] && frames[52][1]==frames[44][2]
+    raise 'Move or restoration failed' unless frames[44][3]==frames[31][0] && frames[44][0,3].uniq.size==1
+    raise 'Replay did not rewind' unless frames[52]==frames[31]
     raise 'Replay did not restore movement' unless frames[64]==frames[44]
     raise 'Escape ignored' if frames.last[2]==frames.first[2]
     puts "#{m} preview: playback, pause, step, movement, replay, restoration and exit OK"

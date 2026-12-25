@@ -8,7 +8,7 @@ end
 # F et B comptent les frappes simples et basses. Les autres durées sont
 # en VBL. C/L = double appui droite/gauche, G = marche, J/K = saut
 # vers la gauche/droite pour passer la flèche et atteindre l'archer.
-def traverse_continent(machine='st')
+def traverse_continent(machine='st',combat_roi:true)
   gestes=choisit_facile
   ste=machine=='ste'
   parcours=[
@@ -52,7 +52,8 @@ def traverse_continent(machine='st')
       gestes.merge!(t=>{'G'=>4,'J'=>5,'K'=>9}.fetch(action),t+n=>0)
     end
   end
-  gestes.merge!(duel(ste ? 8226 : 8224)).sort
+  gestes.merge!(duel(ste ? 8226 : 8224)) if combat_roi
+  gestes.sort
 end
 
 def gestes_iles

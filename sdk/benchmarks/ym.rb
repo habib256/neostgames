@@ -51,13 +51,7 @@ def mix(score,cues)
 end
 
 def check_dump(path,expected)
-  ym = File.binread(path)
-  magic,n,flags,drums,clock,hz,_,extra = ym.unpack('a12NNnNnNn')
-  raise 'Expected raw PAL YM6' unless magic=='YM6!LeOnArD!' && flags==0 && drums==0 &&
-    clock>0 && hz==50 && extra==0
-  data = ym.byteslice(34..).split("\0",4)[3]
-  raise 'Incomplete YM6 dump' unless data && data.size==n*16+4 && data.end_with?('End!')
-  rows = data.byteslice(0,n*16).bytes.each_slice(16).to_a
+  rows = NgHeadless.ym_frames(path)
   marks = rows.each_index.select{|i|rows[i].first(7)==[173,11,206,9,237,7,17]}
   raise "Unexpected sync markers #{marks}" unless marks.size==1 && marks.first>0
   start = marks.first

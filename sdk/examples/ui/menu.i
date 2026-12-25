@@ -3,10 +3,21 @@
     lea Settings,a2
     move.b EtatExtensions+NG_RESTORE_STE,d0
     bsr NgMenuInit
+    move.l Preferences,Settings+NgMenuValues+4
+    tst.b EtatExtensions+NG_RESTORE_STE
+    beq.s .normal
+    move.w Preferences+4,Settings+NgMenuValues+8
+.normal
     lea ScenesPage,a0
     lea Scenes,a2
     move.b EtatExtensions+NG_RESTORE_STE,d0
     bsr NgMenuInit
+    lea MenuKeys,a0
+    lea MenuCodes,a1
+    moveq #(MenuCodesEnd-MenuCodes)/2,d0
+    bsr NgInputInit
+    tst.l d0
+    bmi Finish
     NgRestoreIkbd MenuReceive
     move.w #24,Phase
     bsr PaletteStep
@@ -38,40 +49,9 @@ MenuRedraw
     NgAfficheEcran
 MenuPoll
     stop #$2300
-    ; Le front feu peut être plus bref qu'une VBL.
-    move.w #$2700,sr
-    move.b Stick,d1
-    move.b Fire,d2
-    clr.b Fire
-    move.w #$2300,sr
-    and.b #$8f,d1
-    and.b #$80,d2
     lea MenuKeys,a0
-    lea MenuCodes,a1
-    moveq #0,d4
-    moveq #0,d5
-.keys
-    move.b (a1)+,d4
-    tst.b (a0,d4.w)
-    beq.s .next
-    bset d5,d1
-.next
-    addq.w #1,d5
-    cmp.w #4,d5
-    bne.s .check
-    moveq #6,d5
-.check
-    cmp.w #8,d5
-    blo.s .keys
-    tst.b MenuKeys+$39
-    beq.s .input
-    bset #7,d1
-.input
+    bsr NgInputRead
     move.b Held,d3
-    ; Une validation maintenue sur une touche absorbe le front du feu.
-    bpl.s .merge
-    clr.b d2
-.merge
     move.b d1,Held
     bsr NgActions
     movea.l CurrentMenu,a2
@@ -103,9 +83,13 @@ MenuPlay
     bsr PaletteStep
     bra MenuReady
 MenuReceive
-    NgReceptionIkbd MenuKeys,Packet,Stick,Fire
+    NgInputReceive MenuKeys
 RecordScene
     move.w Number,d0
+    move.w d0,d5
+    add.w d5,d5
+    lea SceneKeys(pc),a0
+    move.w -2(a0,d5.w),d5
     mulu #1250,d0
     moveq #1,d1
     lea Scores,a0
@@ -117,7 +101,9 @@ RecordScene
     rts
     include "examples/ui/rank.i"
 MenuResults
-    clr.b Fire
+    ; Écarter les appuis de la scène avant d'afficher les résultats.
+    lea MenuKeys,a0
+    bsr NgInputRead
     bsr MenuClear
     lea ResultLabels,a2
     moveq #(EndLabels-ResultLabels)/4,d0
@@ -138,11 +124,9 @@ MenuResults
     bsr PaletteStep
 .wait
     stop #$2300
-    tst.b MenuKeys+$39
-    bne Finish
-    tst.b MenuKeys+1
-    bne Finish
-    tst.b Fire
+    lea MenuKeys,a0
+    bsr NgInputRead
+    and.b #$c0,d2
     beq.s .wait
     bra Finish
 DrawRanks
@@ -151,12 +135,13 @@ DrawRanks
     moveq #80,d1
     moveq #6,d5
     move.w (a2)+,d7
+    beq.s .done
     subq.w #1,d7
 .row
     move.w d7,-(sp)
     move.w 2(sp),d0
-    moveq #0,d3
-    move.w 2(a2),d3
+    move.w 2(a2),d6
+    bsr CoastSceneNumber
     moveq #2,d4
     bsr NgScore
     move.w 2(sp),d0
@@ -169,6 +154,7 @@ DrawRanks
     add.w #22,d1
     move.w (sp)+,d7
     dbra d7,.row
+.done
     addq.l #2,sp
     rts
 MenuReady

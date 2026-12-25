@@ -2,7 +2,7 @@
 # les grottes. Trois voix à 50 Hz : A basse et batterie, B mélodie, C accords
 # ou écho. Chaque trame est déjà un jeu de registres R0 à R10 ; le jeu ne fait
 # que les recopier. Une croche dure dix trames, soit 150 à la noire.
-Dir.chdir(__dir__)
+Dir.chdir(__dir__) unless ARGV.include?('--build')
 CROCHE=10
 MESURE=8*CROCHE
 DEMI={'C'=>0,'D'=>2,'E'=>4,'F'=>5,'G'=>7,'A'=>9,'B'=>11}

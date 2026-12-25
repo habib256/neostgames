@@ -1,8 +1,6 @@
 # Parcours des Mines au joystick 1, de l'écran titre à la chute du Gardien.
 # Après raid/build.sh, lancer ruby raid/epreuve.rb depuis le dossier de la démo.
-require 'tmpdir'
-require 'fileutils'
-require 'open3'
+require_relative 'mesure'
 Dir.chdir(File.expand_path('..',__dir__))
 
 require_relative 'parcours'
@@ -11,40 +9,25 @@ require_relative 'parcours'
 # Le cadre reste affiché jusqu'à Feu, sans interrompre la musique.
 def verifie_recit(rep)
   [3200,6800,9600].zip(%w[out out/port out/mines]).each do |n,dossier|
-    image=File.binread(format('%s/acte%05d.ppm',rep,n)).split("\n",4).last
+    image=NgHeadless.screen(format('%s/acte%05d.ppm',rep,n))
     texte=File.binread("#{dossier}/raid-hud.dat",1280,8448+640).unpack1('B*')
-    pixels=40.times.map do |y|
-      image.byteslice(((38+28+y)*416+48+48)*3,256*3).bytes.each_slice(3).map{|r,g,b|r>200 ? '1' : '0'}.join
-    end.join
+    pixels=NgHeadless.region(image,48,28,256,40).bytes.each_slice(3).map{|r,g,b|r>200 ? '1' : '0'}.join
     raise "Missing story panel at frame #{n}" unless pixels==texte
   end
 end
 
-Dir.mktmpdir('mines-','/tmp') do |w|
-  Dir.mkdir("#{w}/c")
-  FileUtils.cp(%w[out/RAID.PRG out/PORT.PAK out/MER.PAK out/MINES.PAK],"#{w}/c")
-  disque="#{w}/empty.st"
-  File.open(disque,'wb'){|f|f.truncate(720*1024)}
-  system('mformat','-i',disque,'-a','-t','80','-h','2','-s','9','::',exception:true)
-  [['st',104,0],['ste',162,500]].each do |m,rom,dt|
-    sondes,statut=Open3.capture2('ruby','raid/mesure.rb',w,rom.to_s,m,(250+dt).to_s)
-    raise 'Probe calibration failed' unless statut.success?
-    sym=File.binread("#{w}/mesure.lst").scan(/^(\w+) +02:([0-9A-F]{8})$/).to_h.transform_values(&:hex)
-    base=sondes[/Page=(\h+)/,1].hex-sym.fetch('Page')
-    cmd=[File.join(ENV.fetch("NEOST_ROOT"),"build/neost-headless"),File.join(ENV.fetch("NEOST_ROOT"),"roms/tos#{rom}uk.img"),'--machine',m,'--mem','1m',
-         '--disk',disque,'--disk-ro','--gemdos',"#{w}/c",'--gemdos-ro','--auto','RAID.PRG',
-         '--frames',(7200+dt).to_s,*sondes.split]
-    %w[Vague Bilan TirMine GenreTir RoiVie Points Paysage Traversee FilmMer Secteur PauseRecit].each do |nom|
-      cmd+=['--probe',"#{nom}=#{(base+sym.fetch(nom)).to_s(16)}:2"]
-    end
+[['st',0],['ste',500]].each do |m,dt|
+  MesureRaid.essai(m) do |jeu|
+    w=File.dirname(jeu.dossier)
+    jeu.calibre(250+dt)
+    noms=MesureRaid::CADENCE+%w[Vague Bilan TirMine GenreTir RoiVie Points Paysage Traversee FilmMer Secteur PauseRecit]
+    cmd=jeu.commande('--frames',(7200+dt).to_s,'--probe-every','1',*jeu.lectures(noms))
     # Entrée depuis le titre sans écriture en mémoire. Le bouclier
     # doit contenir les huit gestes et la victoire n'utilise aucun orbe.
     royal=lambda do |actions,duree|
       partie=cmd.dup
       partie[partie.index('--frames')+1]=(duree+dt).to_s
-      %w[GardeFer Coeurs RoiPhase RoiStyle Orbe].each do |nom|
-        partie+=['--probe',"#{nom}=#{(base+sym.fetch(nom)).to_s(16)}:2"]
-      end
+      partie.concat(jeu.lectures(%w[GardeFer Coeurs RoiPhase RoiStyle Orbe]))
       {250=>129,254=>0}.merge(actions).each{|t,b|partie+=['--joy-at',(t+dt).to_s,'%02x'%b]}
       trace,log,ok=Open3.capture3(*partie)
       raise log unless ok.success? && !log.include?('halted')
@@ -71,9 +54,7 @@ Dir.mktmpdir('mines-','/tmp') do |w|
         long[long.index('--frames')+1]=fin.to_s
         long+=['--shot-from','2600','--shot-every','200',"#{rep}/acte"] if rep
         long+=['--ym-dump',"#{w}/sortie.ym"] if styles
-        %w[Coeurs Protection Contre Arrangement SonActif SousPas ReponseMusicale NoteReponse].each do |nom|
-          long+=['--probe',"#{nom}=#{(base+sym.fetch(nom)).to_s(16)}:#{nom=='Contre' ? 1 : 2}"]
-        end
+        long.concat(jeu.lectures(%w[Coeurs Protection Contre Arrangement SonActif SousPas ReponseMusicale NoteReponse]))
         actions.each{|t,b|long+=['--joy-at',t.to_s,'%02x'%b]}
         trace,log,statut=Open3.capture3(*long)
         raise log unless statut.success? && !log.include?('halted')

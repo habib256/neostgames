@@ -1,3 +1,4 @@
+require_relative '../../../sdk/tools/headless'
 require_relative '../../../sdk/tools/pack'
 
 # Vérifier les quatre plans indépendamment des différences de DAC ST/STE.
@@ -27,8 +28,7 @@ end
 
 # Captures du ST PAL, hors bordures du Shifter.
 def rendu(prefix,t)
-  data=File.binread(format('%s%05d.ppm',prefix,t)).split("\n",4).last
-  200.times.map{|y|data.byteslice(((38+y)*416+48)*3,320*3)}.join
+  NgHeadless.region(NgHeadless.screen(format('%s%05d.ppm',prefix,t)))
 end
 
 def legende(image,y,texte,x=0,centre:false)

@@ -2,9 +2,11 @@
 NG_SYSTEME equ 1
 NG_PAL equ 1
 NG_IKBD equ 1
+NG_INPUT equ 1
 NG_RESTORE equ 1
 NG_IKBD_ETAT equ 1
 NG_ANIM equ 1
+NG_CLIP equ 1
 NG_REPLAY equ 1
 NG_BLITTER equ 1
 NG_TRACE_MAX equ 3
@@ -40,8 +42,6 @@ Demarre
     sub.w Banque+8,d0
     lsr.w #1,d0
     move.w d0,Y
-    mulu #160,d0
-    move.w d0,Ligne
     ifd PREVIEW_SEQ
     lea Steps,a0
     move.l #StepsEnd-Steps,d0
@@ -56,6 +56,12 @@ Demarre
     move.l #TraceA,Avant
     move.l #TraceB,Arriere
     move.l #TraceC,Reserve
+    lea Touches,a0
+    lea Codes(pc),a1
+    moveq #(CodesEnd-Codes)/2,d0
+    bsr NgInputInit
+    tst.l d0
+    bmi Fin
     move.l #Vertical,$70.w
     NgRestoreIkbd Reception
 Boucle
@@ -97,32 +103,15 @@ Boucle
     tst.b Save
     bne Fin
     endc
-    NgLisManche Manche,Front
-    move.b d6,d1
     lea Touches,a0
-    lea Codes(pc),a1
-    moveq #0,d0
-    moveq #0,d2
-.clavier
-    move.b (a1)+,d2
-    tst.b (a0,d2.w)
-    beq.s .suite
-    bset d0,d1
-.suite
-    addq.w #1,d0
-    cmp.w #4,d0
-    blo.s .clavier
-    tst.b Touches+$39
-    beq.s .actions
-    bset #7,d1
-.actions
+    bsr NgInputRead
     ; R démarre ou arrête la capture. P restaure le point de départ.
     move.b Touches+$13,d0
     eor.b d0,ToucheR
     and.b ToucheR,d0
     move.b Touches+$13,ToucheR
     tst.b d0
-    beq.s .lecture
+    beq .lecture
     tst.b Mode
     beq.s .debut
     clr.b Mode
@@ -134,18 +123,19 @@ Boucle
     bsr CopyState
     endc
     move.w X,DepartX
+    move.w Y,DepartY
     move.w Index,DepartIndex
     move.b Temps,DepartTemps
     move.b Pause,DepartPause
     clr.b Ancien
-    move.w d1,-(sp)
+    movem.w d1-d2,-(sp)
     lea Flux,a0
     move.l #4096,d0
     moveq #0,d1
     moveq #50,d2
     bsr NgReplayInit
     move.l d0,Taille
-    move.w (sp)+,d1
+    movem.w (sp)+,d1-d2
     move.b #1,Mode
     bra .capture
 .lecture
@@ -169,6 +159,7 @@ Boucle
     bsr CopyState
     endc
     move.w DepartX,X
+    move.w DepartY,Y
     move.w DepartIndex,Index
     move.b DepartTemps,Temps
     move.b DepartPause,Pause
@@ -190,7 +181,6 @@ Boucle
     beq.s .direct
     lea Flux,a0
     move.l #4096,d0
-    moveq #0,d2
     bsr NgReplayNote
     tst.l d0
     bmi.s .plein
@@ -199,7 +189,6 @@ Boucle
 .plein
     clr.b Mode
 .direct
-    moveq #0,d2
     move.b Ancien,d3
     move.b d1,Ancien
     bsr NgActions
@@ -208,17 +197,29 @@ Boucle
     bpl.s .gauche
     not.b Pause
 .gauche
+    and.b #$3c,d1
+    beq.s .pas
+    move.w d2,-(sp)
+    moveq #0,d2
+    moveq #0,d3
     btst #2,d1
     beq.s .droite
-    cmp.w #-111,X
-    ble.s .droite
-    subq.w #2,X
+    subq.w #2,d2
 .droite
     btst #3,d1
-    beq.s .pas
-    cmp.w #317,X
-    bge.s .pas
-    addq.w #2,X
+    beq.s .haut
+    addq.w #2,d2
+.haut
+    btst #4,d1
+    beq.s .bas
+    subq.w #2,d3
+.bas
+    btst #5,d1
+    beq.s .place
+    addq.w #2,d3
+.place
+    bsr MovePose
+    move.w (sp)+,d2
 .pas
     ifd PREVIEW_SEQ
     bsr Tick
@@ -276,11 +277,11 @@ Dessine
     bsr NgPose
     bsr NgBlitWait
     move.w X,d0
-    adda.w Ligne,a0
+    move.w Y,d3
     ifd NG_SPARSE
-    bsr NgSparse
+    bsr NgSparseClip
     else
-    bsr Silhouette
+    bsr NgSpriteClip
     endc
     ifd PREVIEW_BOXES
     bsr ShowBoxes
@@ -316,8 +317,39 @@ Fin
     NgSortiePAL
 Retour
     rts
+
+; D2.W/D3.W = déplacement manuel ou pas de séquence. Borner en longs
+; pour pouvoir ressortir du cadre même après un delta de -32768.
+MovePose
+    lea X,a0
+    move.w Banque+6,d0
+    move.w #320,d1
+    bsr.s .axis
+    lea Y,a0
+    move.w Banque+8,d0
+    move.w #200,d1
+    move.w d3,d2
+.axis
+    neg.w d0
+    ext.l d0
+    ext.l d1
+    ext.l d2
+    move.w (a0),d4
+    ext.l d4
+    add.l d2,d4
+    cmp.l d0,d4
+    bge.s .high
+    move.l d0,d4
+.high
+    cmp.l d1,d4
+    ble.s .store
+    move.l d1,d4
+.store
+    move.w d4,(a0)
+    rts
+
 Reception
-    NgReceptionIkbd Touches,Paquet,Manche,Front
+    NgInputReceive Touches
 Vertical
     tst.b Echange
     beq.s .fin
@@ -339,7 +371,8 @@ Vertical
 .fin
     st Pret
     rte
-Codes dc.b $48,$50,$4b,$4d
+Codes dc.b $48,0,$50,1,$4b,2,$4d,3,$17,4,$25,5,$39,7
+CodesEnd
     section data
 Palette incbin "colors.pal"
 Banque incbin "bank.nga"
@@ -362,8 +395,6 @@ Hide ds.b 1
 State
 Player ds.b NG_SEQUENCE_BYTES
 Current ds.l 1
-Y ds.w 1
-Ligne ds.w 1
 StateEnd
 Saved ds.b StateEnd-State
 Save ds.b 1
@@ -386,14 +417,9 @@ TraceA ds.b NG_TRACE_BYTES
 TraceB ds.b NG_TRACE_BYTES
 Index ds.w 1
 X ds.w 1
-    ifnd PREVIEW_SEQ
 Y ds.w 1
-Ligne ds.w 1
-    endc
-Touches ds.b 128
-Paquet ds.b 1
-Manche ds.b 1
-Front ds.b 1
+    even
+Touches ds.b NG_INPUT_BYTES
 Temps ds.b 1
 Pret ds.b 1
 Ancien ds.b 1
@@ -401,6 +427,7 @@ Pause ds.b 1
 Echange ds.b 1
     even
 DepartX ds.w 1
+DepartY ds.w 1
 DepartIndex ds.w 1
 DepartTemps ds.b 1
 DepartPause ds.b 1

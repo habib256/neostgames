@@ -1,6 +1,7 @@
 # Fond en quatre plans et partition YM préparés sur l'hôte.
 require_relative '../../assets/valbrume/lettres'
 require_relative '../../sdk/tools/pack'
+require_relative '../../sdk/tools/toile'
 srand(1985)
 p = Array.new(200) { [0]*320 }
 def centre(p,y,s,z,c)
@@ -51,10 +52,8 @@ texte(logo,0,0,'MEGADEMO II',4,[6,6,7,7,7,7,8,8,8,8,2,2,1,1,6,6,5,5,4,4,4,3,3,3,
 end
 
 def plans(p)
-  p.map do |ligne|
-    raise 'Invalid width' unless ligne.size==320
-    ligne.each_slice(16).map { |bloc| 4.times.map { |b| bloc.reduce(0){|m,c|m*2+c[b]} }.pack('n4') }.join
-  end.join
+  raise 'Invalid width' unless p.all?{|ligne|ligne.size==320}
+  Toile.planar(p)
 end
 logo=plans(p.take(50))
 

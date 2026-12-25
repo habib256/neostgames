@@ -5,13 +5,14 @@ Dir.chdir(File.expand_path('../..',__dir__))
 def data(name)
   File.binread("out/#{name}")
 end
-[['actifs','route','reflets'],['campagne','raid','miroirs']].each do |bank,route,mirror_bank|
+[['actifs','salle-actifs','salle-reflets'],['reserve','salle-reserve','reserve-reflets'],
+ ['actifs','route','reflets'],['campagne','raid','miroirs']].each do |bank,route,mirror_bank|
   normal=data("#{route}.blc")
   residents=data("#{mirror_bank}.blc")
   inverse=data('inverse.dat').bytes
   raise 'Invalid bit reversal' unless 256.times.all?{|i|inverse[i]==i.to_s(2).rjust(8,'0').reverse.to_i(2)}
   raise 'Invalid mirror size' unless residents.bytesize%10==0 && residents.bytesize<=normal.bytesize
-  colors=[0,1,2,3,4,5,10,11,12,13,6,12,7,8,8,14]
+  colors=route.start_with?('salle-') ? (0..15).to_a : [0,1,2,3,4,5,10,11,12,13,6,12,7,8,8,14]
   blocks=data("#{bank}.blc").unpack('n*').each_slice(10).to_a
   raise 'Invalid forward bank' unless normal.bytesize==blocks.size*10
   blocks.each_with_index do |words,i|
@@ -31,7 +32,7 @@ end
       end
     end
   end
-  puts "#{bank}: verified #{blocks.size} blocks in both directions"
+  puts "#{route}: verified #{blocks.size} blocks in both directions"
 end
 # La disquette transpose les octets et change les indices sans déplacer
 # un seul motif de part et d'autre de la limite des miroirs résidents.

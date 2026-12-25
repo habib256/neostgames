@@ -37,9 +37,22 @@ tiers et le muret à pleine vitesse. Les bandes comportent seize décalages
 précalculés. Quatre pages permettent de présenter les images à la VBL.
 Les encres 9 et 15 animent l’eau et les lumières à des rythmes différents.
 
-Sur les deux portions de course mesurées dans NeoST sur ST et STE 1 Mo,
-le rempart avance de deux pixels à chacune des 64 puis 72 trames PAL,
-soit 50 images par seconde. Ce contrôle ne mesure pas toutes les actions.
+Sur le bord gauche du suivi, le dessin aligné lit les quatre blocs de
+chaque ligne à rebours, comme dans le Raid. Un tampon de dix octets
+suffit pour retourner les blocs absents de la banque miroir. Le rempart
+avance de deux pixels à chacune des 64 puis 72 trames PAL mesurées dans
+NeoST, sur ST et STE 1 Mo. Ce contrôle ne mesure pas toutes les actions.
 
-Le programme occupe 700 667 octets et réserve 131 524 octets de BSS.
-Il reste 27 648 octets sur la disquette.
+| Mesure | Avant | Avec le dessin aligné à gauche |
+| --- | ---: | ---: |
+| PRG brut en octets | 697 584 | 697 974 |
+| PRG comprimé en octets | 339 252 | 339 362 |
+| TEXT + DATA + BSS en octets | 828 524 | 828 918 |
+| Cycles moyens de la routine `Affiche` | 158 925 | 129 086 |
+| Maximum observé en cycles | 163 196 | 133 132 |
+| Images distinctes au retour sur 72 intervalles | 71 | 72 |
+
+La trace ST PAL couvre les trames 664 à 683 du scénario de
+`traversee/verify.sh`, interruptions comprises. On compte respectivement
+18 et 20 appels complets entre l'entrée dans `Affiche` et le retour
+à la boucle. Une trame PAL dure 160 256 cycles.

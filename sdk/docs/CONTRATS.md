@@ -87,7 +87,56 @@ Conserver la souris coupée pendant la réception. Le gestionnaire suppose le fo
 4. `NgLisManche Manche,Front` donne en D6.B les directions du port 1 (bits 0 à 3 pour haut, bas, gauche, droite) et le feu (bit 7). Le paramètre Front est facultatif dans les deux macros. Si présent, la lecture consomme sous masque d’interruptions le dernier front montant mémorisé avec ses directions. Plusieurs fronts avant une lecture ne forment pas une file. La lecture sans Front renvoie l’état instantané.
 5. Avec SR=$2700, appeler `NgDebrancheIkbd Vecteur,Masque` avant `NgSortiePAL`. Les autres registres MFP sont restaurés par RendSysteme.
 
-`make test-inputs` rejoue ces situations sur ST et STE émulés : une touche frappée pendant la préparation et un flux MIDI continu, avec les deux décodages. Elle contrôle aussi NgLitTouche et la reprise du clavier par le TOS après la sortie.
+`make test-inputs` simule une touche frappée pendant la préparation et un flux MIDI continu sur ST et STE émulés, avec les deux décodages. Le [test IKBD](../tests/ikbd.rb) suit la couleur de la bordure pour dater le retour au bureau après Échap, indépendamment du dessin des fenêtres du TOS. La suite contrôle aussi NgLitTouche et la reprise du clavier par le TOS après la sortie.
+
+### NG_INPUT
+
+Activer NG_INPUT avec NG_IKBD pour regrouper clavier et port 1 sur huit
+actions. Cette extension facultative reste en évaluation. L'installation
+du vecteur et la sortie suivent les mêmes règles que ci-dessus. Voir
+[PAD](../examples/entrees/pad.s) pour l'emploi avec NG_RESTORE.
+
+1. Réserver un bloc pair de NG_INPUT_BYTES (270 octets) pour Touches.
+   Il inclut les 128 octets du clavier brut, la réception du paquet et
+   l'index des touches. Les raccourcis peuvent toujours lire
+   `Touches+scancode` (0 ou $FF). Laisser l'IRQ seule écrire le bloc.
+2. Avant de brancher l'IRQ, appeler `NgInputInit` avec A0 = Touches,
+   A1 = table distincte de couples d'octets (scancode, numéro de bit),
+   D0.W = nombre de couples, de 0 à 124. Une table vide suffit pour
+   le joystick seul. Un code de $01 à $7C ne peut apparaître qu'une
+   fois. Plusieurs codes peuvent partager un bit de 0 à 7. Le port 1
+   utilise les bits 0 à 3 pour haut, bas, gauche et droite, le bit 7
+   pour le feu. Exemple de validation par Espace, Entrée ou Feu avec
+   `dc.b $39,7,$1c,7`. La routine efface le bloc, construit l'index et
+   rend D0.L = 0 ou −1 pour une table invalide. Tester le résultat avant
+   d'installer l'IRQ. En cas d'erreur, réinitialiser le bloc. La table
+   peut ensuite être réutilisée. D1, D2, A1, A2 et CCR sont temporaires.
+3. Placer `NgInputReceive Touches` au label de réception. La macro se
+   termine par RTE. Les deux rappels `NgInputKey` et `NgInputStick`
+   prennent A0 = bloc et D0.W = octet brut de 0 à 255. Chacun détruit
+   D0 et CCR et utilise 8 octets de pile en plus de l'adresse de retour.
+   Les appels doivent rester sérialisés. La fusion conserve les deux
+   sens en cas de directions opposées. Le jeu décide de leur priorité.
+4. Appeler `NgInputRead` **une fois par pas logique**, en superviseur,
+   avec A0 = Touches. D1.W rend le maintien actuel et D2.W les appuis
+   depuis la lecture précédente (0 à 255 chacun). La routine masque les
+   IRQ le temps de copier le mot et d'effacer les seuls appuis. Elle
+   rétablit le masque initial. Prévoir 2 octets de pile en plus du retour.
+   Seuls D1.W, D2.W et CCR changent.
+
+Tant qu'une source garde un bit actif, les autres ne le déclenchent
+plus. Une répétition de la même touche reste sans effet. Un relâchement
+de toutes les sources suivi d'un nouvel appui redéclenche le bit, même
+dans le même pas. Plusieurs appuis sur le même bit avant la lecture
+donnent une seule impulsion. L'ordre des événements n'est pas conservé.
+
+Pour le [rejeu](#ng_replay), transmettre D1.B et D2.B tels quels à
+NgReplayNote. Puis fournir le maintien précédent dans D3.B à NgActions.
+Un appui déjà terminé produit un appui et un relâchement au même pas.
+Si le bit est encore actif en fin de pas, seul l'appui est signalé.
+La [visionneuse](../examples/preview/preview.s) utilise D1 pour le
+déplacement et D2 pour la pause ou le changement de pose. Pendant une
+relecture, elle continue de vider les événements physiques.
 
 ### Lecture sans interruption
 
@@ -550,7 +599,8 @@ NGB1 accepte des banques plus grandes.
 ## NG_REPLAY
 
 Un pas logique comporte huit actions binaires. Appeler NgActions après la
-fusion clavier et joystick. D1.B contient les actions maintenues, D2.B les
+fusion clavier et joystick, par exemple avec [NgInputRead](#ng_input).
+D1.B contient les actions maintenues, D2.B les
 impulsions captées entre deux pas et D3.B les actions maintenues au pas
 précédent (zéro au départ). D1.B reste inchangé. D2.B rend les appuis et
 D3.B les relâchements. Une impulsion déjà terminée peut produire les deux.
@@ -757,7 +807,7 @@ adresses de rappel, l'indicateur STE et trois octets vidéo, le vecteur
 clavier, son masque et son indicateur. Sans NG_RESTORE, les macros PAL
 conservent leur chemin d'origine.
 
-Sur le diagnostic PAD.PRG assemblé avec VASM 1.9d sans optimisation,
+Sur la version du diagnostic PAD.PRG antérieure à NG_INPUT, assemblée avec VASM 1.9d sans optimisation,
 l'activation de NG_RESTORE fait passer le texte de 910 à 1 116 octets
 et la BSS de 32 462 à 32 476 octets. Le PRG complet passe de 976 à
 1 200 octets, ou de 806 à 998 octets avec RaidPack sans enveloppe.
@@ -1320,6 +1370,8 @@ Interface expérimentale de [Coastal Radio](../examples/ui/menu.rb). Compiler
 une page par appel à `NgUI.menu(title:, items:, font:)` dans
 [tools/menu.rb](../tools/menu.rb). La police par défaut est NgUI::Font.new.
 Activer NG_MENU et NG_FONT, puis NG_REPLAY pour NgActions ou NgReplayLit.
+Le [menu de l'exemple](../examples/ui/menu.i) alimente NgActions avec
+[NG_INPUT](#ng_input) pour partager la validation entre Entrée, Espace et Feu.
 Le rendu utilise le même ordre de glyphes que le compilateur.
 
 Chaque ligne porte un `id` unique de 1 à 32767, `label`, `x` et `y`
@@ -1360,9 +1412,79 @@ page active. Conserver celui de la page parente pendant une sous-page.
 
 `make menu` compile les six points de départ NGC1 et les deux pages.
 La démo mesure en VBL le temps entre le début d'une transition et le
-dernier caractère, hors pause de lecture. Elle conserve en RAM les trois
+dernier caractère, hors pause de lecture. Elle conserve les trois
 meilleurs scores et les trois temps les plus courts, à égalité dans
-l'ordre d'arrivée. Ce classement reste propre à l'exemple.
+l'ordre d'arrivée. Le [profil](../examples/ui/profile.i) enregistre ces
+deux classements et les réglages à la sortie du menu.
+
+## NG_SAVE
+
+Module expérimental pour deux copies alternées de données de taille
+fixe. Appeler GEMDOS en mode utilisateur avant la prise de contrôle du
+matériel, puis après sa restitution. Aucune entrée-sortie en interruption.
+Réserver deux noms de fichiers GEMDOS distincts au sens du TOS, y compris
+après conversion en 8.3, dans un répertoire existant. Garder le même
+support, le même répertoire et un seul propriétaire jusqu'à la fin des
+écritures. Le module ne détecte pas les changements de disquette.
+
+Définir NG_SAVE et NG_SAVE_PAYLOAD avant l'inclusion. Pour P octets de
+données, de 2 à 16 368 inclus par pas de deux, réserver NG_SAVE_BYTES
+(30 + 2 × P) octets pairs par profil. Le contexte contient les données
+du jeu à NG_SAVE_DATA, un tampon de lecture réutilisé pour la comparaison
+et l'écriture, et les informations nécessaires au choix du fichier.
+Ne modifier que les P octets à NG_SAVE_DATA. Remplir aussi les octets
+inutilisés de manière déterministe. Aucun pointeur du jeu n'est relogé.
+
+Le descripteur pair doit rester accessible et inchangé, comme ses deux
+noms ASCIIZ et sa routine de validation. Exemple pour un mot de réglage
+dans la [sonde](../tests/save.s).
+
+```asm
+Spec dc.l SlotA,SlotB,Check,'TEST'
+     dc.w 3
+SlotA dc.b 'A.SAV',0
+SlotB dc.b 'B.SAV',0
+```
+
+Le premier long et le deuxième pointent vers les noms. Le troisième
+pointe vers le validateur, le quatrième identifie le jeu. Le dernier
+mot donne la version des données, à changer quand leur sens ou leur
+taille évolue. Le validateur reçoit en A0 les P octets à examiner en
+lecture seule. Il rend D0.L nul pour accepter, non nul pour refuser,
+et préserve D3–D7 et A2–A6. Il vérifie les valeurs, les clés stables et
+les relations entre champs propres au jeu.
+
+- **NgSaveLoad** reçoit le descripteur en A0 et le contexte en A2. Avant
+  l'appel, initialiser les P octets avec des valeurs par défaut valides.
+  D0.L vaut 1 si une copie a été retenue ou 0 si les valeurs initiales
+  sont conservées. NG_SAVE_GENERATION.L indique la génération retenue,
+  zéro par défaut. NG_SAVE_LOCKED.W non nul indique que le profil ne
+  peut être écrit, même si une copie valide a été chargée.
+- **NgSaveCommit** reprend A2 après un chargement. D0.L vaut 1 après
+  écriture complète et fermeture réussie, 0 sans changement ou −1 en
+  cas de verrou, de données refusées ou d'erreur disque. Un refus du
+  validateur permet de corriger les données et de réessayer. Après une
+  erreur disque, recharger avant de tenter une nouvelle écriture.
+
+Les deux appels modifient D0–D2, A0, A1 et CCR. Tester D0.L avec TST.L.
+Réserver jusqu'à 52 octets de pile pour le chargement et 48 pour
+l'écriture, retour de l'appelant inclus, hors TOS, interruptions et pile
+interne du validateur. Le contexte est propre au programme en cours.
+
+Le fichier comprend la signature longue du jeu, la version sur un mot,
+la longueur totale sur un mot, la génération sur un long, les P octets
+et un CRC32 IEEE sur un long. Les entiers sont gros-boutistes. Le CRC
+couvre tous les octets précédents. Une lecture demande un octet de plus
+pour repérer un fichier trop long. La taille exacte, le CRC et le
+validateur doivent tous être corrects. Un fichier inaccessible ou une
+signature ou version étrangère verrouille les deux écritures. Une copie
+tronquée avec le bon début d'en-tête peut être remplacée.
+
+La génération la plus récente l'emporte modulo 2³², pour un écart de
+moins de 2³¹ écritures. À égalité, la première copie gagne. L'écriture
+vise l'autre fichier, ou le premier si aucun n'est valide. Le CRC sert à
+repérer les accidents de stockage. La redondance ne protège pas contre
+la perte du support ni contre la corruption des deux copies.
 
 ## NG_RANDOM
 

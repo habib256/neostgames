@@ -729,8 +729,9 @@ avec la musique et les bruitages du ST dans NeoST. Le score à battre
 est de 9 750 points. Le parcours de test vérifie aussi la parade et
 la riposte foudroyante dans un essai séparé.
 
-Pour mesurer le débit de la partie entière, lancer
-`MESURE=1 ./raid/verify.sh`. Le détail est dans `raid/BANC.md`.
+Pour mesurer les vingt vagues du continent et le duel sur la version
+actuelle, lancer `MESURE=1 ./raid/verify.sh`. Le détail est dans
+[le banc](raid/BANC.md#vérification-du-continent-sur-st-et-ste).
 Pour reproduire le parcours des Mines au joystick 1 émulé, lancer
 `ruby raid/epreuve.rb`. La capture existante est dans `../../media/valbrume/Mines.mp4`. Ajouter `FILM=out/Mines.mp4` devant la commande
 pour enregistrer le parcours ST avec le son du jeu (FFmpeg requis).

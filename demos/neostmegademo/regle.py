@@ -16,21 +16,19 @@ def spu(x,c):
 
 def construit(attente):
     vasm=os.environ.get('VASM') or ('../../tools/bin/vasmm68k_mot' if Path('../../tools/bin/vasmm68k_mot').exists() else 'vasmm68k_mot')
-    subprocess.run([vasm,'-quiet','-m68000','-Ftos','-noesc','-no-opt',f'-DATTENTE512={attente}','-o','out/REGLE.PRG','Regle.s'],check=True)
+    # Sans surcharge, mesurer la temporisation réellement livrée dans Ligne512.s.
+    options=[] if attente is None else [f'-DATTENTE512={attente}']
+    subprocess.run([vasm,'-quiet','-m68000','-Ftos','-noesc','-no-opt',*options,'-o','out/REGLE.PRG','Regle.s'],check=True)
     disk='out/regle.st'
-    Path(disk).write_bytes(bytes(737280))
-    subprocess.run(['mformat','-i',disk,'-a','-t','80','-h','2','-s','9','::'],check=True)
-    subprocess.run(['mmd','-i',disk,'::AUTO'],check=True)
-    subprocess.run(['mcopy','-i',disk,'out/REGLE.PRG','::AUTO/REGLE.PRG'],check=True)
+    subprocess.run(['sh','../../sdk/tools/disque.sh',disk,'REGLE','out/REGLE.PRG'],check=True)
     return disk
 
-def mesure(neo,disk,machine,rom,ws):
+def mesure(neo,disk,machine,ws):
     with tempfile.TemporaryDirectory() as tmp:
-        copie=Path(tmp)/'d.st';copie.write_bytes(Path(disk).read_bytes())
-        args=[f'{neo}/build/neost-headless',f'{neo}/roms/{rom}.img','--machine',machine,'--mem','1m',
-              '--disk',str(copie),'--disk-ro','--frames','700','--screenshot',str(Path(tmp)/'s.ppm')]
+        args=['ruby','../../sdk/tools/headless.rb',machine,'disk',disk,
+              '--frames','700','--screenshot',str(Path(tmp)/'s.ppm')]
         if ws:args+=['--wakestate',str(ws)]
-        subprocess.run(args,check=True,capture_output=True)
+        subprocess.run(args,check=True,capture_output=True,env=dict(os.environ,NEOST_ROOT=str(neo)))
         im=Image.open(Path(tmp)/'s.ppm').convert('RGB')
     w,h=im.size
     px=im.load()
@@ -49,12 +47,12 @@ def mesure(neo,disk,machine,rom,ws):
 if __name__=='__main__':
     neo=Path(sys.argv[1] if len(sys.argv)>1 else os.environ['NEOST_ROOT']).resolve()
     os.chdir(Path(__file__).parent)
-    attente=int(sys.argv[2]) if len(sys.argv)>2 else 0
+    attente=int(sys.argv[2]) if len(sys.argv)>2 else None
     disk=construit(attente)
-    essais=[('st','tos104uk',ws) for ws in (1,2,3,4)]+[('ste','tos162uk',0)]
+    essais=[('st',ws) for ws in (1,2,3,4)]+[('ste',0)]
     tables={}
-    for machine,rom,ws in essais:
-        regle,origine=mesure(neo,disk,machine,rom,ws)
+    for machine,ws in essais:
+        regle,origine=mesure(neo,disk,machine,ws)
         nom=f'{machine} WS{ws}' if ws else machine
         ecarts=sorted((x,c) for (x,c),s in regle.items() if s!={spu(x,c)})
         print(nom,'origine',origine,'pixels hors règle .SPU',len(ecarts),ecarts[:12])

@@ -151,8 +151,12 @@ inchangé. Reconstruire la disquette avant les tests du support final.
 
 ## Construction et vérification
 
-Depuis `games/valbrume`, lancer `./salle/build.sh` avec Ruby, vasm et
-mtools. Le programme utilise un dictionnaire de lignes de 64 pixels
+Depuis `games/valbrume`, lancer `./salle/build.sh` avec Ruby, Node.js, vasm et
+mtools. Le cache du SDK vérifie le contenu des sources et des banques,
+ainsi que les options `ATLAS_ORIGINAL` et `VALBRUME_FORGE`. Utiliser
+`FORCE=1 ./salle/build.sh` pour tout régénérer. Le catalogue `salle/poses.rb`
+sert aussi à l'éditeur et au second épisode sans écrire les banques de la salle.
+Le programme utilise un dictionnaire de lignes de 64 pixels
 avec masque et quatre plans. Il décale les mots au dessin et restaure
 uniquement la zone occupée sur chaque page et le bandeau des commandes.
 
@@ -175,14 +179,18 @@ propres positions de bottes, genoux, bras et marteau. Un cycle comprend
 32 poses. L’arrêt de la course utilise huit poses de reprise.
 Le saut a ses propres poses de réception. Toute nouvelle commande peut interrompre cette reprise.
 
-Les 42 animations du nain totalisent 528 poses. La marche et la course
-comptent chacune pour un cycle, les deux orientations partagent leurs
-indices de lignes. Chaque ligne référence quatre blocs de 16 pixels
-stockés en sens normal et miroir. Les 352 poses actives occupent
-260 624 octets et les 176 d’occasion 147 156 octets, indices compris.
-Cette version utilise 713 045 octets pour le PRG et 191 662 octets
-de BSS. Après formatage et copie dans AUTO, il reste 15 360 octets
-sur la disquette de 720 Kio.
+Les 560 poses du nain se répartissent entre 384 poses actives et 176
+poses d’occasion. Les deux orientations partagent leurs indices de lignes.
+Chaque ligne référence quatre blocs de 16 pixels. Comme sur la route,
+le lecteur garde les miroirs des premiers blocs de chaque banque et retourne
+les autres au décodage. Dans la salle, les deux tables de miroirs ont la
+même taille et précèdent les blocs correspondants. Avec 3 000 miroirs par
+banque, les deux tables et les blocs occupent 248 210 octets au lieu de
+376 420. Il faut ajouter 256 octets pour l’inversion des bits.
+
+Avec l’uppercut à manche vertical, le programme utilise 8 664 octets de
+code, 694 294 de données et 191 666 de BSS. Le PRG comprimé occupe
+472 508 octets sur la disquette de 720 Kio.
 
 Les dix exercices, la pioche, la caisse, la chope, la torche, la victoire et l’enclume
 partagent deux emplacements de 46 080 octets chacun. Un emplacement

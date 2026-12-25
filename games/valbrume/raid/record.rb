@@ -1,5 +1,4 @@
-require 'fileutils'
-require 'tmpdir'
+require_relative '../../../sdk/tools/headless'
 require 'zlib'
 Dir.chdir(File.expand_path('..',__dir__))
 
@@ -13,19 +12,11 @@ def reprise(generation,mode,score,acte=2)
   corps+[Zlib.crc32(corps)].pack('N')
 end
 
-root = ENV.fetch('NEOST_ROOT')
-Dir.mktmpdir('valbrume-save-') do |w|
-  disk = "#{w}/empty.st"
-  File.open(disk,'wb'){|f|f.truncate(720*1024)}
-  system('mformat','-i',disk,'-a','-t','80','-h','2','-s','9','::',exception:true)
-  [['st',104,280],['ste',162,780]].each do |m,rom,t|
-    dir = "#{w}/#{m}"
-    Dir.mkdir(dir)
-    FileUtils.cp('out/RAID.PRG',dir)
+[['st',280],['ste',780]].each do |m,t|
+  NgHeadless.with_program('out/RAID.PRG') do |disk,dir|
+    w = File.dirname(dir)
     run = lambda do |change:true,ro:false,play:false|
-      cmd = ["#{root}/build/neost-headless","#{root}/roms/tos#{rom}uk.img",
-             '--machine',m,'--mem','1m','--disk',disk,'--disk-ro','--gemdos',dir,'--auto','RAID.PRG']
-      cmd << '--gemdos-ro' if ro
+      cmd = NgHeadless.program_command(m,disk,"#{dir}/RAID.PRG",writable:!ro)
       cmd.push('--joy-at',t.to_s,'02','--joy-at',(t+10).to_s,'00') if change
       if play
         15.times do |i|

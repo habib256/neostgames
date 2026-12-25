@@ -3,6 +3,7 @@
 require_relative 'encres'
 require_relative 'paysages'
 require_relative '../../sdk/tools/pack'
+require_relative '../../sdk/tools/toile'
 W,H=320,188
 CIEL=30 # lignes toujours vides, comme CIEL_VIDE dans rendu.i
 RACCORD=22
@@ -54,9 +55,7 @@ def panorama(nom,_,contree,haut,decalage=0,gauche=0,largeur=1536,hauteur=902)
   end
   sortie.each{|l|l.rotate!(decalage)}
   File.open("out/#{nom}.bin",'wb') do |f|
-    sortie.drop(CIEL).each do |l|
-      l.each_slice(16){|b|f.write(4.times.map{|p|b.reduce(0){|m,c|m*2+c[p]}}.pack('n4'))}
-    end
+    Toile.export(f,sortie.drop(CIEL))
   end
   pal=jour(contree).map{|s|rvb(s).map{|v|v*36}}
   File.binwrite("out/#{nom}.ppm","P6\n#{W} #{H}\n255\n"+sortie.flatten.flat_map{|c|pal[c]}.pack('C*'))

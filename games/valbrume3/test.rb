@@ -3,15 +3,12 @@
 require 'open3'
 require_relative 'paysages'
 require_relative 'encres'
-require 'tmpdir'
-require 'fileutils'
+require_relative '../../sdk/tools/prg'
+require_relative '../../sdk/tools/headless'
 Dir.chdir(__dir__)
-ROOT=ENV.fetch('NEOST_ROOT')
-TAILLES=File.binread('out/SNOW.PRG',12)[2,8].unpack('N2')
-SYM=File.read('out/glisse.lst').scan(/^(\w+) +0([012]):(\h{8})$/).to_h do |nom,s,a|
-  [nom,a.hex+TAILLES.take(s.to_i).sum]
-end
-EQU=File.read('out/glisse.lst').scan(/^(\w+) +E:(\h{8})$/).to_h{|n,v|[n,v.hex]}
+programme=NgPrg.read('out/SNOW.PRG','out/glisse.lst')
+SYM=programme.labels
+EQU=programme.equ
 LONGS=%w[Metres PivotX PivotY Avalanche Altitude Noeud Score CordeP+96 CordeP+100 Voulu]
 MOTS=%w[Etat Images Mesure Temps Runes Saltos Culbutes Monture Chute Appui Tour Elan AxeX AxeY Front Sens Figure Combo Schuss CordeN SurCorde CordeTemps Niveau Vol Zone ButRunes Dir Tenu PoseVue Plante Cap Vie Deferle Souffles Super]
 MOTS.concat(%w[Course PasNiveau SignalSaut Allure Fenetre Reprises Lueur Reussis Accalmie Voile Epargne])
@@ -37,9 +34,7 @@ TRAMES=1800
 FAUTES=Queue.new
 Thread.report_on_exception=false
 def commande(m)
-  rom=m=='ste' ? 'tos162uk.img' : 'tos104uk.img'
-  ["#{ROOT}/build/neost-headless","#{ROOT}/roms/#{rom}",'--machine',m,'--mem','1m',
-   '--fastfdc','--disk',DISQUE,'--disk-ro']
+  NgHeadless.command(m,'--fastfdc','--disk',DISQUE,'--disk-ro')
 end
 def neost(m,*args)
   out,log,rc=Open3.capture3(*commande(m),*args.map(&:to_s))
@@ -49,14 +44,9 @@ end
 # Rejouer le même départ pour isoler les seuils. Les descentes complètes
 # vérifient le gain des charges sans aucune écriture en mémoire.
 def controles(m,etat,base)
-  IO.popen([*commande(m),'--load-state',etat,'--server'],'r+',err:File::NULL) do |io|
-    ordre=lambda do |s|
-      io.puts s
-      rep=io.gets
-      raise "#{m}: #{s} failed: #{rep}" unless rep&.start_with?('ok')
-      rep
-    end
-    lire=->(n,t=%w[Metres RecordMetres DerniereChute].include?(n) ? 4 : 2,d=0){ordre.("peek #{(base+SYM.fetch(n)+d).to_s(16)} #{t}").split.last.hex}
+  NgHeadless.open([*commande(m),'--load-state',etat]) do |serveur|
+    ordre=serveur.method(:command)
+    lire=->(n,t=%w[Metres RecordMetres DerniereChute].include?(n) ? 4 : 2,d=0){serveur.read(base+SYM.fetch(n)+d,t)}
     total=->(nom){lire.('Compteurs',2,2*EQU.fetch("C_#{nom}"))}
     objet=lambda do |type,x,y|
       # Le premier emplacement est libre à ce stade de l'élan.
@@ -65,7 +55,7 @@ def controles(m,etat,base)
       hex=[dx,dy,EQU.fetch("T_#{type}"),0].pack('N2n2').unpack1('H*')
       ordre.("poke #{(base+SYM.fetch('Objets')).to_s(16)} #{hex}")
     end
-    poser=->(n,v,t=2){ordre.("poke #{(base+SYM.fetch(n)).to_s(16)} #{format("%0#{t*2}x",v)}")}
+    poser=->(n,v,t=2){serveur.write(base+SYM.fetch(n),v,t)}
     jeu=->(j,t){ordre.("joy #{j}");ordre.("run #{t}")}
     # Le délai de démarrage depuis la disquette diffère entre ST et STE.
     # Partir à la même image du titre et pousser jusqu'à la première
@@ -92,7 +82,7 @@ def controles(m,etat,base)
       apprentissage(m,lire,jeu,total)
       ordre.('load 5')
     end
-    panoramas(m,base,ordre,lire,jeu)
+    panoramas(m,base,serveur,lire,jeu)
     ordre.('load 5')
     ski_libre(m,ordre,lire,jeu,poser)
     ordre.('load 5')
@@ -104,7 +94,7 @@ def controles(m,etat,base)
     jeu.('00',10)
     ordre.('save 0')
     commandes(m,ordre,lire,jeu,poser)
-    relief(m,base,ordre,lire,jeu,poser)
+    relief(m,base,serveur,lire,jeu,poser)
     geants(m,base,ordre,lire,jeu,poser,objet,total)
     puts "#{m}  campaign tested through level #{EQU.fetch('NbNiveaux')}"
     # En l'air, le temps, la position, les jauges et la lecture du son
@@ -360,8 +350,7 @@ def controles(m,etat,base)
     ecole(m,ordre,lire,jeu)
     ordre.('key make 01')
     ordre.('run 45')
-    FAUTES << "#{m}: VBL not restored" if ordre.('peek 70 4').split.last.hex==base+SYM.fetch('Vbl')
-    io.puts 'quit'
+    FAUTES << "#{m}: VBL not restored" if serveur.read(0x70,4)==base+SYM.fetch('Vbl')
   end
 end
 # Compter les cycles de 24 images complètes, interruptions comprises,
@@ -376,20 +365,15 @@ def mesure_cycles(m,etat,base,ordre,jeu)
     depart=nil
     durees=[]
     cmd=[*commande(m),'--load-state',instant,'--frames','75','--trace','-']
-    IO.popen({'NEOST_TRACE_CYC'=>'1'},cmd,err:File::NULL) do |io|
-      io.each_line do |ligne|
-        next unless ligne.start_with?('cyc=')
-        espace=ligne.index(' ')
-        pc=ligne[espace+1,8].hex
-        if pc==debut
-          depart=ligne[4...espace].to_i
-        elsif pc==fin && depart
-          durees << ligne[4...espace].to_i-depart
-          depart=nil
-        end
+    statut=NgHeadless.each_instruction(cmd) do |pc,cycle|
+      if pc==debut
+        depart=cycle
+      elsif pc==fin && depart
+        durees << cycle-depart
+        depart=nil
       end
     end
-    raise "#{m}: incomplete cycle trace" unless $?.success? && durees.size>=24
+    raise "#{m}: incomplete cycle trace" unless statut.success? && durees.size>=24
     durees=durees.take(24)
     puts "#{m}  #{nom} cycles per picture, mean #{durees.sum/24}, peak #{durees.max}"
   end
@@ -495,32 +479,19 @@ def endurance(m,base,ordre,lire,jeu)
   end
   FAUTES << "#{m}: endurance stalled" if trames<350_000 || images*20<trames*9 || max_retard>6
 end
-# Le serveur accepte au plus 4 Kio par lecture. Ne pas avancer la
-# machine entre les morceaux du même tampon.
-def octets(ordre,adresse,taille)
-  donnees=''.b
-  while donnees.bytesize<taille
-    debut=adresse+donnees.bytesize
-    n=[4096,taille-donnees.bytesize].min
-    hex=ordre.("peek #{debut.to_s(16)} #{n}").split.last
-    raise 'Short read from NeoST' unless hex.size==2*n
-    donnees << [hex].pack('H*')
-  end
-  donnees
-end
 # Lire la vraie banque et le premier tampon entièrement préparé. Chacun
 # des quatre plans avance d'un pixel, y compris au raccord des deux bords.
-def panoramas(m,base,ordre,lire,jeu)
+def panoramas(m,base,serveur,lire,jeu)
   pas=EQU.fetch('PAS_FOND')
   ciel=EQU.fetch('HAUT')+EQU.fetch('CIEL_VIDE')
   origine=base+SYM.fetch('Fond')
   fond=-> {lire.('PhaseFond',4)+ciel*pas}
   FAUTES << "#{m}: title landscape" unless fond.call==origine && lire.('PanHaut')==23 &&
-    %w[Face Dos].all?{|page|octets(ordre,lire.(page,4),pas*6).bytes.all?(&:zero?)}
-  ordre.('key make 23')
+    %w[Face Dos].all?{|page|serveur.peek(lire.(page,4),pas*6).bytes.all?(&:zero?)}
+  serveur.command('key make 23')
   jeu.('00',15)
   FAUTES << "#{m}: missing keyboard help" unless lire.('PanHaut')==41
-  ordre.('key break 23')
+  serveur.command('key break 23')
   jeu.('00',15)
   FAUTES << "#{m}: help still open" unless lire.('PanHaut')==23
   jeu.('80',8)
@@ -533,11 +504,12 @@ def panoramas(m,base,ordre,lire,jeu)
   [12,35,59,86,EQU.fetch('H_PAYS')-1].each do |y|
     mots=File.binread('out/sommets.bin',pas,y*pas).unpack('n*')
     attendus=mots.each_with_index.map{|v,i|((v<<1)&65535)|mots[(i+4)%mots.size][15]}
-    FAUTES << "#{m}: panorama row #{y}" unless octets(ordre,tampon+y*pas,pas)==attendus.pack('n*')
+    FAUTES << "#{m}: panorama row #{y}" unless serveur.peek(tampon+y*pas,pas)==attendus.pack('n*')
   end
 end
 
-def relief(m,base,ordre,lire,jeu,poser)
+def relief(m,base,serveur,lire,jeu,poser)
+  ordre=serveur.method(:command)
   # Seule l'inclinaison de la neige devant Bram change. La tangente
   # reste continue sous ses deux pieds et les tiges gardent leur élan.
   x=lire.('PivotX',4)>>12
@@ -564,7 +536,7 @@ def relief(m,base,ordre,lire,jeu,poser)
   verifies={}
   reserve=lambda do |i|
     next false unless lire.('VueReserve')==i && lire.('BandesVue')==0
-    verifies[i] ||= octets(ordre,lire.('ReserveFond',4),EQU.fetch('TAILLE_VUE'))==
+    verifies[i] ||= serveur.peek(lire.('ReserveFond',4),EQU.fetch('TAILLE_VUE'))==
       File.binread("out/#{PAYSAGES.fetch(i).first}.bin")
   end
   # Contrôler le pointeur réellement lu en VBL, hors du fondu. Le jeu
@@ -1103,9 +1075,8 @@ def fantaisie(graine)
   end
   e
 end
-Dir.mktmpdir('valbrume3') do |dir|
-  DISQUE="#{dir}/Descent.st"
-  FileUtils.cp('out/Descent.st',DISQUE)
+NgHeadless.with_disk('out/Descent.st') do |image,dir|
+  DISQUE=image
   machines=(ENV['MACHINES']||'st ste').split
   machines.map do |m|
     Thread.new do

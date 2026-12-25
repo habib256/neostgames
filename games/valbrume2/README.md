@@ -10,6 +10,8 @@ Allow about three minutes for a clean run at full sail and close to five while l
 
 From the repository root, run `make run-valbrume-ii` to play in NeoST. `make valbrume-ii` builds `games/valbrume2/out/Beyond.st` independently of the original campaign. Use a copy of the disk on a colour PAL ST or STE with 1 MiB. Build dependencies are VASM, Ruby, a host C compiler, Node.js, ImageMagick 7, mtools and [Pack68](../../sdk/tools/pack68/UTILISATION.md). Set `PACK68_HOME` if it is not in `~/.cache/pack68`.
 
+The build checks the contents of the source files and generated assets for the sea and rooms, Bram and the tower. If you only change assembly code, it reuses all three sets. Use `make FORCE=1 valbrume-ii` to regenerate them. The assembler and disk builder run every time.
+
 The build also creates `out/HDD`. Copy the whole folder to a hard disk and launch **`VAL2.PRG`** in low resolution. Keep the three PAK files beside it. The original `VALBRUM2.PRG` is an identical copy for existing shortcuts. Use the short name for NeoST autostart on STE with TOS 1.62 so that quitting returns to the desktop. Allow 2 MiB when starting from the GEM desktop. The floppy edition starts from AUTO on a 1 MiB machine. Each mark in the loading bar represents up to 64 KiB read from disk. Unpacking and building the tower take a little more time after the last mark.
 
 Bram's animations load once per session, even on a 1 MiB ST. With enough free memory, the game also keeps both programs in RAM after their first use. Returning to the title then takes about 1.5 seconds in NeoST. The loading bar only appears when the game reads a file. Inside the tower, press **Esc** then **R** to retry from your checkpoint or **N** to rebuild the tower without reading the disk.

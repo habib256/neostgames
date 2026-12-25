@@ -7,7 +7,7 @@ Dir.mktmpdir do |w|
   File.write("#{w}/test.s",File.read('tests/impacts.s'))
   labels = %w[Burst Begin Sync Output Ym Direct Deferred Render NgMixRequest NgMixService]
   probe(w,labels,190,ym:true,sound:true) do |m,t|
-    rows = File.binread("#{w}/#{m}.ym").byteslice(34..).split("\0",4).last.bytes.each_slice(16).to_a
+    rows = NgHeadless.ym_frames("#{w}/#{m}.ym")
     first = rows.index{|r|r.first(4)==[90,2,43,3]}
     audio = File.binread("#{w}/#{m}.wav")
     values = audio.byteslice(audio.index('data')+8..).unpack('s<*').each_slice(2).map(&:first)

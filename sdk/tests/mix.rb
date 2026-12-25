@@ -45,7 +45,7 @@ Dir.mktmpdir do |w|
       puts "ste #{1022+i*2}: min=#{low} bytes, cycles mean=%.1f max=%d, late=1, underruns=0" %
         [costs.sum.to_f/costs.size,costs.max]
     end
-    rows = File.binread("#{w}/#{m}.ym").byteslice(34..).split("\0",4).last.bytes.each_slice(16).to_a
+    rows = NgHeadless.ym_frames("#{w}/#{m}.ym")
     starts = rows.each_index.select{|i|rows[i].first(4)==[101,2,43,3]}
     audio = File.binread("#{w}/#{m}.wav")
     peaks = audio.byteslice(audio.index('data')+8..).unpack('s<*').each_slice(1920).map{|slice|slice.map(&:abs).max}

@@ -1,4 +1,5 @@
 require 'tmpdir'
+require_relative '../tools/headless'
 
 # Format de Snapshot, sans dépendance aux adresses de SauveSysteme.
 def differences(machine,before,after)
@@ -20,9 +21,7 @@ def differences(machine,before,after)
 end
 
 Dir.mktmpdir do |w|
-  disk = "#{w}/empty.st"
-  File.open(disk,'wb'){|f| f.truncate(720*1024)}
-  system('mformat','-i',disk,'-a','-t','80','-h','2','-s','9','::',exception:true)
+  disk = NgHeadless.blank_disk(w)
   Dir.mkdir("#{w}/c")
   root = ENV.fetch('NEOST_ROOT')
   desktop = {}
@@ -43,10 +42,9 @@ Dir.mktmpdir do |w|
       cmd += ['--scancode-at',(t+12).to_s,'01'] if scenario==:escape
       system(*cmd,out:File::NULL,err:"#{w}/log",exception:true)
       unless mono
-        shot = File.binread(Dir["#{log}*.ppm"].fetch(0))
-        raise "#{name}: missing desktop" unless shot.start_with?("P6\n416 285\n255\n")
+        shot = NgHeadless.screen(Dir["#{log}*.ppm"].fetch(0))
         # Ignorer la barre du bureau et les bords. Comparer à la fin normale.
-        area = shot.byteslice(15+3*416*75,3*416*120)
+        area = shot.byteslice(3*416*75,3*416*120)
         desktop[machine] ||= area
         raise "#{name}: desktop mismatch" unless area==desktop[machine]
       end

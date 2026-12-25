@@ -11,7 +11,7 @@ Run `make test` here with a host C99 compiler for the dense packer.
 Use `make c` for the optional m68k-elf GCC example. The emulator integration
 tests are a separate target, `make test-video`.
 
-Use -I/path/to/sdk with VASM. Include individual files in the text section, or select NG_SYSTEME, NG_SPRITE, NG_COPIE, NG_PACK, NG_LIGNE, NG_NUAGE, NG_VAGUE, NG_RUBAN, NG_PANORAMA, NG_YM, NG_PAL and NG_IKBD with -D flags and include "include/asm/neost.i". Only selected routines are emitted. Keep the system entry first in a TOS program and jump over any other routines on the normal execution path.
+Use -I/path/to/sdk with VASM. Include individual files in the text section, or select NG_SYSTEME, NG_SPRITE, NG_COPIE, NG_PACK, NG_LIGNE, NG_NUAGE, NG_VAGUE, NG_RUBAN, NG_PANORAMA, NG_YM, NG_PAL, NG_IKBD and NG_INPUT with -D flags and include "include/asm/neost.i". Only selected routines are emitted. Keep the system entry first in a TOS program and jump over any other routines on the normal execution path.
 
 | Component | Purpose |
 | --- | --- |
@@ -19,6 +19,8 @@ Use -I/path/to/sdk with VASM. Include individual files in the text section, or s
 | asm/common/restore.i | Optional PAL teardown for STE scrolling, IKBD and driver callbacks |
 | asm/common/pal.i | Colour PAL setup, screen alignment, palette and timer B raster event |
 | asm/common/ikbd.i | Keyboard and joystick IRQ, initial state and optional fire latch. [Input example](examples/entrees/UTILISATION.md) |
+| asm/common/input.i | Shared keyboard and joystick actions, including taps between game ticks |
+| asm/common/save.i | Optional two-file saves for settings, progress and rankings, with CRC and game-specific checks |
 | asm/common/silhouette.i | Masked planar sprites with horizontal clipping |
 | asm/common/columns.i | [Column sprites](#column-sprites) with shared planar blocks and optional load-time expansion |
 | asm/common/strips.i | [Contiguous sprite columns](#contiguous-sprite-columns), optional two-phase cache and background recovery |
@@ -33,12 +35,51 @@ Use -I/path/to/sdk with VASM. Include individual files in the text section, or s
 | asm/common/pack.i | LZ decompression for embedded data and checked external banks |
 | asm/common/dense_safe.i | [Bounded Dense decoding](#external-dense-blocks) for external assets |
 | tools/toile.rb | Indexed drawing, four bitplanes, mask and eight or sixteen shifts |
+| tools/build_cache.rb | [Cache generated files](#caching-generated-files) by content, options and tool versions |
+| tools/prg.rb | TOS program sections, relocations and VASM labels |
+| tools/headless.rb | Optional [NeoST test client](#testing-a-program-in-neost), private disk copies and PAL captures |
 | tools/pack.rb | Host compressor, round-trip check and self-extracting TOS program with [optional prediction](docs/PREDICTION.md) |
 | tools/select.rb | [Select a codec and layout](#choosing-a-codec-for-an-external-asset) for one asset or a resident NGB1 bank |
 | asm/st and asm/ste | [Software and hardware scrolling](examples/scroll/UTILISATION.md) |
 | include/c and c | Optional C entry points for the scroll routines |
 
 See the [assembly contracts](docs/CONTRATS.md). Assembly callers do not require a C runtime.
+
+## Keyboard and joystick actions
+
+Run `make inputs` and launch `examples/entrees/out/PAD.PRG` on a color ST
+or STE. Tap a direction, Space, Enter or fire. The display samples every
+eight frames and remembers taps. Escape returns to the desktop.
+
+Select `NG_INPUT` with `NG_IKBD` for the experimental [action map](docs/CONTRATS.md#ng_input).
+The [PAD source](examples/entrees/pad.s) shows how to initialize an even
+`NG_INPUT_BYTES` buffer before installing the IRQ. Each binding is a pair
+of bytes. For example, `dc.b $39,7,$1c,7` maps Space and Enter to the
+same action as joystick fire. Holding one while pressing another produces
+a single confirmation. Unmapped keys remain available as raw shortcuts.
+
+Call `NgInputRead` once per tick with the buffer in A0. Use D1.B for
+continuous movement and D2.B for one-shot actions. With `NG_REPLAY`,
+record both bytes before calling `NgActions` with the previous D1.B in D3.B.
+See the [viewer](examples/preview/preview.s) for recording and playback.
+Run `make test-inputs` for hardware input and replay tests in the emulator.
+
+## Save settings and progress
+
+The experimental [NG_SAVE module](docs/CONTRATS.md#ng_save) alternates
+between two GEMDOS files. If a write is interrupted, the previous valid
+copy remains available. The module skips unchanged data. An unknown
+game or version in either slot blocks writes for the session.
+
+Define `NG_SAVE` and set `NG_SAVE_PAYLOAD` to an even byte count before
+including `include/asm/neost.i`. Reserve an even `NG_SAVE_BYTES` buffer
+and initialize the game data at offset `NG_SAVE_DATA`. Call
+`NgSaveLoad` before taking over the hardware and `NgSaveCommit` after
+returning to TOS. Keep both paths distinct and the same disk mounted.
+The [minimal example](tests/save.s) stores one word. The
+[Coastal Radio profile](examples/ui/profile.i) checks settings, scene
+keys and the sort order of two leaderboards. Run `make test-save` to
+exercise both examples on emulated ST and STE machines.
 
 ## Build a disk
 
@@ -101,6 +142,30 @@ in 32-byte blocks. It retains the original memory allocation. For a separate
 assembly program set `NG_PACK_FAST` with
 `NG_PACK`. For embedded streams, see the [in-place buffer calculation](docs/PREDICTION.md#raidpack-optimal).
 
+### Caching generated files
+
+Give each independent set of files a unique name and its own output filenames.
+Include the generator, its helpers, artwork and build recipe in the source globs.
+Run the generator in the supplied directory, where an empty `out/` is ready.
+
+```ruby
+require_relative 'tools/build_cache'
+
+NgBuildCache.generate('sprites', sources: %w[build.rb sprites.js art/*.png],
+                      options: ENV.slice('COSTUME'), tools: [NgBuildCache.version('node')]) do |tmp|
+  File.symlink(File.expand_path('art'), File.join(tmp,'art'))
+  system('node', File.expand_path('sprites.js'), chdir: tmp, exception: true)
+end
+```
+
+The generator writes regular files directly under `out/`. If it raises, the
+previous set stays in place. After a successful run the cache replaces the
+files and then writes `out/.sprites.json`. The next run checks SHA-256 hashes
+of both inputs and outputs. A missing or changed output triggers a rebuild.
+Use `out:` to select the destination directory and `FORCE=1` to rebuild all
+requested sets. The result is `:built` or `:cached`. Only run independent
+sets with disjoint outputs in parallel.
+
 ### Measuring boot time
 
 Build the original relocatable PRG with `-Ftos -nosym -L out/game.lst`,
@@ -119,6 +184,86 @@ first frame with the game's relocated handler at vector $70. This measures
 startup through handler installation, which can precede the first playable
 frame. The time includes normal floppy reads. Set `FRAMES` to change the
 5,000-frame timeout. Use the listing from the exact unpacked build.
+
+### Testing a program in NeoST
+
+`NgPrg.read(prg, listing)` checks the TOS header, relocation offsets and
+VASM section sizes, including word padding. `labels` gives offsets from
+the start of TEXT, `text_labels` restricts the result to code symbols and
+`equ` contains absolute constants. Section sizes alone cannot identify
+two builds of the same size. Keep each listing with its original PRG.
+Use `NgPrg.new(bytes).image(base)` to relocate an image and clear its BSS.
+The base must be even. The whole image, including BSS, must fit in the
+68000's 24-bit address space. Both operations run without Pack68 or an
+emulator.
+
+Set `NEOST_ROOT` to run a test. The example uses a private, read-only
+disk copy and waits for a VBL signature before reading a word. Replace
+`Vbl` and `Ticks` with labels from the program under test.
+
+```ruby
+require_relative 'tools/prg'
+require_relative 'tools/headless'
+
+program = NgPrg.read('out/GAME.PRG', 'out/game.lst')
+NgHeadless.with_disk('out/game.st') do |disk|
+  cmd = NgHeadless.command('st', '--disk', disk, '--disk-ro')
+  NgHeadless.open(cmd) do |st|
+    base, frame = st.wait_vbl(program, 'Vbl', frames: 5000)
+    puts frame, st.read(base + program.labels.fetch('Ticks'))
+  end
+end
+```
+
+`read(address, width = 2, signed: false)` and `write(address, value, width = 2)`
+use 1, 2 or 4 bytes in 68000 byte order. `peek(address, length)` returns
+a binary string. Reads larger than 4 KiB use consecutive requests without
+advancing the emulated machine. Pass a single command to `command(line)`.
+Empty lines and comments are rejected because NeoST skips them without
+replying. `NgHeadless.screen(path)` returns 416 × 285 RGB pixels with
+the borders intact. `NgHeadless.ym_frames(path)` reads the emulator's raw
+50 Hz YM6 dump as arrays of 16 registers. Run `make test` to exercise the
+client with a local test process, without a ROM.
+
+Use `with_program` to run a PRG with its data files. Each file is copied
+to the root of a private GEMDOS drive. Names must be unique ignoring case.
+The block can run multiple sessions against the same copies before cleanup.
+
+```ruby
+NgHeadless.with_program('out/GAME.PRG', 'out/LEVEL.DAT') do |disk, drive|
+  prg = File.join(drive, 'GAME.PRG')
+  cmd = NgHeadless.program_command('st', disk, prg, '--frames', '300')
+  system(*cmd, exception: true)
+end
+```
+
+`program_command` mounts the directory containing the supplied program.
+Both drives default to read-only. For save tests, pass `writable: true`
+to allow changes on the private GEMDOS drive. The floppy stays read-only.
+Use `NgHeadless.rom('st')` or `NgHeadless.rom('ste')` when a test needs
+to read the same TOS header as the emulator.
+
+Shell tests can pass NeoST arguments after a disk or a standalone program.
+Each invocation uses a temporary disk copy or a blank disk and a private
+read-only GEMDOS drive containing just the PRG. Creating a blank disk needs
+`mformat`. Keep the capture paths outside the temporary drives.
+
+```sh
+ruby tools/headless.rb st prg out/GAME.PRG --frames 300 --shot-from 249 --shot-every 1 out/frame
+ruby tools/headless.rb ste disk out/game.st --frames 4000
+```
+
+`NgHeadless.region(rgb, x, y, width, height)` extracts packed RGB bytes
+from `screen` in 320 × 200 coordinates. Omit all four coordinates for the
+full viewport. Use `line(rgb, y)` for a single row or `lines(path, [y1, y2])`
+to read selected PAL rows directly from the file. Pass `ntsc: true` to
+`screen` to also accept 416 × 276 captures.
+
+`NgHeadless.each_instruction(cmd, err: log)` enables cycle counts and yields
+the PC, cycle count, interrupt marker and original trace line. Include
+`--trace -` in the command and add `--irq` for interrupt markers. The first
+instruction after an interrupt carries `:vbl` or `:irq`. Other instructions
+carry `nil`. Check the returned process status with `success?`.
 
 ### External Dense blocks
 
@@ -424,6 +569,37 @@ formats against a pixel reference on emulated ST and STE. See the
 
 ### Sprite masks and horizontal shifts
 
+For Ruby generators, `Toile.export(io, rows, true)` writes a mask and
+four bitplanes per group of 16 pixels. Negative indices preserve the
+background. Index 0 is opaque. Partial groups at the end of a row
+are padded on the right with transparent pixels. Use `false` to omit the
+mask and fill the unused pixels with index 0. For compression or concatenation,
+`Toile.planar(rows, mask)` returns the same bytes as a binary string.
+
+```sh
+out/bin/ngtool phases walk.nga --frame 0
+make atlas ANIM=walk.nga PAL=walk.pal
+make test-atlas
+```
+
+Open `out/Atlas.html` offline. The optional 32-byte ST or STE palette
+defaults to the preview colours. For strips wider than 4096 pixels, select
+a single frame with `FRAME=N` (zero-based). Set `ATLAS_OUT` to change the
+output path. The page starts with **Mask** open and the bank's shift count.
+
+Move **Shift** to inspect the sprite on a checkerboard, its mask (white
+preserves the background) and the empty, mixed and opaque 16-pixel groups.
+The box coordinates are local to the frame before shifting. **Mirror** and
+pixel edits update all three views. Frame sizes cover all 8 or 16 shifts,
+including the extra group on each row. Sparse sizes include the offset
+table and presence maps. Each sparse frame must fit in 64 KiB.
+
+**Frame** and **Strip** export indexed PNGs at the original resolution,
+without overlays or mirroring. Edits preserve ink indices 0–15 even when
+two inks have the same RGB value. Transparency has its own palette entry.
+Use a browser with `CompressionStream` for edited strips and single frames.
+`make test-atlas` checks the round trip with Node.js 20 and NGTool.
+
 `ngtool phases` emits CSV for all frames unless `--frame N` is set. It
 checks each selected shift against shift zero, including the mask, four
 planes, transparent pixels and padding. The first mismatch reports the
@@ -513,6 +689,7 @@ palette. Position and frame changes use the same controls on both machines.
 | F1 | Request hardware, then alternate with CPU. One bar at bottom left means CPU, two mean Blitter |
 | Space or fire | Pause or resume |
 | Left / right | Move horizontally |
+| I / K | Move up / down |
 | Up / down | Step backward / forward and pause |
 | R | Start or stop recording, or interrupt playback |
 | P | Restore the starting pose and replay the recorded actions |
@@ -520,7 +697,8 @@ palette. Position and frame changes use the same controls on both machines.
 
 Recording uses a 4 KiB RAM buffer. It stops when the next run will not fit.
 Starting a new recording replaces the previous one. Recordings stay in RAM.
-Select `NG_REPLAY` in your own program for the same action and replay routines.
+Playback restores both starting coordinates. The viewer uses
+[NG_INPUT](#keyboard-and-joystick-actions) and `NG_REPLAY`.
 
 ### Sequence editor and collision overlay
 
@@ -532,7 +710,9 @@ make preview ANIM=out/walk.nga PAL=out/walk.pal SEQ=out/walk.ngs BOXES=boxes.txt
 ```
 
 With SEQ, the player follows NGS1 timing and applies motion once per step
-on entry. X is limited to −112…318 and Y keeps the frame on screen.
+on entry. Both manual and sequence motion stop at −width…320 for X and
+−height…200 for Y. A frame can leave the screen completely and return
+on the next move. Collision outlines are clipped at the same edges.
 Events are displayed as IDs. Pause to read the hexadecimal panel.
 R is the zero-based row, P the pose, T the ticks, E the event, X and Y
 the signed deltas (FFFF means −1), and L the loop flag.
@@ -679,7 +859,11 @@ Run `make menu` and launch `out/menu/UI.PRG` on a color ST or STE.
 Use the arrow keys or joystick to navigate and adjust settings. Press
 Enter, Space or fire to confirm and Escape to go back. Pick a starting
 scene or play all six. Space exits during playback. Finishing the last
-scene shows the three highest scores and shortest times for this run.
+scene shows the three highest scores and shortest times across sessions.
+On exit the menu saves changed settings and rankings in `COAST1.SAV`
+and `COAST2.SAV` in the current directory. Each copy takes 50 bytes.
+An ST preserves the STE color preference. The demo also runs on a
+read-only disk, where changes last for the current session.
 
 The [page definitions](examples/ui/menu.rb) use the experimental
 [NG_MENU interface](docs/CONTRATS.md#ng_menu). Each page retains its
@@ -790,6 +974,12 @@ glyph, bit 7 on the left. Include digits 0–9. The layout uses the same
 font's advances, wraps words, splits long words, collapses horizontal
 whitespace and respects explicit newlines. Keep the matching font and
 layout together. Use `lines.bytesize / 4` as the character count.
+
+For fixed text baked into an indexed image, use
+`NgUI::Font.draw_5x7(canvas.l, x, y, text, ink, scale: 2)`. Supply a single
+colour index or one per scaled row. Each character occupies six columns
+including the gap. To replace a glyph pass `glyphs: NgUI::Font::FIVE_BY_SEVEN.merge(...)`
+with seven five-bit rows per character, bit 4 on the left.
 
 Fade endpoints accept 32-byte palettes, `:black` or `:white`. Use
 `target: :ste` for STE encoding. `NgUI::WIPES` lists 39 patterns.

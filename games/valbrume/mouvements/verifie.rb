@@ -1,10 +1,11 @@
+require_relative '../../../sdk/tools/headless'
 # Vérifier la cadence, l'arrêt sur image et le retour à la pose précédente.
 %w[st ste].each do |m|
   frames={}
   (4900..5259).each do |n|
-    b=File.binread(format('%s/n%s%05d.ppm',ARGV.fetch(0),m,n))
+    b=NgHeadless.screen(format('%s/n%s%05d.ppm',ARGV.fetch(0),m,n))
     frames[n]=[0,112,224].map do |x|
-      96.times.map{|y|b.byteslice(15+((38+52+y)*416+48+x)*3,96*3)}.join.hash
+      NgHeadless.region(b,x,52,96,96).hash
     end
   end
   [2,3,2].each_with_index do |t,i|
@@ -35,8 +36,8 @@ poses=File.binread('out/poses.dat')
   end
   %w[st ste].each do |m|
     cycle=96.times.map do |n|
-      b=File.binread(format('%s/n%s%05d.ppm',ARGV.fetch(0),m,debut+n))
-      image=96.times.map{|y|b.byteslice(15+((38+52+y)*416+48+112)*3,96*3)}.join
+      b=NgHeadless.screen(format('%s/n%s%05d.ppm',ARGV.fetch(0),m,debut+n))
+      image=NgHeadless.region(b,112,52,96,96)
       attendues.index(image) or raise "Invalid walk pixels #{m} row #{rang} frame #{debut+n}"
     end
     phase=(0...96).find{|i|cycle==96.times.map{|j|((i+j)/3)%32}}

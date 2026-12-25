@@ -1,24 +1,17 @@
 # Les quatre mécanismes, sur ST et STE. Un démarrage par machine, puis des
 # entrées directes dans chaque salle depuis un état gardé en mémoire.
 # MACHINES=st ou ste limite l'essai. VUES=dossier y dépose des captures.
-require 'open3'
+require_relative 'sonde'
 require 'tmpdir'
 require 'fileutils'
 require_relative 'etapes'
 Dir.chdir(__dir__)
-ROOT=ENV.fetch('NEOST_ROOT')
-TAILLES=File.binread('out/MER.PRG',8,2).unpack('N2')
-SYM=File.read('out/mer.lst').scan(/^(\w+) +0([012]):(\h{8})$/).to_h do |nom,section,adresse|
-  [nom,adresse.hex+TAILLES.take(section.to_i).sum]
-end
 
-class Essai
+class Essai < SondeMer
   attr_reader :durees
   def initialize(m,image)
     @m=m
-    rom=m=='st' ? '104' : '162'
-    @io=IO.popen(["#{ROOT}/build/neost-headless","#{ROOT}/roms/tos#{rom}uk.img",'--machine',m,
-      '--mem','1m','--disk',image,'--disk-ro','--probe','v=70:4','--server'],'r+',err:File::NULL)
+    @io=NgHeadless.new(NgHeadless.command(m,'--disk',image,'--disk-ro','--probe','v=70:4'))
     v=envoie("run #{m=='st' ? 3800 : 4300}")[/v=0x(\h+)/,1].hex
     @base=v-SYM.fetch('Vertical')
     raise "Boot failed on #{m}" unless @base.between?(0x800,0x32400)
@@ -27,17 +20,7 @@ class Essai
     envoie('save 0')
   end
 
-  def envoie(ordre)
-    @io.puts(ordre)
-    reponse=@io.gets
-    raise "Command failed: #{ordre} #{reponse}" unless reponse&.start_with?('ok')
-    reponse
-  end
-
-  def adresse(nom,d=0) = (@base+SYM.fetch(nom)+d).to_s(16)
-  def mot(nom,d=0) = envoie("peek #{adresse(nom,d)} 2").split.last.hex
-  def signe(nom,d=0) = [mot(nom,d)].pack('S').unpack1('s')
-  def pose(nom,n,d=0) = envoie("poke #{adresse(nom,d)} #{'%04x'%(n&0xffff)}")
+  def envoie(ordre) = @io.command(ordre)
 
   def attend(n=300)
     n.times{return if yield; envoie('run 1')}

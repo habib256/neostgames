@@ -26,7 +26,7 @@ end
 Dir.mktmpdir do |tmp|
   Dir.chdir(tmp) do
     Dir.mkdir('out')
-    require_relative '../salle/banques'
+    require_relative '../salle/poses'
     require_relative '../salle/garde'
     require_relative '../raid/generators/chute'
     dwarf = 'Iron Dwarf'

@@ -17,9 +17,7 @@ def paysage(blocs,verifie)
 end
 
 Dir.mktmpdir do |w|
-  disque="#{w}/empty.st"
-  File.open(disque,'wb'){|f|f.truncate(720*1024)}
-  system('mformat','-i',disque,'-a','-t','80','-h','2','-s','9','::',exception:true)
+  disque=NgHeadless.blank_disk(w)
   asm=ENV.fetch('VASM','../../tools/bin/vasmm68k_mot')
   SondeValbrume.amorce(w,disque,asm)
   Dir.mkdir("#{w}/c")
@@ -102,9 +100,8 @@ Dir.mktmpdir do |w|
   ASM
   system(asm,'-quiet','-DROUTE=1','-DRAID=1','-DCONTINENT=1','-m68000','-Ftos','-nosym','-no-opt',
          '-o',"#{w}/c/RAID.PRG","#{w}/test.s",exception:true)
-  root=ENV.fetch('NEOST_ROOT')
-  _,log,status=Open3.capture3("#{root}/build/neost-headless","#{root}/roms/tos104uk.img",
-    '--machine','st','--mem','1m','--disk',disque,'--disk-ro','--gemdos',"#{w}/c",'--frames','2100')
+  cmd=NgHeadless.command('st','--disk',disque,'--disk-ro','--gemdos',"#{w}/c",'--frames','2100')
+  _,log,status=Open3.capture3(*cmd)
   raise log unless status.success? && !log.include?('halted')
   File.open("#{w}/c/LOTS.BIN",'rb') do |f|
     attendus.each_with_index do |(nom,brut),i|

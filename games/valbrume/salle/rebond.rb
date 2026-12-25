@@ -1,3 +1,4 @@
+require_relative '../../../sdk/tools/headless'
 require_relative 'pierre'
 require_relative '../mouvements/catalogue'
 rgb=PALETTE.map{|m|m.chars.map{|c|34*c.to_i}.pack('C*')}
@@ -5,8 +6,8 @@ fond=Toile.new(320,200,0).salle.l.map{|l|l.map{|c|rgb[c]}.join}
 %w[st ste].each do |m|
   debut=m=='st' ? 250 : 750
   images=145.times.map do |n|
-    b=File.binread(format('%s/%s%05d.ppm',ARGV.fetch(0),m,debut+n))
-    200.times.map{|y|b.byteslice(15+((38+y)*416+48)*3,960)}
+    b=NgHeadless.screen(format('%s/%s%05d.ppm',ARGV.fetch(0),m,debut+n))
+    200.times.map{|y|NgHeadless.line(b,y)}
   end
   # Suivre le sommet du sprite, puis repérer les deux silhouettes
   # grâce aux verts de la peau et à la différence avec le décor.

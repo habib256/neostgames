@@ -1,3 +1,4 @@
+require_relative '../../../sdk/tools/headless'
 require_relative 'reference'
 require_relative 'assaut'
 require_relative 'pierre'
@@ -8,8 +9,8 @@ dir=ARGV.fetch(0)
 couleurs=PALETTE.map{|m|m.chars.map{|c|34*c.to_i}.pack('C*')}
 fond=Toile.new(320,200,0).salle.l.map{|l|l.map{|c|couleurs[c]}.join}.join
 def capture(dir,m,n)
-  b=File.binread(format('%s/%s%05d.ppm',dir,m,n))
-  200.times.map{|y|b.byteslice(15+((38+y)*416+48)*3,960)}.join
+  b=NgHeadless.screen(format('%s/%s%05d.ppm',dir,m,n))
+  NgHeadless.region(b)
 end
 manche=ARGV[1]=='joystick'
 %w[st ste].each do |m|

@@ -2,6 +2,8 @@
 # fournit les adresses. L'émulateur ne fait que lire les variables.
 require 'fileutils'
 require 'open3'
+require_relative '../../../sdk/tools/prg'
+require_relative '../../../sdk/tools/headless'
 require 'tmpdir'
 require 'zlib'
 
@@ -26,9 +28,7 @@ class SondeValbrume
     @machine=machine
     @zone=zone
     Dir.mkdir(dossier)
-    disque="#{w}/empty.st"
-    File.open(disque,'wb'){|f|f.truncate(720*1024)}
-    system('mformat','-i',disque,'-a','-t','80','-h','2','-s','9','::',exception:true)
+    disque=NgHeadless.blank_disk(w)
     programme="#{dossier}/RAID.PRG"
     listing="#{w}/raid.lst"
     asm=ENV.fetch('VASM','../../tools/bin/vasmm68k_mot')
@@ -47,10 +47,7 @@ class SondeValbrume
     end
     system(asm,*options,'-L',listing,'-o',programme,'salle/salle.s',out:File::NULL,exception:true)
     FileUtils.cp('out/PORT.PAK',dossier)
-    longueurs=File.binread(programme,8,2).unpack('N2')
-    @symboles=File.binread(listing).scan(/^(\w+) +0([012]):([0-9A-F]{8})$/).to_h do |nom,section,adresse|
-      [nom.to_sym,adresse.hex+longueurs.take(section.to_i).sum]
-    end
+    @symboles=NgPrg.read(programme,listing).labels.transform_keys(&:to_sym)
     # Les sondes lisent des mots. Suivre l'abscisse dans le monde
     # nécessite le mot bas du compteur long de la caméra.
     @symboles[:CameraX]=@symboles.fetch(:Camera)+2
@@ -64,11 +61,8 @@ class SondeValbrume
         @symboles[cle.to_sym]=@symboles.fetch(:Bande)+n*16+i*2
       end
     end
-    root=ENV.fetch('NEOST_ROOT')
-    rom=machine=='st' ? '104' : '162'
-    @cmd=["#{root}/build/neost-headless","#{root}/roms/tos#{rom}#{zone}.img",
-          '--machine',machine,'--quartz','auto','--mem','1m','--disk',disque,
-          '--disk-ro','--gemdos',dossier]
+    @cmd=NgHeadless.command(machine,'--quartz','auto','--disk',disque,
+                            '--disk-ro','--gemdos',dossier,zone:zone)
     # Le réveil du disque GEMDOS et l'installation de la VBL changent
     # avec le TOS. Exprimer les gestes en tops depuis cette installation.
     t=machine=='st' ? 650 : 1320

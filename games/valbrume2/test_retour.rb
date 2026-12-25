@@ -1,27 +1,12 @@
 # Compte à rebours vers la porte. MACHINES=st ou ste pour un seul modèle.
 # Le démarrage est commun, puis chaque salle est ouverte par Suite et jouée
 # avec le trajet de test_parcours, sans tireur ni écriture pendant le trajet.
-require 'open3'
-require 'tmpdir'
-require 'fileutils'
 require_relative 'test_parcours'
 Dir.chdir(__dir__)
 
-ROOT=ENV.fetch('NEOST_ROOT')
-TAILLES=File.binread('out/MER.PRG',8,2).unpack('N2')
-SYM=File.read('out/mer.lst').scan(/^(\w+) +0([012]):(\h{8})$/).to_h do |nom,section,adresse|
-  [nom,adresse.hex+TAILLES.take(section.to_i).sum]
-end
-
 class Retours < Parcours
   MOT_BANDEAU=3*160+104
-  def adresse(nom,decalage=0)
-    (@base+SYM.fetch(nom)+decalage).to_s(16)
-  end
-
-  def poke(nom,valeur)
-    envoie("poke #{adresse(nom)} #{'%04X'%valeur}")
-  end
+  alias poke pose
 
   def ouvre(etape)
     envoie('load 0')
@@ -150,17 +135,7 @@ end
 
 travaux=ENV.fetch('MACHINES','st ste').split.map do |m|
   fork do
-    Dir.mktmpdir('retour') do |dir|
-      image,etat=%w[game.st boot.state].map{|n|File.join(dir,n)}
-      FileUtils.cp('out/Beyond.st',image)
-      cmd=["#{ROOT}/build/neost-headless","#{ROOT}/roms/tos#{m=='st' ? 104 : 162}uk.img",
-           '--machine',m,'--mem','1m','--disk',image,'--disk-ro']
-      trace,log,rc=Open3.capture3(*cmd,'--frames',m=='st' ? '3800' : '4300',
-        '--probe-every','100','--probe','v=70:4','--save-state',etat)
-      raise log unless rc.success?
-      base=trace[/.*v=0x(\h+)/m,1].hex-SYM.fetch('Vertical')
-      Retours.new(cmd,base,etat).lance(m.upcase)
-    end
+    SondeMer.demarrage(m){|cmd,base,etat|Retours.new(cmd,base,etat).lance(m.upcase)}
   end
 end
 echecs=travaux.reject{|pid|Process.wait2(pid)[1].success?}

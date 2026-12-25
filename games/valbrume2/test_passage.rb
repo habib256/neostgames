@@ -2,13 +2,13 @@
 # retrouvailles, menu, reprise et bureau. CAPTURES=dossier photographie.
 require 'tmpdir'
 require 'fileutils'
+require_relative '../../sdk/tools/prg'
+require_relative '../../sdk/tools/headless'
 Dir.chdir(__dir__)
-ROOT=ENV.fetch('NEOST_ROOT')
 class Passage
   Programme=Struct.new(:sym,:vertical)
   def self.lit(prg,lst)
-    t=File.binread(prg,8,2).unpack('N2')
-    s=File.read(lst).scan(/^(\w+) +0([012]):(\h{8})$/).to_h{|n,k,a|[n,a.hex+t.take(k.to_i).sum]}
+    s=NgPrg.read(prg,lst).labels
     Programme.new(s,s.fetch('Vertical'))
   end
   MER=lit('out/MER.PRG','out/mer.lst')
@@ -28,17 +28,12 @@ class Passage
       FileUtils.cp('out/Beyond.st',image)
       disque=['--disk',image,'--disk-ro']
     end
-    @io=IO.popen(["#{ROOT}/build/neost-headless","#{ROOT}/roms/tos#{m=='st' ? 104 : 162}uk.img",'--machine',m,'--mem',ENV['HDD']=='1' ? '2m' : '1m',
-      *disque,'--server'],'r+',err:File::NULL)
+    @io=NgHeadless.new(NgHeadless.command(m,*disque,mem:ENV['HDD']=='1' ? '2m' : '1m'))
   end
-  def envoie(o)
-    @io.puts(o);r=@io.gets
-    raise "#{@m} #{o}: #{r}" unless r&.start_with?('ok')
-    r
-  end
-  def vbl = envoie('peek 70 4').split.last.hex
-  def lit(n,taille=2) = envoie("peek #{(@base+@p.sym.fetch(n)).to_s(16)} #{taille}").split.last.hex
-  def pose(n,v) = envoie("poke #{(@base+@p.sym.fetch(n)).to_s(16)} #{'%04x'%v}")
+  def envoie(o) = @io.command(o)
+  def vbl = @io.read(0x70,4)
+  def lit(n,taille=2) = @io.read(@base+@p.sym.fetch(n),taille)
+  def pose(n,v) = @io.write(@base+@p.sym.fetch(n),v)
   def attend(t,max=3000,pas=2)
     (max/pas).times{|i|return i*pas if yield;envoie("run #{pas}")}
     raise "#{@m}: waited for #{t}"
@@ -49,8 +44,8 @@ class Passage
     adr=@base+@p.sym.fetch(nom)
     (0...reference.bytesize).step(4096) do |debut|
       voulu=reference.byteslice(debut,4096)
-      lu=envoie("peek #{(adr+debut).to_s(16)} #{voulu.size}").split.last
-      raise "#{@m}: #{nom} mismatch at block #{debut}" unless [lu].pack('H*')==voulu
+      lu=@io.peek(adr+debut,voulu.size)
+      raise "#{@m}: #{nom} mismatch at block #{debut}" unless lu==voulu
     end
   end
   # Le programme rend ses vecteurs, puis le suivant prend les siens.

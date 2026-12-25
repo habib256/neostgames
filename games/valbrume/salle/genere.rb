@@ -4,6 +4,13 @@ File.open('out/salle.dat','wb'){|f|fond.export(f)}
 File.binwrite('out/salle.pal',PALETTE.map(&:hex).pack('n*'))
 require_relative '../../../assets/valbrume/lettres'
 require_relative 'banques'
+require_relative 'miroirs'
+# Les deux tables précèdent chacune leurs blocs du même nombre d'octets,
+# pour que le décodeur de la salle puisse partager celui de la route.
+limite=[3000,File.size('out/actifs.blc')/20,File.size('out/reserve.blc')/20].min
+separe_miroirs('actifs','salle-actifs','salle-reflets',limite)
+separe_miroirs('reserve','salle-reserve','reserve-reflets',limite)
+File.binwrite('out/inverse.dat',256.times.map{|i|i.to_s(2).rjust(8,'0').reverse.to_i(2)}.pack('C*'))
 File.open('out/gestes.dat','wb') do |f|
   (%w[SWING BLOCK MINE LIFT DRINK TORCH WIN FORGE HURT OVERHEAD BASH SIDESTEP KICK]+NOMS_EXERCICES+['CANCEL']).each do |nom|
     t=Toile.new(128,16,1)

@@ -14,8 +14,9 @@ rescue RuntimeError
 else
   raise 'Invalid dense stream accepted'
 end
-[''.b,'abc'.b,brut,brut[0...-1],"\0".b*(bloc+1),melange].each do |data|
+[''.b,'abc'.b,'école'*17,brut,brut[0...-1],"\0".b*(bloc+1),melange].each do |data|
   flux=NgDense.compress(data)
+  data=data.b
   raise 'Dense round trip failed' unless NgDense.unpack(flux)==data
   n=(data.size+bloc-1)/bloc
   raise 'Dense expansion' if flux.size>data.size+data.size%2+2*n+2

@@ -1,7 +1,5 @@
 # Parcours du PRG de développement sans modification de la RAM du jeu.
-require 'fileutils'
-require 'open3'
-require 'tmpdir'
+require_relative 'mesure'
 require 'zlib'
 require_relative 'parcours'
 Dir.chdir(File.expand_path('..',__dir__))
@@ -33,29 +31,15 @@ def defi
     duel(260).to_a+[[912,128],[917,0]]
 end
 
-Dir.mktmpdir('valbrume-oaths-') do |w|
-  root = ENV.fetch('NEOST_ROOT')
-  dir = "#{w}/c"
-  Dir.mkdir(dir)
-  FileUtils.cp(%w[out/RAID.PRG out/PORT.PAK out/MER.PAK out/MINES.PAK],dir)
-  disk = "#{w}/empty.st"
-  File.open(disk,'wb'){|f|f.truncate(720*1024)}
-  system('mformat','-i',disk,'-a','-t','80','-h','2','-s','9','::',exception:true)
-  [['st',104,0],['ste',162,500]].each do |m,rom,dt|
-    info,rc = Open3.capture2('ruby','raid/mesure.rb',w,rom.to_s,m,(250+dt).to_s)
-    raise 'Calibration failure' unless rc.success?
-    sym = File.binread("#{w}/mesure.lst").scan(/^(\w+) +0([012]):([0-9A-F]{8})$/)
-    sizes = File.binread("#{dir}/RAID.PRG",8,2).unpack('N2')
-    offsets = sym.to_h{|n,b,v|[n,v.hex+sizes.take(b.to_i).sum]}
-    base = info[/Page=(\h+)/,1].hex-offsets.fetch('Page')
+[['st',0],['ste',500]].each do |m,dt|
+  MesureRaid.essai(m) do |jeu|
+    dir = jeu.dossier
+    jeu.calibre(250+dt)
     labels = %w[Bilan Epreuve Serment TempsVague TotalVagues Charge Suspendu Coeurs Points
                 Port Couronne RoiVie EtapeSauvee Vague AvanceRaid TourSurvie Foudre Difficulte]
-    probes = labels.flat_map{|k|['--probe',"#{k}=#{(base+offsets.fetch(k)).to_s(16)}:2"]}
+    probes = jeu.lectures(labels)
     run = lambda do |actions,fin,keys={},save:false|
-      cmd = ["#{root}/build/neost-headless","#{root}/roms/tos#{rom}uk.img",
-             '--machine',m,'--mem','1m','--disk',disk,'--disk-ro','--gemdos',dir,'--auto','RAID.PRG',
-             '--frames',(fin+dt).to_s,'--probe-every','1',*probes]
-      cmd << '--gemdos-ro' unless save
+      cmd = jeu.commande('--frames',(fin+dt).to_s,'--probe-every','1',*probes,ecriture:save)
       actions.each{|t,v|cmd.push('--joy-at',(t+dt).to_s,'%02x'%v)}
       keys.each{|t,c|cmd.push('--scancode-at',(t+dt).to_s,c)}
       out,log,status = Open3.capture3(*cmd)

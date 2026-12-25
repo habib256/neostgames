@@ -1,7 +1,5 @@
 # Mesure de la course pendant la campagne, sans les dialogues ni le lecteur A.
-require 'open3'
-require 'tmpdir'
-require 'fileutils'
+require_relative 'mesure'
 require_relative 'parcours'
 Dir.chdir(File.expand_path('..',__dir__))
 
@@ -10,8 +8,9 @@ Dir.chdir(File.expand_path('..',__dir__))
 def cadence_action(trace,decalage)
   debut=270+decalage
   trames=trace.scan(/^probe frame=(\d+) screen=(\h+) Page=0x(\h+) HorlogeJeu=0x(\h+) SignalVbl=0x(\h+).*?PauseRecit=0x(\h+)/)
+  MesureRaid.normalise_pages(trames)
   duree=manque=serie=pire=visibles=retard=retard_recit=0
-  trames.each_cons(2).with_index do |(avant,apres),i|
+  trames.each_cons(2) do |avant,apres|
     n,image,page,tick,vbl,pause=apres
     next if n.to_i<debut
     ecart=(vbl.hex-tick.hex)&0xffff
@@ -19,13 +18,6 @@ def cadence_action(trace,decalage)
       retard_recit=[retard_recit,ecart].max
       serie=0
       next
-    end
-    # La sonde peut tomber entre ADDQ #2,Page et CLR.W Page au retour
-    # de la quatrième page. N'accepter ce 8 que sur une seule VBL entre
-    # 6 et 0. Le zéro suivant doit compter comme une page répétée.
-    if page.hex==8 && avant[2].hex==6 && avant[0].to_i==n.to_i-1 &&
-       trames[i+2]&.values_at(0,2)==[(n.to_i+1).to_s,'0000']
-      page=apres[2]='0000'
     end
     raise "Invalid page #{page} at #{n}" unless [0,2,4,6].include?(page.hex)
     duree+=1
@@ -46,16 +38,14 @@ def cadence_action(trace,decalage)
   cadence>=49 && pire<=2 && retard<=2 && retard_recit<=5
 end
 
-def essai(w,disque,machine)
-  root=ENV.fetch('NEOST_ROOT')
-  rom,dt=machine=='st' ? ['104',0] : ['162',500]
+def essai(jeu,machine)
+  dt=machine=='st' ? 0 : 500
   fin=9270
   entrees=traverse_continent(machine).take_while{|t,_|t<=fin}.flat_map{|t,v|['--joy-at',(t+dt).to_s,'%02x'%v]}
-  sondes,statut=Open3.capture2('ruby','raid/mesure.rb',w,rom,machine,(250+dt).to_s,'Secteur','Vague','Paysage','PauseRecit','RoiVie')
-  raise 'VBL calibration failed' unless statut.success?
-  trace,log,statut=Open3.capture3("#{root}/build/neost-headless","#{root}/roms/tos#{rom}uk.img",
-    '--machine',machine,'--mem','1m','--disk',disque,'--disk-ro','--gemdos',"#{w}/c",
-    '--gemdos-ro','--auto','RAID.PRG','--frames',(fin+dt).to_s,*sondes.split,*entrees)
+  jeu.calibre(250+dt)
+  noms=MesureRaid::CADENCE+%w[Secteur Vague Paysage PauseRecit RoiVie]
+  cmd=jeu.commande('--frames',(fin+dt).to_s,'--probe-every','1',*jeu.lectures(noms),*entrees)
+  trace,log,statut=Open3.capture3(*cmd)
   raise log unless statut.success? && !log.include?('halted')
   images=trace.scan(/^probe frame=(\d+) screen=(\h+)/).to_h
   parcours=trace.scan(/Secteur=0x(\h+) Vague=0x(\h+) Paysage=0x(\h+) PauseRecit=0x(\h+) RoiVie=0x(\h+)/).drop(270+dt)
@@ -86,23 +76,20 @@ end
 
 # Avec le lecteur A, seul l'écran est observé. Décaler les mêmes gestes
 # selon le démarrage du TOS et la lecture de VAL.PAK après le prologue.
-def sur_disquette(w,machine)
-  root=ENV.fetch('NEOST_ROOT')
-  rom,feu,dt=machine=='st' ? ['104',3600,4060] : ['162',4100,4900]
+def sur_disquette(w,disque,machine)
+  feu,dt=machine=='st' ? [3600,4060] : [4100,4900]
   fin=dt+9500
   prefix="#{w}/#{machine}"
   gestes=traverse_continent.take_while{|t,_|t<=9264}.flat_map{|t,v|['--joy-at',(t+dt).to_s,'%02x'%v]}
-  trace,log,ok=Open3.capture3("#{root}/build/neost-headless","#{root}/roms/tos#{rom}uk.img",
-    '--machine',machine,'--mem','1m','--disk','out/Continent.st','--disk-ro',
+  cmd=NgHeadless.command(machine,'--disk',disque,'--disk-ro',
     '--frames',fin.to_s,'--shot-from',fin.to_s,'--shot-every','1',prefix,
     '--probe-every','1','--probe','v=70:4','--joy-at',feu.to_s,'80','--joy-at',(feu+8).to_s,'00',*gestes)
+  trace,log,ok=Open3.capture3(*cmd)
   raise log unless ok.success? && !log.include?('halted')
   # Retrouver le bandeau de victoire dans les plans ST, quelle que soit
   # l'intensité exacte des couleurs à la sortie du Shifter.
-  image=File.binread(format('%s%05d.ppm',prefix,fin)).split("\n",4).last
-  pixels=16.times.flat_map do |y|
-    image.byteslice(((38+y)*416+48+80)*3,480).bytes.each_slice(3).map{|r,g,b|r+g+b>350}
-  end
+  image=NgHeadless.screen(format('%s%05d.ppm',prefix,fin))
+  pixels=NgHeadless.region(image,80,0,160,16).bytes.each_slice(3).map{|r,g,b|r+g+b>350}
   palette=File.binread('out/route.pal').unpack('n*')
   victoire=File.binread('out/raid-hud.dat',1280,3456).unpack('n*').each_slice(4).flat_map do |plans|
     15.downto(0).map do |bit|
@@ -115,17 +102,14 @@ def sur_disquette(w,machine)
   cadence_visible(trace.scan(/^probe frame=(\d+) screen=(\h+)/).to_h,dt)
 end
 
-Dir.mktmpdir('valbrume-course-') do |w|
-  if ENV['DISQUETTE']=='1'
-    %w[st ste].each{|machine|sur_disquette(w,machine)}
-    next
+if ENV['DISQUETTE']=='1'
+  NgHeadless.with_disk('out/Continent.st') do |disque,w|
+    %w[st ste].each{|machine|sur_disquette(w,disque,machine)}
   end
-  disque="#{w}/empty.st"
-  File.open(disque,'wb'){|f|f.truncate(720*1024)}
-  system('mformat','-i',disque,'-a','-t','80','-h','2','-s','9','::',exception:true)
-  Dir.mkdir("#{w}/c")
-  FileUtils.cp(%w[RAID.PRG VAL.PAK PORT.PAK MER.PAK MINES.PAK].map{|f|"out/#{f}"},"#{w}/c")
+else
   # Publier les deux mesures même si une machine manque la cible.
-  lentes=%w[st ste].reject{|machine|essai(w,disque,machine)}
+  lentes=%w[st ste].reject do |machine|
+    MesureRaid.essai(machine,'out/VAL.PAK'){|jeu|essai(jeu,machine)}
+  end
   raise "Frame pacing regression: #{lentes.join(', ')}" unless lentes.empty?
 end

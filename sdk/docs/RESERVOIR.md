@@ -12,14 +12,19 @@ l'encre zéro opaque du SDK. On retient plutôt le principe de
 [Sprite_GetRegion](https://github.com/ReservoirGods/GODLIB/blob/ae600aae192f35c8fe8a7e8164ec0e4caaa7e6e9/SPRITE/SPRITE.C#L1047-L1125),
 qui lit le masque pour déterminer les limites visibles.
 [Sprite_FlipH](https://github.com/ReservoirGods/GODLIB/blob/ae600aae192f35c8fe8a7e8164ec0e4caaa7e6e9/SPRITE/SPRITE.C#L993-L1019)
-retourne aussi les bits du masque. Le rectangle visible sert au dessin et à la
+retourne aussi les bits du masque. L'atlas applique le miroir aux pixels
+indexés avant le décalage. Le rectangle visible sert au dessin et à la
 restauration du fond. Les collisions restent indépendantes.
 
+Depuis le SDK, `make atlas ANIM=walk.nga PAL=walk.pal` produit une
+[page autonome](../README.md#sprite-masks-and-horizontal-shifts).
 `ngtool phases` vérifie les variantes stockées avant la reconstruction
 des aperçus depuis la phase zéro. Pour chaque ligne, le premier groupe
 reçoit du vide à gauche et le dernier recueille le débordement à droite.
 Un masque à `$ffff` laisse le fond intact, un masque nul remplace les
 seize pixels. Dans les autres cas le 68000 combine le fond et les plans.
+Le [test de l'atlas](../tests/atlas.rb) reconvertit une planche avec deux
+noirs d'indices différents, un trou transparent et une pose vide.
 
 ### Comparaison sur la même pose
 
@@ -226,6 +231,8 @@ est l'adresse de retour de quatre octets sur la pile. La [sonde](../tests/clip.r
 reconstruit les pixels attendus depuis l'image source et vérifie aussi
 les gardes mémoire, les dimensions invalides, les coordonnées extrêmes et
 le saut de 199 lignes sur une pose de 320 × 200.
+La [visionneuse](../examples/preview/preview.s)
+applique ce cadrage aux mouvements manuels et aux déplacements NGS1.
 
 ## Transitions
 
@@ -298,23 +305,51 @@ chargement, un symbole absent et une sortie normale. Le rapport doit
 retrouver le même décalage aux deux bases et refuser un listing périmé.
 Aucun nouveau gestionnaire d'exception sur le 68000 dans ce premier essai.
 
-### 4. Tester les doubles commandes plutôt que multiplier les pilotes
+### 4. Partager une action entre plusieurs commandes
 
-[Input_CombinedUpdate](https://github.com/ReservoirGods/GODLIB/blob/ae600aae192f35c8fe8a7e8164ec0e4caaa7e6e9/INPUT/INPUT.C#L418-L455)
-recopie successivement les états non nuls de chaque source. Si deux
-sources ont des états différents pour la même action, l'ordre compte.
-Le [menu du SDK](../examples/ui/menu.i) fusionne les maintiens puis remet
-le front du feu à NgActions. Un appui sur le feu pendant qu'Entrée reste
-maintenue peut valider une seconde page.
+Dans GODLIB, [Input_Init](https://github.com/ReservoirGods/GODLIB/blob/ae600aae192f35c8fe8a7e8164ec0e4caaa7e6e9/INPUT/INPUT.C#L63-L81)
+associe les touches aux actions et
+[Input_UpdateStatus](https://github.com/ReservoirGods/GODLIB/blob/ae600aae192f35c8fe8a7e8164ec0e4caaa7e6e9/INPUT/INPUT.C#L126-L158)
+distingue appui, maintien et relâchement.
+[Input_CombinedUpdate](https://github.com/ReservoirGods/GODLIB/blob/ae600aae192f35c8fe8a7e8164ec0e4caaa7e6e9/INPUT/INPUT.C#L394-L454)
+recopie successivement les états non nuls de chaque source. L'ordre des
+sources peut donc changer le résultat.
 
-**Régression reproduite sur ST émulé.** Dans le
-[test du sélecteur](../tests/menu_video.rb), le feu arrive deux trames
-après Entrée, avant son relâchement. Le sélecteur se refermait sans
-laisser choisir la scène. Coastal Radio ignore maintenant ce front
-quand la validation était déjà maintenue. L'impulsion isolée de feu
-d'une seule trame reste acceptée. NgActions et l'encodage NGR1 sont
-inchangés. Pour une seconde production, essayer aussi le cas inverse
-avec plusieurs boutons physiques et une action de tir répétable.
+[NG_INPUT](CONTRATS.md#ng_input) calcule le maintien commun à chaque
+événement IKBD. Une touche affectée à une action incrémente son compteur
+au premier appui et le décrémente au relâchement. Le OU du clavier et
+du joystick donne les huit maintiens. On retient les bits qui passent de
+0 à 1 jusqu'à la lecture suivante. L'index construit au démarrage évite
+de parcourir la table de commandes en interruption.
+
+- Dans le [menu](../tests/menu_video.rb), appuyer sur Feu deux trames
+  après Entrée pouvait valider la page suivante. Le traitement spécial
+  de cette combinaison disparaît. La même règle couvre le manche tenu
+  vers le bas puis la flèche bas.
+- Dans [PAD](../tests/entrees.rb), Espace maintenue une trame entre deux
+  lectures espacées de huit trames passait inaperçue sur ST émulé. Le
+  témoin réagit maintenant à l'impulsion sur les deux machines.
+- Dans la [visionneuse](../examples/preview/preview.s), un tir à droite
+  suivi d'un déplacement à gauche conserve l'appui sur Feu et la direction
+  actuelle. La [sonde](../tests/input.s) compare les trois octets
+  maintien, appui et relâchement sur 14 pas en direct puis au rejeu.
+  NgActions et le format NGR1 restent inchangés.
+
+Sur ST et STE émulés, PAL 1 Mio, `ruby tests/input.rb` relève de 132 à
+348 cycles par événement clavier, 180 par état du manche et 152 par
+lecture. Ces mesures comprennent le BSR et le RTS, hors décodage série
+et entrée en interruption. Le compteur de touches et l'index portent le
+bloc à 270 octets contre 131 pour l'ancien tableau avec paquet, manche
+et front feu.
+
+Tailles en octets relevées avec VASM 1.9d, `-m68000 -Ftos -no-opt -nosym`.
+Chaque cellule donne la valeur avant puis après intégration. RaidPack
+porte sur le PRG entier, sans enveloppe.
+
+| Exemple | Texte | Données | BSS | PRG | RaidPack |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| PAD | 1 160 → 1 328 | 0 → 0 | 32 476 → 32 614 | 1 244 → 1 407 | 1 037 → 1 199 |
+| Coastal Radio avec menu | 3 968 → 4 084 | 77 034 → 77 042 | 65 144 → 65 284 | 81 508 → 81 626 | 18 769 → 18 881 |
 
 ### 5. Conserver les préférences et scores sans figer la mémoire du jeu
 
@@ -323,25 +358,49 @@ distingue version, identifiant de jeu, construction et compteur de
 sauvegarde. [Les tests REGISTRY](https://github.com/ReservoirGods/GODLIB/blob/ae600aae192f35c8fe8a7e8164ec0e4caaa7e6e9/REGISTRY/TEST/UT_REGIS.C#L145-L165)
 vérifient le nombre de notifications et la valeur reçue.
 
-**Prototype local à Coastal Radio.** Sauver uniquement les réglages
-validés et les trois couples valeur/scène de chaque classement. Stocker
-des clés de scène stables, distinctes des indices du manifeste. Alterner
-deux fichiers courts avec version, jeu, génération, longueur et CRC.
-Au chargement, choisir la dernière génération complète. Simuler une
-écriture interrompue, un autre jeu, un classement mal ordonné et un disque
-protégé. Un réglage saturé ne déclenche aucune écriture. Attendre une
-deuxième production avant de définir un format public.
+Le [classement de GODLIB](https://github.com/ReservoirGods/GODLIB/blob/ae600aae192f35c8fe8a7e8164ec0e4caaa7e6e9/ACHIEVE/ACH_MAIN.C#L531-L568)
+choisit le sens de tri et maintient ensemble les valeurs et les noms.
+Dans [Coastal Radio](../examples/ui/profile.i), une clé de deux lettres
+identifie chaque scène. La démo associe ces clés à trois scores
+décroissants et trois temps croissants. Le numéro affiché est retrouvé
+dans la liste des scènes au moment du dessin. Les égalités conservent
+l'ordre d'arrivée.
+
+Le module facultatif [NG_SAVE](CONTRATS.md#ng_save) gère les deux fichiers,
+leur identité, la génération et le CRC. Le jeu reste responsable du sens
+de ses données. Il contrôle ici les trois réglages, les longueurs et le
+tri des classements, les clés de scène et les cases inutilisées. Un ST
+conserve la préférence de couleurs du STE sans l'activer. Aucun accès
+GEMDOS pendant une scène. La comparaison à la sortie évite aussi une
+écriture quand le joueur annule sa modification ou pousse un curseur
+déjà en butée.
+
+Le [test de sauvegarde](../tests/save.rb) produit des fichiers de référence
+en Ruby, avec le CRC de zlib. Il altère les données avec et sans recalcul
+du CRC. Il simule une écriture interrompue, un compteur qui revient à zéro,
+un autre jeu, une autre version et une unité en lecture seule. La
+[sonde minimale](../tests/save.s) enchaîne plusieurs enregistrements
+dans une même session avec un seul mot de données. Le format des données
+du menu reste privé et le module expérimental.
+
+Pour 34 octets utiles, le contexte de 98 octets remplace les 28 octets
+des deux classements. Chaque copie occupe 50 octets avant allocation par
+le système de fichiers. Mesures du menu avec VASM 1.9d sans optimisation
+et RaidPack sur le PRG entier, sans enveloppe.
+
+| Version de Coastal Radio | Texte | Données | BSS | PRG | RaidPack |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Classements en mémoire | 4 084 | 77 042 | 65 284 | 81 626 | 18 881 |
+| Profil persistant | 4 970 | 77 042 | 65 354 | 82 535 | 19 652 |
 
 ### 6. Montrer les erreurs de transparence aux graphistes
 
 [MASKMAKE](https://github.com/ReservoirGods/TOOLS.RG/blob/6e1830ae927741043240bedd46f8034092d8f396/MASKMAKE/MAIN.C#L75-L95)
 inverse le OU des quatre plans. Cette convention assimile le zéro à la
 transparence. Dans NGTool, l'indice zéro peut représenter un noir opaque.
-Le masque doit provenir de la transparence PNG explicite ou du masque
-NGA1. Une vue de diagnostic dans l'atlas pourrait juxtaposer la pose
-sur damier, son masque et les groupes opaques, mixtes ou vides par phase.
-Vérifier sur une ligne contenant côte à côte noir opaque et transparence,
-puis comparer les comptes au coût réel des trois chemins de dessin.
+Le masque provient de la transparence PNG explicite ou du masque NGA1.
+La [vue de diagnostic et les mesures](#masques-et-coût-des-décalages)
+permettent de vérifier les trois chemins de dessin.
 
 ## Troisième lecture pendant NG_DMA
 

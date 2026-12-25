@@ -1,5 +1,5 @@
 ; Trois couples (valeur, scène) après le nombre de places occupées.
-; D0.W valeur, D1.B décroissant si non nul, A0 table, Number scène.
+; D0.W valeur, D1.B décroissant si non nul, A0 table, D5.W clé de scène.
 ; Les égalités suivent les entrées existantes. D0.L rang 1..3 ou zéro.
 CoastRank
     move.w (a0),d2
@@ -41,7 +41,7 @@ CoastRank
     bra.s .shift
 .store
     move.w d0,(a1)
-    move.w Number,2(a1)
+    move.w d5,2(a1)
     moveq #1,d0
     add.w d3,d0
     rts

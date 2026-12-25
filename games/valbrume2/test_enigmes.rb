@@ -1,12 +1,11 @@
 # Règles de la clé et du levier. Les solutions complètes sont jouées par
 # test_parcours.rb, et enigmes.rb prouve qu'aucun état n'est sans issue.
 # Les pokes ne placent que Bram et la clé.
-source=File.read(File.join(__dir__,'test_scarabee.rb')).split("\nENV.fetch('MACHINES'")
-eval(source.first,binding,File.join(__dir__,'test_scarabee.rb'))
-require './etapes'
-require './enigmes'
+require_relative 'test_scarabee'
+require_relative 'etapes'
+require_relative 'enigmes'
 
-class Scarabee
+class EssaiEnigmes < Scarabee
   def bram(x,y,regard=0)
     attend('step boundary'){mot('Trames')==0}
     {'BramX'=>x*16,'BramY'=>y*16,'Sol'=>y*16,'Elan'=>0,'Chute'=>0,'Regard'=>regard,'Protection'=>0}.each{|k,v|pose(k,v)}
@@ -112,4 +111,4 @@ class Scarabee
   end
 end
 Voyage::Enigme.verifie
-eval("ENV.fetch('MACHINES'"+source.last,binding,File.join(__dir__,'test_scarabee.rb'))
+EssaiEnigmes.teste
