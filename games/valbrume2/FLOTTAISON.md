@@ -249,7 +249,7 @@ La mer et les salles forment un programme, [la montée](montee/MONTEE.md) un sec
 | --- | ---: |
 | `SEA.PAK` | 473 167 |
 | `BRAM.PAK` | 141 551 |
-| `CLIMB.PAK` | 80 443 |
+| `CLIMB.PAK` | 80 442 |
 
 Le programme de la mer et des salles occupe désormais 956 726 octets en mémoire, hors page de base et pile du TOS. Les 10 095 premiers motifs de Bram sont opaques. Les deux moteurs reconnaissent ces motifs à leur indice et ne stockent que les masques de contour. Les quatre poses du gardien actif occupent 6 400 octets après les profils de l'archer dans le tampon de mer. En mer et dans la tour, la pause conserve sept lignes sous le texte dans 1 120 octets. À terre, elle réutilise les 6 560 octets de la fenêtre des défis pour afficher aussi le temps de la salle et le seuil de l’étoile. Le lanceur garde les six records, le dernier point de reprise, les étoiles et les records des défis jusqu’au retour au TOS. À la lecture des paquets, chaque marque de la jauge correspond à un bloc de 64 Kio au maximum. Le premier bloc inclut les 28 octets d’en-tête pour que les lectures suivantes commencent en début de secteur.
 
@@ -259,9 +259,9 @@ Il reste 28 672 octets sur la disquette, contre 31 744 avant cette optimisation.
 
 Le lanceur demande un bloc à GEMDOS avec `Pexec 5` et conserve sa page de base initiale de 256 octets. Le bloc appartient au lanceur entre les appels à `Pexec 4`. À chaque départ il restaure la page, renseigne les sections et remet la réserve de l’enfant à zéro, sans dépasser le dernier mot. Il libère le bloc et l’environnement au retour au bureau.
 
-Les 226 256 octets de dessins restent en mémoire. Ils commencent à 627 574 octets de la base du texte dans la mer, à 229 522 dans la tour. À l’aller, le paquet de la tour se déplie sous les dessins avant leur déplacement. Au retour, le lanceur les range provisoirement en haut du bloc. La copie par groupes de huit longs avance vers les adresses croissantes, ce qui permet de redescendre les dessins même si les deux plages se chevauchent. Le générateur vérifie les tailles et les décalages. Les fiches de 28 octets font partie du lanceur pour détecter les versions incompatibles avant décompression.
+Les 226 256 octets de dessins restent en mémoire. Ils commencent à 627 574 octets de la base du texte dans la mer, à 230 376 dans la tour. À l’aller, le paquet de la tour se déplie sous les dessins avant leur déplacement. Au retour, le lanceur les range provisoirement en haut du bloc. La copie par groupes de huit longs avance vers les adresses croissantes, ce qui permet de redescendre les dessins même si les deux plages se chevauchent. Le générateur vérifie les tailles et les décalages. Les fiches de 28 octets font partie du lanceur pour détecter les versions incompatibles avant décompression.
 
-Si le bloc offre au moins 1 822 014 octets après la page de base, le lanceur place deux copies des programmes relogés après les 956 726 octets de jeu. Ces copies occupent 857 096 octets au total et laissent au moins 8 Kio pour la pile. Les copies restent intactes pendant le jeu. Au retour dans un programme déjà lancé, aucune lecture ni décompression n'est nécessaire. La première jauge compte onze marques. Sans cache, les suivantes en comptent deux pour la tour et huit pour la mer. La jauge disparaît quand les données sont déjà en mémoire.
+Si le bloc offre au moins 1 822 868 octets après la page de base, le lanceur place deux copies des programmes relogés après les 956 726 octets de jeu. Ces copies occupent 857 950 octets au total et laissent au moins 8 Kio pour la pile. Les copies restent intactes pendant le jeu. Au retour dans un programme déjà lancé, aucune lecture ni décompression n'est nécessaire. La première jauge compte onze marques. Sans cache, les suivantes en comptent deux pour la tour et huit pour la mer. La jauge disparaît quand les données sont déjà en mémoire.
 
 ## Ressorts, tapis et écu
 
@@ -322,7 +322,7 @@ La frise utilise les positions du jeu. Avant le tir d’un gardien, les pas de p
 | ST, TOS 1.04, disque dur GEMDOS, 2 Mio | 48 → 47,5 s | 16,7 → 6,7 s | 10 → 1,5 s | 5 s |
 | STE, TOS 1.62, disque dur GEMDOS, 2 Mio | 38,5 → 38 s | 16,7 → 6,7 s | 10 → 1,5 s | 5 s |
 
-Sur disquette, l’entrée dans la tour lit 80 443 octets au lieu de 220 057. À 160 256 cycles par trame, le temps total sur ST passe d’environ 330 à 126 millions de cycles, attente du disque comprise. Le retour lit 473 167 octets au lieu de 614 718, soit environ 561 puis 409 millions de cycles écoulés. Sur disque dur avec les deux programmes en mémoire, le retour passe de 80 à 12 millions de cycles sans relire de paquet. Le [redémarrage local de la tour](montee/MONTEE.md#mesures) dure 3,44 s sur les quatre configurations.
+Sur disquette, l’entrée dans la tour lit 80 442 octets au lieu de 220 057. À 160 256 cycles par trame, le temps total sur ST passe d’environ 330 à 126 millions de cycles, attente du disque comprise. Le retour lit 473 167 octets au lieu de 614 718, soit environ 561 puis 409 millions de cycles écoulés. Sur disque dur avec les deux programmes en mémoire, le retour passe de 80 à 12 millions de cycles sans relire de paquet. Le [redémarrage local de la tour](montee/MONTEE.md#mesures) dure 0,16 s avant la première neige et 3,44 s après, sur les quatre configurations.
 
 Le test compare les animations de Bram après chaque changement de programme, puis le décor et les motifs en miroir après une nouvelle ascension. Il vérifie aussi la reprise à la porte du neuvième étage, la pénalité de 75 points pour un rappel, le déverrouillage des défis et le retour au bureau.
 

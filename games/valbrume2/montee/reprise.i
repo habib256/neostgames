@@ -129,7 +129,10 @@ MenuLocal
     st Retour
     bra.s .rend
 .neuf
-    ; Restaurer la pierre sans accès disque. Le givre est irréversible.
+    ; Avant la première neige, les dalles fragiles et les leviers ont
+    ; changé le plan de jeu mais pas les dessins. Réutiliser la pierre.
+    cmp.w #1,Niveau
+    beq.s .depart
     bsr RetirePause
     lea BaseTexte(pc),a0
     bsr TracePause
@@ -139,6 +142,7 @@ MenuLocal
     bsr PreparePilier
     bsr PrepareDalles
     bsr PrepareEnvers
+.depart
     bsr Recommence
     bsr ReprendSeuil
     move.w #-1,Temoin
