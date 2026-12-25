@@ -4,57 +4,55 @@ def choisit_facile
   {200=>2,210=>0,222=>2,232=>0}
 end
 
-# PRG de développement, sans le menu du premier disque. L'ancien trajet
-# répétait les mêmes coups de face et laissait les archers hors de portée.
-# Échelonner les entrées au joystick puis rejoindre le roi au corps à corps.
+# PRG de développement. Une ligne par vague, en VBL depuis le démarrage.
+# F et B comptent les frappes simples et basses. Les autres durées sont
+# en VBL. C/L = double appui droite/gauche, G = marche, J/K = saut
+# vers la gauche/droite pour passer la flèche et atteindre l'archer.
 def traverse_continent(machine='st')
   gestes=choisit_facile
-  6.times do |i|
-    t=260+i*370+(i/5)*200
-    n=i==4 ? 23 : 18
-    n.times{|j|gestes.merge!(t+j*15=>128,t+j*15+4=>0)}
-    t+=n*15-5
-    gestes.merge!(t=>8,t+4=>0,t+8=>8,t+100=>0)
-  end
-  gestes.delete_if{|t,_|t>2635}
-  gestes[2635]=0
-  # Du premier archer au roi. Rejoindre chaque tireur de son côté
-  # avant la série, puis repartir au double appui vers la droite.
-  # Chaque ligne donne les gestes d'une vague en VBL depuis le démarrage.
-  # F = nombre de frappes, G/D = durée de marche, C = durée de course.
+  ste=machine=='ste'
   parcours=[
-    %w[2665G72 2737D12 2752F3 2794G144 2941F2 2973C88],
-    %w[3084F4 3141D18 3162F1 3174D90 3267F2 3304C56],
-    %w[3378F7 3480G24 3507F3 3549G144 3696F2 3728C88],
-    %w[3839F1 3851D18 3872F13 4064D114 4181F2 4243C56],
+    %w[260F18 525C100],
+    %w[630F18 895C100],
+    %w[1000F18 1265C100],
+    ste ? %w[1370F18 1635C115] : %w[1370F18 1635C87],
+    ste ? %w[1750F18 2080C100] : %w[1722F23 2080C100],
+    %w[2310F18 2575C60],
+    %w[2645L144 2789F9 2973C80],
+    %w[3053F6 3205C40 3245F3 3304C56],
+    %w[3378F7 3480G24 3507F3 3549L94 3643F3 3728C84],
+    %w[3812B9 4048C71 4119F3 4243C56],
     %w[4522F3 4574C56],
-    %w[4650G24 4677F4 4734D18 4755F3 4797D78 4878F2 4915C56],
-    %w[4994F4 5051D18 5072F4 5129G156 5288F2 5325C88],
-    %w[5431F10 5578G12 5593F3 5635D144 5782F2 5814C56],
-    %w[5893F1 5905D12 5920F12 6097G6 6106F2 6133G12 6148F2 6175G6 6184F2 6211G12 6226F2 6253G138 6394F2 6456C88],
-    %w[6762F3 6814C56],
-    %w[6890G24 6917F8 7034G144 7181F2 7213C88],
-    %w[7324F4 7381G18 7402F5 7474D72 7549F2 7586C56],
-    %w[7660F12 7837G150 7990F2 8022C88],
-    %w[8133F1 8145D18 8166F15 8388D12 8403F2 8430D138 8571F2]
+    %w[4650B7 4818C68 4886F3 4931C60],
+    %w[4991B7 5159L86 5245F3 5290C92],
+    %w[5382B9 5598C84 5682F3 5727C60],
+    %w[5826F11 6006J32 6038L58 6096F3 6260C96],
+    %w[6563F3 6615C60],
+    %w[6675B7 6843L88 6931F3 6976C92],
+    %w[7068B7 7236C78 7314F3 7359C60],
+    %w[7458F11 7632J32 7664L58 7722F3 7767C92],
+    %w[7878B7 8046K36 8082C44 8126F3]
   ]
-  # Sur STE, engager la dernière course une VBL plus tôt.
-  avance=machine=='ste' ? 1 : 0
   parcours.flatten.each do |geste|
-    date,action,valeur=geste.split(/([FGDC])/)
+    date,action,valeur=geste.split(/([FBCLGJK])/)
     t=date.to_i
-    t-=avance if t>=8022
+    # Décalage d'une VBL sur STE à partir du pont, puis une seconde
+    # au dernier archer de gauche. Les gestes gardent leur durée.
+    t+=1 if ste && date.to_i>=4650
+    t+=1 if ste && date.to_i>=7458
     n=valeur.to_i
     case action
-    when 'F'
-      n.times{|i|gestes.merge!(t+i*15=>128,t+i*15+4=>0)}
-    when 'C'
-      gestes.merge!(t=>8,t+4=>0,t+8=>8,t+n=>0)
+    when 'F','B'
+      pas,bouton=action=='F' ? [15,128] : [24,130]
+      n.times{|i|gestes.merge!(t+i*pas=>bouton,t+i*pas+4=>0)}
+    when 'C','L'
+      direction=action=='C' ? 8 : 4
+      gestes.merge!(t=>direction,t+4=>0,t+8=>direction,t+n=>0)
     else
-      gestes.merge!(t=>(action=='G' ? 4 : 8),t+n=>0)
+      gestes.merge!(t=>{'G'=>4,'J'=>5,'K'=>9}.fetch(action),t+n=>0)
     end
   end
-  gestes.merge!(duel(8624-avance)).sort
+  gestes.merge!(duel(ste ? 8226 : 8224)).sort
 end
 
 def gestes_iles

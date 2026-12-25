@@ -117,9 +117,35 @@ Dir.mktmpdir do |w|
         Trace 20,3,32,8
         cmp.w #-1,(a2)
         bne Echec
+        ; Un motif distinct par long révèle une inversion dans MOVEM
+        ; ou une erreur de déplacement entre deux blocs de 128 octets.
+        movea.l a1,a3
+        move.w #7999,d0
+    Motif
+        move.w d0,(a3)+
+        move.w #\$a55a,(a3)+
+        dbra d0,Motif
+        moveq #51,d5
+        moveq #62,d6
+        moveq #73,d7
+        movea.l a2,a6
     Plein
         bsr NgRestaureTraces
     FinPlein
+        cmpa.l #PageB,a0
+        bne Echec
+        cmpa.l #Fond,a1
+        bne Echec
+        cmpa.l #ListeB,a2
+        bne Echec
+        cmpa.l a2,a6
+        bne Echec
+        cmp.l #51,d5
+        bne Echec
+        cmp.l #62,d6
+        bne Echec
+        cmp.l #73,d7
+        bne Echec
         tst.w (a2)
         bne Echec
         move.w #7999,d0
@@ -131,6 +157,11 @@ Dir.mktmpdir do |w|
         ; lignes. La dernière colonne aboutit au bout de la page.
         lea PageB,a0
         lea Fond,a1
+        lea 31680(a1),a3
+        moveq #79,d0
+    Uniforme
+        move.l #\$12345678,(a3)+
+        dbra d0,Uniforme
         moveq #1,d7
     Largeur
         lea 31680(a0),a3

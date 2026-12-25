@@ -352,12 +352,12 @@ NgTrace détruit D0–D5, A3 et CCR. La dernière entrée peut fusionner avec
 la nouvelle si les groupes se touchent ou se recouvrent sur exactement
 les mêmes lignes. Au débordement, le compteur passe à −1 sans écrire après
 la liste. NgRestaureTraces détruit D0–D4, A3–A5 et CCR, conserve A0–A2
-et utilise au plus 20 octets de pile hors adresse de retour. Aucun appel
+et utilise au plus 28 octets de pile hors adresse de retour. Aucun appel
 concurrent depuis une interruption.
 
 Dans le banc test-traces sur NeoST 1 Mio, la restauration de cinq groupes
 sur deux rectangles coûte 664 cycles, la copie de secours de la page entière
-150 600 cycles. Ce dernier cas laisse peu de temps pour la logique de jeu.
+150 228 cycles. Ce dernier cas laisse peu de temps pour la logique de jeu.
 
 Définir NG_TRACE_UNROLL avant l'inclusion pour dérouler la copie
 partielle. Même interface et mêmes tampons. Le 68000 vérifie la largeur
@@ -1474,8 +1474,10 @@ du pivot, même pour un X négatif. Appliquer le même arrondi au décor
   un long, selon la taille majorée par le générateur, sélectionne le
   code de phase. Les groupes vides ne génèrent aucune instruction. Un
   groupe opaque écrit directement deux longs. Les masques partiels
-  utilisent AND et OR en omettant les opérations inutiles. Une séquence
-  contiguë avance par (A0)+ après la dernière opération sur chaque long.
+  utilisent AND et OR en omettant les opérations inutiles. Si les pixels
+  visibles imposent zéro sur un plan et un sur l'autre, deux opérations
+  sur mots évitent de lire et d'écrire deux fois la paire. Une séquence
+  contiguë avance par (A0)+ après la dernière opération sur chaque adresse.
   Le générateur réserve D0–D5 et D7 aux constantes qui économisent des
   octets et réattribue chaque registre après sa dernière lecture.
 - Au bord, la routine sélectionne la phase originale avant de rogner les
@@ -1500,27 +1502,27 @@ du banc doit contenir simultanément les trois moteurs, leurs données,
 les références par position et quatre pages.
 
 Sur la pose de 32 × 13 du test, mesures des seize positions centrales
-avant et après optimisation des boucles et du générateur. NeoST PAL,
+avant et après optimisation du générateur de poses. NeoST PAL,
 ST et STE 1 Mio donnent les mêmes valeurs. La RAM de chaque variante
 comprend le code et les données de dessin, hors page et pile. RaidPack
 porte sur ces mêmes octets. Les cycles incluent le placement du pivot.
 
 | Variante | RAM avant → après | RaidPack avant → après | Cycles moyens | Maximum |
 |---|---:|---:|---:|---:|
-| NG_SPRITE | 6 392 → 6 394 | 2 276 → 2 278 | 5 864 → 5 513 | 6 244 → 5 860 |
-| NG_SPARSE | 4 110 → 4 108 | 2 151 → 2 150 | 5 362 → 5 110 | 5 792 → 5 568 |
-| Compilée avec bords | 14 564 → 12 660 | 7 360 → 5 605 | 2 410 → 2 168 | 2 696 → 2 416 |
-| Compilée avec `--inside` | 8 092 → 6 186 | 5 077 → 3 321 | 2 410 → 2 168 | 2 696 → 2 416 |
+| NG_SPRITE | 6 394 | 2 278 | 5 513 | 5 860 |
+| NG_SPARSE | 4 108 | 2 150 | 5 110 | 5 568 |
+| Compilée avec bords | 12 660 → 11 752 | 5 605 → 5 231 | 2 168 → 1 744 | 2 416 → 1 988 |
+| Compilée avec `--inside` | 6 186 → 5 278 | 3 321 → 2 907 | 2 168 → 1 744 | 2 416 → 1 988 |
 
-Le maximum de la version compilée représente 1,51 % des 160 256 cycles
-d'une trame PAL au centre. Au bord la version complète passe de 3 666 à
+Le maximum de la version compilée représente 1,24 % des 160 256 cycles
+d'une trame PAL au centre. Au bord la version complète reste à
 3 517 cycles en moyenne. L'inclusion directe de silhouette.i sans
 NG_SPRITE ni NG_CLIP conserve la boucle historique.
 
-Avec huit phases, la même pose compilée occupe 6 448 octets de RAM et
-3 257 après RaidPack avec cadrage, ou 3 096 et 1 897 avec `--inside`.
+Avec huit phases, la même pose compilée occupe 6 008 octets de RAM et
+3 036 après RaidPack avec cadrage, ou 2 656 et 1 656 avec `--inside`.
 Les seize abscisses du test donnent alors huit positions distinctes.
-Les deux variantes prennent 2 151 cycles en moyenne au centre et 2 420
+Les deux variantes prennent 1 736 cycles en moyenne au centre et 1 992
 au maximum. Le cadrage coûte en moyenne 3 501 cycles aux bords.
 
 Ajouter `POSE_REPORT=out/avant.json` à `make bench-compiled`, puis
@@ -1533,11 +1535,20 @@ PAL consommée par le dessin central le plus lent, hors restauration.
 Le [test des colonnes](../tests/sparse.rb) utilise une autre pose.
 À seize phases, NgColumns passe de 4 073 à 4 057 cycles moyens à taille
 constante (108 octets, 106 comprimés). Avec NG_STRIPS_FULL à 13 lignes,
-NG_STRIPS_COMPACT et NG_STRIPS_SAVE, l'indice de restauration désigne
-directement une ligne de huit octets de code. Le tripler donne l'entrée
-du dessin. Le module passe de 832 à 780 octets, de 396 à 368 comprimés,
-sans changer la réserve. Le dessin avec sauvegarde passe de 3 947 à
-3 928 cycles en moyenne, l'initialisation de 125 800 à 126 568 cycles.
+NG_STRIPS_COMPACT et NG_STRIPS_SAVE, chaque colonne porte l'indice
+du dessin. Le diviser par quatre donne l'entrée de la restauration
+(24 et 6 octets de code par ligne). Le module passe de 780 à 754 octets,
+de 368 à 366 comprimés, sans changer la réserve. Le dessin avec sauvegarde
+reste à 3 928 cycles en moyenne. L'initialisation passe de 126 568 à
+125 964 cycles et la restauration de deux poses superposées de 3 131 à
+3 080 cycles.
+
+Sans NG_STRIPS_SAVE, l'entrée directe supprime la table de sauts et
+ramène la ligne à 20 octets. À 32 lignes, le code seul passe de 1 104 à
+986 octets, de 393 à 337 après RaidPack. Sur la pose de 13 lignes
+avec ce même plafond de 32, le dessin passe de 3 301 à 3 278 cycles.
+L'initialisation passe de 125 800 à 126 152 cycles, surcoût amorti
+en quinze dessins. Les banques de pixels restent identiques.
 
 Le banc mesure aussi l'enregistrement et la copie des rectangles, des
 bandes de lignes identiques et des colonnes par groupe écran. Les

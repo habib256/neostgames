@@ -88,10 +88,9 @@ class CompiledPose
           lsr.w #1,d0
           add.w d0,d1
           adda.w d1,a0
-          lea .table(pc),a1
           #{index}
-          move.#{size} (a1,d3.w),d3
-          jmp (a1,d3.#{size})
+          move.#{size} .table(pc,d3.w),d3
+          jmp .table(pc,d3.#{size})
       .out
           rts
     ASM
@@ -145,14 +144,23 @@ class CompiledPose
     blocks.each_with_index do |(mask,*planes),j|
       next if mask==65535
       offset = (j/groups)*160+j%groups*8
-      mask *= 65537
+      solid = mask ^ 0xffff
+      keep = mask*65537
       planes.each_slice(2) do |hi,lo|
         value = hi*65536+lo
         if mask.zero?
-          ops << ['move',value,offset]
+          ops << ['move',value,offset,4]
+        elsif (hi==solid && lo.zero?) || (lo==solid && hi.zero?)
+          # Un plan à remplir et son voisin à effacer. Deux opérations
+          # sur mots suffisent, sans relire deux fois les quatre octets.
+          # La clé dupliquée permet de partager un registre avec AND.L/OR.L.
+          words = [['and',keep],['or',solid*65537]]
+          words.reverse! if lo.zero?
+          words.each_with_index{|(op,bits),i|ops << [op,bits,offset+2*i,2]}
         else
-          ops << ['and',mask,offset] unless (value|mask)==0xffffffff
-          ops << ['or',value,offset] unless value.zero?
+          # Si OR remplit le second plan, seul le premier doit être masqué.
+          ops << ['and',keep,offset,lo==solid ? 2 : 4] unless hi==solid && lo==solid
+          ops << ['or',value,offset,4] unless value.zero?
         end
         offset += 4
       end
@@ -160,39 +168,42 @@ class CompiledPose
     registers = allocate(ops)
     lines = []
     cursor = 0
-    ops.each_with_index do |(op,value,offset),i|
-      # Les deux longs de chaque groupe visible se suivent toujours.
+    ops.each_with_index do |(op,value,offset,bytes),i|
+      # Les écritures de chaque groupe visible se suivent toujours.
       # Un seul LEA remplace tous les déplacements d'une suite, même si
       # le premier long demande AND puis OR sur la même destination.
       lines << "lea #{offset-cursor}(a0),a0" unless cursor==offset
       reg = registers[value]
-      if reg && reg[1]==i
-        signed = value>=0x80000000 ? value-0x100000000 : value
-        lines << (signed.between?(-128,127) ? "moveq ##{signed},#{reg.first}" : "move.l ##{value},#{reg.first}")
-      end
-      advance = ops[i+1]&.last != offset
-      src = reg ? reg.first : "##{value}"
-      lines << "#{op}.l #{src},(a0)#{'+' if advance}"
-      cursor = advance ? offset+4 : offset
+      lines << reg.last if reg && reg[1]==i
+      advance = ops[i+1]&.fetch(2) != offset
+      word = bytes==2
+      src = reg ? reg.first : "##{word ? value&65535 : value}"
+      lines << "#{op}.#{word ? 'w' : 'l'} #{src},(a0)#{'+' if advance}"
+      cursor = advance ? offset+bytes : offset
     end
     lines << 'rts'
   end
 
   # Intervalles de vie des constantes. Une source immédiate coûte
-  # quatre octets par accès, contre deux ou six pour charger le registre.
+  # deux ou quatre octets par accès. Un registre portant uniquement des
+  # mots ne nécessite jamais le chargement de sa moitié haute.
   # Conserver D6 et libérer chaque autre registre après son dernier usage.
   def allocate(ops)
     uses = {}
-    ops.each_with_index do |(_,value,_),i|
-      span = uses[value] ||= [i,i,0]
+    ops.each_with_index do |(_,value,_,bytes),i|
+      span = uses[value] ||= [i,i,0,2]
       span[1] = i
-      span[2] += 4
+      span[2] += bytes
+      span[3] = 4 if bytes==4
     end
     free = %w[d7 d5 d4 d3 d2 d1 d0]
     live = {}
     assigned = {}
-    uses.each do |value,(first,last,bytes)|
-      gain = bytes - (value<=127 || value>=0xffffff80 ? 2 : 6)
+    uses.each do |value,(first,last,bytes,width)|
+      signed = width==2 ? value&65535 : value
+      signed -= 1<<(8*width) if signed[8*width-1]==1
+      quick = signed.between?(-128,127)
+      gain = bytes - (quick ? 2 : width+2)
       next unless gain>0
       live.delete_if do |reg,(_,finish,_)|
         next false unless finish<first
@@ -207,7 +218,8 @@ class CompiledPose
         reg = free.pop
       end
       live[reg] = [value,last,gain]
-      assigned[value] = [reg,first]
+      load = quick ? 'moveq' : (width==2 ? 'move.w' : 'move.l')
+      assigned[value] = [reg,first,"#{load} ##{signed},#{reg}"]
     end
     assigned
   end

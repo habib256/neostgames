@@ -31,26 +31,28 @@ visibles répartis dans 39 groupes, débordement compris.
 
 | Décalage en pixels | Vides | Mixtes | Opaques | Silhouette | NgSparse | Code compilé |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 0 | 19 | 17 | 3 | 5 264 | 4 696 | 2 080 |
-| 1 | 15 | 24 | 0 | 5 932 | 5 360 | 2 392 |
-| 5 | 12 | 27 | 0 | 6 244 | 5 780 | 2 696 |
-| 6 | 12 | 27 | 0 | 6 244 | 5 792 | 2 696 |
-| 9 | 15 | 24 | 0 | 5 932 | 5 468 | 2 488 |
+| 0 | 19 | 17 | 3 | 4 920 | 4 416 | 1 332 |
+| 1 | 15 | 24 | 0 | 5 500 | 5 112 | 1 528 |
+| 5 | 12 | 27 | 0 | 5 848 | 5 556 | 1 904 |
+| 6 | 12 | 27 | 0 | 5 860 | 5 568 | 1 964 |
+| 9 | 15 | 24 | 0 | 5 608 | 5 220 | 1 964 |
 
 Les décalages 1 et 9 ont les mêmes comptes, mais les instructions
 compilées dépendent aussi de la valeur des plans. Le classement par
 densité seul ne suffit donc pas pour choisir un moteur. Sur cette pose,
-code et données occupent respectivement 6 392, 4 110 et 14 564 octets,
-soit 2 276, 2 151 et 7 360 après RaidPack. Le code compilé conserve
+code et données occupent respectivement 6 394, 4 108 et 11 752 octets,
+soit 2 278, 2 150 et 5 231 après RaidPack. Le code compilé conserve
 les données masquées pour les bords.
 
-La réutilisation des constantes en registres, le contrôle des bords
-reporté et la table de sauts courte ramènent la version compilée de
-16 120 à 14 564 octets (8 961 à 7 360 comprimés). Au centre la moyenne
-passe de 2 703 à 2 410 cycles, le maximum de 3 024 à 2 696. Aux bords
-la moyenne passe de 3 690 à 3 666 cycles. Avec `INSIDE=1`, la pose
-compilée autonome conserve les mêmes temps au centre et occupe 8 092
-octets (5 077 comprimés). Elle disparaît dès que la cellule dépasse un bord.
+Le générateur examine les deux plans de chaque long. Pour un plan à
+remplir et un autre à effacer, un OR.W et un AND.W touchent chacun un
+seul mot. Les registres peuvent partager les masques avec les opérations
+longues. Avec la table de sauts relative au PC, cette spécialisation
+ramène la moyenne au centre de 2 168 à 1 744 cycles et le maximum
+de 2 416 à 1 988. Aux bords, la moyenne reste à 3 517 cycles.
+Avec `INSIDE=1`, la pose compilée autonome conserve les mêmes temps au
+centre et occupe 5 278 octets (2 907 comprimés). Elle disparaît dès que
+la cellule dépasse un bord.
 Pour répéter la comparaison,
 utiliser `make bench-compiled ANIM=walk.nga FRAME=0 PHASES=1` avec une
 banque masquée à seize phases. Le [banc simple](../benchmarks/anim.rb)
@@ -510,7 +512,7 @@ ces deux bits et le chemin réellement choisi. Garder la copie 68000 sur
 réponse incertaine ou matériel désactivé.
 
 [Blitter_CopyBox](https://github.com/ReservoirGods/GODLIB/blob/ae600aae192f35c8fe8a7e8164ec0e4caaa7e6e9/BLITTER/BLITTER.C#L141-L229) gère les masques,
-le décalage et quatre passages par plan. [NgRestaureTraces](../asm/common/traces.i#L104-L149)
+le décalage et quatre passages par plan. [NgRestaureTraces](../asm/common/traces.i#L109)
 copie des groupes entiers déjà alignés. Essayer d'abord une copie des
 quatre plans contigus, sans décalage, puis traiter les sprites séparément.
 Pour chaque cas, compter programmation, transfert et attente de fin.

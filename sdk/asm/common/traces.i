@@ -49,55 +49,55 @@ NgTrace
     bpl.s .aligne
     moveq #0,d1
 .aligne
-    lsr.w #4,d0
-    lsr.w #4,d2
+    ; Conserver le bord gauche en pixels pour calculer la largeur,
+    ; puis passer directement à l'adresse (deux pixels par octet).
+    and.w #$fff0,d0
     sub.w d0,d2
+    lsr.w #4,d2
     addq.w #1,d2
     sub.w d1,d3
     addq.w #1,d3
     mulu #160,d1
-    lsl.w #3,d0
+    lsr.w #1,d0
     add.w d1,d0
     cmp.w #NG_TRACE_MAX,d4
     bhi.s .plein
-    ; Six octets par entrée. Le dernier ADD laisse Z pour la liste vide.
+    ; Six octets par entrée. A3 pointe sur la hauteur précédente.
     move.w d4,d5
     add.w d4,d4
     add.w d5,d4
     add.w d4,d4
-    lea 2(a2,d4.w),a3
+    lea (a2,d4.w),a3
     ; Fusion en temps constant avec la dernière trace si même bande.
     beq.s .ajoute
-    cmp.w -2(a3),d3
+    cmp.w (a3),d3
     bne.s .ajoute
-    move.w -6(a3),d4
+    move.w -4(a3),d4
     sub.w d1,d4
     cmp.w #160,d4
     bhs.s .ajoute
     move.w d0,d4
-    sub.w -6(a3),d4
+    sub.w -4(a3),d4
     asr.w #3,d4
-    cmp.w -4(a3),d4
+    cmp.w -2(a3),d4
     bgt.s .ajoute
     move.w d4,d5
     add.w d2,d5
     bmi.s .ajoute
-    cmp.w -4(a3),d5
+    cmp.w -2(a3),d5
     ble.s .debut
-    move.w d5,-4(a3)
+    move.w d5,-2(a3)
 .debut
     tst.w d4
     bpl.s .fin
-    move.w d0,-6(a3)
-    sub.w d4,-4(a3)
+    move.w d0,-4(a3)
+    sub.w d4,-2(a3)
     rts
 .ajoute
     cmp.w #NG_TRACE_MAX,(a2)
     bhs.s .plein
     addq.w #1,(a2)
-    move.w d0,(a3)+
-    move.w d2,(a3)+
-    move.w d3,(a3)
+    movem.w d0/d2-d3,2(a3)
 .fin
     rts
 .plein
@@ -164,20 +164,18 @@ NgRestaureTraces
 .fin
     rts
 .tout
-    ; Quatre transferts de 40 octets par ligne. Conserver A0-A2.
-    movem.l d5-d7/a1/a6,-(sp)
-    movea.l a0,a4
-    move.w #199,d7
+    ; 250 blocs de 128 octets. Trois MOVEM de 48, 48 et 32 octets
+    ; par bloc. Les blocs peuvent traverser une fin de ligne.
+    movem.l d5-d7/a0-a2/a6,-(sp)
+    move.w #249,d7
 .copie
-    movem.l (a1)+,d0-d6/a3/a5-a6
-    movem.l d0-d6/a3/a5-a6,(a4)
-NgTraceOffset set 40
-    rept 3
-    movem.l (a1)+,d0-d6/a3/a5-a6
-    movem.l d0-d6/a3/a5-a6,NgTraceOffset(a4)
-NgTraceOffset set NgTraceOffset+40
-    endr
-    lea 160(a4),a4
+    movem.l (a1)+,d0-d6/a2-a6
+    movem.l d0-d6/a2-a6,(a0)
+    movem.l (a1)+,d0-d6/a2-a6
+    movem.l d0-d6/a2-a6,48(a0)
+    movem.l (a1)+,d0-d6/a2
+    movem.l d0-d6/a2,96(a0)
+    lea 128(a0),a0
     dbra d7,.copie
-    movem.l (sp)+,d5-d7/a1/a6
+    movem.l (sp)+,d5-d7/a0-a2/a6
     rts
