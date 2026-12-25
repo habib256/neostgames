@@ -168,7 +168,8 @@ module NgSelect
   # Le premier symbole désigne le début du module assemblé.
   PARTS={
     raid:  ['pack',%w[NG_PACK_SAFE_ONLY],%w[DecompacteSur]],
-    fast:  ['pack',%w[NG_PACK NG_PACK_SAFE_ONLY NG_PACK_FAST],%w[DecompacteSur]],
+    fast:  ['pack',%w[NG_PACK_SAFE_ONLY NG_PACK_FAST],%w[DecompacteSur]],
+    direct:['pack',%w[NG_PACK NG_PACK_SAFE_ONLY NG_PACK_FAST],%w[DecompacteSur]],
     dense: ['dense_safe',[],%w[NgDenseSafe]],
     pairs: ['pairs',[],%w[NgPairsInit NgPairs]],
     wide:  ['pairs',%w[NG_PAIRS_WIDE],%w[NgPairsInit NgPairs]],
@@ -177,7 +178,12 @@ module NgSelect
   }.freeze
 
   def parts(layout,codec)
-    decoder=codec=='dense' ? :dense : (codec.end_with?('-fast') ? :fast : :raid)
+    decoder=case codec
+    when 'dense' then :dense
+    when /-direct\z/ then :direct
+    when /-fast\z/ then :fast
+    else :raid
+    end
     inverse=case layout.name
     when /^pairs-wide/ then :wide
     when /^pairs/ then :pairs
@@ -240,7 +246,7 @@ module NgSelect
     encoders={'raid'=>->(raw){RaidPack.compresse(raw)},
               'lazy'=>->(raw){RaidPack.compresse(raw,lazy:true,depth:256)}}
     run=lambda do |dense|
-      if codecs && (codecs & %w[optimal optimal-fast]).empty?
+      if codecs && (codecs & %w[optimal optimal-fast optimal-direct]).empty?
         block.call(encoders.merge('dense'=>dense))
       else
         RaidPack.with_optimal{|optimal|block.call(encoders.merge('optimal'=>optimal,'dense'=>dense))}
@@ -259,7 +265,9 @@ module NgSelect
         candidates(data,sector:sector,strides:strides,pitch:pitch,codecs:codecs,filters:filters,encoders:set)
       end
     end
-    variants=encoders.compact.keys.flat_map{|k|k=='dense' ? [k] : [k,k+'-fast']}
+    # Un chargeur déjà publié peut imposer le lecteur historique -fast.
+    # Les trois lecteurs consomment exactement le même flux RaidPack.
+    variants=encoders.compact.keys.flat_map{|k|k=='dense' ? [k] : [k,k+'-fast',k+'-direct']}
     raise ArgumentError,'Unknown codec' if codecs && !(codecs-variants).empty?
     variants &= codecs if codecs
     streams={}
@@ -269,7 +277,7 @@ module NgSelect
         choices=streams[layout.data] ||= {}
         readers={}
         variants.each do |codec|
-          format=codec.delete_suffix('-fast')
+          format=codec.delete_suffix('-fast').delete_suffix('-direct')
           stream=choices[format] ||= encoders.fetch(format).call(layout.data)
           stored=stream.size+(-stream.size%sector)
           work=[layout.work,codec=='dense' ? NgDense::WORKSPACE : 0].max

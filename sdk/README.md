@@ -178,13 +178,16 @@ game's actual budgets. The selector fails if no combination fits.
 | `--report FILE` | Write all candidates and the selection as JSON |
 | `--reuse FILE` | Reuse timings from a previous report for identical decoder and stream bytes |
 
-The RaidPack encoders are `raid`, `lazy` and `optimal`. Append `-fast` to
-select the faster decoder for the same stream. The other codec is `dense`.
+The RaidPack encoders are `raid`, `lazy` and `optimal`. Append `-direct` for
+the smaller, faster unrolled reader or `-fast` to pin the original unrolled
+reader. All three readers accept the same stream. The other codec is `dense`.
 Layout names are `plain`, `pairs` (1 KiB table), `pairs-wide` (4 KiB table),
 `split-2048`, `split-8192` and `delta-N` for each stride. The optional
 `delta-N+bytes` layout groups the byte positions of N-byte records after
 prediction. It needs complete records, at most 128 KiB of input and a
-scratch buffer as large as the output. With `--columns 160`, the
+scratch buffer as large as the output. For a smaller buffer, try
+`delta-N+split-2048` (1 KiB) or `delta-N+split-8192` (4 KiB). They split
+high and low bytes in complete blocks after prediction. With `--columns 160`, the
 additional names are `columns-160`, `pairs+columns-160` and
 `pairs-wide+columns-160`. Layouts must fit the input dimensions.
 

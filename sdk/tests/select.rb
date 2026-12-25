@@ -14,11 +14,12 @@ raise 'Bad column order' unless result==odd && layout.work==4000
 # Motifs par colonnes, avec des blocs inégaux et une dernière ligne.
 data=33.times.map{|y|16.times.map{|x|[x,x+y,0,x].pack('n4')}.join}.join
 list=NgSelect.candidates(data,pitch:128,sector:512,strides:[2])
-raise 'Incomplete codec set' unless list.map(&:codec).uniq.sort==%w[dense lazy lazy-fast optimal optimal-fast raid raid-fast]
+raise 'Incomplete codec set' unless list.map(&:codec).uniq.sort==
+  %w[dense lazy lazy-direct lazy-fast optimal optimal-direct optimal-fast raid raid-direct raid-fast]
 %w[plain pairs pairs-wide delta-2 delta-2+bytes columns-128 pairs+columns-128 split-2048 delta-2+split-2048].each do |filter|
   raise 'Missing layout' unless list.any?{|c|c.layout.name==filter}
 end
-combined=NgSelect.candidates(odd,codecs:['optimal-fast'],filters:['delta-8+split-2048'])
+combined=NgSelect.candidates(odd,codecs:['optimal-direct'],filters:['delta-8+split-2048'])
 raise 'Combined filter budget' unless combined.size==1 && combined.first.work==1024 &&
   combined.first.layout.data[-7..]==Prediction.new(odd).tap{|f|f.ajouter(0,4102,8,0)}.encoder[-7..]
 list.each do |c|
@@ -31,6 +32,10 @@ best=NgSelect.choose(list)
 limited=NgSelect.candidates(data,codecs:%w[optimal-fast lazy-fast],filters:%w[plain pairs-wide])
 raise 'Unsupported loaders considered' unless limited.map{|c|[c.layout.name,c.codec]}.sort==
   %w[pairs-wide plain].product(%w[lazy-fast optimal-fast])
+limited.each do |legacy|
+  direct=list.find{|c|c.layout.name==legacy.layout.name && c.codec==legacy.codec.sub('-fast','-direct')}
+  raise 'Direct reader changed stream or grew' unless direct.stream==legacy.stream && direct.code.size<legacy.code.size
+end
 raise 'Size objective' unless best.total==list.map(&:total).min
 raise 'RAM cap ignored' if NgSelect.choose(list,ram:list.map(&:ram).min-1)
 raise 'Exact RAM cap' unless NgSelect.choose(list,ram:list.map(&:ram).min)

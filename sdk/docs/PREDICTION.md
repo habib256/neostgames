@@ -190,7 +190,9 @@ de 137 656 à 119 604 cycles sur ST et STE émulés et le code de 208 à
 180 octets. Les accès restent séquentiels.
 
 Pour les fichiers externes, définir `NG_PACK`, `NG_PACK_SAFE_ONLY` et
-`NG_PACK_FAST`. Le sélecteur le fait pour les lecteurs rapides. Sur ce
+`NG_PACK_FAST`. Le sélecteur le fait pour les lecteurs `-direct`.
+Le suffixe `-fast` garde le lecteur déroulé historique pour les projets
+qui le demandent explicitement. Les deux lisent le même flux. Sur ce
 même flux, la boucle bornée passe de 149 288 à 134 676 cycles, le code
 de 316 à 296 octets (232 à 217 après RaidPack), sans tampon supplémentaire.
 La vérification des limites précède le saut dans les seize copies.
@@ -258,7 +260,7 @@ par banque. Le contrôle des bornes du décodeur reste obligatoire.
 
 Sur les premiers 16 384 octets de la trajectoire à quatre champs de
 [dense_tos.rb](../tests/dense_tos.rb), le [banc du sélecteur](../benchmarks/select.rb)
-donne les mêmes cycles sur ST et STE émulés. Lecteur `optimal-fast`,
+donne les mêmes cycles sur ST et STE émulés. Lecteur `optimal-direct`,
 alignement un octet. La RAM comprend flux, code, sortie, réserve et pile.
 
 | Filtre | Flux | Code | Réserve | RAM totale | Cycles |
