@@ -91,8 +91,12 @@ Mesures sur ST à chaque porte, du lancement du demi-tour avec `Porte` à 1 à l
 
 Les quatre passages passent de 640 à 352 trames, soit de 102,6 à 56,4 millions de cycles écoulés. Le pilote de [test.rb](test.rb) inclut désormais les portes dans le contrôle des 25 images/s. Le parcours des trente étages avec trois gemmes passe de 97 à 91 s sur les deux machines.
 
-Le programme passe de 944 880 à 946 450 octets, écrans compris, sous les 956 726 octets de la mer. Les deux piles et le pointeur de paroi prennent 596 octets. Le traitement de la neige ajoute 130 octets de réserve. Sans les dessins de Bram, `CLIMB.PAK` passe de 80 125 à 80 443 octets. Le pilier et les dalles sont calculés au chargement et occupent 245 760 et 107 520 octets.
+Le programme passe de 944 880 à 946 460 octets, écrans compris, sous les 956 726 octets de la mer. Les deux piles et le pointeur de paroi prennent 596 octets. Le traitement de la neige ajoute 130 octets de réserve. Sans les dessins de Bram, `CLIMB.PAK` passe de 80 125 à 80 442 octets. Le pilier et les dalles sont calculés au chargement et occupent 245 760 et 107 520 octets.
 
-Le redémarrage local avec N passe de 480 à 172 trames PAL sur ST dans NeoST, soit de 9,60 à 3,44 s. À 160 256 cycles par trame, cela représente environ 76,9 puis 27,6 millions de cycles écoulés. Le débit de reconstruction des 353 280 octets de décor passe de 36 800 à environ 102 700 octets/s. Cette mesure inclut la reprise du jeu et les dessins en miroir. Le pilote conserve 25 images/s sur les trente étages.
+### Redémarrage local
+
+Avant la première neige, les dalles fragiles et les leviers modifient le plan de jeu sans changer les dessins. Tant que `Niveau` vaut 1, [reprise.i](reprise.i) réinitialise donc les objets, Bram et la sauvegarde en gardant les 353 280 octets de décor et les motifs en miroir. La touche N passe de 172 à 8 trames PAL, soit de 3,44 à 0,16 s dans NeoST sur ST et STE. Cela représente environ 1,28 million de cycles écoulés, appui du test de six trames compris. Le branchement ajoute dix octets de code et ne demande aucune réserve supplémentaire.
+
+Après la première neige, le redémarrage local avec N passe de 480 à 172 trames PAL sur ST dans NeoST, soit de 9,60 à 3,44 s. À 160 256 cycles par trame, cela représente environ 76,9 puis 27,6 millions de cycles écoulés. Le débit de reconstruction des 353 280 octets de décor passe de 36 800 à environ 102 700 octets/s. Cette mesure inclut la reprise du jeu et les dessins en miroir. Le pilote conserve 25 images/s sur les trente étages.
 
 Rien n'a encore été essayé sur machine réelle.

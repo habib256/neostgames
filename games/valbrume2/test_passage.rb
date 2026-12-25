@@ -70,6 +70,20 @@ class Passage
   def vue(n) = (envoie("shot #{ENV['CAPTURES']}/#{n}-#{@m}.ppm") if ENV['CAPTURES'])
   def touche(k) = (envoie("key make #{k}");envoie('run 6');envoie("key break #{k}"))
   def verifie(t,lu,voulu) = (raise "#{@m}: #{t} #{lu}, expected #{voulu}" unless lu==voulu)
+  def recommence
+    pose('Butin',3);pose('Chutes',2)
+    touche('01');envoie('run 10')
+    verifie('local menu for restart',lit('Suspendu')!=0,true)
+    touche('31')
+    n=6+attend('local restart',1500){lit('Suspendu')==0 && lit('Butin')==0}
+    verifie('tower resident',vbl,@base+TOUR.vertical)
+    verifie('back at the base',%w[SauveCote Chutes Niveau].map{|k|lit(k)},[0,0,1])
+    verifie('no pending snow',lit('PasseSuite',4),0)
+    banque('Pilier',File.binread('montee/out/pilier1.bin'))
+    banque('Dalles',File.binread('montee/out/dalles.bin'))
+    banque('MotifsG',MOTIFSG)
+    n
+  end
   def joue
     demarrage=entre(MER,'sea')
     # Sortir de Deep Throne avec 5 200 points et un ancien record.
@@ -135,23 +149,22 @@ class Passage
     envoie('play F*6 .*2');sort;entre(TOUR,'climb from the menu')
     verifie('fresh climb',lit('SauveCote'),0)
     verifie('new total',envoie("peek #{(lit('Partage',4)+2).to_s(16)} 2").split.last.hex,0)
-    pose('Butin',3)
-    touche('01');envoie('run 10')
-    # Une tour neuve doit effacer la neige et reconstituer les motifs
-    # en miroir, même si les banques étaient déjà remplies.
-    pose('Pilier',0xffff);pose('Dalles',0xffff);pose('MotifsG',0xffff)
-    touche('31')
-    neuf=6+attend('local restart',1500){lit('Suspendu')==0 && lit('Butin')==0}
-    verifie('tower resident',vbl,@base+TOUR.vertical)
-    banque('Pilier',File.binread('montee/out/pilier1.bin'))
-    banque('Dalles',File.binread('montee/out/dalles.bin'))
-    banque('MotifsG',MOTIFSG)
+    neuf=recommence
+    raise "#{@m}: unnecessary rebuild in #{neuf} frames" if neuf>12
+    # Franchir une vraie porte et recommencer pendant la chute de neige.
+    envoie('run 8')
+    pose('Angle',9*1024);pose('Cote',9*384);pose('Appui0',9*384)
+    envoie('play U*6 .*6')
+    attend('snowy door'){lit('SauveCote')==9*384 && lit('Porte')==0}
+    verifie('frost before restart',lit('Niveau'),3)
+    neige=recommence
     touche('01');envoie('run 10');touche('01');sort;entre(MER,'last menu')
     touche('01');sort
     envoie('run 600');vue('bureau')
     raise "#{@m}: no desktop" unless vbl>=0xe00000 && envoie('regs')!~/halted=1/
     puts "#{@m}: title #{demarrage/50.0} s, climb #{montee/50.0} s, menu #{retour/50.0} s, " \
-         "continue #{reprise/50.0} s, local restart #{neuf/50.0} s, graphics, reunion, best total and desktop OK"
+         "continue #{reprise/50.0} s, restart #{neuf/50.0} s, snowy restart #{neige/50.0} s, " \
+         "graphics, reunion, best total and desktop OK"
   ensure
     @io.close
   end
