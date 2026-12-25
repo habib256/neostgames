@@ -20,24 +20,39 @@ def rvb(s) = s.chars.map(&:to_i)
 def mele(a,b,t) = a.zip(b).map{|u,v|u+(v-u)*t}
 def mot_st(c) = c.map{|v|v.round.clamp(0,7)}.reduce(0){|m,v|m*16+v}
 
-# Du bleu du petit matin à l'or du soir. Les hautes lumières de la neige
-# et le contour du skieur restent francs durant les 96 secondes.
+# Le soleil continue sa course au col. Les colonnes donnent le zénith,
+# le ciel au-dessus des cimes, l'horizon, les reflets et la roche à l'ombre.
+# Boucler par l'heure bleue sans assombrir la piste ni les balises.
 LUMIERES=[
-  [[1,3,6],[4,6,7]], [[1,4,7],[5,6,7]], [[2,5,7],[5,7,7]],
-  [[1,4,7],[4,6,7]], [[2,4,7],[6,6,7]], [[2,3,6],[7,6,5]]
-]
+  %w[126 357 577 754 235],
+  %w[157 367 577 765 235],
+  %w[146 467 776 754 335],
+  %w[236 656 764 743 435],
+  %w[125 447 766 755 335],
+  %w[236 557 765 764 235]
+].freeze
+NB_LUMIERES=LUMIERES.size*8
+PAS_LUMIERE=4*50
+PAS_PISTE=108*50
+# Arrondir au plus proche pour garder le même ciel des deux côtés du col.
+def heure_vue(rang,pas)
+  ((rang*PAS_PISTE+pas+PAS_LUMIERE/2)/PAS_LUMIERE)%NB_LUMIERES
+end
 def lumieres(pays)
-  LUMIERES.each_with_index.flat_map do |l,i|
-    n=LUMIERES.fetch(i+1,LUMIERES.last)
+  cycle=LUMIERES.map{|ligne|ligne.map{|s|rvb(s)}}
+  cycle.each_with_index.flat_map do |l,i|
+    n=cycle[(i+1)%cycle.size]
     8.times.map do |k|
-      haut,bas=l.zip(n).map{|a,b|mele(a,b,k/8.0)}
-      ciel=15.times.map{|j|mot_st(mele(haut,bas,[j/13.0,1.0].min))}
+      haut,cimes,bas,reflet,ombre=l.zip(n).map{|a,b|mele(a,b,k/8.0)}
+      ciel=15.times.map do |j|
+        mot_st(j<8 ? mele(haut,cimes,j/8.0) : mele(cimes,bas,(j-8)/6.0))
+      end
       mots=jour(pays).map{|s|s.to_i(16)}
-      # Teintes réservées au lointain. La neige, le skieur, les runes et
-      # le balisage gardent leurs contrastes quelle que soit la lumière.
-      t=(i*8+k)/47.0
-      mots[6]=mot_st(mele(rvb(jour(pays)[6]),[7,4,3],t*t))
-      mots[3]=mot_st(mele([2,3,5],[4,3,5],t*t)) if pays>=2
+      mots[3]=mot_st(ombre)
+      mots[6]=mot_st(reflet)
+      # Laisser le blanc pur à la neige. Les reflets restent plus clairs
+      # que la roche, même sous la lumière rasante.
+      mots[7]=mot_st(mele(reflet,[7,7,7],0.58))
       mots[0]=ciel.first
       mots+ciel+[mots[2]]
     end

@@ -200,12 +200,18 @@ require_relative 'paysages'
 raise 'Missing landscape route' unless ITINERAIRES.size==CAMPAGNE.size
 File.binwrite('out/lumieres.bin',4.times.flat_map{|p|lumieres(p)}.pack('n*'))
 raise "Unknown track" unless TIRAGES.all?{|l|l.size==8 && l.uniq.size>2 && l.all?{|i|i<PISTES.size}}
-File.write('out/pistes.i',"NbPistes equ #{PISTES.size}\nNbGrottes equ #{GROTTES.size}\nNbLumieres equ #{LUMIERES.size*8}\n")
-File.open('out/pistes.i','a'){|f|ATELIERS.each_key.with_index{|k,i|f.puts "Piste#{k} equ #{PISTES.size-ATELIERS.size+i}"}}
-File.open('out/pistes.i','a'){|f|f.puts "NbNiveaux equ #{CAMPAGNE.size}", "EcartDuo equ #{ECART_DUO}"}
+File.open('out/pistes.i','w') do |f|
+  f.puts "NbPistes equ #{PISTES.size}", "NbGrottes equ #{GROTTES.size}"
+  f.puts "NbLumieres equ #{NB_LUMIERES}", "PasLumiere equ #{PAS_LUMIERE}"
+  ATELIERS.each_key.with_index{|k,i|f.puts "Piste#{k} equ #{PISTES.size-ATELIERS.size+i}"}
+  f.puts "NbNiveaux equ #{CAMPAGNE.size}", "EcartDuo equ #{ECART_DUO}"
+end
 puts "Tracks: #{PISTES.size} segments, #{PISTES.sum(&:size)} nodes, #{CAMPAGNE.size} levels"
-File.write('out/tirages.i',"Tirages\n"+TIRAGES.map{|l|"    dc.b #{l.join(',')}\n"}.join+
-  "Campagne\n"+CAMPAGNE.map{|r|"    dc.w #{r.join(',')}\n"}.join)
+File.open('out/tirages.i','w') do |f|
+  f.puts 'Tirages',TIRAGES.map{|l|"    dc.b #{l.join(',')}"}
+  f.puts 'Campagne',CAMPAGNE.map{|r|"    dc.w #{r.join(',')}"}
+  f.puts 'HeuresDepart',"    dc.b #{CAMPAGNE.each_index.map{|i|heure_vue(i,0)}.join(',')}",'    even'
+end
 
 # École de glisse. Les 29 premiers nœuds sont communs à tous les départs.
 # Chaque parcours se termine avant le premier col, sans tirage de bêtes.
