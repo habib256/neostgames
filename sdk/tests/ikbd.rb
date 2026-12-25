@@ -18,7 +18,9 @@ def fonds(dossier)
   Dir["#{dossier}/x*.ppm"].sort.map do |f|
     data=File.binread(f)
     raise 'Unexpected screen' unless data.start_with?("P6\n416 285\n255\n")
-    r,v,b=data.byteslice(15+3*(140*416+200),3).bytes
+    # La bordure suit la couleur 0 même quand le TOS redessine le bureau
+    # en noir au centre de l'image après la sortie.
+    r,v,b=data.byteslice(15+3*(140*416+10),3).bytes
     File.delete(f)
     if r>200 && v==0 && b==0 then 'R'
     elsif r>200 && v==0 && b>200 then 'M'
@@ -50,15 +52,20 @@ Dir.mktmpdir do |w|
       debut=repere.index('R')
       pret=repere.index('N',debut || 0)
       raise "#{m}/#{variante}: no preparation" unless debut && pret && pret-debut>=15
+      # Témoin sans commande. Une sortie spontanée ne doit pas valider Échap.
+      raise "#{m}/#{variante}: unexpected input or exit" unless repere[pret..].match?(/\AN+\z/)
       # Manette puis Échap, après le début de la réception.
       suite=pret+t+15
+      escape=suite+20
       gestes=['--joy-at',suite,'08','--joy-at',suite+8,'00',
-              '--key-hold',4,'--scancode-at',suite+20,'01']
+              '--key-hold',4,'--scancode-at',escape,'01']
       controle=lambda do |nom,s|
         apres=s[pret+1..]
         raise "#{m}/#{variante}, #{nom}: joystick dead" unless apres.include?('M')
         raise "#{m}/#{variante}, #{nom}: joystick stuck" unless apres.match?(/MN/)
-        raise "#{m}/#{variante}, #{nom}: Escape dead" unless apres.match?(/B{10}\z/)
+        sortie=s.index('B',pret+1)
+        raise "#{m}/#{variante}, #{nom}: Escape at #{escape-t}, exit at #{sortie.inspect}" unless
+          sortie&.between?(escape-t,escape-t+4) && apres.match?(/B{10}\z/)
       end
       controle.call('idle',essai.call(suite+80,*gestes))
       # Appui et relâchement avant, puis à cheval sur l'installation.
