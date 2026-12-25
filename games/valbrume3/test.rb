@@ -13,9 +13,9 @@ EQU=File.read('out/glisse.lst').scan(/^(\w+) +E:(\h{8})$/).to_h{|n,v|[n,v.hex]}
 LONGS=%w[Metres PivotX PivotY Avalanche Altitude Noeud Score CordeP+96 CordeP+100 Voulu]
 MOTS=%w[Etat Images Mesure Temps Runes Saltos Culbutes Monture Chute Appui Tour Elan AxeX AxeY Front Sens Figure Combo Schuss CordeN SurCorde CordeTemps Niveau Vol Zone ButRunes Dir Tenu PoseVue Plante Cap Vie Deferle Souffles Super]
 MOTS.concat(%w[Course PasNiveau SignalSaut Allure Fenetre Reprises Lueur Reussis Accalmie Voile Epargne])
-# Après la première VBL du titre (1049/1551 avec le lecteur accéléré),
+# Après la première VBL du titre avec le lecteur accéléré,
 # avant le point de synchronisation Temps=150 utilisé par controles.
-DEPART={'st'=>1120,'ste'=>1620}
+DEPART={'st'=>1150,'ste'=>1650}
 TRAMES=1800
 # Toutes les fautes d'une série sont relevées avant de conclure.
 FAUTES=Queue.new
@@ -68,6 +68,10 @@ def controles(m,etat,base)
       mesure_cycles(m,etat,base,ordre,jeu)
       ordre.('load 5')
     end
+    if ENV['ENDURANCE']=='1'
+      endurance(m,base,ordre,lire,jeu)
+      ordre.('load 5')
+    end
     if ENV['LONG']=='1'
       apprentissage(m,lire,jeu,total)
       ordre.('load 5')
@@ -77,8 +81,9 @@ def controles(m,etat,base)
     jeu.('08',120)
     jeu.('00',10)
     ordre.('save 0')
-    commandes(m,ordre,lire,jeu)
+    commandes(m,ordre,lire,jeu,poser)
     relief(m,base,ordre,lire,jeu,poser)
+    geants(m,base,ordre,lire,jeu,poser,objet,total)
     puts "#{m}  campaign tested through level #{EQU.fetch('NbNiveaux')}"
     # En l'air, le temps, la position, les jauges et la lecture du son
     # restent immobiles. Garder P enfoncé ne referme pas le panneau.
@@ -127,11 +132,25 @@ def controles(m,etat,base)
     %w[04 08].each do |sens|
       ordre.('load 0')
       jeu.('80',8)
-      etoile=12.times.any? do
-        jeu.(sens,3)
-        lire.('Lueur')>0 && lire.('Manuel')>0 && lire.('Assiste')==0
+      etoile=false
+      angles=[]
+      36.times do
+        jeu.(sens,1)
+        etoile ||= lire.('Lueur')>0 && lire.('Manuel')>0 && lire.('Assiste')==0
+        # Après la première VBL, la pose est calculée, même si le
+        # dessin déborde sur la trame suivante. La semelle parcourt
+        # un cercle, la caméra doit suivre le barycentre des trois masses.
+        next unless lire.('Trames')==1 && lire.('Tourne')>0 && lire.('Chute')==0
+        x=2*lire.('MilieuX',4)+lire.('Points',4,EQU.fetch('PH'))
+        y=2*lire.('MilieuY',4)+lire.('Points',4,EQU.fetch('PH')+4)
+        angles << lire.('PoseVue')
+        FAUTES << "#{m}: spin centre moved #{sens}" unless
+          (lire.('VueX',4)+EQU.fetch('BRAM_X')-x/(9*256)).abs<=1 &&
+          (3*lire.('AncreY',4)-y-28*256).abs<=4
       end
       FAUTES << "#{m}: missing manual spin cue #{sens}" unless etoile
+      FAUTES << "#{m}: unstable spin poses #{sens} #{angles}" unless angles.uniq.size>=6 &&
+        angles.all?{|a|a.between?(EQU.fetch('PoseVrille'),EQU.fetch('PoseChute')-1)}
     end
     figures(m,base,ordre,lire,jeu,total,poser)
     # Même consigne de réception pour les trois poses hautes.
@@ -170,6 +189,7 @@ def controles(m,etat,base)
     jeu.('00',15)
     FAUTES << "#{m}: rock contact" unless lire.('Vie')==4 && lire.('Chute')>0 && lire.('PivotX',4)<libre-5*256
     FAUTES << "#{m}: missing obstacle feedback" unless lire.('Cause')==2 && lire.('Voulu',4)==base+SYM.fetch('BanObstacle')
+    verifie_coeurs(m,ordre,lire)
     secours(m,base,ordre,lire,jeu,poser,objet)
     ordre.('load 0')
     objet.('ROCHER',214,72)
@@ -189,6 +209,7 @@ def controles(m,etat,base)
     jeu.('02',15)
     FAUTES << "#{m}: low line" unless total.('COFFRES')==1 && lire.('Vie')==6 && lire.('Abri')>0
     FAUTES << "#{m}: healing feedback" unless lire.('InfoVie',4)==base+SYM.fetch('GainCoeur')
+    verifie_coeurs(m,ordre,lire)
     ordre.('load 0')
     objet.('BELIER',32,0)
     jeu.('00',12)
@@ -389,6 +410,69 @@ def apprentissage(m,lire,jeu,total)
       sauts==niveau+2 && total.('MONTURES')==niveau-1 && lire.('Culbutes')==0 && lire.('Vies')==3
   end
 end
+# Deux heures PAL, sans écrire en mémoire ni charger un état en route.
+# Comme à l'écran, repérer les obstacles devant la planche et envoyer
+# une impulsion au joystick. Après le bilan, reprendre avec le même bouton.
+def endurance(m,base,ordre,lire,jeu)
+  lecture=->(nom,n){[ordre.("peek #{(base+SYM.fetch(nom)).to_s(16)} #{n}").split.last].pack('H*')}
+  taille=EQU.fetch('NbObjets')*EQU.fetch('OTaille')
+  mur=EQU.fetch('T_MUR')
+  solides=lecture.('Solides',mur).bytes
+  obstacles=solides.each_index.select{|i|solides[i]>0}
+  obstacles << mur
+  images=trames=retard=max_retard=departs=sommets=pertes=maximum=0
+  precedent=nil
+  attente=0
+  (360_000/6).times do |i|
+    etat=lire.('Etat')
+    feu=false
+    if etat==1
+      niveau=lire.('Niveau')
+      maximum=[maximum,niveau].max
+      raise "#{m}: invalid endurance state" unless niveau<=EQU.fetch('NbNiveaux') && lire.('Vie')<=6 && lire.('Vies').between?(1,3)
+      compteur=lire.('Images')
+      course=lire.('Course')
+      if precedent
+        # Compteurs 16 bits, plusieurs tours pendant une session.
+        images+=(compteur-precedent[0])&65535
+        trames+=6
+        retard+=6-((course-precedent[1])&65535)
+        max_retard=[max_retard,retard.abs].max
+      end
+      precedent=[compteur,course]
+      if attente<=0 && lire.('Appui')>0 && lire.('Chute')==0 && ![1,3].include?(lire.('Monture'))
+        x=lire.('PivotX',4)>>8
+        seuil=[42,24*lire.('Allure')].max
+        feu=lecture.('Objets',taille).unpack('N*').each_slice(3).any? do |ox,_,type|
+          (ox-x).between?(1,seuil) && obstacles.include?(type>>16)
+        end
+        attente=24 if feu
+      end
+    else
+      if precedent
+        if lire.('Victoire')>0
+          sommets+=1
+        else
+          pertes+=1
+        end
+      end
+      precedent=nil
+      retard=0
+      if attente<=0 && (etat==0 || etat==2 && lire.('Attente')==0)
+        departs+=1
+        feu=true
+        attente=12
+      end
+    end
+    jeu.(feu ? '80' : '00',6)
+    attente-=6
+    next unless (i+1)%5000==0
+    puts format('%s endurance %d min, level %d, highest %d, %d starts, %d lives lost, %d wins, %.2f fps, max drift %d steps',
+      m,(i+1)/500,lire.('Niveau'),maximum,departs,pertes,sommets,images*50.0/[trames,1].max,max_retard)
+    $stdout.flush
+  end
+  FAUTES << "#{m}: endurance stalled" if trames<350_000 || images*20<trames*9 || max_retard>6
+end
 def relief(m,base,ordre,lire,jeu,poser)
   # Seule l'inclinaison de la neige devant Bram change. La tangente
   # reste continue sous ses deux pieds et les tiges gardent leur élan.
@@ -424,6 +508,21 @@ def relief(m,base,ordre,lire,jeu,poser)
     FAUTES << "#{m}: premature cave #{rang+1}" unless lire.('Zone')==rang%3 && lire.('Voile')==0 && lire.('Niveau')==rang+1
     jeu.('00',75)
     FAUTES << "#{m}: cave #{rang+1}" unless lire.('Zone')==3 && lire.('Niveau')==rang+1
+    if rang==2
+      # La grotte préparait déjà le niveau 4. Une vie de réserve doit
+      # ramener au début du niveau 3 sans attendre un nouveau panorama.
+      ordre.('save 8')
+      poser.('Avalanche',lire.('PivotX',4),4)
+      poser.('Chute',12)
+      jeu.('00',90)
+      FAUTES << "#{m}: cave checkpoint not prepared" unless lire.('Etat')==2 && lire.('Vies')==2 &&
+        lire.('Zone')==3 && lire.('Preparee')==2 && lire.('PrepReste')==0
+      jeu.('80',6)
+      jeu.('00',154)
+      FAUTES << "#{m}: slow cave checkpoint" unless lire.('Etat')==1 && lire.('Niveau')==3 &&
+        lire.('PasNiveau').between?(154,164) && lire.('Vies')==2 && lire.('Vie')==6 && lire.('Zone')==2
+      ordre.('load 8')
+    end
     poser.('PasNiveau',5385)
     jeu.('00',84)
     if rang==49
@@ -433,6 +532,21 @@ def relief(m,base,ordre,lire,jeu,poser)
     FAUTES << "#{m}: wrong level after #{rang+1}" unless lire.('PasNiveau')<100 && lire.('Niveau')==rang+2 &&
       lire.('Zone')==(rang+1)%3 && lire.('Preparee')==lire.('Zone') && lire.('Famille').between?(0,7) &&
       lire.('LimiteFront')==650+11*(rang+1) && lire.('Vies')==3
+    if rang==1
+      # Après la dernière vie dans le royaume, le fondu vers la forêt
+      # ne doit pas figer la partie pendant la préparation des décalages.
+      ordre.('save 8')
+      poser.('Vies',1)
+      poser.('Avalanche',lire.('PivotX',4),4)
+      jeu.('00',90)
+      FAUTES << "#{m}: missing game over" unless lire.('Etat')==2 && lire.('Vies')==0 && lire.('Zone')==2
+      jeu.('80',6)
+      jeu.('00',154)
+      FAUTES << "#{m}: slow forest restart" unless lire.('Niveau')==1 && lire.('Course').between?(154,160) &&
+        lire.('Zone')==0 && lire.('Preparee')==0 && lire.('PrepReste')==0 && lire.('Vies')==3
+      verifie_coeurs(m,ordre,lire)
+      ordre.('load 8')
+    end
     if rang==8
       ordre.('save 8')
       score=lire.('Score',4)
@@ -447,7 +561,20 @@ def relief(m,base,ordre,lire,jeu,poser)
   end
   ordre.('load 0')
 end
-def commandes(m,ordre,lire,jeu)
+# Même avec le clignotement du dernier cœur, le plan 2 doit toujours
+# correspondre au nombre de demi-cœurs. Contrôler aussi la page cachée.
+def verifie_coeurs(m,ordre,lire)
+  vie=lire.('Vie')
+  motif=File.binread('out/coeurs.bin',28,28*vie)
+  %w[Face Dos].each do |page|
+    debut=lire.(page,4)+3*160+104
+    image=[ordre.("peek #{debut.to_s(16)} 976").split.last].pack('H*')
+    dessin=7.times.map{|y|image[160*y+4,2]+image[160*y+12,2]}.join
+    FAUTES << "#{m}: stale hearts on #{page}, expected #{vie}" unless dessin==motif
+  end
+end
+
+def commandes(m,ordre,lire,jeu,poser)
   # Même partie au clavier et sur chacune des deux prises IKBD. Mesurer
   # aussi la distance, le saut et la posture après le décodage.
   distances={}
@@ -481,6 +608,27 @@ def commandes(m,ordre,lire,jeu)
     ordre.('load 5')
     jeu.("00 #{v}",12)
     FAUTES << "#{m}: port 0 start #{v}" unless lire.('Etat')==1
+  end
+  # Une seule trame PAL à trois instants successifs, pour les deux prises.
+  3.times do |phase|
+    ['00 80','80 00'].each_with_index do |bouton,port|
+      ordre.('load 0')
+      ordre.("run #{phase}") if phase>0
+      jeu.(bouton,1)
+      jeu.('00 00',6)
+      FAUTES << "#{m}: port #{port} tap lost at phase #{phase}" unless lire.('Vol')>0 && lire.('Tenu',1)==0
+    end
+    %w[19 39].each do |code|
+      ordre.('load 0')
+      poser.('Souffles',3)
+      ordre.("run #{phase}") if phase>0
+      ordre.("key make #{code}")
+      ordre.('run 1')
+      ordre.("key break #{code}")
+      ordre.('run 6')
+      ok=code=='19' ? lire.('EnPause')==1 : lire.('Super')>280
+      FAUTES << "#{m}: key #{code} tap lost at phase #{phase}" unless ok
+    end
   end
   ordre.('load 5')
   jeu.('88',1)
@@ -573,8 +721,43 @@ def figures(m,base,ordre,lire,jeu,total,poser)
   jeu.('00',42)
   FAUTES << "#{m}: landing did not renew combo" unless lire.('Combo')==6 && lire.('Fenetre')>100
 end
-# Sept passages complets, sans modifier la mémoire. Réagir aux signaux
+# Dix passages complets, sans modifier la mémoire. Réagir aux signaux
 # du jeu avec un retard de 240 à 360 ms, comme au joystick.
+# Avancer seulement l'horloge du niveau. Le visiteur, la commande,
+# la prise en selle et le retour au bouclier suivent le jeu normal.
+def geants(m,base,ordre,lire,jeu,poser,objet,total)
+  visite=lambda do |seconde,dir='00'|
+    ordre.('load 0')
+    poser.('PasNiveau',seconde*50-4)
+    jeu.(dir,100)
+  end
+  visite.(26,'02')
+  FAUTES << "#{m}: automatic boarding in tuck" unless lire.('Visiteur')==EQU.fetch('M_OURS') && lire.('Monture')==0
+  jeu.('00',268)
+  FAUTES << "#{m}: visitor stayed behind" unless lire.('Visiteur')==0 && lire.('Monture')==0
+  [[26,'Ours'],[60,'Dragon']].each do |temps,nom|
+    visite.(temps)
+    type=EQU.fetch("M_#{nom.upcase}")
+    FAUTES << "#{m}: missing visitor #{nom}" unless lire.('Visiteur')==type &&
+      lire.('Voulu',4)==base+SYM.fetch("BanAppel#{nom}")
+    jeu.('02',9)
+    FAUTES << "#{m}: mount #{nom}" unless lire.('Monture')==type && lire.('Visiteur')==0 &&
+      lire.('Selle').between?(735,750) && lire.('DelaiBas')==0
+    if nom=='Ours'
+      brises=total.('FRACAS')
+      objet.('MUR',38,12)
+      jeu.('00',15)
+      FAUTES << "#{m}: bear at ice wall" unless total.('FRACAS')>brises && lire.('Monture')==type && lire.('Vie')==6
+    else
+      jeu.('01',120)
+      FAUTES << "#{m}: climb using Up" unless total.('AILE')==1
+      poser.('Selle',105)
+      jeu.('80',120)
+      FAUTES << "#{m}: dragon dismount" unless lire.('Monture')==0 && lire.('Appui')>0 && lire.('Vie')==6
+    end
+  end
+  ordre.('load 0')
+end
 def ecole(m,ordre,lire,jeu)
   attendre=lambda do |nom,valeur|
     450.times do
@@ -617,12 +800,29 @@ def ecole(m,ordre,lire,jeu)
       jeu.('80',9)
       jeu.('01',18)
       jeu.('02',18)
+    when 8
+      FAUTES << "#{m}: missing bear" unless lire.('Monture')==EQU.fetch('M_OURS')
+    when 9
+      attendre.('Course',36)
+      3.times{jeu.('80',6);jeu.('00',12)}
+      FAUTES << "#{m}: missing third hop" unless lire.('Double')==2
+    when 10
+      jeu.('80',120)
+      haut=lire.('Altitude',4)
+      jeu.('00',54)
+      plane=lire.('Altitude',4)
+      jeu.('02',54)
+      bas=lire.('Altitude',4)
+      bas-=1<<32 if bas>=1<<31 # Le contact peut tasser la neige d'une fraction de pixel.
+      puts "#{m}  dragon climb, glide, dive #{[haut,plane,bas].map{|a|a/256}}"
+      FAUTES << "#{m}: dragon flight" unless lire.('Monture')==EQU.fetch('M_DRAGON') &&
+        haut.between?(100*256,220*256) && plane.between?(20*256,100*256) && bas.abs<20*256
     end
     attendre.('Metres',400)
     jeu.('00',30)
     scores << lire.('RecordsEcole',4,4*(i-1))
     FAUTES << "#{m}: practice finish #{i}" unless lire.('Etat')==2 && lire.('Metres')==400 && lire.('PanHaut')==95
-    FAUTES << "#{m}: practice goal #{i}" unless lire.('Reussis')==1 && lire.('Progres')==(i<=3 ? 2 : 1) && scores.last==lire.('Score',4)
+    FAUTES << "#{m}: practice goal #{i}" unless lire.('Reussis')==1 && lire.('Progres')==([1,2,3,8].include?(i) ? 2 : 1) && scores.last==lire.('Score',4)
     if i==3
       # Refaire le parcours sans sauter. On doit pouvoir aller jusqu'au
       # bout, sans empocher la réussite ni réécrire le record.
@@ -737,7 +937,14 @@ Dir.mktmpdir('valbrume3') do |dir|
       puts format('%-3s one button: %d flips',m,doigt.map{|f|f['Saltos']}.max)
       FAUTES << "#{m}: holding fire does not flip" unless doigt.any?{|f|f['Saltos']>0}
       FAUTES << "#{m}: no release cue" unless doigt.any?{|f|f['Etat']==1 && f['Lueur']>0}
-      FAUTES << "#{m}: completed goal shown again" if doigt.each_cons(2).any?{|a,b|a['Reussis'][1]==1 && b['Voulu']==base+SYM.fetch('BanDefi1')}
+      # Le nom de la piste disparaît avant une seconde. Pas de défilement
+      # des objectifs, puis une seule explication du coffre et de la couronne.
+      depart=r[:calme].select{|f|f['Etat']==1 && f['Course'].between?(12,160)}
+      titres=depart.chunk{|f|f['Voulu']}.map(&:first)
+      FAUTES << "#{m}: opening banners" unless titres==[base+SYM.fetch('BanNiv1'),0] &&
+        depart.all?{|f|f['Course']<50 || f['Voulu']==0}
+      choix=r[:calme].select{|f|f['Niveau']==1 && f['Voulu']==base+SYM.fetch('BanChoix')}
+      FAUTES << "#{m}: fork introduction" if choix.empty? || choix.last['Course']-choix.first['Course']>75
       FAUTES << "#{m}: first flip hidden" unless doigt.any?{|f|f['Etat']==1 && f['Voulu']==base+SYM.fetch('BanSalto')}
       FAUTES << "#{m}: tap starts a spin" if r[:sauts][40,120].any?{|f|f['Lueur']>0 || f['Saltos']>0}
       # Aucun de ces parcours ne demande de boost. Vérifier ensuite Espace.
@@ -826,14 +1033,24 @@ Dir.mktmpdir('valbrume3') do |dir|
         # Les axes sont nuls pendant la remise à zéro d'une descente.
         l=v.reject{|f|f['AxeX']==0 && f['AxeY']==0}.map{|f|Math.hypot(f['AxeX'],f['AxeY'])/7168}
         FAUTES << format('%s %s: board stretched %.2f..%.2f',m,nom,l.min,l.max) unless l.all?{|x|x.between?(0.80,1.20)}
-        # Cadence fixe : trois trames et trois pas par image. Au-delà, la
-        # descente ralentit.
+        # Deux trames par image en descente, trois en cas de surcharge.
+        # Mesurer aussi la dérive de la physique sur l'horloge PAL.
         glisse=v.chunk_while{|a,b|a['Images']==b['Images']}.to_a[1...-1].select do |g|
           f=g[0]
           [1,3].include?(f['Etat'])
         end
-        lourdes=glisse.count{|g|g.size>3}
-        FAUTES << "#{m} #{nom}: slow frames #{lourdes}/#{glisse.size}" if glisse.size>100 && lourdes*20>glisse.size
+        if glisse.size>100
+          lourdes=glisse.count{|g|g.size>2}
+          FAUTES << "#{m} #{nom}: slow frames #{lourdes}/#{glisse.size}" if lourdes*20>glisse.size
+          FAUTES << "#{m} #{nom}: frame too short" if glisse.any?{|g|g.size<2}
+          # Après le départ, un pas de physique par trame, à une image
+          # près pour les deux extrémités de l'intervalle de mesure.
+          piste=v.drop_while{|f|![1,3].include?(f['Etat']) || f['Metres']<30}.take_while{|f|[1,3].include?(f['Etat'])}
+          if piste.size>100
+            ecart=piste.last['Course']-piste.first['Course']-(piste.size-1)
+            FAUTES << "#{m} #{nom}: physics drift by #{ecart} steps" if ecart.abs>3
+          end
+        end
         # Seul arrêt admis : la forêt se prépare sous l'écran blanc, au départ de
         # chaque descente, donc dans ses trente premiers mètres.
         FAUTES << "#{m} #{nom}: stalled frames #{lentes}" if arrets.any?{|g|g.size>30 || g[0]['Metres']>30}
@@ -855,4 +1072,4 @@ Dir.mktmpdir('valbrume3') do |dir|
   end.each(&:join)
 end
 abort FAUTES.size.times.map{FAUTES.pop}.join("\n") unless FAUTES.empty?
-puts 'Descent, seven practice courses, trick links, aerial feedback, pause, controls, queued jumps, jump cues, timed push, forks, combo tiers, close calls, ropes, mounts, 50 levels, checkpoints, lives, hearts, both boosts, rescue, goals, replay, record, demo and exit OK'
+puts 'Descent, ten practice courses, trick links, aerial feedback, pause, controls, queued jumps, jump cues, timed push, forks, combo tiers, close calls, ropes, mounts, giants, 50 levels, checkpoints, lives, hearts, both boosts, rescue, goals, replay, record, demo and exit OK'

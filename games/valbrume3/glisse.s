@@ -1,10 +1,10 @@
-; Valbrume III, trois pas de physique par image sur ST PAL. Voir README.md.
+; Valbrume III, physique à 50 Hz sur ST PAL. Voir README.md.
     include "../../sdk/asm/common/ikbd.i"
     include "../../sdk/asm/common/ym.i"
     include "../../sdk/asm/common/pal.i"
 HAUT equ 12
 BAS equ 200
-PAS_FOND equ 192           ; 320 pixels plus 64 répétés
+PAS_FOND equ 160           ; même pas que la page vidéo
 H_FOND equ BAS-HAUT
 CIEL_VIDE equ 30           ; lignes du panorama sans aucune montagne
 H_PAYS equ H_FOND-CIEL_VIDE
@@ -14,6 +14,10 @@ NG_IKBD_ETAT equ 1
 NG_IKBD_COMPACT equ 1
 Depart0 equ 1600
 NbFlocons equ 8
+M_OURS equ 5
+M_DRAGON equ 6
+M_LIEVRE equ 7
+DUREE_PASSAGE equ 340
 FV equ 16
 FTaille equ 18
     section text
@@ -76,6 +80,7 @@ Demarre
     adda.l #PAS_FOND*H_PAYS,a1
     dbra d2,.phase
     dbra d3,.contree
+    move.w #3,PasImage
     move.w #-1,Preparee
     moveq #3,d1
     bsr Assure
@@ -123,22 +128,33 @@ Boucle
     beq.s .attente
     bra Boucle
 .marche
-    ; Cadence fixe : trois trames et trois pas de 20 ms par image.
-    moveq #2,d7
+    ; Un pas de 20 ms par trame réellement écoulée. Les règles et
+    ; fondus gardent leur rythme de trois pas, indépendant du dessin.
+    move.w PasImage,d7
+    subq.w #1,d7
 .pas
     move.w d7,-(sp)
     bsr Pas
+    addq.w #1,PhaseSuite
+    cmp.w #3,PhaseSuite
+    blo.s .continue
+    clr.w PhaseSuite
+    bsr Suite
+.continue
     move.w (sp)+,d7
     dbra d7,.pas
-    bsr Suite
     bsr Dessine
     ; La base du Shifter est lue au retour vertical. L'écrire pendant la
     ; trame qui précède l'échéance, puis attendre ce retour.
 FinCalcul
     move.w Trames,Mesure
+    moveq #1,d4              ; viser deux trames en descente
+    tst.w Joue
+    bne.s .avant
+    moveq #2,d4              ; titre et bilan : trois trames fixes
 .avant
-    cmp.w #2,Trames
-    bge.s .echeance
+    cmp.w Trames,d4
+    ble.s .echeance
     ; Le temps libre prépare le prochain panorama, une ligne à la fois.
     moveq #1,d7
     bsr Prepare
@@ -152,6 +168,14 @@ FinCalcul
     bsr Prepare
     cmp.w Trames,d3
     beq.s .apres
+    ; Une image lourde coûte trois trames. La rattraper dès l'image
+    ; suivante, sans accumuler de retard lors du chargement d'un décor.
+    move.w Trames,d0
+    cmp.w #3,d0
+    bls.s .duree
+    moveq #3,d0
+.duree
+    move.w d0,PasImage
     clr.w Trames
     move.l Dos,d0
     move.l Face,Dos
@@ -215,7 +239,15 @@ Ciel
     move.l (sp)+,a0
     rte
 Reception
-    NgReceptionIkbd Touches,Paquet,Manche,,Clavier,MancheZero,Joystick
+    ; Avant de remplacer un état du manche, retenir les fronts de l'état
+    ; précédent, même si tout le geste tient entre deux images.
+    tst.b Paquet
+    beq.s .decode
+    move.w d0,-(sp)
+    bsr Joystick
+    move.w (sp)+,d0
+.decode
+    NgReceptionIkbd Touches,Paquet,Manche,,Clavier,MancheZero
 
 ; Entre deux images, conserver les appuis même si la touche est déjà
 ; relâchée. Les rappels IKBD reçoivent D0.W et A0, et les laissent libres
@@ -235,17 +267,22 @@ Clavier
     rts
 Actions
     dcb.b 16,0
-    dc.b 128,128,0,0,0,0,0,1,0,0,0,0,128,0,128,128
+    dc.b 128,128,0,0,0,0,0,1,0,16,0,0,128,0,128,128
     dc.b 0,0,0,0,4,2,8,0,0,0,0,0,128,128,0,0
-    dcb.b 24,0
+    dcb.b 9,0
+    dc.b 32                   ; Espace ($39)
+    dcb.b 14,0
     dc.b 1,0,0,4,0,8,0,0,2
     dcb.b 47,0
 Joystick
+    move.b Manche,d0
+    or.b MancheZero,d0
+    and.b #$8f,d0
     move.b d0,-(sp)
-    eor.b d0,Manche
-    and.b Manche,d0
+    eor.b d0,Manette
+    and.b Manette,d0
     or.b d0,Impulsions
-    move.b (sp)+,Manche
+    move.b (sp)+,Manette
     rts
 
 ; D6 = état voulu, connu avant de tracer la piste : le niveau en dépend.
@@ -256,6 +293,13 @@ Initialise
     clr.w (a0)+
     dbra d0,.vide
     move.w d6,Etat
+    ; Après un retour du glacier ou du royaume, préparer la forêt dès
+    ; le départ à l'arrêt, pendant que l'ancienne contrée s'estompe.
+    cmp.w #3,d6
+    beq.s .piste
+    moveq #0,d0
+    bsr Commence
+.piste
     move.w #3,Vies
     bsr Reglage
     move.w #2,RestaureBarre
@@ -347,15 +391,26 @@ Placement
 ; Commandes communes aux Valbrume : joystick, ou IJKL avec A Z Q S W X pour
 ; le feu, par position donc sur tout clavier. Espace est réservé à l'extra.
 Commandes
-    ; Photographier les deux prises et consommer les fronts ensemble.
+    ; En-tête reçu juste avant la VBL : laisser finir l'octet suivant
+    ; (1,28 ms). IRQ ouvertes, attente bornée même si le câble se coupe.
+    tst.b Paquet
+    beq.s .pret
+    move.w #400,d0
+.octet
+    tst.b Paquet
+    dbeq d0,.octet
+.pret
     move.w sr,-(sp)
     ori.w #$0700,sr
+    bsr Joystick
     move.b Impulsions,d5
     clr.b Impulsions
-    move.b Manche,d6
-    or.b MancheZero,d6
+    move.b Manette,d6
     move.w (sp)+,sr
-    move.b d6,Manette
+    move.b d6,d1
+    or.b d5,d1
+    and.b #$8f,d1
+    move.b d1,Entrees
     and.b #$80,d6
     or.b Touches+$1c,d6
     or.b Touches+$10,d6
@@ -365,25 +420,15 @@ Commandes
     or.b Touches+$2c,d6
     or.b Touches+$2d,d6
     sne d6
-    move.b d6,d0
-    ; La démo utilise Tenu. Garder séparément le bouton réel.
-    move.b FeuReel,d1
-    move.b d6,FeuReel
-    not.b d1
-    and.b d1,d0
     move.b d6,Tenu
-    move.b d5,Entrees
-    and.b #$80,d5
-    or.b d5,d0
     and.b #$80,d6
     or.b d6,Entrees
-    ; P, sur front seulement. Continuer à relever le feu pendant la pause
-    ; pour que le bouton de reprise ne déclenche ni saut ni boost.
-    move.b Touches+$19,d1
-    move.b TouchePause,d2
-    move.b d1,TouchePause
-    not.b d2
-    and.b d1,d2
+    ; Seuls les nouveaux appuis déclenchent un saut, une pause ou l'extra.
+    ; Les fronts saisis pendant la pause sont consommés à la reprise.
+    move.b d5,d0
+    and.b #$80,d0
+    move.b d5,d2
+    and.b #16,d2
     tst.w EnPause
     bne.s .pause
     tst.b d2
@@ -395,7 +440,6 @@ Commandes
     bsr PanneauPause
     bra EchangePause
 .pause
-    move.b Touches+$39,AncienEspace
     or.b d0,d2
     beq .fin
     tst.l Exercice
@@ -414,7 +458,10 @@ Commandes
     clr.w DelaiBas
     bra Directions
 .jeu
-    bsr Espace
+    btst #5,d5
+    beq.s .direction
+    bsr Declenche
+.direction
     bsr Directions
     tst.w Etat
     bne.s .partie
@@ -423,7 +470,7 @@ Commandes
     bne.s .go
     tst.b d0
     bne.s .go
-    tst.b Touches+$39
+    btst #5,d5
     bne.s .go
     tst.b Touches+$20
     bne LanceDemo
@@ -491,8 +538,7 @@ Directions
     beq.s RegleDir
     rts
 LisDirections
-    move.b Manette,d1
-    or.b Entrees,d1
+    move.b Entrees,d1
     and.w #15,d1
     move.b Touches+$48,d2
     or.b Touches+$17,d2
@@ -522,6 +568,23 @@ RegleDir
     move.w d1,Dir
     not.w d2
     and.w d1,d2
+    btst #1,d2
+    beq.s .classique
+    tst.w Visiteur
+    beq.s .classique
+    cmp.w #80,Passage
+    blo.s .classique
+    cmp.w #DUREE_PASSAGE-80,Passage
+    bhi.s .classique
+    tst.w Appui
+    beq.s .classique
+    tst.w Chute
+    bne.s .classique
+    move.l d0,-(sp)
+    bsr MonteGeant
+    move.l (sp)+,d0
+    rts
+.classique
     tst.w Vol
     bne.s .enVol
     clr.w Manuel
@@ -620,7 +683,7 @@ Demonstration
     asr.l #8,d2
     lea Solides,a2
     lea Objets,a0
-    moveq #NbObjets-1,d3
+    move.w DernierObjet,d3
 .objet
     move.w OT(a0),d0
     tst.b (a2,d0.w)
@@ -838,6 +901,7 @@ Pas
     move.w #50,Repit
 .saut
     ; Saut mémorisé neuf pas avant l'appui, toléré cinq pas après.
+    bsr Geants
     tst.w Demande
     beq .physique
     tst.w Appui
@@ -851,16 +915,30 @@ Pas
     subq.w #1,Demande
     cmp.w #2,Monture
     beq .physique
+    cmp.w #M_DRAGON,Monture
+    beq .physique
     tst.w Appui
     bne.s .bondit
-    ; Le loup rebondit une fois en plein vol.
+    ; Le loup rebondit une fois en plein vol, le lièvre deux fois.
+    cmp.w #8,Vol
+    blt .physique
+    cmp.w #M_LIEVRE,Monture
+    bne.s .loup
+    cmp.w #2,Double
+    bhs .physique
+    tst.w Double
+    beq.s .rebond
+    addq.w #1,Compteurs+2*C_TRIPLE
+    lea BanTripleBond,a0
+    bsr Message
+    bra.s .rebond
+.loup
     cmp.w #4,Monture
     bne .physique
     tst.w Double
     bne .physique
-    cmp.w #8,Vol
-    blt .physique
-    move.w #1,Double
+.rebond
+    addq.w #1,Double
     move.l Points+PN+4,Points+PN+12
     move.l Points+PT+4,Points+PT+12
     move.l Points+PH+4,Points+PH+12
@@ -937,8 +1015,11 @@ Pas
     clr.w DelaiBas
     clr.w Schuss
     addq.w #1,Vol
-    cmp.w #2,Monture          ; sur le corbeau, voler n'est pas un exploit
+    cmp.w #M_DRAGON,Monture
+    beq.s .ailes
+    cmp.w #2,Monture
     bne.s .saute
+.ailes
     clr.w Vol
 .saute
     clr.w Figure
@@ -1074,7 +1155,7 @@ Pas
 .rattrape
     sub.l #14*256,d1
     cmp.l Avalanche,d1
-    bgt.s .fin
+    bgt .fin
     ; En plein vol, le front passe dessous et attend la réception.
     tst.w Chute
     bne.s .prend
@@ -1089,6 +1170,11 @@ Pas
     cmp.w #3,Etat
     beq .retour
     subq.w #1,Vies            ; une seule fois, quand le front a rejoint Bram
+    beq.s .bilan
+    ; Dans la grotte, la place de plein air contient déjà le décor
+    ; suivant. Profiter du bilan pour rétablir celui du point de reprise.
+    move.w Pays,d0
+    bsr Commence
 .bilan
     clr.w Repit               ; au bilan, Bram ne clignote plus
     clr.w Dir
@@ -1111,7 +1197,7 @@ Pas
     sub.l #420*256,d0
     move.l d0,Avalanche
     rts
-Bonds dc.w 900,1100,0,960,920
+Bonds dc.w 900,1100,0,960,920,820,0,1060
 
 ; Une impulsion prolongée engage un seul tour, même si le feu reste
 ; enfoncé. Dès qu'une direction horizontale intervient, le joueur reprend
@@ -1569,6 +1655,13 @@ Suite
     move.w d1,Zone
     move.l #-1,Sale
     move.l a0,Source
+    ; La forêt peut défiler dès sa phase zéro, présente dans la banque.
+    tst.w d1
+    bne.s .charge
+    moveq #0,d0
+    bsr Commence
+    bra.s .surface
+.charge
     bsr Assure
     cmp.w #3,d1
     bne.s .surface
@@ -1721,23 +1814,22 @@ Prepare
     move.l a1,a0
     suba.l #PAS_FOND*H_PAYS,a0
 .suit
-    moveq #20-1,d1
-.groupe
+    ; Le groupe de droite emprunte les quatre pixels du groupe zéro.
+DecaleGroupe macro
     rept 4
     move.w (a0)+,d0
     swap d0
-    move.w 6(a0),d0
+    move.w \1(a0),d0
     rol.l #4,d0
     swap d0
     move.w d0,(a1)+
     endr
+    endm
+    moveq #19-1,d1
+.groupe
+    DecaleGroupe 6
     dbra d1,.groupe
-    ; Recopier les quatre groupes du raccord déjà décalés. La lecture
-    ; du dernier décalage reste ainsi dans la même ligne de la source.
-    lea PAS_FOND-160(a0),a0
-    rept (PAS_FOND-160)/4
-    move.l -160(a1),(a1)+
-    endr
+    DecaleGroupe 6-PAS_FOND
     subq.w #1,d2
     dbeq d7,.ligne
     move.w d2,PrepReste
@@ -1880,6 +1972,7 @@ i set i+1
     include "secours.i"
     include "verlet.i"
     include "piste.i"
+    include "geants.i"
     include "rendu.i"
 
     section data
@@ -1903,7 +1996,7 @@ Air incbin "out/air.bin"
 Coeurs incbin "out/coeurs.bin"
 Flammes incbin "out/flammes.bin"
 Police incbin "out/police.bin"
-ModAide dc.b ' FIRE / AZQSWX OR I TO START'
+ModAide dc.b ' AZQSWX / I START    P GOALS'
 ModSki dc.b ' J BRAKE    K TUCK    L PUSH'
 ModSaut dc.b ' TAP FIRE TO JUMP  HOLD FLIP'
 ModTouches dc.b 'IJKL FIRE'
@@ -1949,10 +2042,11 @@ Face ds.l 1
 Lumiere ds.l 1
 Bande ds.l 1
 Trames ds.w 1
+PasImage ds.w 1
 EnPause ds.w 1
-TouchePause ds.b 1
-    even
 RestaureBarre ds.w 1
+AncreY ds.l 1                 ; référence verticale du sprite, indépendante des contacts
+MemBarres ds.b 2*BRTaille
 Mesure ds.w 1
 Images ds.w 1
 Bruitage ds.w 1               ; numéro en cours, -1 si aucun
@@ -1995,6 +2089,7 @@ Rangees ds.l 3
 ; Remis à zéro au départ de chaque descente.
     even
 Variables
+PhaseSuite ds.w 1
 Exercice ds.l 1               ; nul hors entraînement
 Progres ds.w 1
 Points ds.b 16*(3+NbEcharpe)
@@ -2017,6 +2112,7 @@ MilieuX ds.l 1
 MilieuY ds.l 1
 VueMX ds.l 1
 VueMY ds.l 1
+DernierObjet ds.w 1           ; indice le plus haut utilisé sur cette piste
 Objets ds.b OTaille*NbObjets
 FanionRecord ds.b OTaille
 Flocons ds.b FTaille*NbFlocons
@@ -2051,6 +2147,9 @@ Elan ds.w 1
 Tasse ds.w 1
 Demande ds.w 1
 Monture ds.w 1
+Visiteur ds.w 1               ; animal qui accompagne la descente
+Passage ds.w 1                ; durée restante de sa visite en pas de 20 ms
+HauteVoie ds.w 1              ; vol continu au-dessus de la ligne des 100
 Selle ds.w 1
 Reste ds.w 1
 Dernier ds.w 1
@@ -2070,7 +2169,7 @@ CordeP ds.l 2*34
 Compteurs ds.w NbCompteurs
 ListeDefis ds.l 1
 Reussis ds.w 1
-Rappel ds.w 1                ; durée réellement visible des trois rappels
+AideChoix ds.w 1             ; consigne donnée à la première bifurcation
 PrimeDefi ds.w 1              ; laisser d'abord le joueur lire sa figure
 Serie ds.w 1
 ButRunes ds.w 1
@@ -2090,7 +2189,6 @@ Plante ds.w 1                 ; fiché la tête en bas
 Compagnons ds.w 1            ; bêtes qui suivent, deux au plus
 Souffles ds.w 1              ; charges de boost, une par salto réussi
 Tours ds.w 1
-AncienEspace ds.w 1
 Vie ds.w 1                   ; en demi-cœurs ; à zéro, l'avalanche déferle
 Degat ds.w 1                 ; demi-cœurs du choc en cours, 0 = réception
 Deferle ds.w 1
@@ -2188,7 +2286,6 @@ MancheZero ds.b 1
 Manette ds.b 1
 Impulsions ds.b 1
 Entrees ds.b 1
-FeuReel ds.b 1
 Tenu ds.b 1
 Mix ds.b 1
 Ports ds.b 1

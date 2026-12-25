@@ -3,6 +3,10 @@
 // tout le squelette avant la réduction : aucune rotation de pixels finis.
 const fs=require('fs'),{execFileSync}=require('child_process')
 const Rig=require('../../sdk/tools/rig/engine.js')
+const costumes=require('./bram.js')
+const costume=costumes[process.env.BRAM||'givre']
+if(!costume)throw Error('BRAM must be forge, givre or braise')
+const apercu=process.argv.includes('--apercu')
 process.chdir(__dirname)
 const palette=c=>execFileSync('ruby',['-r./encres','-e',`print encres(${c}).join(" ")`]).toString().split(' ').map(s=>[...s].map(c=>c*255/7))
 const RVB=palette(0),GLACE=palette(1)
@@ -45,18 +49,17 @@ function aplats(p,ombre){
   }
   return p.aplats[ombre]=(x,y)=>net[Math.floor(y/PAS)*L+Math.floor(x/PAS)]
 }
-const B=planche('bram'),M=planche('montures'),D=planche('decor'),Y=planche('betes'),E=planche('decor2')
+const B=planche('bram'),M=planche('montures'),D=!apercu&&planche('decor'),Y=!apercu&&planche('betes'),E=!apercu&&planche('decor2')
 // Cellule de la grille 4 x 2, points d'attache A et B, échelle.
 const piece=(p,n,a,b,k)=>({p,x0:n%4*384,y0:(n>>2)*512,x1:n%4*384+384,y1:(n>>2)*512+512,a,b,k})
 const P={
-  tete:piece(B,0,[205,372],[205,150],.066),barbe:piece(B,1,[578,150],[585,440],.043),
-  torse:piece(B,2,[960,415],[950,140],.053),marteau:piece(B,3,[1333,400],[1333,150],.048),
+  marteau:piece(B,3,[1333,400],[1333,150],.048),
   bras:piece(B,4,[200,690],[188,860],.046),main:piece(B,5,[563,660],[598,850],.044),
   cuisse:piece(B,6,[945,665],[948,870],.044),botte:piece(B,7,[1310,665],[1300,880],.044),
   corps:piece(M,0,[60,270],[330,270],.088),cou:piece(M,1,[545,385],[590,150],.064),
   gigot:piece(M,2,[955,140],[940,405],.034),sabot:piece(M,3,[1325,150],[1345,400],.032),
   oiseau:piece(M,4,[50,790],[320,790],.085),aile:piece(M,5,[620,940],[600,560],.06),
-  queue:piece(M,6,[1080,760],[815,760],.05),ecu:piece(M,7,[1180,760],[1508,760],.112),
+  queue:piece(M,6,[1080,760],[815,760],.05),
   tronc:piece(Y,0,[195,430],[195,140],.066),face:piece(Y,1,[590,370],[590,170],.072),
   poing:piece(Y,2,[950,140],[950,420],.052),pied:piece(Y,3,[1315,190],[1315,410],.05),
   loup:piece(Y,4,[60,770],[335,770],.088),gueule:piece(Y,5,[530,830],[600,700],.066),
@@ -68,14 +71,17 @@ class Vue{
     Object.assign(this,{w,h,ox,oy,dx:0,dy:0,sol:0,x0:1e9,y0:1e9,x1:-1,y1:-1,c:Math.cos(cap),s:Math.sin(cap),W:w*G,H:h*G})
     this.px=new Float32Array(this.W*this.H*3);this.on=new Uint8Array(this.W*this.H);this.encre=new Int8Array(this.W*this.H).fill(-1)
   }
+  projette(a){
+    const x=a.x+this.dx-(this.axeX||0),y=a.y+this.dy-this.sol
+    return [((x*this.c-y*this.s)*ECH+this.ox)*G,((x*this.s+y*this.c)*ECH+this.oy)*G]
+  }
   // Poser une pièce : A sur le premier point, orientée vers le second.
   pose(q,u,v,ombre=1){
-    const tour=([a,b])=>{const x=a+this.dx,y=b+this.dy-this.sol;return [((x*this.c-y*this.s)*ECH+this.ox)*G,((x*this.s+y*this.c)*ECH+this.oy)*G]}
-    const [ux,uy]=tour([u.x,u.y]),[vx,vy]=tour([v.x,v.y])
+    const [ux,uy]=this.projette(u),[vx,vy]=this.projette(v)
     const t=Math.atan2(vy-uy,vx-ux)-Math.atan2(q.b[1]-q.a[1],q.b[0]-q.a[0])
     const k=q.k*G*ECH,c=Math.cos(t)*k,s=Math.sin(t)*k
     const coins=[[q.x0,q.y0],[q.x1,q.y0],[q.x0,q.y1],[q.x1,q.y1]].map(([x,y])=>[ux+(x-q.a[0])*c-(y-q.a[1])*s,uy+(x-q.a[0])*s+(y-q.a[1])*c])
-    const encre=this.acteur&&aplats(q.p,ombre)
+    const encre=q.p.indice||this.acteur&&aplats(q.p,ombre)
     const borne=(i,f,n)=>Math.max(0,Math.min(n,Math.round(f(...coins.map(p=>p[i])))))
     for(let y=borne(1,Math.min,this.H);y<borne(1,Math.max,this.H);y++)for(let x=borne(0,Math.min,this.W);x<borne(0,Math.max,this.W);x++){
       const dx=x+.5-ux,dy=y+.5-uy
@@ -140,7 +146,7 @@ const CLIPS={
   glisse:{n:4,ticks:1,keys:{
     0:glisse({hips:[-1,2,0],lean:23,ease:'linear'}),
     3:glisse({hips:[-5,7,0],lean:52,nod:17,hand:[15,4,4],backHand:[-13,-3,-4],angle:-175})}},
-  // Salto : la glisse ramassée, sous tous les caps.
+  // Posture du cavalier sur le yéti en boule.
   vrille:{n:1,ticks:1,keys:{0:glisse({hips:[-5,7,0],lean:52,nod:17,hand:[15,4,4],backHand:[-13,-3,-4],angle:-175})}},
   // Culbute, membres écartés.
   chute:{n:1,ticks:1,keys:{0:cle({hips:[-1,1,0],lean:-12,nod:-14,hand:[13,-12,4],backHand:[-14,-13,-4],foot:[11,13,2],backFoot:[-10,10,-2],angle:-60,elbow:180})}},
@@ -168,10 +174,15 @@ const CLIPS={
 }
 const v=(x,y)=>({x,y})
 function membre(g,q1,q2,a,b,c,ombre){g.pose(q1,a,b,ombre);g.pose(q2,b,c,ombre)}
-function bram(g,clip,k,ecu=true){
-  const s=Rig.solve(Rig.sample(CLIPS[clip],k),MODELE)
+// Le même élan dans les deux sens. La dernière clé rejoint la première
+// par interpolation, sans dupliquer l'image horizontale à la boucle.
+const rotation=habit=>({n:24,ticks:1,keys:{
+  0:CLIPS.glisse.keys[3], 5:glisse(habit.entree),
+  12:glisse(habit.milieu), 19:glisse(habit.entree)}})
+function bram(g,clip,k,ecu=true,habit=costume){
+  const t=Rig.sample(clip==='salto'?rotation(habit):CLIPS[clip],k)
+  const s=Rig.solve(t,MODELE)
   for(const [nom,d] of Object.entries(s.miss))if(d>6)throw Error(`${clip} ${k}: ${nom} misses by ${d.toFixed(1)}`)
-  const t=Rig.sample(CLIPS[clip],k)
   if(clip==='selle'||clip==='vol'||clip==='moulinet')g.pose(P.marteau,s.backHand,Rig.add(s.backHand,Rig.polar(12,t.angle)))
   else{
     // Sur le bouclier, le marteau est sanglé dans le dos : il suit le buste et
@@ -181,12 +192,13 @@ function bram(g,clip,k,ecu=true){
   }
   membre(g,P.bras,P.main,s.backShoulder,s.backElbow,s.backHand,.72)
   membre(g,P.cuisse,P.botte,s.backHip,s.backKnee,s.backFoot,.72)
-  if(ecu)g.pose(P.ecu,v(-18,17),v(18,17),1.4)
+  if(ecu)g.pose(habit.ecu,v(-18,17),v(18,17))
   membre(g,P.cuisse,P.botte,s.hip,s.knee,s.foot,1.35)
-  g.pose(P.torse,s.hips,s.torso)
-  g.pose(P.barbe,Rig.add(s.head,v(4.5,-1)),Rig.add(s.head,v(1.5,11)))
-  g.pose(P.tete,s.head,Rig.add(s.head,Rig.polar(10,t.nod-96)))
-  membre(g,P.bras,P.main,s.shoulder,s.elbow,s.hand)
+  g.pose(habit.veste,s.hips,s.torso)
+  const menton=Rig.add(s.head,v(4.5,0))
+  g.pose(habit.barbe,menton,Rig.add(menton,Rig.polar(11,99+t.beard)))
+  g.pose(habit.tete,s.head,Rig.add(s.head,Rig.polar(10,t.nod-100)))
+  membre(g,habit.manche,P.main,s.shoulder,s.elbow,s.hand)
   return s
 }
 // Bélier : quatre pattes à deux os. Le galop groupe puis détend les paires.
@@ -239,37 +251,86 @@ function loup(g,k,cavalier){
   g.pose(P.gueule,v(12,3+b),v(18,-7+b+Math.cos(f)))
   if(cavalier)bram(g,'selle',k,false)
 }
-// L'origine est le milieu de la planche, sur la semelle.
-const L=96,H=72,OX=48,OY=40,SEMELLE=17.5
+// Au sol, tourner autour de la semelle. Les figures dépliées tournent
+// autour du buste. Pour le salto groupé, le bassin descend et avance :
+// axe fixe à la ceinture, commun aux trois costumes et aux 24 caps.
+const L=96,H=72,OX=48,OY=40,SEMELLE=17.5,RAYON_TOUR=9
+const CEINTURE={x:1,y:7}
 // Liseré clair autour du contour sombre : ce qui se monte ou se joue doit se
 // détacher des panoramas.
-function detache(m){
+function detache(m,couleur=15){
   const plein=m.l.slice()
   for(let y=0;y<m.h;y++)for(let x=0;x<m.w;x++){
     const i=y*m.w+x
     if(plein[i]>=0)continue
-    if((x>0&&plein[i-1]>=0)||(x<m.w-1&&plein[i+1]>=0)||(y>0&&plein[i-m.w]>=0)||(y<m.h-1&&plein[i+m.w]>=0))m.l[i]=15
+    if((x>0&&plein[i-1]>=0)||(x<m.w-1&&plein[i+1]>=0)||(y>0&&plein[i-m.w]>=0)||(y<m.h-1&&plein[i+m.w]>=0))m.l[i]=couleur
   }
   return m
 }
-function vue(cap,dessin){const g=new Vue(L,H,OX,OY,cap);g.acteur=true;g.sol=SEMELLE;dessin(g);return detache(g.reduit())}
+function vue(cap,dessin,rayon=0,axeX=0){
+  const g=new Vue(L,H,OX+axeX,OY-rayon,cap)
+  g.axeX=axeX/ECH
+  g.acteur=true;g.sol=SEMELLE-rayon/ECH
+  const os=dessin(g)
+  if(g.x0<2*G||g.x1>=(L-2)*G||g.y0<2*G||g.y1>=(H-2)*G)throw Error('Clipped pose')
+  const m=detache(g.reduit())
+  if(apercu&&os)m.os=Object.fromEntries(Object.entries(os).filter(([,p])=>p?.x!==undefined)
+    .map(([nom,p])=>[nom,g.projette(p).map(v=>v/G)]))
+  return m
+}
+const tour=(cap,dessin)=>vue(cap,dessin,RAYON_TOUR)
+const salto=(c,habit=costume)=>vue(c*Math.PI/12,g=>bram(g,'salto',c,true,habit),CEINTURE.y,CEINTURE.x)
+const geants=require('./geants.js')
+if(apercu){
+  require('./apercu.js')({costumes,salto,geant,RVB,OX:OX+CEINTURE.x,OY:OY-CEINTURE.y})
+  process.exit(0)
+}
 const poses=[],debut={},images=[]
 function serie(nom,liste){debut[nom]=poses.length;poses.push(...liste)}
 const huitieme=2*Math.PI/32
 const n=(k,f)=>Array.from({length:k},(_,i)=>f(i))
 serie('Glisse',n(4,k=>n(17,c=>vue((c-4)*huitieme/2,g=>bram(g,'glisse',k)))).flat())
-serie('Vrille',n(24,c=>vue(c*Math.PI/12,g=>bram(g,'vrille',0))))
-serie('Chute',n(16,c=>vue(c*Math.PI/8,g=>bram(g,'chute',0))))
+serie('Vrille',n(24,c=>salto(c)))
+serie('Chute',n(16,c=>tour(c*Math.PI/8,g=>bram(g,'chute',0))))
 // Seize caps décalés de 15 degrés, l'inclinaison usuelle de la pente, puis la
 // transition vue sous ce seul cap.
 const PENTE=11*Math.PI/128
 for(const f of ['saisie','trone','moulinet','plane','poirier','ecart'])
-  serie('F'+f,[...n(16,c=>vue(PENTE+c*Math.PI/8,g=>bram(g,f,2))),vue(PENTE,g=>bram(g,f,1))])
+  serie('F'+f,[...n(16,c=>tour(PENTE+c*Math.PI/8,g=>bram(g,f,2))),tour(PENTE,g=>bram(g,f,1))])
 serie('Belier',n(6,k=>n(5,c=>vue((c-1)*huitieme,g=>belier(g,k,true)))).flat())
 serie('Corbeau',n(6,k=>n(3,c=>vue((c-1)*huitieme,g=>corbeau(g,k,true)))).flat())
 serie('Yeti',n(4,k=>n(4,c=>vue(c*huitieme,g=>yeti(g,k,true)))).flat())
-serie('Boule',n(16,c=>vue(c*Math.PI/8,g=>yeti(g,0,true,true))))
+serie('Boule',n(16,c=>tour(c*Math.PI/8,g=>yeti(g,0,true,true))))
 serie('Loup',n(6,k=>n(4,c=>vue(c*huitieme,g=>loup(g,k,true)))).flat())
+
+// Les géants et le cavalier sont réunis avant le contour. Au passage,
+// quatre foulées sur place et trois décalages de quatre pixels suffisent
+// pour rejoindre Bram sans stocker huit phases de chaque foulée.
+function geant(nom,k,angle,dx=0,monte=true){
+  const a=angle*rad,ox=OX+dx,oy=48
+  const m={w:112,h:72,oy,l:new Int8Array(112*72).fill(-1)}
+  const pinceau=geants.peint(m,ox,oy,a),phase=k*2*Math.PI/6
+  const cavalier=(x,y)=>{
+    if(!monte)return
+    const g=new Vue(m.w,m.h,ox,oy,a)
+    g.acteur=true;g.sol=SEMELLE;g.dx=x/ECH;g.dy=(y+10)/ECH
+    const s=bram(g,'selle',k,false)
+    // L'écharpe part du col du cavalier, bien au-dessus du triangle Verlet.
+    const u=(s.torso.x+g.dx)*ECH,v=(s.torso.y+g.dy-g.sol)*ECH
+    const z=2*Math.sin(phase)
+    pinceau.trait(13,1,u,v,u-6,v+z,u-13,v-z)
+    pinceau.trait(10,.5,u-10,v,u-13,v-z)
+    g.reduit(false).l.forEach((c,i)=>{if(c>=0)m.l[i]=c})
+  }
+  geants[nom](pinceau,phase,cavalier)
+  return detache(detache(m,1))
+}
+for(const nom of ['Ours','Dragon','Lievre']){
+  const angles=nom==='Dragon'?[-9,0,9]:[-8,14,30]
+  serie(nom,n(6,k=>angles.map(a=>geant(nom,k,a))).flat())
+  serie('Libre'+nom,[...n(4,k=>geant(nom,1.5*k,angles[1],0,false)),
+    ...n(3,k=>geant(nom,1.5*(k+1),angles[1],4*(k+1),false))])
+}
 
 const groupe=(m,x,y)=>{
   const w=[0,0,0,0,0]
@@ -281,20 +342,39 @@ const groupe=(m,x,y)=>{
   return w
 }
 const mots=l=>{const b=Buffer.alloc(l.length*2);l.forEach((w,i)=>b.writeUInt16BE(w&65535,i*2));return b}
+// Une colonne ne conserve que l'intervalle de lignes qui contient le dessin.
+// En-tête par colonne : début et hauteur doublés pour les tables du 68000,
+// puis adresse relative depuis la fin de l'en-tête. Un mot de masque
+// et quatre plans par ligne. Aucun déplacement absolu en RAM.
+const MAX_POSE=56
+function colonnes(m,x0,y0,w,h){
+  if(h>MAX_POSE)throw Error('Pose taller than column renderer')
+  const t=[],pixels=[]
+  for(let x=0;x<w;x++){
+    const c=n(h,y=>groupe(m,x0+16*x,y0+y))
+    const haut=c.findIndex(g=>g[0]!==65535)
+    if(haut<0){t.push(0,0,0);continue}
+    let fin=h
+    while(c[fin-1][0]===65535)fin--
+    t.push(2*haut,2*(fin-haut),6*(w-x-1)+pixels.length*2)
+    for(const g of c.slice(haut,fin))pixels.push(...g)
+  }
+  return t.concat(pixels)
+}
 {
   const flux=[],index=[]
   let taille=0
   for(const m of poses){
     const ys=n(m.h,y=>y).filter(y=>m.l.subarray(y*m.w,(y+1)*m.w).some(c=>c>=0))
-    const gs=[0,1,2,3,4,5].filter(c=>ys.some(y=>m.l.subarray(y*m.w+c*16,y*m.w+c*16+16).some(e=>e>=0)))
-    const y0=ys[0],h=ys.at(-1)-y0+1,g0=gs[0],w=gs.at(-1)-g0+1,l=[g0*16,(y0-OY)&65535,w,h]
-    for(let y=0;y<h;y++)for(let c=0;c<w;c++)l.push(...groupe(m,(g0+c)*16,y0+y))
+    const gs=n(m.w/16,i=>i).filter(c=>ys.some(y=>m.l.subarray(y*m.w+c*16,y*m.w+c*16+16).some(e=>e>=0)))
+    const y0=ys[0],h=ys.at(-1)-y0+1,g0=gs[0],w=gs.at(-1)-g0+1,l=[g0*16,(y0-(m.oy??OY))&65535,w,h]
+    l.push(...colonnes(m,g0*16,y0,w,h))
     index.push(taille);const b=mots(l);flux.push(b);taille+=b.length
   }
   const tete=Buffer.alloc(index.length*4)
   index.forEach((a,i)=>tete.writeUInt32BE(a+tete.length,i*4))
   fs.writeFileSync('out/bram.bin',Buffer.concat([tete,...flux]))
-  fs.writeFileSync('out/poses.i',Object.entries(debut).map(([k,i])=>`Pose${k} equ ${i}\n`).join(''))
+  fs.writeFileSync('out/poses.i',`RayonTour equ ${RAYON_TOUR}\nMaxPose equ ${MAX_POSE}\n`+Object.entries(debut).map(([k,i])=>`Pose${k} equ ${i}\n`).join(''))
   console.log(`Bram: ${poses.length} poses, ${taille} bytes`)
 }
 // Décor : boîte de la cellule réduite à la taille voulue.
@@ -392,7 +472,12 @@ for(const m of Object.values(motifs)){
 }
 for(const [nom,m] of Object.entries(motifs)){
   const w=m.w/16+1,l=[]
-  for(let d=0;d<16;d+=2)for(let y=0;y<m.h;y++)for(let c=0;c<w;c++)l.push(...groupe(m,c*16-d,y))
+  l.length=8
+  for(let d=0;d<16;d+=2){
+    l[d/2]=l.length*2
+    l.push(...colonnes(m,-d,0,w,m.h))
+  }
+  if(l.length*2>32767)throw Error('Sprite phase offset overflow')
   fs.writeFileSync(`out/${nom.toLowerCase()}.bin`,mots(l))
   source+=`Spr${nom} dc.w ${w},${m.h}\n    incbin "out/${nom.toLowerCase()}.bin"\n`
 }
@@ -401,11 +486,12 @@ fs.writeFileSync('out/motifs.i',source)
 fs.appendFileSync('out/types.i',`VAGUE_X equ ${motifs.Vague.ax}\n`)
 // Planche de contrôle.
 {
-  const W=16,choix=[...poses,...Object.values(motifs)],R=Math.ceil(choix.length/W),b=Buffer.alloc(W*96*R*80*3)
+  const W=16,choix=[...poses,...Object.values(motifs)],R=Math.ceil(choix.length/W)
+  const largeur=Math.max(...choix.map(m=>m.w)),b=Buffer.alloc(W*largeur*R*80*3)
   for(let i=0;i<b.length;i+=3){b[i]=130;b[i+1]=165;b[i+2]=200}
   choix.forEach((m,i)=>{for(let y=0;y<m.h;y++)for(let x=0;x<m.w;x++){
     const c=m.l[y*m.w+x];if(c<0)continue
-    const o=3*((Math.floor(i/W)*80+y)*W*96+i%W*96+x);RVB[c].forEach((q,j)=>{b[o+j]=q})
+    const o=3*((Math.floor(i/W)*80+y)*W*largeur+i%W*largeur+x);RVB[c].forEach((q,j)=>{b[o+j]=q})
   }})
-  fs.writeFileSync('out/planche.ppm',Buffer.concat([Buffer.from(`P6\n${W*96} ${R*80}\n255\n`),b]))
+  fs.writeFileSync('out/planche.ppm',Buffer.concat([Buffer.from(`P6\n${W*largeur} ${R*80}\n255\n`),b]))
 }

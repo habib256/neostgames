@@ -1,6 +1,6 @@
 ; Le terrain est vu au tiers. Unités : « monde » pour la physique, « écran »
 ; pour le rendu. Une colonne de seize pixels couvre trois nœuds.
-ENFONCE equ -5
+ENFONCE equ 2*RayonTour-5    ; en planté, conserver la hauteur du casque dans la neige
 BRAM_X equ 80                 ; abscisse de Bram à l'écran
     ifne BRAM_X&15
     fail Les poses de Bram ne sont dessinées que pour un multiple de 16
@@ -59,8 +59,41 @@ FinBloc
     rts
 
 Dessine
-    ; Fenêtre : le milieu de la planche reste à l'abscisse BRAM_X.
+    bsr Cadrage
+    move.w d0,PoseVue
+    ; Au sol, cadrer la semelle. Pour les tours complets, cadrer le centre
+    ; des trois masses de Vrille. Suivre un talon ferait osciller le décor.
+    ; La tête est à 28 unités du milieu à plat : conserver cette hauteur
+    ; de référence au décollage. Les décalages tiennent en 16 bits signés.
+    move.l MilieuY,AncreY
+    cmp.w #PoseVrille,d0
+    blo.s .semelle
+    cmp.w #PoseBelier,d0
+    blo.s .tour
+    cmp.w #PoseBoule,d0
+    blo.s .semelle
+    cmp.w #PoseLoup,d0
+    bhs.s .semelle
+.tour
+    tst.w Plante
+    bne.s .semelle
+    move.l Points+PH+4,d1
+    sub.l MilieuY,d1
+    add.w #28*256,d1
+    muls #21845,d1
+    swap d1
+    ext.l d1
+    add.l d1,AncreY
+    move.l Points+PH,d0
+    sub.l MilieuX,d0
+    muls #21845,d0
+    swap d0
+    ext.l d0
+    add.l MilieuX,d0
+    bra.s .viseX
+.semelle
     move.l MilieuX,d0
+.viseX
     bsr Tiers
     asr.l #8,d0
     sub.l #BRAM_X,d0
@@ -70,7 +103,7 @@ Dessine
     add.l d1,d0
     move.l d0,VueMX
     ; En hauteur, viser un peu plus bas pour garder la réception à l'écran.
-    move.l MilieuY,d0
+    move.l AncreY,d0
     bsr Tiers
     move.l d0,d3
     move.l Altitude,d2
@@ -113,9 +146,14 @@ Dessine
     ; Ne jamais perdre Bram de vue.
     move.l d3,d1
     sub.l VueY,d1
-    cmp.l #42*256,d1
+    move.l #42*256,d2
+    cmp.w #M_OURS,Monture
+    blo.s .hauteur
+    move.l #68*256,d2
+.hauteur
+    cmp.l d2,d1
     bge.s .bas
-    sub.l #42*256,d3
+    sub.l d2,d3
     move.l d3,VueY
     bra.s .cadre
 .bas
@@ -179,12 +217,34 @@ Dessine
     moveq #12,d1
     and.w d0,d1
     move.w Zone,d2
+    ; Pendant un redémarrage, la phase zéro de chaque paysage reste
+    ; disponible. Ne jamais afficher une phase décalée encore incomplète.
+    cmp.w #3,d2
+    beq.s .phase
+    cmp.w Preparee,d2
+    bne.s .phaseZero
+    tst.w PrepReste
+    beq.s .phase
+    move.l #LIGNES_PREP,d3
+    sub.w PrepReste,d3
+    divu #H_PAYS,d3
+    lsl.w #2,d3
+    cmp.w d3,d1
+    bls.s .phase
+    move.w d3,d1
+    bra.s .phase
+.phaseZero
+    moveq #0,d1
+.phase
     lsl.w #4,d2
     add.w d2,d1
-    lsr.w #4,d0
+    and.w #$fff0,d0
+    lsr.w #1,d0
     move.w d0,ColFond
     lea Phases,a4
-    move.l (a4,d1.w),PhaseFond
+    move.l (a4,d1.w),a0
+    lea -(HAUT+CIEL_VIDE)*PAS_FOND(a0),a0
+    move.l a0,PhaseFond
     ; Le ciel vide ne se recopie que sur une page où un motif l'a touché.
     lea Sale,a5
     move.l Dos,d1
@@ -207,10 +267,10 @@ Dessine
     clr.w (a1)+
     subq.w #1,d1
     bmi.s .eteints
+    move.l Dos,a2
 .eteint
     move.w (a1)+,d2
-    move.l Dos,a0
-    adda.w d2,a0
+    lea (a2,d2.w),a0
     clr.w 4(a0)
     clr.w 12(a0)
     dbra d1,.eteint
@@ -262,41 +322,33 @@ Dessine
     move.l #BanLache,d1
     bra .voulu
 .normal
+    ; Signaler la fenêtre de rencontre uniquement à portée et sur la neige.
+    move.w Visiteur,d0
+    beq.s .message
+    tst.w Appui
+    beq.s .message
+    cmp.w #80,Passage
+    blo.s .message
+    cmp.w #DUREE_PASSAGE-80,Passage
+    bhi.s .message
+    subq.w #M_OURS,d0
+    lsl.w #2,d0
+    lea AppelsGeants,a0
+    move.l (a0,d0.w),d1
+    bra.s .voulu
+.message
     tst.w DureeMessage
     beq.s .defi
     move.l Annonce,d1
     bra.s .voulu
 .defi
+    ; En campagne, consulter les objectifs dans la pause ou au bilan.
     tst.l Exercice
-    beq.s .normalDefi
+    beq.s .voulu
     move.l Exercice,d1
     tst.w Reussis
     beq.s .voulu
     move.l #BanMission,d1
-    bra.s .voulu
-.normalDefi
-    ; Rappeler les trois objectifs au départ, un à la fois, sans couvrir
-    ; la piste. Tout message de jeu est prioritaire.
-    cmp.w #1,Etat
-    bne.s .voulu
-    tst.w Voile
-    bne.s .voulu
-    move.w Rappel,d0
-    cmp.w #384,d0
-    bhs.s .voulu
-    lsr.w #7,d0
-    move.w Reussis,d2
-    btst d0,d2
-    beq.s .aFaire
-    addq.w #1,d0
-    lsl.w #7,d0
-    move.w d0,Rappel
-    bra.s .voulu
-.aFaire
-    addq.w #3,Rappel
-    mulu #TAILLE_DEFI,d0
-    move.l ListeDefis,a0
-    move.l 4(a0,d0.w),d1
 .voulu
     move.l d1,Voulu
     lea BanPages,a0
@@ -348,8 +400,15 @@ Dessine
 .front
     move.w d0,Front
     lea Cotes,a5
-    moveq #0,d7
+    lea FondBas,a4
+    moveq #0,d7               ; 0,40,80,120 octets dans la page
 .quart
+    move.w ColFond,d2
+    add.w d7,d2
+    cmp.w #160,d2
+    blo.s .source
+    sub.w #160,d2
+.source
     move.w (a5),d0
     moveq #4,d1
 .max
@@ -363,56 +422,60 @@ Dessine
     ble.s .court
     move.w #BAS,d0
 .court
-    ; Le panorama commence sous les lignes de ciel, même à la réécriture.
-    moveq #HAUT+CIEL_VIDE,d2
-    cmp.w d2,d0
-    bge.s .reprise
-    move.w d2,d0
-.reprise
-    move.w d7,d1
+    cmp.w #HAUT+CIEL_VIDE,d0
+    bgt.s .panorama
+    move.w #HAUT+CIEL_VIDE,(a4)+
+    bra .suivant
+.panorama
+    move.w d0,(a4)+
+    move.w d7,-(sp)
+    move.w d0,d1
     add.w d1,d1
-    lea FondBas,a0
-    move.w d0,(a0,d1.w)
-    sub.w #HAUT+1,d0
-    bmi.s .suivant
-    movem.l d7/a5,-(sp)
-    ; Colonne source, puis entrée dans la copie déroulée : D0 = dernière ligne.
-    move.w d7,d2
-    mulu #5,d2
-    add.w ColFond,d2
-    cmp.w #20,d2
-    blo.s .dedans
-    sub.w #20,d2
-.dedans
-    lsl.w #3,d2
-    move.l PhaseFond,a0
-    adda.w d2,a0
-    lea H_PAYS/2*PAS_FOND(a0),a0
-    mulu #40,d7
+    lea Lignes,a2
+    move.w (a2,d1.w),d1
     move.l Dos,a1
     adda.w d7,a1
-    ; Reculer les deux bases : le code finit sur la dernière ligne du fond.
-    move.w #H_FOND-1,d1
+    adda.w d1,a1
+    move.l PhaseFond,a0
+    adda.w d2,a0
+    adda.w d1,a0
+    moveq #HAUT+CIEL_VIDE,d1
     sub.w d0,d1
-    move.w d1,d2
-    mulu #PAS_FOND,d2
-    suba.l d2,a0
-    mulu #160,d1
-    suba.w d1,a1
-    lea HAUT*160(a1),a1
-    move.w d0,d1
-    addq.w #1,d1
-    sub.w #CIEL_VIDE,d1
-    ble.s .rienBande
-    mulu #12,d1
+    cmp.w #120,d2
+    bls.s .entier
+    ; À cheval sur le raccord : deux lectures sur la même ligne.
+    ; Laisser au plus sept lignes au tracé par colonne.
     neg.w d1
+    move.w d1,d3
+    and.w #7,d3
+    sub.w d3,-2(a4)
+    lsr.w #3,d1
+    beq.s .vide
+    move.w d1,d7
+    subq.w #1,d7
+    mulu #160,d3
+    suba.w d3,a0
+    suba.w d3,a1
+    sub.w #128,d2
+    lsr.w #2,d2
+    lea Raccords,a2
+    adda.w (a2,d2.w),a2
+    move.l a4,-(sp)
+    jsr (a2)
+    move.l (sp)+,a4
+    bra.s .vide
+.entier
+    move.w d1,d2
+    add.w d1,d1
+    add.w d2,d1
+    lsl.w #2,d1
     lea FinBande,a2
     jsr (a2,d1.w)
-.rienBande
-    movem.l (sp)+,d7/a5
+.vide
+    move.w (sp)+,d7
 .suivant
-    addq.w #1,d7
-    cmp.w #4,d7
+    add.w #40,d7
+    cmp.w #160,d7
     blo .quart
 
     ; Colonnes de neige.
@@ -608,9 +671,24 @@ NeigeY set NeigeY+160
     mulu #45,d6                ; pas constant entre éclats, modulo 64
     neg.w d5
     and.w #15,d5
+    moveq #0,d2
+    tst.w d5
     bne.s .aligne
     moveq #16,d5
+    moveq #8,d2
 .aligne
+    ; Tous les éclats de cette image ont le même décalage horizontal.
+    ; D2 = position de la colonne en octets, D3-D4 = masque sur deux groupes.
+    move.l #$fe000000,d3
+    moveq #15,d1
+    and.w d5,d1
+    lsr.l d1,d3
+    move.l d3,d4
+    swap d4
+    move.l PageEclats,a4
+    lea 2(a4),a1
+    lea Lignes,a3
+    move.l Dos,a2
     lea Cotes,a5
     moveq #17,d7
 .eclat
@@ -630,35 +708,24 @@ NeigeY set NeigeY+160
     bge.s .sans
     cmp.w #HAUT,d0
     blt.s .sans
-    move.w d5,d1
-    cmp.w Front,d1
+    cmp.w Front,d5
     ble.s .sans
     add.w d0,d0
-    lea Lignes,a0
-    move.w (a0,d0.w),d0
-    move.l Dos,a0
-    adda.w d0,a0
-    lsr.w #4,d1
-    lsl.w #3,d1
-    adda.w d1,a0
-    ; Mémoriser le décalage pour effacer l'éclat au prochain passage.
-    move.l PageEclats,a1
-    move.w (a1),d2
-    addq.w #1,(a1)
-    add.w d2,d2
-    move.l a0,d1
-    sub.l Dos,d1
-    move.w d1,2(a1,d2.w)
-    move.l #$fe000000,d2
-    move.w d5,d1
-    and.w #15,d1
-    lsr.l d1,d2
-    or.w d2,12(a0)
-    swap d2
-    or.w d2,4(a0)
+    move.w (a3,d0.w),d0
+    add.w d2,d0
+    move.w d0,(a1)+          ; pour l'effacement au passage suivant
+    lea (a2,d0.w),a0
+    or.w d3,12(a0)
+    or.w d4,4(a0)
 .sans
+    addq.w #8,d2
     add.w #16,d5
     dbra d7,.eclat
+    move.l a1,d0
+    sub.l a4,d0
+    lsr.w #1,d0
+    subq.w #1,d0
+    move.w d0,(a4)
     bra Acteurs
 QuartDe dc.b 0,0,0,0,0,2,2,2,2,2,4,4,4,4,4,6,6,6,6,6
 
@@ -675,29 +742,22 @@ Tranche
     move.w d0,d6
     sub.w (a0,d1.w),d6
     ble.s .rien
-    move.w ColFond,d4
-    add.w d5,d4
-    cmp.w #20,d4
-    blo.s .dedans
-    sub.w #20,d4
-.dedans
-    lsl.w #3,d4
-    move.l PhaseFond,a0
-    adda.w d4,a0
-    lea H_PAYS/2*PAS_FOND(a0),a0
-    ; Reculer les deux bases, comme pour les bandes.
-    move.w #BAS,d1
-    sub.w d0,d1
-    add.w d1,d1
+    ; Source et destination ont le même pas. Les deux adresses
+    ; pointent juste après la dernière ligne copiée.
+    add.w d0,d0
     lea Lignes,a2
-    move.w (a2,d1.w),d1       ; 160 par ligne
-    lea HAUT*160(a6),a1
-    suba.w d1,a1
-    suba.w d1,a0
-    move.w #BAS,d1
-    sub.w d0,d1
-    lsl.w #5,d1               ; et 32 de plus dans la source
-    suba.w d1,a0
+    move.w (a2,d0.w),d1
+    lea (a6,d1.w),a1
+    move.w d5,d4
+    lsl.w #3,d4
+    add.w ColFond,d4
+    cmp.w #160,d4
+    blo.s .dedans
+    sub.w #160,d4
+.dedans
+    add.w d4,d1
+    move.l PhaseFond,a0
+    adda.w d1,a0
     move.w d6,d4
     add.w d6,d6
     add.w d4,d6
@@ -707,8 +767,8 @@ Tranche
     jmp (a2,d6.w)
 .rien
     rts
-TS set -H_PAYS/2*PAS_FOND
-TE set CIEL_VIDE*160
+TS set -H_PAYS*PAS_FOND
+TE set -H_PAYS*160
     rept H_PAYS
     move.l TS(a0),TE(a1)
     move.l TS+4(a0),TE+4(a1)
@@ -719,9 +779,9 @@ FinTranche
     rts
 
 ; Bande de cinq colonnes sur toute la hauteur. On y entre selon la hauteur.
-; La base du panorama est au milieu : les déplacements tiennent sur 16 bits.
-LS set -H_PAYS/2*PAS_FOND
-LE set CIEL_VIDE*160
+; Les déplacements négatifs tiennent sur 16 bits.
+LS set -H_PAYS*PAS_FOND
+LE set -H_PAYS*160
     rept H_PAYS
     movem.l LS(a0),d0-d7/a2-a3
     movem.l d0-d7/a2-a3,LE(a1)
@@ -730,6 +790,33 @@ LE set LE+160
     endr
 FinBande
     rts
+
+; Les quatre façons de répartir les cinq colonnes de part et d'autre
+; du bord de la source. D7 = nombre de blocs de huit lignes moins un.
+Raccord macro
+.serie\@
+Lr set -8*160
+    rept 8
+    movem.l Lr(a0),\2
+    movem.l Lr+\1*8-160(a0),\3
+    movem.l d0-d6/a2-a4,Lr(a1)
+Lr set Lr+160
+    endr
+    lea -8*160(a0),a0
+    lea -8*160(a1),a1
+    dbra d7,.serie\@
+    rts
+    endm
+Raccords
+    dc.w .quatre-Raccords,.trois-Raccords,.deux-Raccords,.un-Raccords
+.quatre
+    Raccord 4,d0-d6/a2,a3-a4
+.trois
+    Raccord 3,d0-d5,d6/a2-a4
+.deux
+    Raccord 2,d0-d3,d4-d6/a2-a4
+.un
+    Raccord 1,d0-d1,d2-d6/a2-a4
 
 ; Cadrage commun : D0 à D1 exclu, A3 masques. Saute la ligne si vide.
 Cadre macro
@@ -775,211 +862,152 @@ Ombre
 .rien
     rts
 
-; D0 = X, D1 = Y, A1 = largeur en groupes, hauteur puis seize phases.
-; Cadre les quatre côtés. Détruit D0-D7 et A0-A3.
-Affiche
-    movem.w (a1)+,d4-d5
-Affiche2
+; D0,D1 = X,Y signés, A1 = motif à huit phases. Une pose centrée
+; entre à TracePose avec A1 sur les colonnes, D4 = largeur en groupes
+; et D5 = hauteur déjà rognée si Bram est planté dans la neige.
+; Détruit D0-D5 et A0-A4. Conserve D6-D7 et A5-A6.
+TraceMotif
     cmp.w #320,d0
-    bge .retour
-    move.w d4,d3
-    lsl.w #4,d3
-    add.w d0,d3
-    ble .retour
-    move.w d4,d6
-    add.w d6,d6
-    move.w d6,d7
-    lsl.w #2,d6
-    add.w d7,d6               ; octets par ligne
+    bge.s .non
+    movem.w (a1)+,d4-d5
     moveq #14,d3
     and.w d0,d3
-    beq.s .calee
-    lsr.w #1,d3
-    move.w d6,d7
-    mulu d5,d7
-    mulu d3,d7
-    adda.l d7,a1
-.calee
-    move.w d1,d3
-    sub.w #HAUT,d3
-    bpl.s .haut
-    add.w d3,d5
-    ble .retour
-    neg.w d3
-    mulu d6,d3
-    adda.l d3,a1
-    moveq #HAUT,d1
-.haut
+    adda.w (a1,d3.w),a1
+    bra.s TracePose
+.non
+    rts
+TracePose
+    cmp.w #BAS,d1
+    bge .fin
+    add.w d1,d5
+    cmp.w #HAUT,d5
+    ble .fin
+    cmp.w #BAS,d5
+    ble.s .bas
+    move.w #BAS,d5
+.bas
     cmp.w #HAUT+CIEL_VIDE,d1
     bge.s .net
     move.l PageSale,a0
     st (a0)
 .net
-    move.w #BAS,d3
-    sub.w d1,d3
-    ble .retour
-    cmp.w d3,d5
-    ble.s .bas
-    move.w d3,d5
-.bas
-    mulu #160,d1
+    add.w d1,d1
+    add.w d5,d5
+    and.w #$fff0,d0
+    asr.w #1,d0
     move.l Dos,a0
-    adda.w d1,a0
-    asr.w #4,d0
-    move.w d4,d2
-    tst.w d0
-    bpl.s .droite
-    add.w d0,d2
-    ble .retour
-    neg.w d0
-    mulu #10,d0
-    adda.w d0,a1
-    bra.s .copie
-.droite
-    moveq #20,d3
-    sub.w d0,d3
-    cmp.w d3,d2
-    ble.s .place
-    move.w d3,d2
-.place
-    lsl.w #3,d0
     adda.w d0,a0
-.copie
-    sub.w d2,d4
-    mulu #10,d4
-    move.w d4,a2
-    moveq #20,d3
-    sub.w d2,d3
-    lsl.w #3,d3
-    move.w d3,a3
-    subq.w #1,d2
-    subq.w #1,d5
-    moveq #-1,d7
-    tst.w d4
-    bne.s .ligne
-    ; Aucune coupe latérale : une boucle déroulée par largeur.
-    cmp.w #4,d2
-    bhi.s .ligne
-    move.w d2,d4
-    add.w d4,d4
-    move.w Larges(pc,d4.w),d4
-    jmp Larges(pc,d4.w)
-.ligne
-    move.w d2,d4
-.groupe
-    move.w (a1)+,d0
-    beq.s .plein
-    cmp.w d7,d0
+    lea Lignes,a4
+    subq.w #1,d4
+.col
+    cmp.w #160,d0
+    bhs.s .saute
+    move.w (a1)+,d2
+    move.w (a1)+,d3
     beq.s .vide
-    move.w d0,d1
-    swap d0
-    move.w d1,d0
-    move.l (a0),d1
-    and.l d0,d1
-    or.l (a1)+,d1
-    move.l d1,(a0)+
-    move.l (a0),d1
-    and.l d0,d1
-    or.l (a1)+,d1
-    move.l d1,(a0)+
-    dbra d4,.groupe
-    bra.s .suite
+    lea 2(a1),a2
+    adda.w (a1)+,a2
+    add.w d1,d2
+    cmp.w #2*HAUT,d2
+    blt.s .decoupe
+.tranche
+    sub.w d2,d5
+    ble.s .hors
+    cmp.w d5,d3
+    ble.s .hauteur
+    move.w d5,d3
+.hauteur
+    add.w d2,d5
+    move.w (a4,d2.w),d2
+    lea (a0,d2.w),a3
+    move.w .sauts(pc,d3.w),d3
+    jmp .sauts(pc,d3.w)
+.hors
+    add.w d2,d5
+    bra .suite
+.decoupe
+    sub.w #2*HAUT,d2
+    add.w d2,d3
+    ble .suite
+    ; D2 = -2 fois le nombre de lignes à retirer, 10 octets par ligne.
+    suba.w d2,a2
+    lsl.w #2,d2
+    suba.w d2,a2
+    moveq #2*HAUT,d2
+    bra.s .tranche
+.saute
+    addq.l #4,a1
 .vide
-    addq.l #8,a0
-    addq.l #8,a1
-    dbra d4,.groupe
-    bra.s .suite
-.plein
-    move.l (a1)+,(a0)+
-    move.l (a1)+,(a0)+
-    dbra d4,.groupe
+    addq.l #2,a1
+    bra .suite
+.fin
+    rts
+.sauts
+HtPose set 0
+    rept MaxPose+1
+    dc.w .suite-.sauts-HtPose*(.deux-.une)
+HtPose set HtPose+1
+    endr
+LignePose macro
+    move.w (a2),d2
+    swap d2
+    move.w (a2)+,d2
+    rept 2
+    move.l (a3),d3
+    and.l d2,d3
+    or.l (a2)+,d3
+    move.l d3,(a3)+
+    endr
+    lea 152(a3),a3
+    endm
+.une
+    LignePose
+.deux
+    rept MaxPose-1
+    LignePose
+    endr
 .suite
-    adda.w a2,a1
-    adda.w a3,a0
-    dbra d5,.ligne
-.retour
-    rts
-Larges dc.w L1-Larges,L2-Larges,L3-Larges,L4-Larges,L5-Larges
-; Le cas mêlé tombe tout droit. Groupes pleins et vides, plus rapides par
-; nature, sont traités hors de la ligne. Largeur \1, colonne \2, portée \3.
-Mele macro
-    move.w (a1)+,d0
-    beq\3 GP\1\2
-    cmp.w d7,d0
-    beq\3 GV\1\2
-    move.w d0,d1
-    swap d0
-    move.w d1,d0
-    move.l (a0),d1
-    and.l d0,d1
-    or.l (a1)+,d1
-    move.l d1,(a0)+
-    move.l (a0),d1
-    and.l d0,d1
-    or.l (a1)+,d1
-    move.l d1,(a0)+
-GS\1\2
-    endm
-Rares macro
-GP\1\2
-    move.l (a1)+,(a0)+
-    move.l (a1)+,(a0)+
-    bra GS\1\2
-GV\1\2
+    addq.w #8,d0
     addq.l #8,a0
-    addq.l #8,a1
-    bra GS\1\2
-    endm
-L1
-    Mele 1,0,.s
-    adda.w a3,a0
-    dbra d5,L1
+    dbra d4,.col
     rts
-    Rares 1,0
-L2
-    Mele 2,0,.s
-    Mele 2,1,.s
-    adda.w a3,a0
-    dbra d5,L2
+
+; Bandeaux et étoile : une phase, X aligné sur 16 et rectangle entièrement
+; dans la page. D0,D1 = X,Y, A1 = groupes de 10 octets par lignes,
+; D4,D5 = largeur en groupes et hauteur. Détruit D0-D6 et A0-A1.
+TraceFixe
+    cmp.w #HAUT+CIEL_VIDE,d1
+    bge.s .net
+    move.l PageSale,a0
+    st (a0)
+.net
+    add.w d1,d1
+    lea Lignes,a0
+    lsr.w #1,d0
+    add.w (a0,d1.w),d0
+    move.l Dos,a0
+    adda.w d0,a0
+    moveq #20,d6
+    sub.w d4,d6
+    lsl.w #3,d6
+    subq.w #1,d4
+    subq.w #1,d5
+.ligne
+    move.w d4,d3
+.groupe
+    move.w (a1),d0
+    swap d0
+    move.w (a1)+,d0
+    rept 2
+    move.l (a0),d1
+    and.l d0,d1
+    or.l (a1)+,d1
+    move.l d1,(a0)+
+    endr
+    dbra d3,.groupe
+    adda.w d6,a0
+    dbra d5,.ligne
     rts
-    Rares 2,0
-    Rares 2,1
-L3
-    Mele 3,0,.w
-    Mele 3,1,.w
-    Mele 3,2,.w
-    adda.w a3,a0
-    dbra d5,L3
-    rts
-    Rares 3,0
-    Rares 3,1
-    Rares 3,2
-L4
-    Mele 4,0,.w
-    Mele 4,1,.w
-    Mele 4,2,.w
-    Mele 4,3,.w
-    adda.w a3,a0
-    dbra d5,L4
-    rts
-    Rares 4,0
-    Rares 4,1
-    Rares 4,2
-    Rares 4,3
-L5
-    Mele 5,0,.w
-    Mele 5,1,.w
-    Mele 5,2,.w
-    Mele 5,3,.w
-    Mele 5,4,.w
-    adda.w a3,a0
-    dbra d5,L5
-    rts
-    Rares 5,0
-    Rares 5,1
-    Rares 5,2
-    Rares 5,3
-    Rares 5,4
 
 ; Grain de 2 x 2 pixels en D0,D1. A4 = 0 pour le rouge (13), sinon blanc.
 ; Conserve D6-D7 et A4-A6.
@@ -1009,19 +1037,19 @@ Grain
     adda.w d0,a0
     move.w d2,d3
     swap d2
+    tst.w d3
+    beq.s .demi
     bsr.s .demi
     move.w d3,d2
-    beq.s .rien
     addq.l #8,a0
 .demi
-    or.w d2,(a0)
-    or.w d2,2(a0)
-    or.w d2,4(a0)
-    or.w d2,6(a0)
-    or.w d2,160(a0)
-    or.w d2,162(a0)
-    or.w d2,164(a0)
-    or.w d2,166(a0)
+    move.w d2,d4
+    swap d4
+    move.w d2,d4
+    or.l d4,(a0)
+    or.l d4,4(a0)
+    or.l d4,160(a0)
+    or.l d4,164(a0)
     cmpa.w #0,a4
     bne.s .rien
     move.w d2,d0
@@ -1049,7 +1077,7 @@ Acteurs
     move.l VueMY,d6
     asr.l #8,d6
     lea Objets,a5
-    moveq #NbObjets,d7         ; fanion du record après les objets jouables
+    move.w DernierObjet,d7
 .objet
     move.w OT(a5),d4
     beq.s .autre
@@ -1081,15 +1109,24 @@ Acteurs
     move.l (a0)+,a1
     sub.w (a0)+,d0
     sub.w (a0),d1
-    movem.l d6-d7/a5,-(sp)
-    bsr Affiche
-    movem.l (sp)+,d6-d7/a5
+    bsr TraceMotif
 .autre
     lea OTaille(a5),a5
     dbra d7,.objet
-
+    ; Le fanion reste au premier plan, même avec des cases libres.
+    tst.w FanionRecord+OT
+    beq.s .corde
+    cmpa.l #FanionRecord+OTaille,a5
+    bhs.s .corde
+    lea FanionRecord,a5
+    moveq #0,d7
+    bra .objet
+.corde
     bsr DessineCorde
+    bsr DessineVisiteur
     ; Écharpe : un grain par maille. Elle disparaît avec la tête.
+    cmp.w #M_OURS,Monture
+    bhs.s .sansEcharpe
     tst.w Plante
     bne.s .sansEcharpe
     lea Points+PE,a5
@@ -1106,14 +1143,13 @@ Acteurs
     move.w Repit,d0
     and.w #4,d0
     bne .eclipse
-    bsr Cadrage
-    move.w d0,PoseVue
+    move.w PoseVue,d0
     lea Bram,a1
     lsl.w #2,d0
     adda.l (a1,d0.w),a1
     movem.w (a1)+,d0-d1/d4-d5
     add.w #BRAM_X-48,d0
-    move.l MilieuY,d2
+    move.l AncreY,d2
     sub.l VueMY,d2
     asr.l #4,d2
     muls #21845,d2
@@ -1132,7 +1168,7 @@ Acteurs
     ble.s .entier
     move.w d2,d5
 .entier
-    bsr Affiche2
+    bsr TracePose
     tst.w Lueur
     beq.s .eclipse
     tst.w Chute
@@ -1149,7 +1185,7 @@ Acteurs
     moveq #1,d4
     moveq #9,d5
     lea Etoile,a1
-    bsr Affiche2
+    bsr TraceFixe
 .eclipse
     ; Neige soulevée par la planche.
     lea Flocons,a5
@@ -1235,7 +1271,7 @@ Acteurs
     sub.w #VAGUE_X,d0
     sub.w #VAGUE_Y,d1
     lea SprVague,a1
-    bsr Affiche
+    bsr TraceMotif
 .calme
     bra Etiquettes
 VAGUE_Y equ 42                ; lignes au-dessus de la neige, au milieu
@@ -1392,6 +1428,7 @@ Cadrage
     move.w Figure,d0
     or.w Chute,d0
     or.w Monture,d0
+    or.w Tourne,d0
     bne.s .exact
     asr.w #1,d2
     cmp.w #6,d2               ; jamais plus de huit degrés de retard
@@ -1408,6 +1445,8 @@ Cadrage
 .stable
     moveq #0,d1
     move.b CapVu,d1
+    cmp.w #M_OURS,Monture
+    bhs CadreGeant
     cmp.w #1,Monture
     beq .belier
     cmp.w #2,Monture
@@ -1429,6 +1468,10 @@ Cadrage
     cmp.w #3,(a0,d0.w)
     bge .vrille
 .pose
+    ; Garder la même articulation lorsque le bouclier passe à
+    ; l'horizontale en plein tour. La réception libère Tourne.
+    tst.w Tourne
+    bne .vrille
     ; Un cran de pose tous les 5,6 degrés.
     ext.w d1
     addq.w #2,d1
@@ -1436,8 +1479,6 @@ Cadrage
     addq.w #4,d1
     cmp.w #17,d1
     blo.s .cadre
-    tst.w Tourne
-    bne.s .vrille
     cmp.w #-3,d1              ; bien au-delà d'une pente : la planche s'est retournée
     blt.s .vrille
     cmp.w #19,d1
@@ -1628,7 +1669,7 @@ Cadrage
     add.w #PoseCorbeau,d0
     rts
 
-; Les mêmes voyants au menu et sur la neige. Or pendant l'appui,
+; Voyants au menu et dans les leçons. Or pendant l'appui,
 ; y compris un appui bref déjà relâché au dessin de cette image.
 Temoin
     move.l Dos,a1
@@ -1659,11 +1700,32 @@ Temoin
 Bandeau
     move.w d0,d1
     movem.w (a1)+,d0/d4-d5
-    bra Affiche2
+    bra TraceFixe
+; Dernières valeurs peintes sur chaque page, hors de la sauvegarde de
+; niveau. A6 reste réservé à la barre jusqu'à la fin des jauges.
+BRRunes equ 0
+BRNiveau equ 2
+BRVies equ 4
+BRFlammes equ 6
+BRCoeurs equ 8
+BRFront equ 10
+BRSelle equ 12
+BRAmis equ 14
+BRTaille equ 16
 Etiquettes
+    lea MemBarres,a6
+    cmp.l #Sale,PageSale
+    beq.s .page
+    lea BRTaille(a6),a6
+.page
     tst.w RestaureBarre
     beq.s .prete
     subq.w #1,RestaureBarre
+    moveq #-1,d0
+    move.l d0,BRRunes(a6)
+    move.l d0,BRVies(a6)
+    move.l d0,BRCoeurs(a6)
+    move.l d0,BRSelle(a6)
     lea Barre,a0
     move.l Dos,a1
     move.w #HAUT*40-1,d0
@@ -1735,8 +1797,8 @@ Etiquettes
 .pasDemo
     tst.w Etat
     beq.s .voyants
-    cmp.w #1,Etat
-    bne.s .suite
+    tst.l Exercice
+    beq.s .suite
     tst.b Entrees
     beq.s .suite
 .voyants
@@ -1789,8 +1851,8 @@ Etiquettes
 .sansChaine
     ; Les compteurs changent peu : sur les deux pages au départ, ensuite
     ; une image sur quatre en moyenne.
-    cmp.w #6,Course
-    bls.s .compteurs
+    tst.w BRNiveau(a6)
+    bmi.s .compteurs
     ; Dès le décompte d'un saut, montrer le nouveau total sur les deux pages.
     cmp.w #39,DureeGain
     bhs.s .compteurs
@@ -1835,6 +1897,9 @@ Etiquettes
 .runes
     moveq #0,d6
     move.w Runes,d6
+    cmp.w BRRunes(a6),d6
+    beq.s .niveau
+    move.w d6,BRRunes(a6)
     cmp.w #999,d6
     bls.s .unites
     move.l d6,d0
@@ -1858,11 +1923,18 @@ Etiquettes
     bne.s .numero
     moveq #1,d6
 .numero
+    cmp.w BRNiveau(a6),d6
+    beq.s .vies
+    move.w d6,BRNiveau(a6)
     move.l Dos,a0
     lea 2*160+89(a0),a0
     moveq #1,d7
     bsr Nombre
+.vies
     move.w Vies,d6
+    cmp.w BRVies(a6),d6
+    beq.s .jauges
+    move.w d6,BRVies(a6)
     move.l Dos,a0
     lea 2*160+97(a0),a0
     moveq #0,d7
@@ -1905,6 +1977,13 @@ Etiquettes
     blo.s .selle
     move.w #$3838,d2
 .selle
+    cmp.w BRSelle(a6),d0
+    bne.s .redessine
+    cmp.w BRAmis(a6),d2
+    beq .flammes
+.redessine
+    move.w d0,BRSelle(a6)
+    move.w d2,BRAmis(a6)
     move.l Dos,a0
     lea 4*160+64(a0),a0
     move.w d0,d3
@@ -1934,6 +2013,7 @@ SL set SL+160
     move.w d2,160+14(a0)
     move.w d2,3*160+12(a0)
     move.w d2,3*160+14(a0)
+.flammes
     ; Trois flammes : dorées quand elles sont chargées, pâles sinon. Pleines,
     ; elles clignotent : Espace est prêt.
     move.w Souffles,d0
@@ -1943,6 +2023,9 @@ SL set SL+160
     beq.s .charge
     moveq #0,d0
 .charge
+    cmp.w BRFlammes(a6),d0
+    beq .mode
+    move.w d0,BRFlammes(a6)
     mulu #28,d0
     lea Flammes,a1
     lea (a1,d0.w),a2
@@ -1965,21 +2048,6 @@ FL set FL+8
     endr
     lea 160(a0),a0
     dbra d1,.flamme
-    ; En changeant de mode, rétablir les deux pages de la barre.
-    cmp.w #6,Course
-    bhi.s .mode
-    lea Barre+160+104,a0
-    move.l Dos,a1
-    lea 160+104(a1),a1
-    moveq #8,d1
-.ligne
-    moveq #13,d0
-.motBarre
-    move.l (a0)+,(a1)+
-    dbra d0,.motBarre
-    lea 160-56(a0),a0
-    lea 160-56(a1),a1
-    dbra d1,.ligne
 .mode
     tst.l Exercice
     bne JaugeEcole
@@ -1993,6 +2061,12 @@ FL set FL+8
     beq.s .vie
     moveq #-1,d3
 .vie
+    move.w d0,d2
+    sub.w d3,d2
+    add.w d0,d2               ; deux états par demi-cœur, selon le clignotement
+    cmp.w BRCoeurs(a6),d2
+    beq .avance
+    move.w d2,BRCoeurs(a6)
     mulu #28,d0
     lea Coeurs,a1
     adda.w d0,a1
@@ -2017,12 +2091,16 @@ FL set FL+8
     move.w d0,6(a0)
     lea 160(a0),a0
     dbra d1,.coeur
+.avance
     ; Huit segments couvrent toute la distance au front, de 0 à 600.
     move.l PivotX,d0
     sub.l Avalanche,d0
     asr.l #8,d0
     add.w #37,d0
     divu #75,d0
+    cmp.w BRFront(a6),d0
+    beq.s .fin
+    move.w d0,BRFront(a6)
     move.l Dos,a0
     lea 3*160+128(a0),a0
     moveq #3,d1
@@ -2046,6 +2124,7 @@ JL set JL+160
     subq.w #2,d0
     addq.l #8,a0
     dbra d1,.jauge
+.fin
     rts
 
 ; A0 = nombre abrégé, A1 = écran, D7 = longueur moins un.
@@ -2068,9 +2147,7 @@ Nombre
     moveq #7,d1
 .ligne
     move.b (a1)+,d0
-    not.b d0
     move.b #$ff,(a2)
-    not.b d0
     move.b d0,2(a2)
     move.b d0,4(a2)
     move.b d0,6(a2)

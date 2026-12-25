@@ -18,6 +18,11 @@ BANDEAUX={
   'Sommet'=>['HIGH LINE',1,OR],'Abri'=>['SHELTER',1,OR],
   'Choix'=>['DOWN FOR CHEST / HOLD FIRE FOR GOLD',1,NEIGE],
   'Lache'=>['RELEASE UP',1,OR],
+  'AppelOurs'=>['DOWN - POLAR BEAR',1,OR],'AppelDragon'=>['DOWN - FROST DRAGON',1,OR],
+  'AppelLievre'=>['DOWN - SNOW HARE',1,OR],
+  'Ours'=>['BEAR - SMASH ROCKS',1,NEIGE],'Lievre'=>['HARE - TAP FIRE THREE TIMES',1,NEIGE],
+  'Dragon'=>['FIRE TO CLIMB / DOWN TO DIVE',1,NEIGE],
+  'TripleBond'=>['TRIPLE HOP',1,OR],'Ciel'=>['HIGH FLIGHT',1,OR],
   'Loup'=>['WOLF - FIRE TWICE',1,NEIGE],'Yeti'=>['YETI - BREAK ROCKS',1,NEIGE],
   'Ram'=>['RAM - BREAK ICE',2,NEIGE],'Mission'=>['GOAL CLEAR',2,OR],
   'Deferle'=>['OUT OF HEARTS',1,[15,15,13,13,13,13,13]],
@@ -25,8 +30,7 @@ BANDEAUX={
   'Niv4'=>['4 - BEASTS',2,OR],'Niv5'=>['5 - ROPES',2,OR],'Niv6'=>['6 - TERRACES',2,OR],
   'Niv7'=>['7 - RAVINES',2,OR],'Niv8'=>['8 - MASTER',2,OR]
 }
-# Une série de trois objectifs par descente. Le texte du bandeau et celui
-# du bilan proviennent du même enregistrement.
+# Une série de trois objectifs par descente, au bilan et dans la pause.
 defis=[
   [:PROPRE,500,'500 M WITHOUT A CRASH','CLEAN METRES'],[:SALTOS,1,'LAND A FLIP','FLIPS LANDED'],
   [:MONTURES,2,'RIDE 2 MOUNTS','MOUNTS RIDDEN'],[:RUNES,30,'COLLECT 30 RUNES','RUNES COLLECTED'],
@@ -36,10 +40,9 @@ defis=[
   [:AVANT,1,'LAND A FRONTFLIP','FRONTFLIPS'],[:FROLES,1,'GET A CLOSE CALL','CLOSE CALLS']
 ]
 raise 'Incomplete goal set' unless (defis.size%3).zero?
-table=defis.each_with_index.map do |(compteur,but,texte,court),i|
-  raise 'Goal too wide' if texte.size>22 || court.size>16 || but>999
-  BANDEAUX["Defi#{i}"]=["#{i%3+1}/3 #{texte}",1,NEIGE]
-  "    dc.w C_#{compteur}*2,#{but}\n    dc.l BanDefi#{i}\n    dc.b '   #{texte.ljust(25)}'\n    dc.b '   #{court.ljust(16)} 000/000 '\n"
+table=defis.map do |compteur,but,texte,court|
+  raise 'Goal too wide' if texte.size>25 || court.size>16 || but>999
+  "    dc.w C_#{compteur}*2,#{but}\n    dc.b '   #{texte.ljust(25)}'\n    dc.b '   #{court.ljust(16)} 000/000 '\n"
 end
 File.write('out/defis.i',"NbSeries equ #{defis.size/3}\nObjectifs\n"+table.join)
 # Les deux lignes d'une chute tiennent dans les 28 pixels de ciel
