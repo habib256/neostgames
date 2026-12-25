@@ -35,7 +35,7 @@ La construction parcourt les 23 041 états possibles de la tour : place de Bram,
 
 ## Neige
 
-[neige.rb](neige.rb) couvre le pilier en cinq niveaux. Les dalles changent pendant le demi-tour. Le givre du pilier peut continuer à se déposer une fois Bram sorti. Le joueur retrouve les commandes après les 88 pas de la traversée. Une reprise à la porte reconstruit tout le niveau de neige avant la première image.
+[neige.rb](neige.rb) couvre le pilier en cinq niveaux. Les dalles changent pendant le demi-tour. Le givre du pilier peut continuer à se déposer une fois Bram sorti. Les quatre passes occupent 1 076 octets au lieu de 1 292. Le joueur retrouve les commandes après les 88 pas de la traversée. Une reprise à la porte reconstruit tout le niveau de neige avant la première image.
 
 [givre.i](givre.i) prépare les 64 fenêtres circulaires de seize bits d’une ligne dans `Etalon`. [genere.rb](genere.rb) regroupe les colonnes d’un même mot vidéo qui lisent la même fenêtre. Au centre, un mot donne directement le masque des seize pixels. Aux bords, plusieurs morceaux forment le masque selon la courbure du fût.
 
@@ -43,7 +43,7 @@ Après chaque série de quatre vues, `TempsNeige` vérifie le temps restant avan
 
 ## Rendu
 
-Le fût, les portes, les dalles, les objets et Bram occupent les 224 pixels du milieu du champ de 320 × 170. La paroi défile plus lentement que le fût. Tant que la même ligne de paroi reste en haut d’une page, `Decor` reprend ses marges de 48 pixels et recopie seulement 19 040 octets au lieu de 27 200. Pour chaque page, `Flocons` sauvegarde au plus 24 groupes de quatre plans. La restauration en ordre inverse efface aussi les flocons superposés. Une fissure dans la marge ou l’apparition d’Eira impose une copie intégrale au passage suivant sur cette page.
+Le fût, les portes, les dalles, les objets et Bram occupent les 224 pixels du milieu du champ de 320 × 170. La paroi défile plus lentement que le fût. Tant que la même ligne de paroi reste en haut d’une page, `Decor` reprend ses marges de 48 pixels et recopie seulement 19 040 octets au lieu de 27 200. Pour chaque page, `Flocons` sauvegarde au plus 24 groupes de quatre plans. La restauration en ordre inverse efface aussi les flocons superposés. Une fissure dans la marge impose une copie intégrale au passage suivant sur cette page. Au cours de la montée, [le test des parois](test.rb) compare les 48 pixels de droite à leur fond d'origine et n'accepte que le blanc des flocons sur les pixels qui diffèrent. Eira apparaît sur la corniche des retrouvailles. La neige forme des bandes continues au bord des assises, en laissant les joints et les entrelacs visibles pendant la rotation.
 
 ### Préparation du décor
 
@@ -51,7 +51,7 @@ Au chargement, [pilier.i](pilier.i) construit les 64 vues du fût puis les 16 vu
 
 Le 68000 associe deux tons de quatre bits et la phase de la trame à un déplacement dans une table d’éclairage. Pour chaque ligne, quatre lectures et trois `OR.L` donnent les huit pixels, que `MOVEP.L` répartit sur les quatre plans. Chaque octet est écrit en entier. La touche N peut donc refaire la pierre, même sous la neige, sans commencer par effacer 353 280 octets.
 
-Les tables de paires, d’éclairage et d’angles occupent au plus 57 408 octets dans les 62 520 octets de `MotifsG`. L’assembleur vérifie cette limite. `PrepareEnvers` rétablit ensuite les dessins de Bram tourné vers la gauche. [Le test de passage](../test_passage.rb) contrôle les trois banques après un nouveau départ.
+Les tables de paires, d’éclairage et d’angles occupent au plus 57 408 octets dans les 62 596 octets de `MotifsG`. L’assembleur vérifie cette limite. `PrepareEnvers` rétablit ensuite les dessins de Bram tourné vers la gauche. [Le test de passage](../test_passage.rb) contrôle les trois banques après un nouveau départ.
 
 ## Dalles
 
@@ -91,7 +91,7 @@ Mesures sur ST à chaque porte, du lancement du demi-tour avec `Porte` à 1 à l
 
 Les quatre passages passent de 640 à 352 trames, soit de 102,6 à 56,4 millions de cycles écoulés. Le pilote de [test.rb](test.rb) inclut désormais les portes dans le contrôle des 25 images/s. Le parcours des trente étages avec trois gemmes passe de 97 à 91 s sur les deux machines.
 
-Le programme passe de 944 880 à 946 460 octets, écrans compris, sous les 956 726 octets de la mer. Les deux piles et le pointeur de paroi prennent 596 octets. Le traitement de la neige ajoute 130 octets de réserve. Sans les dessins de Bram, `CLIMB.PAK` passe de 80 125 à 80 442 octets. Le pilier et les dalles sont calculés au chargement et occupent 245 760 et 107 520 octets.
+Avec la neige révisée et sans la silhouette intermédiaire, le programme passe de 946 828 à 946 488 octets, écrans compris, sous les 956 152 octets de la mer. Les deux piles et le pointeur de paroi prennent 596 octets. Le traitement de la neige ajoute 130 octets de réserve. Sans les dessins de Bram, `CLIMB.PAK` passe de 80 477 à 80 128 octets. Le pilier et les dalles sont calculés au chargement et occupent 245 760 et 107 520 octets.
 
 ### Redémarrage local
 

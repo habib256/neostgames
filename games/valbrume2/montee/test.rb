@@ -245,10 +245,11 @@ class Pilote
     (0...taille).step(4096).map{|o|[e.envoie("peek #{(adr+o).to_s(16)} #{[4096,taille-o].min}").split.last].pack('H*')}.join
   end
   # Rejouer les mêmes trames avec et sans réemploi des deux marges.
-  # Au sommet, les flocons passent devant Eira puis sa silhouette disparaît.
+  # Au sommet, les flocons traversent les deux marges de la paroi.
   def parois
     e.tient('00')
-    {'Cote'=>27*384,'CameraFine'=>(27*24-44)*16,'Temps'=>236,'Niveau'=>5,'Rappel'=>600}.each{|k,v|e.pose(k,v)}
+    camera=27*24-44
+    {'Cote'=>27*384,'Appui0'=>27*384,'CameraFine'=>camera*16,'Temps'=>236,'Niveau'=>5,'Rappel'=>600}.each{|k,v|e.pose(k,v)}
     e.envoie('save 1')
     pages=Essai::SYM.fetch('Parois')
     taille=(Essai::SYM.fetch('Paroi')-pages)/2
@@ -264,6 +265,23 @@ class Pilote
       end
     end
     normal.each_with_index{|vue,i|verifie(vue==entier[i],"wall mismatch on frame #{i}")}
+    # Un intrus dessiné volontairement à chaque passe serait commun
+    # aux deux images. Sur la paroi droite, seule la neige (encre 7)
+    # peut recouvrir le décor. Attendre la rotation des deux pages.
+    puits=File.binread('out/puits.bin')
+    origine=(648-camera)*310/648
+    normal.drop(2).each_with_index do |vue,i|
+      170.times do |y|
+        3.times do |g|
+          fond=puits.unpack('n4',offset:(origine+y)*80+56+8*g)
+          plans=vue.unpack('n4',offset:y*160+136+8*g)
+          next if plans==fond
+          ecart=plans.zip(fond).reduce(0){|m,(a,b)|m|(a^b)}
+          blanc=plans[0]&plans[1]&plans[2]&~plans[3]
+          verifie(ecart&~blanc==0,"unexpected right wall sprite on frame #{i+2}, row #{y}")
+        end
+      end
+    end
   end
   def strict(v) = @strict=v
   def maladroit(graine) = @hasard=Random.new(graine)

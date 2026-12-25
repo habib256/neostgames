@@ -799,7 +799,6 @@ Dessine
     bsr Portes
     bsr Couronnes
     bsr Objets
-    bsr Apparition
     bsr Flocons
     ; Une dalle devant Bram n'existe pas : il est toujours au premier plan.
     move.w Porte,d0
