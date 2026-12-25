@@ -1741,21 +1741,8 @@ Graine dc.w $5a31
 ; vérifie, en choisir une autre après tout réglage de la physique.
 GraineDemo dc.w 10
     even
-Normales incbin "out/normales.bin"
-Bords incbin "out/bords.bin"
-Pistes incbin "out/pistes.bin"
-Lumieres incbin "out/lumieres.bin"
-Barre incbin "out/barre.bin"
-Entete incbin "out/entete.bin"
-ChoixFin incbin "out/actions.bin"
-Chiffres incbin "out/chiffres.bin"
-Arcs incbin "out/arcs.bin"
     include "out/air.i"
-Air incbin "out/air.bin"
     even
-Coeurs incbin "out/coeurs.bin"
-Flammes incbin "out/flammes.bin"
-Police incbin "out/police.bin"
 ModAide dc.b 'AZQSWX/I GO   P PAUSE D DEMO'
 ModSki dc.b ' J BRAKE    K TUCK    L PUSH'
 ModSaut dc.b ' TAP FIRE TO JUMP  HOLD FLIP'

@@ -16,7 +16,7 @@ MOTS=%w[Etat Images Mesure Temps Runes Saltos Culbutes Monture Chute Appui Tour 
 MOTS.concat(%w[Course PasNiveau SignalSaut Allure Fenetre Reprises Lueur Reussis Accalmie Voile Epargne])
 # Après la première VBL du titre avec le lecteur accéléré,
 # avant le point de synchronisation Temps=150 utilisé par controles.
-DEPART={'st'=>1360,'ste'=>1860}
+DEPART={'st'=>1195,'ste'=>1695}
 TRAMES=1800
 # Toutes les fautes d'une série sont relevées avant de conclure.
 FAUTES=Queue.new
