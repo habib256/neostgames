@@ -4,7 +4,7 @@ Bram rides his shield down the far side of the mountain with an avalanche behind
 
 To try the frost dragon straight away, press **Left** once at the title, release it and press **Fire**. Hold Fire to climb, release it to glide and hold Down to dive.
 
-To start on any of the 50 slopes, press **Down** or **K** at the main title. Choose a level with **Left / Right** or **J / L** and press **Fire**.
+To start on any of the 50 slopes, press **Down** or **K** at the main title. Choose a level with **Left / Right** or **J / L**. Press **Fire** for a scored run or **Up** / **I** for a quiet **Scenic** descent.
 
 From the repository root, `make run-valbrume-iii` builds and plays the disk in NeoST. `make test-valbrume-iii` runs the emulated descents. Use `LONG=1 make test-valbrume-iii` to play the first four levels in full, jumping at the cues. Use `MACHINES=ste ENDURANCE=1 make test-valbrume-iii` for two hours of simulated play on the STE, or set `MACHINES=st` for the ST. The automated skier reads obstacle positions from the emulator and sends only joystick inputs. It uses spare lives and starts a new run at the end of a game. The build needs VASM, Ruby, a C99 host compiler (`HOSTCC`, default `cc`), Node.js, ImageMagick 7 and mtools.
 
@@ -20,10 +20,11 @@ For a first run, leave the stick centred to feel how the slope affects speed. Tr
 | --- | --- |
 | Left or Right at the title | Cycle between the campaign and ten practice courses. Press Fire to start |
 | Down at the main title | Open Free Ski. Press Down again to go back |
-| Left or Right in Free Ski selection | Choose the starting level. Hold to scroll through the list. Fire starts the run |
+| Left or Right in Free Ski selection | Choose the starting level. Hold to scroll through the list. Fire starts a scored run |
+| Up (I) in Free Ski selection | Start Scenic mode. Release Up before using it again to jump |
 | Fire | Start or jump. At the results, continue the level with a spare life or start a new mountain after GAME OVER or ALL CLEAR. A press up to about 0.18 seconds before landing queues the next jump. After a hard landing the shield absorbs the impact for two steps before takeoff |
 | Up (I) on the snow | Jump without holding Fire |
-| P | Pause and check your goals. Press P or Fire to resume |
+| P | Pause and check your goals. In Scenic mode, see the current landscape and level. Press P or Fire to resume |
 | Left + Fire at campaign results | Reset to level 1 on the same mountain with three lives and the same goals |
 | Right + Fire at campaign results | Return to the title to choose a practice course |
 | Hold Fire in the air | One assisted backflip if there is room. Press again on the next jump to rearm it. A gold spark marks the moment to let go. Bram levels out even if you keep holding |
@@ -66,6 +67,12 @@ Press **Down** on the campaign title to see the last level you reached this sess
 Free Ski starts a new run at the selected level with three lives, full hearts and a fresh score. The slope starts gently, then uses that level's terrain, avalanche and obstacle spacing. The rest of the mountain follows in order. A spare life returns you to the start of the current level. **Left + Fire** at the results restarts from the level you originally selected. To leave early, press **P**, then **Left + Fire**.
 
 Each starting level has its own best score and distance for the session. These records and the distance pennant are separate from the full campaign. The game keeps them in RAM. After quitting, you can select the same starting level again, with a new course and score.
+
+### Scenic
+
+Press **Up** or **I** in Free Ski to ski from the chosen level through level 50. Try level 2 for the glacier, ice arch and cornices. You can let gravity carry you, brake, tuck, jump and turn in the air. Bram rights himself after a bad landing. The only objects on the snow are occasional trees and ice formations. The avalanche, obstacles, mounts, collectibles and status bar are absent. You keep all your lives. The level clock, changes of light and mountain passes follow the regular route.
+
+Press **P** to see where you are. **P** or **Fire** resumes the descent. **Left + Fire** while paused returns to the title. Finishing level 50 takes you back to the Free Ski selector. Scenic runs leave campaign progress and personal bests untouched.
 
 To browse the scenery without the foreground slope, run `ruby games/valbrume3/atlas.rb` from the repository root after building the disk. Open `games/valbrume3/out/atlas.html` in a browser. Use the arrow keys to change levels and **1**, **2** or **3** to view the start, halfway point or pass. The atlas reads the ST bitplanes and lighting tables and works offline.
 
@@ -198,7 +205,7 @@ The [source paintings](art/README.md) were generated with OpenAI ImageGen. [bram
 
 The descent targets 25 pictures per second on a PAL ST or STE with 1 MiB. The title and results stay at three frames per picture. The standard tests check that at least 95% of the pictures in each measured descent take two PAL frames and that the physics clock stays within three steps of elapsed time. The tests check the transitions on all 50 levels by moving the clock to just before each one. They compare the unpacked views with the original bitplanes and check the first pixel shift. These measurements come from NeoST. Testing on physical hardware is still needed.
 
-Across the standard skiing, stunt and demo sequences, 13,328 of 13,355 pictures on ST and 13,341 of 13,363 on STE took two PAL frames. The rest took three. That averages 24.97 pictures per second on ST and 24.98 on STE. Both neutral and full-tuck runs reached level 2 within two PAL frames of 108 seconds.
+Across the standard skiing, stunt and demo sequences, 13,415 of 13,437 pictures on ST and 13,285 of 13,311 on STE took two PAL frames. The rest took three. Both machines averaged 24.98 pictures per second. Both neutral and full-tuck runs reached level 2 within two PAL frames of 108 seconds.
 
 In a separate level 1 run with the Giants build, both machines rendered all 374 pictures on the polar bear and all 374 on the dragon in two PAL frames each. From the title snapshot used by [test.rb](test.rb), the joystick sent Fire on frames 20–23, Down on 1460–1469 and 3145–3152, then Fire on 3160–3799. Both rides ended with Bram back on his shield.
 
@@ -212,28 +219,28 @@ The build splits high and low bytes into separate streams before compression and
 | Packed bank | 249,504 | 249,080 | 204,098 | 194,510 | 188,970 | 228,078 |
 | Snow edge masks | 16,382 | 8,318 | 8,318 | 8,318 | 8,318 | 8,318 |
 
-The first alpine build used two shared buffers and kept eight uncompressed views in RAM. Both 18-view builds keep the panoramas compressed in memory and use a third buffer to prepare the next view. Skiing and level changes need no disk reads.
+The first alpine build used two shared buffers and kept eight uncompressed views in RAM. The 18-view builds keep the panoramas compressed in memory and use a third buffer to prepare the next view. Skiing and level changes need no disk reads.
 
-The latest build puts 83,316 bytes of track, lighting, interface, physics and sound data in the startup bank with the sprites. Sharing each panorama's compression dictionary across blocks saves another 24,718 bytes. The two changes save 87,402 bytes on disk and 24,722 bytes of RAM.
+The compressed build puts 83,316 bytes of track, lighting, interface, physics and sound data in the startup bank with the sprites. Sharing each panorama's compression dictionary across blocks saves another 24,718 bytes. The two changes save 87,402 bytes on disk and 24,722 bytes of RAM.
 
-| Bytes | Free Ski | 8 views | First 18 views | Current 18 views |
-| --- | ---: | ---: | ---: | ---: |
-| Code, data and BSS | 865,110 | 847,872 | 880,404 | 855,682 |
-| SNOW.PRG on disk | 353,444 | 345,877 | 476,122 | 388,720 |
-| Unpacked bank | 507,820 | 592,420 | 390,180 | 473,496 |
-| Packed bank | 228,078 | 221,194 | 141,896 | 162,856 |
-| Separate panorama streams | — | — | 205,652 | 180,934 |
-| Panorama work buffers | 151,680 | 50,560 | 75,840 | 75,840 |
+| Bytes | Free Ski | 8 views | First 18 views | Compressed | Scenic |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Code, data and BSS | 865,110 | 847,872 | 880,404 | 855,682 | 856,450 |
+| SNOW.PRG on disk | 353,444 | 345,877 | 476,122 | 388,720 | 389,511 |
+| Unpacked bank | 507,820 | 592,420 | 390,180 | 473,496 | 473,496 |
+| Packed bank | 228,078 | 221,194 | 141,896 | 162,856 | 162,856 |
+| Separate panorama streams | — | — | 205,652 | 180,934 | 180,934 |
+| Panorama work buffers | 151,680 | 50,560 | 75,840 | 75,840 | 75,840 |
 
-The [boot benchmark](../../sdk/benchmarks/boot.rb) uses normal floppy timing and checks all 473,496 unpacked bytes in memory. With the same 18 views, time to install the vertical blank handler dropped from 48.46 to 41.14 seconds on ST and from 58.50 to 51.08 seconds on STE. The disk has 339,968 bytes free.
+The [boot benchmark](../../sdk/benchmarks/boot.rb) uses normal floppy timing and checks all 473,496 unpacked bytes in memory. With the same 18 views, compression cut time to install the vertical blank handler from 48.46 to 41.14 seconds on ST and from 58.50 to 51.08 seconds on STE. The build with Scenic measured 40.96 seconds on ST and 50.96 seconds on STE. The disk has 338,944 bytes free.
 
 Run `CYCLES=1 make test-valbrume-iii` to measure the current build. Each sample covers 24 complete pictures from input polling through drawing, including interrupt time and excluding the final wait for display. The table shows 68000 cycles on the emulated ST.
 
-| Scene | 8 views mean / peak | First 18 views mean / peak | Current 18 views mean / peak |
+| Scene | First 18 views mean / peak | Compressed mean / peak | With Scenic mean / peak |
 | --- | ---: | ---: | ---: |
-| Skiing | 250,987 / 258,520 | 251,123 / 258,736 | 251,132 / 258,740 |
-| Jump | 247,600 / 259,152 | 247,736 / 259,368 | 247,737 / 259,372 |
-| Demo | 255,135 / 265,692 | 255,246 / 265,876 | 255,237 / 265,868 |
+| Skiing | 251,123 / 258,736 | 251,132 / 258,740 | 251,346 / 258,952 |
+| Jump | 247,736 / 259,368 | 247,737 / 259,372 | 247,968 / 259,580 |
+| Demo | 255,246 / 265,876 | 255,237 / 265,868 | 255,450 / 266,100 |
 
 The raster can still shift the left edge of a sky band by a few pixels depending on when the interrupt runs.
 

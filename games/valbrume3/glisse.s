@@ -266,6 +266,8 @@ Joystick
     rts
 
 ; D6 = état voulu, connu avant de tracer la piste : le niveau en dépend.
+; La balade utilise les commandes et la physique du jeu (état 1).
+DEPART_BALADE equ 4
 Initialise
     lea Variables,a0
     move.w #(FinVariables-Variables)/2-1,d0
@@ -273,6 +275,12 @@ Initialise
     clr.w (a0)+
     dbra d0,.vide
     move.w d6,Etat
+    cmp.w #DEPART_BALADE,d6
+    bne.s .region
+    move.w #1,Etat
+    move.w #1,Balade
+    move.w #1,Dir            ; consommer le haut du départ, sans saut
+.region
     clr.w Zone
     move.l #-1,Sale
     moveq #0,d0
@@ -313,6 +321,8 @@ Initialise
     clr.w Temps                ; mêmes pas pairs à chaque essai
     bra.s .sansRecord
 .descente
+    tst.w Balade
+    bne.s .sansRecord
     bsr Meilleurs
     move.l 4(a5),d0
     beq.s .sansRecord
@@ -474,7 +484,12 @@ Commandes
 .go
     tst.w Choix
     bne LanceExercice
-    bra .lance
+    tst.w DepartLibre
+    beq .lance
+    btst #0,d1
+    beq .lance
+    moveq #DEPART_BALADE,d6
+    bra .init
 .partie
     tst.b d0
     beq .fin
@@ -514,6 +529,7 @@ Commandes
     move.w Temps,DepartTemps
 .depart
     moveq #1,d6
+.init
     bsr Initialise
     move.w #1,Joue
     rts
@@ -867,7 +883,10 @@ Pas
     bne.s .signal
     bsr ChronoPiste
     tst.w Victoire
-    bne .bilan
+    beq.s .signal
+    tst.w Balade
+    bne .retour              ; revenir au sélecteur sans inscrire de record
+    bra .bilan
 .signal
     tst.w SignalSaut
     beq.s .meteo
@@ -900,7 +919,10 @@ Pas
     move.w #50,Repit
 .saut
     ; Saut mémorisé neuf pas avant l'appui, toléré cinq pas après.
+    tst.w Balade
+    bne.s .demande
     bsr Geants
+.demande
     tst.w Demande
     beq .physique
     tst.w Appui
@@ -1079,6 +1101,12 @@ Pas
 .debout
     tst.w TeteSol
     beq.s .decor
+    tst.w Balade
+    beq.s .tombe
+    bsr Releve               ; redresser les skis en conservant la vitesse
+    clr.w Repit
+    bra.s .decor
+.tombe
     bsr Tombe
 .decor
     bsr Genere
@@ -1089,6 +1117,8 @@ Pas
     ; Le front accélère lentement et ne se laisse pas distancer.
     tst.w Joue
     beq .attend
+    tst.w Balade
+    bne .attend
     tst.l Exercice
     bne .attend
     moveq #0,d0
@@ -1844,6 +1874,7 @@ Rangees ds.l 3
     even
 Variables
 PhaseSuite ds.w 1
+Balade ds.w 1                ; active pour cette descente seulement
 Exercice ds.l 1               ; nul hors entraînement
 Progres ds.w 1
 Points ds.b 16*(3+NbEcharpe)

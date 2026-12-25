@@ -242,6 +242,8 @@ Reception2
     move.w #11,Tasse
 .douce
     clr.w Double
+    tst.w Balade
+    bne .rien
     tst.w Chute
     bne .rien
     ; Lire le manche de cette image. Figure peut encore décrire la
@@ -542,6 +544,14 @@ Regles
     bsr MesureDistance
     tst.w Joue
     beq .fin
+    ; Pas de score, de défis ni de point de reprise en balade.
+    tst.w Balade
+    beq.s .course
+    move.w Etage,d0
+    addq.w #1,d0
+    move.w d0,Niveau
+    rts
+.course
     ; Objectif de runes : une grosse prime, et l'avalanche recule d'autant
     ; qu'elle le peut. Le suivant demande dix runes de plus.
     move.w Runes,d0
@@ -827,6 +837,8 @@ PanneauPause
     moveq #0,d5
     bsr PanLigne
     st d5
+    tst.w Balade
+    bne PanPauseBalade
     move.l Score,d0
     lea ModScore,a0
     bsr PanNombre
