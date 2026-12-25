@@ -5,34 +5,10 @@ PT equ 16
 PH equ 32
 PE equ 48
 NbEcharpe equ 6
-; Tige : deux points, longueur au carré décalée, numérateur, décalage.
-; Le facteur vaut N/(d2+L2), soit 16384 à la bonne longueur.
-Tige macro
-    dc.w \1,\2,(\3*\3)>>\4,\4
-    dc.l (\3*\3)<<(15-\4)
-    endm
-    even
-Tiges
-    Tige PT,PN,7168,12
-    Tige PN,PH,8014,12
-    Tige PT,PH,8014,12
-TigesEcharpe
-    Tige PE,PE+16,2304,9
-    Tige PE+16,PE+32,2304,9
-    Tige PE+32,PE+48,2304,9
-    Tige PE+48,PE+64,2304,9
-    Tige PE+64,PE+80,2304,9
-
-; A2 = tiges, D7 = nombre moins un. Détruit D0-D5, A0-A2.
-Contraintes
-    move.w (a2)+,d0
-    lea Points,a0
-    adda.w d0,a0
-    move.w (a2)+,d0
-    lea Points,a1
-    adda.w d0,a1
-    move.w (a2)+,d5
-    move.w (a2)+,d4
+; A0, A1 = points de la tige. D4 = décalage. La longueur est fixe :
+; intégrer les constantes au code plutôt que relire une fiche par tige.
+; Même arrondi entier pour le facteur N/(d²+L²), 16384 à l'équilibre.
+Ajuste macro
     move.l (a1),d0
     sub.l (a0),d0
     move.l 4(a1),d1
@@ -43,16 +19,15 @@ Contraintes
     muls d3,d3
     add.l d3,d2
     lsr.l d4,d2
-    moveq #0,d3
-    move.w d5,d3
-    add.l d3,d2
+    add.l #(\1*\1)>>\2,d2
     cmp.l #65535,d2
-    bls.s .borne
+    bls.s .borne\@
     move.l #65535,d2
-.borne
-    move.l (a2)+,d3
+.borne\@
+    move.l #(\1*\1)<<(15-\2),d3
     divu d2,d3
     sub.w #16384,d3
+    beq.s .juste\@
     muls d3,d0
     add.l d0,d0
     swap d0
@@ -65,7 +40,21 @@ Contraintes
     sub.l d1,4(a0)
     add.l d0,(a1)
     add.l d1,4(a1)
-    dbra d7,Contraintes
+.juste\@
+    endm
+
+; Triangle planche-tête, dans l'ordre talons, avant-tête, arrière-tête.
+; Détruit D0-D4, A0-A1. La première tige peut être déjà à sa longueur.
+Contraintes
+    lea Points+PT,a0
+    lea PN-PT(a0),a1
+    moveq #12,d4
+    Ajuste 7168,12
+    exg a0,a1
+    lea PH-PN(a0),a1
+    Ajuste 8014,12
+    lea PT-PN(a0),a0
+    Ajuste 8014,12
     rts
 
 ; D0.L = X en 24.8. Rend D1.L = Y du sol et D2.W = pente. Les cassures sont
@@ -91,6 +80,7 @@ Sol
     and.w #254,d4
     move.w (a1,d4.w),d4
     sub.w d2,d4
+    beq.s .droite
     muls d1,d4
     asr.l #8,d4
     move.w d4,d5
@@ -101,6 +91,7 @@ Sol
     and.w #254,d4
     move.w (a1,d4.w),d4
     sub.w d2,d4
+    beq.s .droite
     neg.w d1
     muls d1,d4
     asr.l #8,d4
@@ -111,6 +102,10 @@ Sol
 .courbe
     asr.l #8,d5
     asr.l #1,d5
+    bra.s .fin
+.droite
+    moveq #0,d5
+.fin
     add.w #128,d1
     muls d2,d1
     asr.l #8,d1
@@ -262,7 +257,7 @@ Contact
     rts
 
 ; Un pas de 20 ms : intégrer, orienter, contraindre, poser au sol.
-Forces dc.w 14,21,8,19,25        ; seul, bélier, corbeau, yéti, loup
+Forces dc.w 14,21,8,19,25,24,10,19  ; seul, bélier, corbeau, yéti, loup, ours, dragon, lièvre
 Physique
     tst.w Plante
     beq.s .libre
@@ -335,6 +330,11 @@ Physique
 .porte
     moveq #12,d2
 .court
+    cmp.w #M_DRAGON,Monture
+    bne.s .oiseau
+    bsr PortanceDragon
+    bra.s .poids
+.oiseau
     cmp.w #2,Monture
     bne.s .poids
     ; Il plane, et redescend plus franchement de haut.
@@ -505,6 +505,11 @@ Physique
     ; ralentit la glisse sans projeter Bram en arrière.
     add.w #3200,d3
 .sansDir
+    cmp.w #M_DRAGON,Monture
+    bne.s .corbeau
+    moveq #14,d4
+    bra.s .vent
+.corbeau
     cmp.w #2,Monture
     bne.s .vent
     moveq #9,d4
@@ -582,8 +587,6 @@ Physique
     or.w d6,Touche
 .haut
     ; Les tiges ont le dernier mot : un choc ne déforme pas la planche.
-    lea Tiges,a2
-    moveq #2,d7
     bsr Contraintes
     move.w (sp)+,d7
     dbra d7,.passe
@@ -598,11 +601,7 @@ Physique
     tst.w SurCorde
     beq.s .rigide
 .serre
-    lea Tiges,a2
-    moveq #2,d7
     bsr Contraintes
-    lea Tiges,a2
-    moveq #2,d7
     bsr Contraintes
 .rigide
     ; Un choc très rapide écrase encore la planche : reprendre les tiges tant
@@ -621,8 +620,6 @@ Physique
     cmp.l #59930000,d0
     ble.s .juste
 .encore
-    lea Tiges,a2
-    moveq #2,d7
     bsr Contraintes
     dbra d6,.longueur
 .juste
@@ -966,6 +963,19 @@ Echarpe
     asr.l #2,d2
     add.l d2,d1
     lea Points+PE,a0
+    cmp.w #M_OURS,Monture
+    blo.s .libre
+    ; En selle, l'écharpe est déjà animée dans la pose du cavalier.
+    ; Garder la chaîne au repos près du cou pour le retour au bouclier.
+    moveq #NbEcharpe-1,d7
+.repos
+    movem.l d0-d1,(a0)
+    movem.l d0-d1,8(a0)
+    sub.l #9*256,d0
+    lea 16(a0),a0
+    dbra d7,.repos
+    rts
+.libre
     movem.l d0-d1,(a0)
     moveq #NbEcharpe-2,d7
 .maille
@@ -998,6 +1008,12 @@ Echarpe
     add.l d4,d1
     movem.l d0-d1,(a0)
     dbra d7,.maille
-    lea TigesEcharpe,a2
+    lea Points+PE,a0
+    moveq #9,d4
     moveq #NbEcharpe-2,d7
-    bra Contraintes
+.tige
+    lea 16(a0),a1
+    Ajuste 2304,9
+    movea.l a1,a0
+    dbra d7,.tige
+    rts

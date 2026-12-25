@@ -20,7 +20,9 @@ C_SERIES equ 17
 C_SOMMETS equ 18
 C_SAUTS equ 19
 C_LIENS equ 20
-NbCompteurs equ 21
+C_TRIPLE equ 21
+C_AILE equ 22
+NbCompteurs equ 23
 TENUE equ 12                 ; 240 ms pour valider une pose
 
 ; D0 = points, D1 = compteur, D2 = runes, A0 = bandeau. Pour les figures
@@ -191,16 +193,6 @@ Charge
     bsr Propulse
 .fin
     movem.l (sp)+,d0-d1/a0
-    rts
-Espace
-    move.b Touches+$39,d1
-    move.b AncienEspace,d2
-    move.b d1,AncienEspace
-    beq.s .fin
-    tst.b d2
-    bne.s .fin
-    bra Declenche
-.fin
     rts
 ; Front d'Espace ou seconde impulsion vers le bas, sur neige.
 Declenche
@@ -528,9 +520,11 @@ ReprendNiveau
     move.w #100,Abri
     move.w #2,RestaureBarre
     clr.w Voile
-    move.w Pays,d1
-    move.w d1,Zone
-    bsr Assure
+    ; Si la chute a coïncidé avec le fondu, finir les phases manquantes
+    ; pendant la glisse, comme pour le départ dans la forêt.
+    move.w Pays,d0
+    move.w d0,Zone
+    bsr Commence
     move.l #-1,Sale
     lea Bordures,a0
     moveq #39,d0
@@ -626,8 +620,10 @@ MesureDistance
     move.l d0,Metres
     rts
 
-; Compteur, seuil, bandeau puis deux textes de 28 caractères.
-TAILLE_DEFI equ 64
+; Compteur, seuil puis deux textes de 28 caractères.
+TITRE_DEFI equ 4
+SUIVI_DEFI equ TITRE_DEFI+28
+TAILLE_DEFI equ SUIVI_DEFI+28
 Defis
     lea Compteurs,a1
     move.w Runes,C_RUNES*2(a1)
@@ -868,7 +864,7 @@ PanDefis
 .ligne
     tst.w EnPause
     beq.s .titre
-    lea 36(a4),a0
+    lea SUIVI_DEFI(a4),a0
     bsr Modele
     moveq #0,d0
     move.w (a4),d1
@@ -888,7 +884,7 @@ PanDefis
     bsr Chiffre
     bra.s .statut
 .titre
-    lea 8(a4),a0
+    lea TITRE_DEFI(a4),a0
     bsr Modele
 .statut
     st d5

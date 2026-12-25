@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Valbrume III · Bram</title>
+<style>
+*{box-sizing:border-box}
+body{background:#080b1c;color:#ecf1ff;display:grid;place-items:center;min-height:100svh;margin:0;padding:2vw;font:15px system-ui}
+main{width:min(1200px,96vw);background:#10132d;border:1px solid #35456d}
+canvas{display:block;width:100%;image-rendering:pixelated;touch-action:pan-y;cursor:grab}
+canvas:active{cursor:grabbing}
+section{display:flex;align-items:center;gap:12px;padding:14px 2.5%;flex-wrap:wrap;border-top:1px solid #35456d}
+input{accent-color:#ffc460}
+input[type=range]{width:100%;margin:0;cursor:ew-resize}
+button,select{background:#212b50;color:inherit;border:1px solid #44527a;border-radius:4px;padding:.65em .9em;font:inherit;cursor:pointer}
+button:hover,select:hover{border-color:#b3caec}
+#play{background:#ffc460;color:#10132d;min-width:82px;font-weight:bold}
+output{font-variant-numeric:tabular-nums;color:#ffc460;margin-right:auto}
+label{cursor:pointer}
+a{color:#acccff;text-underline-offset:4px}
+</style>
+<main>
+<canvas id="board" width="960" height="416" aria-label="Bram performing a somersault in three different outfits"></canvas>
+<section>
+<input id="frame" type="range" min="0" max="23" value="0" aria-label="Rotation frame">
+<button id="play">Pause</button>
+<button id="prev" aria-label="Previous frame">◀</button>
+<button id="next" aria-label="Next frame">▶</button>
+<output id="angle"></output>
+<select aria-label="Speed" id="speed"><option value="4">4 fps</option><option value="12.5" selected>12.5 fps</option><option value="25">25 fps</option></select>
+<label><input type="checkbox" id="reverse"> Reverse</label>
+<label><input type="checkbox" id="pivot"> Pivot</label>
+<label><input type="checkbox" id="bones"> Skeleton</label>
+</section>
+<section id="sheets">PNG · 24 frames · 40 × 40 px</section>
+</main>
+<script>
+const data=/*POSES*/
+const el=id=>document.getElementById(id)
+const board=el('board'),ctx=board.getContext('2d')
+const art=data.images.map(s=>{const img=new Image();img.src='data:image/png;base64,'+s;return img})
+ctx.imageSmoothingEnabled=false
+const paths=[[0,1,8],[1,2,3,4],[1,5,6,7],[8,9,10,11],[8,12,13,14]]
+let k=0,playing=!matchMedia('(prefers-reduced-motion: reduce)').matches,last=0
+function draw(){
+  el('play').textContent=playing?'Pause':'Play'
+  el('angle').value=(k*15)+'°  ·  '+(k+1)+' / 24'
+  el('frame').value=k
+  ctx.drawImage(art[0],0,0,960,416)
+  for(let j=0;j<3;j++){
+    const x=320*j
+    ctx.drawImage(art[1+j],40*(k%6),40*Math.floor(k/6),40,40,x,24,320,320)
+    if(el('bones').checked){
+      const pts=data.os[j][k].map(([a,b])=>[x+a*8,24+b*8])
+      for(const path of paths){
+        ctx.beginPath()
+        for(const i of path)ctx.lineTo(...pts[i])
+        ctx.lineWidth=6;ctx.strokeStyle='#10132d';ctx.stroke()
+        ctx.lineWidth=3;ctx.strokeStyle='#53ffcc';ctx.stroke()
+      }
+      for(const p of pts){ctx.beginPath();ctx.arc(...p,4,0,2*Math.PI);ctx.fillStyle='#ffea89';ctx.fill()}
+    }
+    if(el('pivot').checked){
+      ctx.beginPath();ctx.arc(x+160,184,10,0,2*Math.PI)
+      ctx.moveTo(x+140,184);ctx.lineTo(x+180,184);ctx.moveTo(x+160,164);ctx.lineTo(x+160,204)
+      ctx.lineWidth=5;ctx.strokeStyle='#10132d';ctx.stroke()
+      ctx.lineWidth=2;ctx.strokeStyle='#fff';ctx.stroke()
+    }
+  }
+}
+function step(n){playing=false;k=(n%24+24)%24;draw()}
+function toggle(){playing=!playing;last=performance.now();draw()}
+function tick(t){
+  const period=1000/+el('speed').value
+  if(playing&&t-last>=period){
+    last=t-(t-last)%period;k=(k+(el('reverse').checked?23:1))%24;draw()
+  }
+  requestAnimationFrame(tick)
+}
+Promise.all(art.map(img=>img.decode())).then(()=>{
+  for(const [j,name] of ['Forge','Givre','Braise'].entries()){
+    const a=document.createElement('a')
+    a.href=art[j+1].src;a.download='bram-'+name.toLowerCase()+'.png';a.textContent=name;el('sheets').append(a)
+  }
+  el('frame').oninput=e=>step(+e.target.value)
+  el('play').onclick=toggle;el('prev').onclick=()=>step(k-1);el('next').onclick=()=>step(k+1)
+  el('bones').onchange=el('pivot').onchange=draw
+  let start
+  board.onpointerdown=e=>{board.setPointerCapture(e.pointerId);start=[e.clientX,k];step(k)}
+  board.onpointermove=e=>{if(board.hasPointerCapture(e.pointerId))step(start[1]+Math.round((e.clientX-start[0])*36/board.clientWidth))}
+  document.onkeydown=e=>{
+    if(e.target.matches('button,input,select'))return
+    if(e.key===' ')toggle()
+    else if(e.key==='ArrowRight')step(k+1)
+    else if(e.key==='ArrowLeft')step(k-1)
+    else return
+    e.preventDefault()
+  }
+  draw();requestAnimationFrame(tick)
+})
+</script>
+</html>

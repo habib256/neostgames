@@ -48,7 +48,7 @@ You can build and run these productions, but they may change or break at any tim
 | Production | Type | Status | Build | Disk |
 | --- | --- | --- | --- | --- |
 | [Valbrume II · Beyond the Seas](games/valbrume2/README.md) | Game | Sea crossing, twenty platform rooms and a rotating tower climb into the snow | `make valbrume-ii` | `games/valbrume2/out/Beyond.st` |
-| [Valbrume III · The Long Descent](games/valbrume3/README.md) | Game | Skiing prototype with 50 levels and seven practice courses | `make valbrume-iii` | `games/valbrume3/out/Descent.st` |
+| [Valbrume III · The Long Descent](games/valbrume3/README.md) | Game | Skiing prototype with 50 levels, seven mounts and ten practice courses | `make valbrume-iii` | `games/valbrume3/out/Descent.st` |
 | [Étincelle](games/etincelle/README.md) | Game | In development | `make etincelle` | `games/etincelle/out/Etincelle.st` |
 | [NeoST Megademo II](demos/neostmegademo2/README.md) | Demo | In development | `make megademo2` | `demos/neostmegademo2/out/NeoST Megademo II.st` |
 | [Scrolling](demos/neostmegademo2/SCROLLING.md) | Demo | In development | `make scrolling` | `demos/neostmegademo2/out/Scrolling.st` |

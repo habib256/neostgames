@@ -1,5 +1,5 @@
-# Le jeu ne stocke que les lignes avec relief. Le dernier bloc de cinq
-# colonnes peut commencer au groupe 19 : quatre groupes de raccord suffisent.
+# Le jeu ne stocke que les lignes avec relief. Une ligne a exactement
+# la largeur de l'écran, le moteur boucle le panorama à la colonne 20.
 require_relative 'encres'
 W,H=320,188
 CIEL=30 # lignes toujours vides, comme CIEL_VIDE dans rendu.i
@@ -35,20 +35,22 @@ def panorama(nom,haut,contree,marge=0,seuil=45)
   # Plus bas, entre deux sommets, l'horizon passe à la neige pâle.
   (63...H).each{|y|W.times{|x|(ciel[y][x]=false;img[y][x]=contree==GROTTE ? [36,0,36] : [182,219,255]) if ciel[y][x]}}
   raise "#{nom}: mountains in the empty sky" unless ciel.first(CIEL).all?(&:all?)
-  # Trame ordonnée légère entre les deux encres les plus proches.
-  niveaux=(1..15).reject{|i|i==13}.map{|i|[i,rvb(encres(contree)[i]).map{|v|v*255/7.0}]}
+  # Réserver les contours les plus sombres, le rouge des balises et
+  # l'or des runes au premier plan. La brume ne touche que le panorama.
+  niveaux=[2,3,5,6,7,8,11,12,14,15].map{|i|[i,rvb(encres(contree)[i]).map{|v|v*255/7.0}]}
+  brume,part=contree==GROTTE ? [[100,108,178],0.13] : [[182,194,235],0.23]
   bayer=[[0,8,2,10],[12,4,14,6],[3,11,1,9],[15,7,13,5]]
   sortie=img.each_with_index.map do |l,y|
     l.each_with_index.map do |c,x|
       next 0 if ciel[y][x]
-      d=(bayer[y&3][x&3]-7.5)*1.5
-      r,g,b=c.map{|v|v+d}
+      d=(bayer[y&3][x&3]-7.5)*0.75
+      r,g,b=mele(c,brume,part).map{|v|v+d}
       niveaux.min_by{|_,(u,v,w)|3*(r-u)**2+5*(g-v)**2+2*(b-w)**2}.first
     end
   end
   File.open("out/#{nom}.bin",'wb') do |f|
     sortie.drop(CIEL).each do |l|
-      (l+l[0,64]).each_slice(16){|b|f.write(4.times.map{|p|b.reduce(0){|m,c|m*2+c[p]}}.pack('n4'))}
+      l.each_slice(16){|b|f.write(4.times.map{|p|b.reduce(0){|m,c|m*2+c[p]}}.pack('n4'))}
     end
   end
   pal=encres(contree).map{|s|rvb(s).map{|v|v*36}}

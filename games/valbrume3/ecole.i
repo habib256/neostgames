@@ -163,10 +163,15 @@ PanExercice
     bsr Fiche
     lea ModEcole,a0
     bsr Modele
-    move.b Choix+1,d0
-    add.b #'0',d0
-    move.b d0,Ligne+12
-    move.b #'0'+NbExercices,Ligne+14
+    moveq #0,d0
+    move.w Choix,d0
+    moveq #1,d1
+    lea Ligne+14,a1
+    bsr Chiffre
+    moveq #NbExercices,d0
+    moveq #1,d1
+    lea Ligne+17,a1
+    bsr Chiffre
     tst.l Exercice
     bne.s .entete
     tst.l (a5)
@@ -239,7 +244,7 @@ JaugeEcole
     moveq #13,d7
     bra EcritTexte
 
-ModEcole dc.b '   PRACTICE 0/0    400 M    '
+ModEcole dc.b '   PRACTICE 00/00   400 M   '
 ModProgres dc.b '      GOAL 0/0 000M LEFT    '
 ModVierge dc.b '     CLEAR TO SET A BEST    '
 ModParcours dc.b '  LEFT / RIGHT  CHANGE MODE '

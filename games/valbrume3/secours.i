@@ -98,6 +98,8 @@ SurveilleFront
     move.l #AideTurbo,Alerte
     rts
 .glisse
+    cmp.w #M_DRAGON,Monture
+    beq .fin
     cmp.w #2,Monture
     beq .fin
     tst.w Monture

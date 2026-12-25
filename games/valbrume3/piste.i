@@ -609,6 +609,14 @@ PlaceLibre
     dbra d7,.cherche
     rts
 .place
+    ; Ne jamais tasser les cases : la parité et l'ordre des contacts
+    ; comptent. Seules les cases jamais atteintes peuvent être sautées.
+    moveq #NbObjets-1,d0
+    sub.w d7,d0
+    cmp.w DernierObjet,d0
+    bls.s .ecrit
+    move.w d0,DernierObjet
+.ecrit
     move.l d1,d0
     lsl.l #4,d0
     move.l d0,(a0)+
@@ -637,6 +645,9 @@ PoseRecord
 Bifurcation
     cmp.w #1,Niveau
     bne.s .pose
+    tst.w AideChoix
+    bne.s .pose
+    move.w #1,AideChoix
     lea BanChoix,a0
     bsr Message
     move.w #75,DureeMessage
@@ -799,7 +810,8 @@ Rencontres
     beq.s .paires
     lea OTaille(a5),a5
 .paires
-    moveq #NbObjets/2-1,d7
+    move.w DernierObjet,d7
+    lsr.w #1,d7
 UnObjet
     move.w OT(a5),d4
     beq Suivant
@@ -916,6 +928,8 @@ Sommet
     bne Suivant
     ; Le relief seul ne donne pas de combo.
     cmp.w #2,Monture
+    beq.s .couronne
+    cmp.w #M_DRAGON,Monture
     beq.s .couronne
     ; Dans la leçon de vol, seule la trajectoire du corbeau compte.
     tst.l Exercice
@@ -1049,6 +1063,8 @@ Rocher
     beq.s .franchit
     cmp.w #3,Monture
     beq.s .franchit
+    cmp.w #M_OURS,Monture
+    beq.s .franchit
     move.w Super,d2
     or.w Repit,d2
     or.w Chute,d2
@@ -1125,7 +1141,9 @@ Rocher
     bhi Suivant
     tst.w Repit
     bne Suivant
-    ; Bélier et yéti pulvérisent les rochers.
+    ; Bélier, yéti et ours pulvérisent les rochers.
+    cmp.w #M_OURS,Monture
+    beq.s Fracas
     cmp.w #1,Monture
     beq.s Fracas
     cmp.w #3,Monture
