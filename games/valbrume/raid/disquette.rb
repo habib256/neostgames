@@ -2,7 +2,7 @@
 require 'fileutils'
 require 'open3'
 require 'tmpdir'
-require_relative 'controle_attente'
+require_relative 'controle_quais'
 
 root = ENV.fetch('NEOST_ROOT')
 source = File.expand_path('../out/Raid.st', __dir__)
@@ -28,7 +28,8 @@ def escales(path)
   blocs=4.times.map do |i|
     size=data.unpack1("@#{4+8*i}N")
     offset+=size
-    RaidPack.verifie(data.byteslice(offset-size,size))
+    bloc=RaidPack.verifie(data.byteslice(offset-size,size))
+    i<3 ? ControleQuais.plans(bloc) : bloc
   end
   blocs[2].byteslice(128*160..)+blocs[3]
 end
@@ -81,7 +82,7 @@ end
 
 def check_loading(prefix, machine, t)
   titre=File.binread(File.join(__dir__,'../out/titre.dat'))
-  tableau=RaidPack.verifie(File.binread(File.join(__dir__,'../out/attente.dat')))
+  tableau=File.binread(File.join(__dir__,'../out/attente.vue'))
   raise 'Invalid packed title' unless tableau.start_with?(titre) && tableau.bytesize==32000
   image=capture(prefix,t-2500)
   encres=check_picture(image,tableau,'opening artwork')

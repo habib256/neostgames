@@ -41,9 +41,11 @@ Dir.mktmpdir('valbrume-save-') do |w|
       Dir["#{dir}/*"].reject{|f|f.end_with?('PRG')}.sort.map{|f|File.binread(f)}
     end
     raise 'Unexpected default write' unless run.call(change:false).empty?
-    a = profil(1,1,0)
+    # Le PRG de développement démarre en Normal (code 1) depuis la RC30.
+    # Deux pressions successives sur Bas donnent Hard (2), puis Easy (0).
+    a = profil(1,2,0)
     raise 'First save' unless run.call==[a]
-    b = profil(2,2,0)
+    b = profil(2,0,0)
     raise 'Reload difficulty' unless run.call==[a,b]
     one,two = Dir["#{dir}/*"].reject{|f|f.end_with?('PRG')}.sort
     raise 'Read-only disk' unless run.call(ro:true)==[a,b]

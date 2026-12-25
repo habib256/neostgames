@@ -134,10 +134,9 @@ MineSprite
     cmp.w #152*160,d0
     blo.s .complet
     ; Pendant la chute, borner la peinture ET sa restauration à la page.
-    moveq #0,d2
     move.w #31999,d2
     sub.w d0,d2
-    divu #160,d2
+    LigneEcran d2
     cmp.w d7,d2
     bhs.s .complet
     move.w d2,d7

@@ -1,6 +1,8 @@
-# Valbrume · The Goblin Raid · RC29
+# Valbrume · The Goblin Raid · 1.1
 
-Démarre sur une copie inscriptible de la disquette Valbrume-RC29.st avec un Atari ST ou STE couleur de 1 Mio. Le jeu garde la fréquence choisie par le TOS, 50 Hz en PAL ou 60 Hz en NTSC. Les mouvements et le combat vont plus vite à 60 Hz.
+Démarre sur une copie inscriptible de la disquette [Valbrume.st](../../releases/Valbrume.st) avec un Atari ST ou STE couleur de 1 Mio. Le jeu garde la fréquence choisie par le TOS, 50 Hz en PAL ou 60 Hz en NTSC. Les mouvements et le combat vont plus vite à 60 Hz.
+
+Le numéro **v1.1** apparaît en bas à droite de l’écran de chargement. Pour reprendre ta partie, copie les fichiers `VALBRM1.SAV` et `VALBRM2.SAV` présents sur ton ancienne disquette à la racine de la nouvelle. Si tu n’en as qu’un, il suffit.
 
 ## Nouveautés de la RC29
 

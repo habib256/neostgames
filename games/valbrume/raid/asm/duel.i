@@ -199,7 +199,7 @@ ContreRoyal
     clr.w Puissance
     jmp Lance
 .blesse
-    bsr BlesseNain
+    jsr BlesseNain
     tst.w Coeurs
     beq.s .fin
     tst.w RoiStyle

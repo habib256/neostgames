@@ -58,6 +58,18 @@ Lance
     move.l a6,a1
     bsr NgRestaurePredictions
     endc
+    ifd LAYOUT
+    ; Après les relogements stockés, dans la BSS que .nettoie va effacer.
+    ifd PAIRS
+    movea.l a6,a2
+    adda.l #LayoutWork,a2
+    bsr NgPairsInit
+    else
+    movea.l a6,a1
+    adda.l #LayoutWork,a1
+    endc
+    include "layout.i"
+    endc
     move.l a6,a0
     adda.l #TailleImage,a0
     move.l (a0)+,d1
@@ -99,6 +111,12 @@ STUB equ 1
     ifd PREDICTION
     include "prediction.i"
 TablePrediction incbin "prediction.bin"
+    endc
+    ifd PAIRS
+    include "pairs.i"
+    endc
+    ifd SPLIT
+    include "interleave.i"
     endc
 .boucle
     clr.w (a0)+

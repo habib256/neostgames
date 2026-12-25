@@ -101,15 +101,48 @@ module ControleQuais
   # lot est aligné sur un secteur, même quand le premier est incomplet.
   def bloc_quai(indice)
     banque=File.binread('out/PORT.PAK')
-    raise 'Wrong harbor bank' unless banque.start_with?('VBPA')
+    raise 'Wrong harbor bank' unless banque.start_with?('VBPC')
     tailles=banque[4,14*8].unpack('N*').each_slice(2).map(&:first)
     lot=banque[116,4].unpack1('N')
     debut=tailles.take(indice).sum
     debut+=(-lot)%512 if debut>=lot
     bloc=RaidPack.verifie(banque[512+debut,tailles[indice]])
-    return bloc unless [5,6].include?(indice)
-    pas=indice==5 ? 4 : 2
+    case indice
+    when 0..4,12 then plans(bloc)
+    when 5 then cumul(entrelace(bloc,4))
+    when 6 then motifs(bloc[0...-14960],true)+entrelace(bloc[-14960..],2)
+    when 7 then bloc[0,480]+plans(bloc[480..])
+    when 8
+      reste=cumul(entrelace(bloc,4))
+      reste[0,80]+File.binread('out/chute.dat',5228,40)+reste[80..]
+    when 9 then File.binread('out/chute.simple',6500)+motifs(bloc,false)
+    when 10,11 then entrelace(bloc,2)
+    else bloc
+    end
+  end
+
+  def entrelace(bloc,pas)
     bloc.bytes.each_slice(bloc.size/pas).to_a.transpose.flatten.pack('C*')
+  end
+
+  def cumul(bloc)
+    mots=bloc.unpack('n*')
+    (2...mots.size).each{|i|mots[i]=(mots[i]+mots[i-2]) & 65535}
+    mots.pack('n*')
+  end
+
+  def motifs(bloc,colonnes)
+    n=bloc.size/5
+    masques=bloc[0,n]
+    masques=entrelace(masques,2) if colonnes
+    couleurs=plans(bloc[n..])
+    (n/2).times.map{|i|masques[2*i,2]+couleurs[8*i,8]}.join
+  end
+
+  def plans(bloc)
+    bloc.bytes.each_slice(8).flat_map do |ligne|
+      4.times.map{|p|ligne.reduce(0){|v,c|(v<<2)|(c[p+4]<<1)|c[p]}}
+    end.pack('n*')
   end
 
   def coque(loin)

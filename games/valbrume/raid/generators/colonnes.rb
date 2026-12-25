@@ -73,6 +73,9 @@ reperes=cadres.map.with_index do |cadre,i|
   raise 'Hero frame offset overflow' if debut>32767
   cadre.pack('C4')+[debut].pack('n')
 end
+# Le cache de Bram compare l'adresse de la première ligne, le sens et
+# le décalage. Un même segment doit aussi garder la même hauteur de départ.
+raise 'Ambiguous hero cache key' unless reperes.uniq.size==extraits.size
 reperes.each_with_index do |entree,i|
   _,_,haut,hauteur,debut=entree.unpack('C4n')
   mots=liste.byteslice(debut,(hauteur+1)*2).unpack('s>*')
@@ -171,3 +174,4 @@ inverse=File.binread('out/inverse.dat').bytes
   colonnes("#{nom}.col",blocs) unless nom.start_with?('port/')
 end
 colonnes('tireurs.col',File.binread('out/tireurs.simple').bytes.each_slice(10).to_a)
+colonnes('tireurs.adresses',File.binread('out/tireurs.idx').bytes.each_slice(2).to_a)

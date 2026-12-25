@@ -1,6 +1,8 @@
 # Les quartiers du port. Une seule phase de chaque plan voyage sur la
 # disquette. Le 68000 compose les autres au changement de quartier.
 require_relative '../../../../sdk/tools/pack'
+require_relative 'transport'
+require_relative '../../../../sdk/tools/storage'
 
 module Quartiers
   # Les trois encres du ciel sont aussi celles des reflets mobiles.
@@ -369,26 +371,21 @@ module Quartiers
   # Une même archive, deux plans de rangement. Au titre, le 68000
   # fabrique une phase à la demande. Les autres phases et la quatrième
   # page d'écran sont libres jusqu'au premier combat.
-  def place(blocs,limites,bases)
-    tailles=blocs.map{|b|b.size+b.size%2}
-    choix=[0,1,2].repeated_permutation(blocs.size).max_by do |p|
-      reste=limites.dup
-      tailles.each_with_index{|l,i|reste[p[i]]-=l}
-      reste.min
+  def adresse(part,bases)
+    b,offset=part
+    "#{bases.fetch(b)}+#{offset}"
+  end
+
+  def table(plan,bases,blocs)
+    plan.parts.each_with_index.map do |parts,i|
+      base=parts.size==1 ? adresse(parts.first,bases) : 'FinVuePort'
+      "    dc.l #{base}\n    dc.w #{blocs[i].size}"
     end
-    pos=[0,0,0]
-    table=choix.each_with_index.map do |b,i|
-      ligne="    dc.l #{bases[b]}+#{pos[b]}\n    dc.w #{blocs[i].size}"
-      pos[b]+=tailles[i]
-      ligne
-    end
-    raise 'District storage overflow' if pos.zip(limites).any?{|n,l|n>l}
-    [table,pos]
   end
 
   def construit
     teintes=StringIO.new(''.b)
-    blocs=VUES.each_with_index.map do |(nom,source,y,h,*couleurs),i|
+    vues=VUES.each_with_index.map do |(nom,source,y,h,*couleurs),i|
       n=i+1
       teintes.write(couleurs.pack('n*'))
       fond=StringIO.new(''.b)
@@ -406,29 +403,56 @@ module Quartiers
       File.binwrite("out/port/#{nom}.dat",data.string)
       # Rapprocher les pixels voisins avant la recherche de répétitions.
       # Le même rangement est réversible sur les masques de la frise.
-      paires=data.string.unpack('n*').each_slice(4).flat_map do |a,b,c,d|
-        15.downto(0).map{|k|a[k]+2*b[k]+4*c[k]+8*d[k]}
-      end.each_slice(2).map{|a,b|16*a+b}.pack('C*')
-      code=RaidPack.compresse(paires,lazy:true,depth:256)
-      raise 'Invalid district stream' unless RaidPack.verifie(code)==paires
-      puts "Harbor #{nom} #{data.size} -> #{code.size} bytes"
-      code
+      data.string
     end
+    # Banc SDK PAL des deux lectures de la grotte, hors FDC. Les autres
+    # quartiers ont un seul format, leur coût commun ne pèse pas sur le choix.
+    grotte=VUES.index{|vue|vue.first=='grotto'}
+    variantes={}
+    RaidPack.with_optimal do |encoder|
+      vues.each_with_index do |data,i|
+        code=encoder.call(Transport.paires(data))
+        variantes[i]=[{stream:code,bytes:code.size+code.size%2,ms:i==grotte ? 313 : 0}]
+        next unless i==grotte
+        brut=encoder.call(data)
+        variantes[i]<<{stream:brut,bytes:brut.size+brut.size%2,ms:118,direct:true}
+      end
+    end
+    stockage=NgSelect::Storage
+    budget=stockage.align(variantes.values.sum{|v|v.first[:bytes]},1024)+1024
+    choix=stockage.select(variantes,files:{port:[[0,variantes.keys]]},budget:budget) do |selection|
+      tailles=selection.values.map{|v|v[:bytes]}
+      jeu=stockage.place(tailles,[23680,26624,25726],variable:2,fragment:true)
+      visite=stockage.place(tailles,[7*4608,7*3328,30720])
+      [jeu,visite] if jeu && visite
+    end
+    raise 'District storage overflow' unless choix
+    jeu,balade=choix.placement
+    direct=choix.choices.find{|_,v|v[:direct]}&.first || -1
+    blocs=choix.choices.values.map{|v|v[:stream]}
+    blocs.each_with_index{|code,i|puts "Harbor #{VUES[i].first} #{vues[i].size} -> #{code.size} bytes"}
     File.binwrite('out/marees.pal',teintes.string)
-    # Les trois réserves sont libres uniquement après le duel. Les 108
-    # premières lignes du val restent en place pour l'écran de retour.
-    # Préférer une répartition équilibrée. Un mot de bourrage ne fait
-    # jamais partie de la longueur passée au décodeur.
-    table,pos=place(blocs,[23680,26624,27500],%w[ReserveMarche ReserveCale Couronnebas])
-    visite,_=place(blocs,[7*4608,7*3328,30720],%w[Village+4608 Berges+3328 Escales])
+    bases=%w[ReserveMarche ReserveCale Couronnebas]
+    table=table(jeu,bases,blocs)
+    visite=table(balade,%w[Village+4608 Berges+3328 Escales],blocs)
+    pos=jeu.used
+    fragments=jeu.parts.find{|parts|parts.size>1} || []
+    raise 'Split district exceeds bridge' if fragments.sum(&:last)>47104-27600
+    raise 'Too many split districts' if jeu.parts.count{|parts|parts.size>1}>1
     flux=blocs.map{|b|b.ljust(b.size+b.size%2,"\0")}.join
     flux << "\0"*(-flux.size%512)
-    somme=flux.each_byte.reduce(0){|s,b|(((s<<1)|(s>>31))+b)&0xffffffff}
+    somme=Transport.somme(flux)
     File.open('out/marees.i','w') do |f|
       f.puts "LectureMarees equ #{flux.size}", "SommeMarees equ $#{somme.to_s(16)}"
       f.puts "StockRoi equ #{pos[2]}", "StockCale equ #{pos[1]}", "StockMarche equ #{pos[0]}"
       f.puts table
       f.puts 'PlansBalade',visite
+      f.puts "QuartierDirect equ #{direct}", "NbFragments equ #{fragments.size}"
+      f.puts 'ChargementPort'
+      jeu.parts.each do |parts|
+        f.puts 'FragmentsPort' if parts.size>1
+        parts.each{|part|f.puts "    dc.l #{adresse(part,bases)}", "    dc.w #{part.last}"}
+      end
     end
     File.binwrite('out/marees.dat',flux)
     puts "Harbor district bank #{flux.size} bytes"

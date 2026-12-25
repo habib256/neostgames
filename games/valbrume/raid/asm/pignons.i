@@ -18,48 +18,45 @@ DecaleMaisons
     bsr.s RangeesPignons
     bra.s MasquesPignons
 RangeesPignons
-.ligne
     move.l a1,a2
-    moveq #14,d6
-.mot
-    rept 4
-    move.w (a1)+,d0
-    swap d0
-    move.w 6(a1),d0
-    lsl.l d2,d0
-    swap d0
-    move.w d0,(a0)+
-    endr
-    dbra d6,.mot
-    rept 4
-    move.w (a1)+,d0
-    swap d0
-    move.w (a2)+,d0
-    lsl.l d2,d0
-    swap d0
-    move.w d0,(a0)+
-    endr
-    dbra d7,.ligne
+    move.l a0,a1
+    moveq #59,d5
+    bsr DecaleSansRaccord
+    move.l a1,a0
+    move.l a2,a1
     rts
-MasquesPignons
+
+BoucleToits macro
     moveq #15,d7
-.masque
+.masque\@
     move.l a1,a2
     moveq #14,d6
-.bits
+.bits\@
     move.l (a1),d0
+    ifeq \1
     lsl.l d2,d0
     swap d0
+    else
+    lsr.l d2,d0
+    endc
     move.w d0,(a0)+
     addq.l #2,a1
-    dbra d6,.bits
-    move.w (a1)+,d0
-    swap d0
-    move.w (a2),d0
-    lsl.l d2,d0
-    swap d0
+    dbra d6,.bits\@
+    GlissePlan \1,d2,(a1)+,(a2),d0
     move.w d0,(a0)+
-    dbra d7,.masque
+    dbra d7,.masque\@
+    endm
+MasquesPignons
+    cmp.w #8,d2
+    bhi.s .droite
+    BoucleToits 0
+    rts
+.droite
+    move.w d2,-(sp)
+    neg.w d2
+    add.w #16,d2
+    BoucleToits 1
+    move.w (sp)+,d2
     rts
 
 ; D0 abscisse, A0 ligne 84, D6 caméra conservée. Composer les seize

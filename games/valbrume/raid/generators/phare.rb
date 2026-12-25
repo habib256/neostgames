@@ -1,7 +1,7 @@
 # Le phare, le beffroi et la traversée. Une palette commune aux quatre
 # plans conserve les couleurs du nain et de la nef.
 require_relative 'depart'
-require_relative '../../../../sdk/tools/pack'
+require_relative 'transport'
 
 class Phare < Toile
   # Ordre des encres identique à celui de Bram et du bateau.
@@ -77,11 +77,7 @@ class Phare < Toile
   end
 
   def self.plans
-    [fond('790x493+1+1',320),fond('790x493+795+1',160),fond('790x493+1+498',320),adieu].map.with_index do |brut,k|
-      code=RaidPack.compresse(brut,lazy:true,depth:256)
-      puts "Lighthouse #{k}: #{brut.size} -> #{code.size}"
-      code
-    end
+    [fond('790x493+1+1',320),fond('790x493+795+1',160),fond('790x493+1+498',320),adieu]
   end
 
   # L’index conserve les seize phases de roulis. Deux phases peuvent
@@ -135,9 +131,10 @@ class Phare < Toile
         s.string
       end
     end
-    data=images.join
+    data=Transport.optimise([Transport.paires(images.join)]).first
+    taille=data.size
     data << "\0"*(-data.size%512)
-    File.write('out/adieux.i',"TailleAdieux equ #{data.size}\nTailleVisage equ #{w*h/2}\nHauteurVisage equ #{h}\nTeintesAdieux\n"+
+    File.write('out/adieux.i',"FluxAdieux equ #{taille}\nTailleAdieux equ #{data.size}\nSommeAdieux equ $#{Transport.somme(data).to_s(16)}\nTailleVisage equ #{w*h/2}\nHauteurVisage equ #{h}\nTeintesAdieux\n"+
       teintes.map{|p|'    dc.w '+p.map{|v|format('$%03x',v)}.join(',')}.join("\n")+"\n")
     # Quatre visages après les cloches balancées, deux après le lot du phare.
     raise 'Farewell exceeds actor memory' if 4*w*h/2+fuite.size+cloche_taille+2*8960>File.size('out/horde.blc')
@@ -154,14 +151,17 @@ class Phare < Toile
     bronze=StringIO.new(''.b)
     cloche.export(bronze,true)
     sprites=cale+bronze.string
-    parts=plans+[RaidPack.compresse(sprites,lazy:true,depth:256)]
+    images=plans
+    images[3]=Transport.paires(images[3])
+    parts=Transport.optimise(images+[Prediction.columns(sprites,2)])
+    images.each_with_index{|brut,k|puts "Lighthouse #{k}: #{brut.size} -> #{parts[k].size}"}
     pos=20
     index=parts.map{|s|debut=pos;pos+=s.size;[debut,s.size]}
     data=index.flatten.pack('n*')+parts.join
     data << "\0"*(-data.size%512)
     puts "Bell and ship: #{parts.last.size}, total #{data.size}"
     raise 'Finale exceeds actor memory' if data.size+2*LARGEUR_ADIEU*HAUTEUR_ADIEU/2>File.size('out/horde.dat') || sprites.size+2*8960>File.size('out/horde.blc')
-    somme=data.each_byte.reduce(0){|s,b|(((s<<1)|(s>>31))+b)&0xffffffff}
+    somme=Transport.somme(data)
     File.write('out/phare.i',"TaillePhare equ #{data.size}\nSommePhare equ $#{somme.to_s(16)}\nTailleFuite equ #{sprites.size}\nBronze equ Motifs+#{cale.size}\nCloches equ Motifs+TailleFuite\n")
     data
   end

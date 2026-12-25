@@ -14,6 +14,13 @@ class SondeValbrume
     end
   end
 
+  def self.amorce(w,disque,asm)
+    amorce="#{w}/AMORCE.PRG"
+    system(asm,'-m68000','-Ftos','-nosym','-no-opt','-o',amorce,'raid/amorce.s',out:File::NULL,exception:true)
+    system('mmd','-i',disque,'::AUTO',exception:true)
+    system('mcopy','-i',disque,amorce,'::AUTO/',exception:true)
+  end
+
   def initialize(w,machine,zone,banc,disquette=nil)
     @dossier="#{w}/c"
     @machine=machine
@@ -30,14 +37,14 @@ class SondeValbrume
     # disquette du jeu. Le bureau GEM occupe environ 28 Ko : lancé après
     # lui, le programme d'essai butait sur un plafond que la vraie
     # disquette ne connaît pas.
-    amorce="#{w}/AMORCE.PRG"
-    system(asm,'-m68000','-Ftos','-nosym','-no-opt','-o',amorce,'raid/amorce.s',out:File::NULL,exception:true)
-    system('mmd','-i',disque,'::AUTO',exception:true)
-    system('mcopy','-i',disque,amorce,'::AUTO/',exception:true)
+    self.class.amorce(w,disque,asm)
     # Les parcours rejoués sont calés sur le premier niveau de difficulté.
     options=%w[-DROUTE=1 -DRAID=1 -DCONTINENT=1 -DDifficulteDepart=0 -m68000 -Ftos -nosym -no-opt]
     options<<"-DBENCH=#{banc}" if banc
-    options.concat(%w[-DDISQUETTE=1 -DLANCEUR=1]) if disquette
+    if disquette
+      options.delete('-no-opt')
+      options.concat(%w[-DDISQUETTE=1 -DLANCEUR=1 -opt-size])
+    end
     system(asm,*options,'-L',listing,'-o',programme,'salle/salle.s',out:File::NULL,exception:true)
     FileUtils.cp('out/PORT.PAK',dossier)
     longueurs=File.binread(programme,8,2).unpack('N2')

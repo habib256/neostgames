@@ -1,5 +1,162 @@
 # Banc de Valbrume
 
+## Version 1.1 · transport et composition des décors
+
+Construire avec `make valbrume-i`. Mesures sur l’image de 720 Kio. Le marquage de la version ajoute 62 octets au lanceur. Le programme du jeu et les deux banques sont identiques aux fichiers mesurés avant ce marquage. Les tailles des banques incluent le remplissage des secteurs. L’espace libre provient de la FAT avant la première sauvegarde.
+
+| Octets | Deuxième série | Version 1.1 |
+| --- | ---: | ---: |
+| BRAM.PRG | 23 050 | 23 112 |
+| RAID.PRG comprimé | 392 480 | 393 120 |
+| VAL.PAK | 57 856 | 53 760 |
+| PORT.PAK | 243 200 | 223 232 |
+| Libres | 12 288 | 36 864 |
+| Texte | 86 996 | 87 068 |
+| Données | 726 022 | 725 484 |
+| BSS | 148 966 | 148 966 |
+| Total en RAM | 961 984 | 961 518 |
+| Marge sous le plafond de 965 034 octets | 3 050 | 3 516 |
+
+Les quatre lots du port prennent respectivement 90 624, 41 472, 15 360 et 75 776 octets. La réserve du roi passe de 25 726 à 25 188 octets malgré l'agrandissement de la grotte. Les trois fragments du marché occupent 2 480, 898 et 10 274 octets. Le nouveau programme de la disquette prend 962 494 octets sans optimisation VASM. Autoriser les branches courtes et les formes immédiates courtes dans les zones sélectionnées économise 976 octets. Le démarrage, la VBL, la musique, le prologue et la décompression restent assemblés avec les optimisations désactivées.
+
+### Mesure du rendu sur NeoST, PAL, 1 Mio
+
+Lancer `VALBRUME_I=1 SCENES=3 FRAMES=80 ruby raid/banc.rb` dans le dossier du jeu. Le banc porte sur les premières foulées de Bram. La préparation du fond inclut les phases manquantes calculées immédiatement. Le budget est de 160 256 cycles par trame.
+
+| Mesure | ST avant | ST après | STE après |
+| --- | ---: | ---: | ---: |
+| Cycles par image | 148 232 | 140 511 | 142 228 |
+| 95e centile | 181 500 | 178 668 | 185 984 |
+| Maximum | 294 760 | 297 340 | 237 852 |
+| Préparation du fond | 103 471 | 95 862 | 97 649 |
+| Dessin aligné de Bram | 22 479 | 22 206 | 22 222 |
+
+La moyenne sur ST baisse de 5,2 %. Des pointes dépassent encore le budget. Sur 300 VBL, le ST passe de 298 à 299 changements visibles et le STE reste à 298. Les deux atteignent X = 189, caméra = 37 538 et horloge = 337, avec un top de retard au maximum. À instant fixe, trois empreintes d’écran sur ST et deux sur STE divergent de la deuxième série dans les onze premiers relevés. Toutes les empreintes suivantes correspondent. Le test des frises vérifie séparément les pixels sur les raccords et les inversions du sens de marche.
+
+### Vérifications en émulation
+
+Depuis le dossier du jeu, après la construction et avec les chemins de VASM et NeoST exportés, lancer les contrôles suivants.
+
+```sh
+ruby raid/frises.rb
+ruby raid/transport.rb
+VALBRUME_I=1 ruby raid/disquette.rb
+VALBRUME_I=1 ruby raid/voyage.rb
+MACHINE=st ruby raid/traversee_test.rb out/Continent.st
+```
+
+Le démarrage, le prologue, le menu et la sortie passent sur ST et STE à 50 et 60 Hz. Sur ST PAL, les onze panoramas de la visite changent à chaque trame sur les intervalles mesurés. Le contrôle compare les cinq plans à six reprises par décor. Les 76 comparaisons de données en mémoire couvrent aussi le second chargement du port. Sur une copie de la disquette, les 47 rencontres mènent au générique. Le contrôle vérifie ensuite les 74 octets du profil par sa taille et son CRC, puis retrouve les rangs, les médailles et le niveau débloqué après redémarrage.
+
+### Coûts isolés des lecteurs
+
+Sur le lot de référence de 182 317 octets, les sommes de contrôle du port et des quartiers prennent 5 381 224 cycles contre 8 752 416 sur ST et STE, soit 421 ms de moins. Le lecteur de la grotte passe de 2 507 588 à 944 112 cycles, soit 195 ms de moins. Ces deux mesures excluent le FDC et la génération des phases. Les conversions supplémentaires des autres banques ont aussi un coût. Les durées isolées ne prédisent donc pas le temps de chargement total.
+
+## Deuxième série après la RC30 · banques et défilement
+
+Construire avec `make valbrume-i`. La colonne « Avant » correspond à la première série ci-dessous. Les deux disquettes ont 80 pistes et 720 Kio. Les fichiers gagnent 6 793 octets. L'arrondi aux grappes de 1 Kio laisse six grappes libres supplémentaires. Le programme conserve les mêmes 47 rencontres et le même format de sauvegarde.
+
+| Octets | Avant | Après |
+| --- | ---: | ---: |
+| BRAM.PRG | 25 057 | 23 050 |
+| RAID.PRG comprimé | 394 194 | 392 480 |
+| VAL.PAK | 57 856 | 57 856 |
+| PORT.PAK | 246 272 | 243 200 |
+| Libres avant sauvegarde | 6 144 | 12 288 |
+| Texte | 86 822 | 86 996 |
+| Données | 726 882 | 726 022 |
+| BSS | 148 966 | 148 966 |
+| Total en RAM | 962 670 | 961 984 |
+| Marge sous le plafond de 965 034 octets | 2 364 | 3 050 |
+
+Le programme autonome pèse 819 245 octets avant compression. Sur ce même fichier, `--dense --rasters` donne 394 162 octets et `--dense-deep --rasters` en donne 392 480. Le gain de 1 682 octets vient de la recherche sur l'hôte. Le décodeur embarqué et ses 5 408 octets de travail restent identiques.
+
+Les banques externes restent en RaidPack. Avec le découpage optimal des jetons, le lot principal du port occupe 108 544 octets, le phare 43 008, les adieux 16 896 et les six quartiers 74 752, alignements compris. Le placement des quartiers réduit la réserve partagée avec le roi de 26 586 à 25 726 octets. Les 29 blocs restitués, les six portraits et la peinture du lanceur sont identiques à la première série.
+
+### Décompression et conversion
+
+Sur ST et STE émulés en PAL, le [banc du sélecteur](../../../sdk/benchmarks/select.rb) contrôle chaque octet après exécution du lecteur assemblé. La mesure comprend l'initialisation des tables et le retour aux quatre plans. Elle exclut les lectures du lecteur A et la création des phases suivantes.
+
+| Image, format et lecteur | Cycles | Durée |
+| --- | ---: | ---: |
+| Marché, anticipation RaidPack et table SDK de 1 Kio | 3 083 536 | 384,8 ms |
+| Marché, optimal rapide et table SDK de 1 Kio | 2 673 216 | 333,6 ms |
+| Marché, optimal rapide et table SDK de 4 Kio | 2 382 056 | 297,3 ms |
+| Lanceur, optimal rapide et table SDK de 1 Kio | 3 359 736 | 419,3 ms |
+| Lanceur, optimal rapide et table SDK de 4 Kio | 3 015 776 | 376,4 ms |
+
+Pour le marché, la seule décompression du flux en paires passe de 163,7 à 112,5 ms sur ST. Le passage à la table large économise ensuite 36,3 ms sur le lecteur complet. Le lanceur économise de la place avec les paires, au prix d'une conversion. Sur le même banc, sa peinture en plans bruts avec le lecteur optimal rapide demande 124,5 ms et 24 558 octets avec le lecteur, contre 22 373 octets avec les paires larges.
+
+### Rendu sur NeoST, PAL, 1 Mio
+
+Le banc 3 démarre la mesure 36 VBL après l'installation du vecteur vertical, désormais à la trame 193 sur ST et 694 sur STE. Sur 300 VBL, les deux machines terminent à X = 189, caméra = 37 538 et horloge = 337, avec un retard maximum d'un top.
+
+| Mesure | Avant | Après |
+| --- | ---: | ---: |
+| ST, pages sur 300 VBL | 296 | 299 |
+| ST, changements visibles sur 300 VBL | 295 | 298 |
+| STE, pages sur 300 VBL | 297 | 298 |
+| STE, changements visibles sur 300 VBL | 296 | 298 |
+| ST, cycles moyens par image sur 80 VBL | 155 716 | 148 232 |
+| ST, 95e centile | 218 180 | 181 500 |
+| ST, préparation du fond par image | 110 727 | 103 471 |
+
+Le 95e centile dépasse encore les 160 256 cycles d'une VBL. Pour reproduire la mesure des cycles, lancer `VALBRUME_I=1 SCENES=3 FRAMES=80 MACHINES=st ruby raid/banc.rb` depuis le dossier du jeu. Le [contrôle des frises](frises.rb) compare les 256 abscisses des quatre décors sur un fond alterné, puis les 16 phases des bandes avec raccord, des berges, des toits et de leurs masques. La forêt possède deux lignes entièrement opaques et la ville cinq.
+
+Les copies de la disquette ont passé le démarrage, le prologue, le menu, la difficulté, l'entrée en jeu et le retour au bureau sur ST et STE à 50 et 60 Hz. Sur ST PAL, les bancs 28 à 30 ont vérifié les transitions. Le banc 19 a contrôlé les trois coups, les douze réponses, les six portraits et le retour au menu. La disquette publiée dans `releases` reste celle de la RC30.
+
+Sur la construction de contrôle précédant le passage d'un appel de `CopieRoute` en adressage absolu, la visite des onze lieux donne 50 changements visibles par seconde pour chacun des onze intervalles de 450 VBL. Le test vérifie les cinq plans de chaque vue puis le départ d'Eira. La campagne intégrale et les essais sur machine physique restent à effectuer.
+
+## Première série après la RC30
+
+Les tailles ci-dessous viennent des fichiers FAT et des sections du programme 68000. La construction utilise `make valbrume-i`. La disquette publiée reste la référence de la RC30.
+
+| Octets | RC30 | Développement |
+| --- | ---: | ---: |
+| BRAM.PRG | 25 057 | 25 057 |
+| RAID.PRG comprimé | 408 364 | 394 194 |
+| VAL.PAK | 57 856 | 57 856 |
+| PORT.PAK | 251 904 | 246 272 |
+| Image de disquette | 755 712 | 737 280 |
+| Libres avant sauvegarde | 5 120 | 6 144 |
+| Texte | 86 004 | 86 822 |
+| Données | 726 882 | 726 882 |
+| BSS | 147 532 | 148 966 |
+| Total en RAM | 960 418 | 962 670 |
+
+Les fichiers gagnent 19 802 octets avant arrondi aux grappes. La disquette passe de 82 à 80 pistes. Sur une machine de 1 Mio, le programme garde 2 364 octets sous le plafond de `raid/memoire.rb`, qui inclut déjà la réserve de pile. Bram conserve les deux derniers dessins décalés. La clé combine l'adresse des lignes partagées, le décalage et le sens. Pendant le film du phare, la table de grossissement des visages occupe le deuxième emplacement.
+
+En course, les pièces hautes des champs, des bois et de la ville se restaurent depuis le panorama fixe. Les frises et les arches privilégient les phases à venir dans le sens de la caméra. Le découpage aux bords utilise une table de 240 octets pour les cinq groupes de chaque ligne de sprite. Pour le roi, le générateur sépare les groupes selon les plans à colorer et regroupe les plages opaques par une, deux ou trois colonnes.
+
+### Comparaison en émulation
+
+NeoST, 68000, 1 Mio, PAL, TOS 1.04 UK sur ST et 1.62 UK sur STE. Le banc 3 démarre en pleine course dans les champs, avec une pièce à hauteur de saut. Les 300 VBL mesurées commencent 36 trames après l'installation du vecteur vertical. Chaque changement d'empreinte vidéo compte pour une nouvelle image. Les quatre parcours finissent à X = 189, caméra = 37 538 et horloge = 337, avec au plus un top de retard pendant la mesure.
+
+| Changements sur 300 VBL | RC30 | Développement |
+| --- | ---: | ---: |
+| ST, pages | 267 | 296 |
+| ST, images | 266 | 295 |
+| STE, pages | 266 | 297 |
+| STE, images | 265 | 296 |
+
+Cycles par appel sur ST pendant les 80 premières VBL de chaque banc. Une VBL représente 160 256 cycles. Les mesures de l'image complète incluent les sous-routines. Le nombre d'images terminées peut varier dans une fenêtre.
+
+| Scène et mesure | RC30 | Développement |
+| --- | ---: | ---: |
+| 3 · Course, moyenne par image | 215 785 | 155 716 |
+| 3 · Course, 95e centile | 340 484 | 218 180 |
+| 3 · Préparation du fond, moyenne | 168 301 | 110 727 |
+| 2 · Duel, moyenne par image | 131 334 | 115 860 |
+| 2 · Dessin du roi, moyenne | 71 292 | 56 556 |
+| 2 · Pose décalée de Bram, moyenne | 26 589 | 25 719 |
+| 11 · Dessin des adversaires, moyenne | 62 377 | 59 377 |
+| 12 · Dessin des adversaires, moyenne | 71 578 | 68 740 |
+
+Le banc 3 conserve des pointes au-delà d'une VBL. La mesure porte sur la course dans les champs et ne garantit pas 50 images par seconde sur tout le jeu. Le test `raid/objets.rb` vérifie la cadence de cette course, puis le ramassage pendant un saut avec une flèche en vol et l'absence de pièce fantôme sur les quatre pages.
+
+Sur l'hôte, la comparaison des deux programmes après inversion des filtres retrouve les quatre images, les chutes, les index des tireurs et les 1 653 groupes de masques et de couleurs des 19 calques du roi. Les 14 blocs décodés du port correspondent aussi à la RC30. Les 136 704 derniers octets de la banque, qui contiennent le phare, les adieux et les quartiers, restent identiques.
+
+Sur des copies de la disquette, ST et STE ont passé le démarrage, le prologue, le menu, le changement de difficulté, l'entrée en jeu et le retour au bureau à 50 et 60 Hz. Sur ST PAL, les bancs 28 à 30 ont vérifié les sorties et les entrées de scène. Le banc 19 a contrôlé les cloches, les réponses, les six portraits et le retour au menu après le générique. La campagne complète et le matériel physique restent à contrôler pour cette construction.
+
 ## RC29 · campagne et défilement
 
 Image de 720 Kio, 4 096 octets libres avant sauvegarde. SHA-256 de la disquette `fe59bf650c1c6bdeee2d8fa553c8f6ad5bb3fdfd95628dfc134bac770cd86b59`.
@@ -36,8 +193,14 @@ Pour le premier épisode, générer les banques avec `make valbrume-i` à la rac
 Depuis `games/valbrume`, lancer ensuite `VALBRUME_I=1 ruby raid/banc.rb`.
 Le script utilise le même VASM, NeoST headless, mtools et
 les ROM locales que le test du jeu. Il assemble dans un répertoire temporaire,
-y installe un disque vide et un C isolé, et lit la trace au fil de l'eau.
+y installe une disquette d'amorçage et un C isolé, et lit la trace au fil de l'eau.
 Aucun fichier de jeu existant n'est monté en écriture.
+
+Pour reproduire les fenêtres de 80 VBL, le banc du premier épisode utilise le niveau de difficulté initial du jeu, le dossier AUTO et les 14 000 octets de miroirs de la disquette. Depuis `games/valbrume`, avec `NEOST_ROOT` et `VASM` exportés, lancer
+
+```sh
+VALBRUME_I=1 MACHINES=st SCENES="3 2 12 11 1" EXTRA=0 FRAMES=80 ruby raid/banc.rb
+```
 
 ## Progression et sauvegarde sur le Continent
 
@@ -47,9 +210,9 @@ dans les champs. Le banc 38 vérifie aussi sur la capture les cinq cœurs,
 le compteur 3/5 et la consigne de projection. Le banc 40 contrôle la chute depuis le pont et le banc
 22 les deux issues de la poursuite au marché.
 
-Le programme comprimé occupe 406 868 octets. Le catalogue racine de
-Continent.st occupe trois secteurs, soit 48 entrées. Il reste 4 096 octets
-libres avant la première sauvegarde. Avec deux Kio libres, le jeu pouvait
+Le catalogue racine de Continent.st occupe trois secteurs, soit 48 entrées.
+Le budget impose quatre grappes libres avant la première sauvegarde.
+Avec deux Kio libres, le jeu pouvait
 atteindre le générique sans enregistrer le profil. Pour contrôler le disque,
 lancer `MACHINE=st ruby raid/traversee_test.rb out/Continent.st` puis
 répéter avec `MACHINE=ste`. Vérifier la relecture des exploits après

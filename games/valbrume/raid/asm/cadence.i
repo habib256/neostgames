@@ -12,7 +12,7 @@
 .pont
     move.l PontManquant,d1
     beq.s Boucle
-    bsr AnticipePont
+    jsr AnticipePont
     bra.s Boucle
 TickRaid
     addq.w #1,HorlogeJeu

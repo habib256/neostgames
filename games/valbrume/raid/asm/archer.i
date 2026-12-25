@@ -529,13 +529,12 @@ PeintTireur
 .gauche
     bsr MarqueArcher
 RogneCache
+    lea ColonnesBord,a3
 .groupe
-    moveq #0,d0
     move.w (a1)+,d0
     bmi.s .fin
     lea (a0,d0.w),a2
-    divu #160,d0
-    swap d0
+    ColonneBord d1,a3
     add.w d5,d0
     cmp.w #160,d0
     bhs.s .saute
@@ -583,8 +582,7 @@ PeintFleche
     move.w d0,(a2,d3.w)
     move.w #31999,d4
     sub.w d0,d4
-    and.l #65535,d4
-    divu #160,d4
+    LigneEcran d4
     cmp.w #31,d4
     bls.s .court
     moveq #31,d4

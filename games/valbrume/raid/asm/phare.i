@@ -19,42 +19,53 @@ LitPhare
     move.l #TaillePhare,d5
     bsr LitPort
     bne .erreur
+    lea Ecran,a1
+    move.l #TaillePhare,d0
+    bsr NgChecksum
+    cmp.l #SommePhare,d1
+    bne .erreur
     lea Ecran,a0
     lea Horde,a1
-    moveq #0,d1
-    moveq #0,d2
-.somme
-    rol.l #1,d1
-    move.b (a0)+,d2
-    move.b d2,(a1)+
-    add.l d2,d1
-    subq.l #1,d5
-    bne.s .somme
-    cmp.l #SommePhare,d1
-    bne.s .erreur
+    move.w #TaillePhare/32-1,d0
+.copie
+    rept 8
+    move.l (a0)+,(a1)+
+    endr
+    dbra d0,.copie
     ; Les six visages des adieux suivent le lot. Quatre vont après les
     ; cloches balancées, deux après le lot lui-même.
     move.l #TailleAdieux,d5
     bsr LitPort
-    bne.s .erreur
+    bne .erreur
+    lea Ecran,a1
+    move.l #TailleAdieux,d0
+    bsr NgChecksum
+    cmp.l #SommeAdieux,d1
+    bne .erreur
     lea Ecran,a0
+    move.l #FluxAdieux,d0
+    lea Arches,a1
+    lea Arches+6*TailleVisage,a4
+    bsr DecompacteSur
+    tst.l d0
+    bne .erreur
+    lea Ecran,a2
+    bsr NgPairsInit
+    lea Arches,a0
     lea VisagesMotifs,a1
-    move.w #4*TailleVisage/4-1,d0
-.quatre
-    move.l (a0)+,(a1)+
-    dbra d0,.quatre
+    move.w #4*TailleVisage/8-1,d7
+    bsr NgPairs
     lea Horde+TaillePhare,a1
-    move.w #2*TailleVisage/4-1,d0
-.deux
-    move.l (a0)+,(a1)+
-    dbra d0,.deux
+    move.w #2*TailleVisage/8-1,d7
+    bsr NgPairs
     bsr FermePort
     moveq #16,d0
     lea Motifs,a1
     lea Motifs+TailleFuite,a4
     bsr OuvrePlan
     tst.l d0
-    bne.s .fin
+    bne .fin
+    Recompose Motifs,Motifs+TailleFuite,2
     ; Deux amplitudes de balancement autour de la suspente.
     lea Cloches,a0
     moveq #6,d4
@@ -131,7 +142,7 @@ PlanPhare
     tst.l d0
     bne.s .erreur
     bsr ConvertitPhare
-    bra.s .pret
+    bra .pret
 .carte
     ; Laisser la mer entre les bandeaux de 32 et 48 lignes.
     lea Intact,a1
@@ -139,6 +150,12 @@ PlanPhare
     bsr OuvrePlan
     tst.l d0
     bne.s .erreur
+    lea Arches+32000,a2
+    bsr NgPairsInit
+    lea Intact,a0
+    move.l a0,a1
+    move.w #12800/8-1,d7
+    bsr NgPairs
     lea Intact,a0
     lea Arches,a1
     move.w #1279,d0
@@ -422,6 +439,7 @@ PhrasesFin
     even
 ; Table d'élargissement : chaque bit d'un octet devient deux bits d'un mot.
 ConstruitDouble
+    move.l #-1,AutreCle
     lea TableDouble,a0
     moveq #0,d0
 .octet
@@ -805,64 +823,24 @@ DecaleForme
     dbra d7,.ligne
     rts
 
-; Une paire d'indices donne quatre octets de deux bits, un par plan.
-; Intact est encore libre avant le départ de la nef. A0-A4 et D0-D7 libres.
+; La table large tient après les 32000 octets de la vue. Pour la
+; demi-image, la sortie ne rejoint la source qu'au dernier rang.
 ConvertitPhare
-    lea Intact,a2
-    move.l a2,a1
-    moveq #0,d0
-.table
-    move.w d0,d1
-    moveq #0,d2
-    moveq #3,d3
-.plan
-    lsl.l #8,d2
-    btst #4,d1
-    beq.s .droite
-    addq.b #2,d2
-.droite
-    btst #0,d1
-    beq.s .suite
-    addq.b #1,d2
-.suite
-    lsr.b #1,d1
-    dbra d3,.plan
-    move.l d2,(a1)+
-    addq.b #1,d0
-    bne.s .table
-    lea Arches,a0
-    move.l a0,a1
-    moveq #19,d5
+    lea Arches+32000,a2
+    bsr NgPairsInit
+    lea Arches,a1
+    move.l a1,a0
+    move.w #32000/8-1,d7
     cmp.w #4,CleRade
-    bne.s .plein
-    lea 16000(a1),a1
-    moveq #9,d5
-.plein
-    move.w #199,d7
+    bne NgPairs
+    lea 16000(a1),a0
+    move.w #199,d5
     lea Inverse,a4
 .ligne
-    move.w d5,d6
-.groupe
-    moveq #0,d0
-    moveq #0,d1
-    rept 2
-    rept 4
-    moveq #0,d2
-    move.b (a1)+,d2
-    lsl.w #2,d2
-    lsl.l #2,d0
-    or.l (a2,d2.w),d0
-    endr
-    exg d0,d1
-    endr
-    movep.l d0,0(a0)
-    movep.l d1,1(a0)
-    addq.l #8,a0
-    dbra d6,.groupe
-    cmp.w #9,d5
-    bne.s .suivante
+    moveq #9,d7
+    bsr NgPairs
     ; L'arcade symétrique occupe un demi-écran sur disque.
-    move.l a0,a3
+    move.l a1,a3
     moveq #9,d6
 .miroir
     subq.l #8,a3
@@ -871,11 +849,10 @@ ConvertitPhare
     move.b (a3)+,d0
     moveq #0,d1
     move.b (a3)+,d1
-    move.b (a4,d1.w),(a0)+
-    move.b (a4,d0.w),(a0)+
+    move.b (a4,d1.w),(a1)+
+    move.b (a4,d0.w),(a1)+
     endr
     lea -8(a3),a3
     dbra d6,.miroir
-.suivante
-    dbra d7,.ligne
+    dbra d5,.ligne
     rts

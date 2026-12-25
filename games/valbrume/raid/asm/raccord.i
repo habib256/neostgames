@@ -130,7 +130,7 @@ BramAuBord
     add.w #120,(a2,d1.w)
 .gauche
     move.w #2,2(a2,d1.w)
-    move.w #-1,DerniereCle
+    move.l #-1,DerniereCle
     lea CachePose,a2
     lea BlocsActifs,a3
 .ligne

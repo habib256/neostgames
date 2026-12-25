@@ -95,6 +95,44 @@ end
 [35,36,37,38].each{|i|poses[i][3][0]=:trainee}
 raise unless poses.size==104
 
+# Le lecteur compact traite les deux paires de plans indépendamment.
+# Un motif nul ne demande que l'application du masque. Doubler le masque
+# ici évite de le reconstituer dans chaque groupe à chaque image.
+def calque_compact(masques,pleins)
+  listes=Array.new(7){[]}
+  masques.each do |adr,m,a,b,c,d|
+    type=0
+    mots=[adr,m,m]
+    unless (a|b).zero?
+      type|=1
+      mots.push(a,b)
+    end
+    unless (c|d).zero?
+      type|=2
+      mots.push(c,d)
+    end
+    listes[type] << mots
+  end
+  # Une seule adresse pour une série de un à trois groupes opaques.
+  pleins.chunk_while{|a,b|a.first+8==b.first}.each do |serie|
+    serie.each_slice(3) do |suite|
+      listes[3+suite.size] << [suite.first.first,*suite.flat_map{|g|g.drop(1)}]
+    end
+  end
+  # Vérifier la restitution des quatre plans et de chaque adresse.
+  relus=listes.first(4).each_with_index.flat_map do |liste,type|
+    liste.map do |adr,m,copie,*plans|
+      raise 'Invalid mask' unless m==copie
+      [adr,m,*(type[0]==1 ? plans.shift(2) : [0,0]),*(type[1]==1 ? plans.shift(2) : [0,0])]
+    end
+  end
+  opaques=listes.drop(4).flatten(1).flat_map do |adr,*plans|
+    plans.each_slice(4).with_index.map{|p,i|[adr+8*i,*p]}
+  end
+  raise 'King layer mismatch' unless relus.sort==masques.sort && opaques.sort==pleins.sort
+  listes
+end
+
 # Compiler les groupes directement en instructions 68000. Un masque
 # identique sert aux deux paires de plans. Après la table, tout est
 # relatif pour pouvoir relire ce code tel quel au retour des quais.
@@ -144,7 +182,7 @@ File.open('out/couronne.i','w') do |f|
     end
     f.puts '    rts'
     f.puts '    ifd RoiCompact',"Pixels#{nom}"
-    [masques,pleins].each do |groupes|
+    calque_compact(masques,pleins).each do |groupes|
       f.puts "    dc.w #{groupes.size-1}"
       groupes.each{|g|f.puts "    dc.w #{g.join(',')}"}
     end

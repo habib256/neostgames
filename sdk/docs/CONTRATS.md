@@ -149,6 +149,52 @@ du format associé et définir NG_SPRITE_PAIRS uniquement pour huit décalages.
     bsr NgSparse
 ```
 
+## NG_PAIRS et NG_RUNS
+
+- **NgChecksum** dans [checksum.i](../asm/common/checksum.i) calcule
+  une somme tournante à partir de zéro, avec une rotation de 32 bits
+  d’un bit à gauche avant chaque addition d’octet non signé.
+  A1 pointe sur le premier octet, même impair. D0.L contient la taille,
+  de 0 à 524 287 octets. Retour en D1.L, A1 juste après les données.
+  D0 et D2–D3 ainsi que CCR sont détruits. Aucun tampon. Le dernier
+  groupe de moins de huit octets ne demande aucun bourrage.
+- **NgPairsInit** construit dans A2 une table paire de NG_PAIRS_BYTES
+  (1 024 octets ou 4 096 avec NG_PAIRS_WIDE). Préserve A2 et détruit
+  D0–D3, A3 et CCR.
+- **NgPairs** retrouve les quatre plans ST depuis deux indices par octet,
+  poids fort à gauche, produits par `Prediction.pairs`. A0 pointe sur les
+  octets, A1 sur la destination, A2 sur la table et D7.W contient le
+  nombre de groupes de seize pixels moins un (1 à 65 536 groupes).
+  Utiliser deux zones distinctes ou la même adresse. Les huit octets
+  sont lus avant la première écriture. A0 et A1 avancent de huit octets
+  par groupe. Détruit D0–D2, D7 et CCR. Table distincte des pixels.
+  NG_PAIRS_WIDE sauvegarde A3–A5 sur 12 octets de pile en plus du retour.
+  La réserve de NgDenseSafe peut servir à ces tables après décompression.
+  Il faut les reconstruire après chaque réutilisation de la même zone.
+  Sur les deux machines émulées, NgPairsInit passe de 72 744 à 19 188
+  cycles avec une table de 1 Kio. Pour 64 groupes, la conversion prend
+  32 552 cycles. Avec les tables de 4 Kio, compter 59 136 cycles pour
+  l'initialisation et 26 500 pour les 64 groupes. Le module occupe
+  respectivement 172 et 212 octets de code.
+- **NgRuns** lit en A0 les aplats et trames de `NgRuns.encode` et écrit
+  en A1 les groupes planaires. Départ pair, zones disjointes, 1 à 65 535
+  groupes de huit octets. Les deux pointeurs avancent à la fin utile,
+  éventuellement impaire pour A0. Détruit D0–D7, A2–A5 et CCR.
+  Réserver la taille d'origine. Employer uniquement des flux internes
+  produits par l'outil. Le décodeur ne contrôle pas les entrées externes.
+
+## NG_INTERLEAVE
+
+Pour annuler `Prediction.split_words`, appeler **NgInterleave** avec A0
+sur le premier bloc pair et A1 sur une réserve paire distincte d'un
+demi-bloc. D6.W vaut la taille du bloc divisée par 32 moins un, D7.W le
+nombre de blocs complets moins un. Dimensions de 1 à 65 536 unités.
+Ne pas appeler la routine sans bloc entier. Les derniers octets restent
+en place. A0 avance après les blocs, A1 et D6 sont préservés. Détruit
+D0–D1, D5, D7, A2–A3 et CCR. La première moitié est mise de côté pour
+entrelacer les deux suites par MOVEP sans écraser un octet à lire.
+Sur ST et STE émulés, deux blocs de 2 048 octets prennent 54 392 cycles.
+
 ## NgTrace et NgRestaureTraces (NG_TRACES)
 
 Réserver une liste paire initialisée à zéro par page de 320 × 200. La
@@ -217,6 +263,148 @@ commence à zéro. Un changement d'ordre modifie les index.
 La zone libre peut être partiellement modifiée après un échec. Conserver
 la banque active jusqu'à validation de la nouvelle, puis échanger les bases.
 Tout pointeur vers l'ancienne banque devient caduc à sa réutilisation.
+
+## NG_DENSE_SAFE
+
+Pour les flux de [dense.rb](../tools/dense.rb) lus sur disque. Un flux
+par ressource indépendante. Une tranche dépliée tient dans 16 Kio.
+La distance maximale est 65 535 octets. L'historique traverse les
+tranches du même flux et recommence à chaque appel.
+
+| Entrée | NgDenseSafe | NgDenseResource (avec NG_BANK) |
+|---|---|---|
+| A0 | Flux Dense pair | Banque NGB1 paire |
+| D0.L | Octets du flux, terminaison comprise | Octets de la banque complète |
+| D1.L | Libre | Indice de ressource depuis zéro |
+| A1 | Début de la sortie | Libre |
+| A3 | Libre | Début de la sortie |
+| A4 | Fin exclusive exacte attendue | Idem |
+| A6 | Zone paire de NG_DENSE_BYTES (5 408 octets) | Idem |
+
+Fournir trois zones valides et disjointes en mémoire adressable par le
+68000. Garder la réserve séparée de la pile. Calculer A4 avec une taille
+connue du programme, dans les limites du tampon. Pour NGB1, garder la
+banque entière séparée des deux autres zones. NgRessource contrôle son
+répertoire avant de transmettre le bloc. La réserve est réutilisable dès
+le retour. Coût maximal de pile de 28 octets, retour compris.
+
+**D0.L = 0** indique une sortie complète. Sur −1, jeter la sortie,
+même partiellement écrite. A6 est préservé. Tous les autres registres
+de travail et CCR sont libres. Les contrôles portent sur les longueurs
+et limites des tranches, les arbres canoniques complets, chaque recharge
+de mots, l'historique, le bourrage et les deux fins exactes. Conserver
+le contrôle d'intégrité et de version du jeu. Un flux modifié peut rester
+structurellement valide. Valider aussi le format de la ressource dépliée
+avant de suivre des pointeurs ou des dimensions issus du disque.
+
+## Blocs sélectionnés à la construction
+
+Le [sélecteur](../tools/select.rb) fournit deux fichiers indissociables.
+Garder le chargeur dans le TEXT du programme. Avec `--name Scene`,
+voici un appel après lecture du fichier externe dans une zone libre.
+
+```asm
+    ; D0.L contient le nombre exact d'octets lus, bourrage compris.
+    lea Flux,a0
+    lea Image,a1
+    lea Image+SceneBytes,a4
+    lea Travail,a6
+    bsr SceneLoad
+    tst.l d0
+    bne Erreur
+    ; Image est complète. Valider sa structure avant utilisation.
+    rts
+    include "out/SCENE.i"
+    section bss
+    even
+Flux ds.b SceneStored
+    even
+Image ds.b SceneBytes
+    even
+Travail ds.b SceneWork
+```
+
+Le fichier assembleur contient du code 68000 indépendant de sa position,
+émis en mots par le générateur. Chaque nom de chargement doit être unique.
+Au-delà de la portée de BSR employer JSR. Pour plusieurs ressources dans
+NGB1, choisir `--sector 1` et passer chaque entrée de NgRessource au lecteur
+prévu pour son indice. La longueur utile du flux est `ScenePacked`.
+
+Le programme fournit des zones paires, valides et disjointes. Le chargeur
+compare D0.L à SceneStored et la capacité exacte A4 − A1 à SceneBytes
+avant tout décodage. Il ne présente au décodeur borné que les octets
+utiles. Seuls les paramètres de l'include pilotent la conversion.
+Sur succès, D0.L vaut zéro. Sur −1, abandonner la sortie partielle.
+Tous les registres de travail et CCR sont libres. SceneStack comprend
+le retour, hors interruptions. La réserve peut être partagée entre blocs
+traités successivement. Prévoir le maximum demandé et ne pas la partager
+entre deux chargements simultanés.
+
+Pour un lecteur RaidPack fixé à la construction, le filtre ne commence
+qu'après consommation complète du flux. Si SceneWork ≤ SceneStored, A6
+peut donc pointer sur une copie paire et modifiable du fichier en A0.
+Après succès, cette copie est à jeter. Réserver une zone séparée pour
+Dense, pour toute banque à conserver ou si le choix du lecteur peut varier.
+
+Le bilan considère un bloc autonome avec son lecteur et le tampon d'entrée
+complet. Si toute la banque reste en mémoire, remplacer le coût d'entrée
+par celui de la banque complète et ajouter les autres ressources résidentes.
+Les alignements de l'exécutable final, les relogements de l'appelant, les
+contrôles d'intégrité et les entrées/sorties du jeu restent à mesurer.
+Le sélecteur conserve le lecteur hors du PAK. Une version ou une somme
+de contrôle du jeu reste nécessaire pour repérer les échanges de fichiers.
+
+### Banques NGB1 à lecteurs partagés
+
+Avec `--bank --name Map EAST=east.bin WEST=west.bin out/MAP`, garder
+MAP.PAK entier en RAM et assembler MAP.i dans le TEXT. Définir NG_BANK
+avant neost.i. Vérifier la longueur effective de lecture et les sommes de
+contrôle du jeu. Demander l'entrée par son indice connu à la construction.
+
+```asm
+    ; D0.L est le nombre réel d'octets lus dans Banque.
+    cmp.l #MapStored,d0
+    bne Erreur
+    lea Banque,a0
+    move.l #Map_EAST_Index,d1
+    bsr NgRessource
+    tst.l d0
+    bne Erreur
+    movea.l a1,a0
+    move.l d1,d0
+    lea Image,a1
+    lea Image+Map_EAST_Bytes,a4
+    lea Travail,a6
+    jsr Map_EAST_Load
+    tst.l d0
+    bne Erreur
+    rts
+    include "out/MAP.i"
+    section bss
+    even
+Banque ds.b MapStored
+Image ds.b MapBytes
+Travail ds.b MapWork
+```
+
+MapBytes est la capacité paire nécessaire au plus grand bloc. Passer
+la longueur exacte propre à chaque entrée, même impaire. MapStack
+couvre le plus grand besoin des lecteurs appelés séparément. La banque,
+l'image et la réserve sont disjointes. Aucun nom, indice ou octet du
+disque ne fournit d'adresse de code. Les contrôles de version restent
+à la charge du jeu. Après une première validation, NgRessourceRapide
+convient tant que la banque reste inchangée.
+NgChargeBanque interprète toute entrée commençant par NGA1 comme une
+animation brute. Le sélecteur exclut donc les flux comprimés dont les
+quatre premiers octets coïncident avec cette signature.
+
+La recherche conserve, pour chaque ensemble de routines, les choix
+qu'aucun autre ne bat simultanément en taille des flux, code, réserve
+et temps si demandé. Elle aligne chaque entrée au mot et arrondit le
+fichier complet au secteur dans le calcul du prix. Les entrées s'appellent
+par branchement relatif aux routines partagées. Limites de ce générateur
+de lecteurs, 128 entrées et 32 766 octets de code. Le format général
+NGB1 accepte des banques plus grandes.
 
 ## NG_REPLAY
 

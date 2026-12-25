@@ -11,7 +11,24 @@ module RaidPack
     flux << n
   end
 
-  def compresse(data, lazy: false, depth: 32)
+  # Réutiliser le même programme hôte pour plusieurs blocs ou filtres.
+  def with_optimal
+    require 'open3'
+    require 'tmpdir'
+    Dir.mktmpdir do |w|
+      exe=File.join(w,'optimal')
+      system(ENV.fetch('HOSTCC','cc'),'-std=c99','-O3',File.join(__dir__,'optimal.c'),'-o',exe,exception:true)
+      yield lambda{|bytes|
+        stream,log,status=Open3.capture3(exe,stdin_data:bytes,binmode:true)
+        raise "Optimal parse failed: #{log}" unless status.success?
+        raise 'Optimal round trip failed' unless verifie(stream)==bytes.b
+        stream
+      }
+    end
+  end
+
+  def compresse(data, lazy: false, depth: 32, optimal: false)
+    return with_optimal{|encode|encode.call(data)} if optimal
     flux=''.b
     positions={}
     precedent=Array.new(65536)
@@ -80,6 +97,16 @@ module RaidPack
     flux
   end
 
+  # Déplacer le flux (complété à un nombre pair d'octets) en haut de
+  # la zone, puis déplier à partir de la base avec Decompacte. Le nombre
+  # d'octets utiles donné au décodeur ne comprend jamais le bourrage.
+  def in_place_bytes(flux, alignment: 16)
+    raise ArgumentError, 'Expected even alignment' unless alignment>0 && alignment.even?
+    lead=0
+    verifie(flux){|read,written|lead=[lead,written-read].max}
+    (lead+flux.bytesize+flux.bytesize%2+alignment-1)/alignment*alignment
+  end
+
   def verifie(flux)
     sortie=''.b
     i=0
@@ -100,11 +127,13 @@ module RaidPack
       n=lit.call(code>>4)
       sortie << flux.byteslice(i,n)
       i+=n
+      yield i,sortie.size if block_given?
       return sortie if i==flux.size
       recul=flux.byteslice(i,2).unpack1('n')
       i+=2
       raise 'Invalid distance' unless recul.between?(1,sortie.size)
       (4+lit.call(code&15)).times{sortie << sortie.getbyte(sortie.size-recul)}
+      yield i,sortie.size if block_given?
     end
   end
 end
@@ -122,41 +151,40 @@ if __FILE__==$PROGRAM_NAME
   # Les littéraux ajoutent au plus un octet pour 255, plus un jeton.
   # Pour une suite de petites copies, chacune récupère au moins un octet.
   raise 'Unsafe BSS margin' unless image.even? && bss.even? && memoire-charge.size>4096+charge.size/255
-  table=nil
+  raise 'Truncated TOS program' if charge.size<image+4
   dense=zones.delete('--dense')
+  deep=zones.delete('--dense-deep')
+  dense ||= deep
   rasters=zones.delete('--rasters')
+  optimal=zones.delete('--optimal')
+  fast=zones.delete('--fast-raid')
+  auto=zones.delete('--auto-filters')
+  lazy=zones.delete('--lazy')
+  raise 'Select one of --dense, --optimal or --lazy' if [dense,optimal,lazy].compact.size>1
   raise 'Raster loading requires dense mode' if rasters && !dense
+  raise 'Fast RaidPack requires a RaidPack stream' if fast && dense
   if dense
     require_relative 'dense'
-    raise 'Dense expects a plain PRG' unless zones.empty?
-    flux=NgDense.compress(charge)
     # Même dans le pire cas, la fin de la tranche courante ne rattrape
     # pas la source. Une tranche brute occupe 16 Kio et un mot d'entête.
     marge=NgDense::WORKSPACE+NgDense::BLOCK+4096+2*(charge.size/NgDense::BLOCK)
     raise 'Unsafe dense margin' unless memoire-charge.size>marge
-  else
-    flux=RaidPack.compresse(charge,lazy: !!zones.delete('--lazy'))
   end
-  unless zones.empty?
-    require_relative 'prediction'
-    filtre=Prediction.new(charge)
-    zones.each do |zone|
-      # Les positions partent du début de TEXT, sans les 28 octets TOS.
-      valeurs=zone.split(':').map { |v| Integer(v,10) }
-      raise 'Expected offset:length:stride:neighbor' unless valeurs.size==4
-      raise 'Predictor outside TEXT/DATA' if valeurs[0]+valeurs[1]>image
-      filtre.ajouter(*valeurs)
-    end
-    essai=RaidPack.compresse(filtre.encoder)
-    # Réserver également le coût du décodeur et de la table embarquée.
-    if essai.size+filtre.table.size+128<flux.size
-      flux=essai
-      table=filtre.table
-    end
+  require_relative 'prediction'
+  ranges=zones.map do |zone|
+    values=zone.split(':',-1).map{|v|Integer(v,10)}
+    raise 'Expected offset:length:stride:neighbor' unless values.size==4
+    raise 'Predictor outside TEXT/DATA' if values[0]+values[1]>image
+    values
   end
-  Dir.mktmpdir do |w|
+  # Après restitution du flux, l'espace avant le décodeur est libre.
+  # Laisser 1 Kio pour le chargeur et 1 Kio de marge en fin de mémoire.
+  scratch=charge.size+charge.size%2
+  workspace=memoire-scratch-2048-(dense ? NgDense::WORKSPACE : 0)
+  build=lambda do |w,flux,table,layout|
     File.binwrite("#{w}/flux.bin",flux)
     File.write("#{w}/tailles.i","Memoire equ #{memoire}\nTailleImage equ #{image}\nTailleFlux equ #{flux.size}\n")
+    File.open("#{w}/tailles.i",'a'){|f|f.puts 'NG_PACK_FAST equ 1'} if fast
     if dense
       File.open("#{w}/tailles.i",'a'){|f|f.puts "DENSE equ 1", "ReserveDense equ #{NgDense::WORKSPACE}"}
     end
@@ -165,12 +193,59 @@ if __FILE__==$PROGRAM_NAME
       File.binwrite("#{w}/prediction.bin",table)
       File.open("#{w}/tailles.i",'a') { |f| f.puts 'PREDICTION equ 1' }
     end
+    if layout
+      unit=layout.fetch(:unit)
+      pairs=unit==8
+      File.open("#{w}/tailles.i",'a') do |f|
+        f.puts 'LAYOUT equ 1',"LayoutWork equ #{scratch}",(pairs ? 'PAIRS equ 1' : 'SPLIT equ 1')
+      end
+      File.open("#{w}/layout.i",'w') do |f|
+        f.puts "    move.w ##{unit/32-1},d6" unless pairs
+        layout.fetch(:groups).each do |offset,length|
+          while length>0
+            n=[length/unit,65536].min
+            f.puts '    movea.l a6,a0',"    adda.l ##{offset},a0"
+            f.puts '    movea.l a0,a1' if pairs
+            f.puts "    move.w ##{n-1},d7",pairs ? '    bsr NgPairs' : '    bsr NgInterleave'
+            length-=unit*n
+            offset+=unit*n
+          end
+        end
+      end
+    end
     system(asm,'-m68000','-Fbin','-no-opt',"-I#{__dir__}","-I#{__dir__}/../asm/common",'pack.s',
            '-o','stub.bin',chdir:w,out:File::NULL,exception:true)
     stub=File.binread("#{w}/stub.bin")
-    raise 'Unexpected stub length' if stub.size-flux.size>1024
+    next if stub.size-flux.size>1024
     entete=[magic,stub.size,0,memoire-stub.size,0,0,options,0].pack('nN6n')
-    File.binwrite(cible,entete+stub+"\0"*4)
-    puts "Packed #{source}: #{original.size} -> #{File.size(cible)} bytes"
+    entete+stub+"\0"*4
   end
+  choose=lambda do |encode|
+    Dir.mktmpdir do |w|
+      flux=encode.call(charge)
+      best=build.call(w,flux,nil,nil) or raise 'Unexpected stub length'
+      name='plain'
+      puts "Filter plain: #{best.size}" if auto
+      Prediction.each_layout(charge,ranges,texte,donnees,auto:auto,workspace:workspace) do |tag,data,table,layout|
+        # Conserver le seuil et le parseur des anciennes constructions.
+        legacy=!auto && !dense && !optimal
+        trial=legacy ? RaidPack.compresse(data) : encode.call(data)
+        next if legacy && trial.size+table.size+128>=flux.size
+        prg=build.call(w,trial,table,layout)
+        next unless prg
+        puts "Filter #{tag}: #{prg.size}" if auto
+        best,name=prg,tag if prg.size<best.size
+      end
+      puts "Selected filter: #{name}" if auto
+      File.binwrite(cible,best)
+    end
+  end
+  if dense
+    NgDense.with_encoder(deep:!!deep,&choose)
+  elsif optimal
+    RaidPack.with_optimal(&choose)
+  else
+    choose.call(->(bytes){RaidPack.compresse(bytes,lazy: !!lazy)})
+  end
+  puts "Packed #{source}: #{original.size} -> #{File.size(cible)} bytes"
 end

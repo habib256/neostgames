@@ -4,6 +4,17 @@ require_relative 'route_i'
 Dir.chdir(File.expand_path('..',__dir__))
 
 ENV.fetch('MACHINES','st ste').split.each do |machine|
+  # En course continue, la pièce haute ne doit pas obliger à repeindre
+  # les quatre pages. Compter les changements réellement vus au Shifter.
+  SondeValbrume.essai(machine,'uk',3) do |s|
+    course=s.parcours(336,{},%i[Page CameraX PieceLibre ObstacleX HorlogeJeu SignalVbl]).drop(36)
+    images=course.each_cons(2).count{|a,b|a[:screen]!=b[:screen]}
+    raise 'No scrolling coin' unless course.any?{|f|f[:PieceLibre]==1 && f[:ObstacleX].between?(16,304)}
+    raise 'Run stalled' unless course.last[:CameraX]-course.first[:CameraX]>=598 &&
+      course.all?{|f|(f[:SignalVbl]-f[:HorlogeJeu]).abs<=2}
+    raise "Slow coin refresh: #{images}/300" unless images>=285
+    puts "#{machine}: scrolling coin, #{images} image changes in 300 VBL"
+  end
   SondeValbrume.essai(machine,'uk',18) do |s|
     a=s.parcours(45,{12=>2,36=>0},%i[Coeurs Flacon PriseFlacon])
     raise 'Wrong red potion' unless a.any?{|f|f[:PriseFlacon]==9 && f[:Coeurs]==5} &&

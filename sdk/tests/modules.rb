@@ -7,6 +7,19 @@ Dir.chdir(File.expand_path('..',__dir__))
 # Une banque de plus de 65 536 mots doit se scinder sans perdre le
 # voisin du bloc précédent. L'octet impair de fin appartient au PRG.
 require_relative '../tools/prediction'
+bytes=Random.new(68000).bytes(4097)
+separate=Prediction.split_words(bytes)
+raise 'Split tail' unless separate.bytesize==bytes.bytesize && separate[-1]==bytes[-1]
+[0,2048].each do |base|
+  1024.times do |i|
+    raise 'Split order' unless separate.getbyte(base+i)==bytes.getbyte(base+i*2) &&
+      separate.getbyte(base+i+1024)==bytes.getbyte(base+i*2+1)
+  end
+end
+Prediction.each_layout(bytes,[],0,4096,auto:true,workspace:1024) do |tag,data,_,_|
+  raise 'Oversized split buffer' if tag.start_with?('split-') && tag!='split-2048'
+  raise 'Layout modified tail' unless data[-1]==bytes[-1]
+end
 [-5,0,4].each do |voisin|
   original=Random.new(68).bytes(150001)
   filtre=Prediction.new(original)
@@ -114,10 +127,16 @@ Dir.mktmpdir do |w|
         bsr NgBande
         bsr NgBloc
         bsr Silhouette
+        ifd NG_RUNS
+        bsr NgRuns
+        endc
         rts
     Ports dc.b 0
   ASM
   [[], %w[NG_PANO_320=1 NG_SPRITE_GAUCHE=192 NG_SPRITE_SAUT_VIDE=1],
+   %w[NG_PACK=1 NG_PACK_FAST=1 NG_DENSE_SAFE=1 NG_BANK=1 NG_PAIRS=1 NG_PAIRS_WIDE=1],
+   %w[NG_PACK=1 NG_DENSE_SAFE=1 NG_PAIRS=1 NG_INTERLEAVE=1],
+   %w[NG_RUNS=1],
    %w[NG_PANO_GARDE_200=1 NG_SPRITE_GAUCHE=48 NG_SPRITE_PAIRS=1]].each do |profile|
     flags=(%w[NG_PANORAMA=1 NG_SPRITE=1 NG_YM=1]+profile).map{|flag|"-D#{flag}"}
     system(ENV.fetch('VASM','vasmm68k_mot'),'-quiet','-m68000','-Ftos','-nosym','-no-opt',*flags,'-o',File.join(w,'panorama.prg'),s,exception:true)

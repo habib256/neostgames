@@ -118,6 +118,8 @@ test-valbrume-story: valbrume-i
 	MACHINE=st ruby $(V)/raid/traversee_test.rb $(V)/out/Continent.st
 	MACHINE=ste ruby $(V)/raid/traversee_test.rb $(V)/out/Continent.st
 test-valbrume-i: valbrume-i
+	ruby $(V)/raid/frises.rb
+	ruby $(V)/raid/transport.rb
 	ruby $(V)/raid/manette.rb
 	ruby $(V)/raid/clavier.rb
 	ruby $(V)/raid/arene.rb

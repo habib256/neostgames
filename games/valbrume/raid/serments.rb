@@ -7,9 +7,12 @@ require_relative 'parcours'
 Dir.chdir(File.expand_path('..',__dir__))
 
 def endurance(machine)
+  # Le rejeu des six vagues utilise le premier niveau de difficulté.
+  # Depuis la RC30, partir de Normal et sélectionner Easy avant le mode.
+  niveau = [[198,2],[205,0],[210,2],[216,0]]
   # Invoquer la foudre puis rejoindre la première tenaille au bord droit.
   choix = [[220,4],[230,0],[244,1],[250,0],[263,1],[270,0],[300,128],[304,0],[306,8],[329,0]]
-  choix+5.times.flat_map do |n|
+  niveau+choix+5.times.flat_map do |n|
     t = (machine=='ste' ? 328 : 329)+430*n
     22.times.flat_map{|i|[[t+15*i,128],[t+15*i+4,0]]}+
       [[t+340,8],[t+344,0],[t+348,8],[t+405,0]]
@@ -65,7 +68,7 @@ Dir.mktmpdir('valbrume-oaths-') do |w|
     raise 'Boss relay' unless boss[1170].values_at('Epreuve','Port','Couronne','RoiVie','EtapeSauvee')==[2,1,1,20,0] &&
       boss[1170]['Points']==boss[850]['Points'] && boss[850]['Bilan']==1
     survie = run.call(endurance(m),2490)
-    raise "Survival rotation #{survie[2490]}" unless survie[2490].values_at('Epreuve','Serment','TotalVagues','Vague','TourSurvie','Couronne')==[3,2,6,1,1,0] &&
+    raise "Survival rotation #{survie[2490]}" unless survie[2490].values_at('Difficulte','Epreuve','Serment','TotalVagues','Vague','TourSurvie','Couronne')==[0,3,2,6,1,1,0] &&
       survie.values.any?{|h|h['Foudre']>0}
     puts "#{m}: siege, charge, pause, boss relay, six waves and lightning OK"
     # Écrire une vraie victoire, relancer le même binaire puis charger le port.

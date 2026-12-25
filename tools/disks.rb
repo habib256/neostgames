@@ -4,7 +4,7 @@ require 'fileutils'
 require 'digest'
 Dir.chdir(File.expand_path('..',__dir__))
 def contenu(disque)
-  # Valbrume I occupe 82 pistes, les autres disquettes 80.
+  # Valbrume I tient sur 80 pistes depuis la version 1.1. Accepter aussi les anciennes images de 82 pistes.
   raise "Wrong geometry: #{disque}" unless [80,82].any?{|pistes|File.size(disque)==pistes*2*9*512}
   liste,rc=Open3.capture2('mdir','-i',disque,'-b','-s','::')
   raise disque unless rc.success?

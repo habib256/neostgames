@@ -63,10 +63,16 @@ def controle_bandes(prefix)
               when 179 then 26..36
               else 0..30
               end
+        # Les 48 premiers pixels de la forge peuvent ne contenir que
+        # des barreaux espacés de 8 pixels. Départager les ex æquo sur
+        # 64 pixels, sans laisser les acteurs masquer la première mesure.
+        largeurs=y==179 ? [48,64] : [48]
         scores=plage.map do |d|
-          (y==179 ? (170..182) : (y-3..y+3)).sum do |j|
-            pos=960*j
-            a.byteslice(pos+3*d,144)==b.byteslice(pos,144) ? 1 : 0
+          largeurs.map do |largeur|
+            (y==179 ? (170..182) : (y-3..y+3)).count do |j|
+              pos=960*j
+              a.byteslice(pos+3*d,3*largeur)==b.byteslice(pos,3*largeur)
+            end
           end
         end
         plage.first+scores.index(scores.max) if scores.count(scores.max)==1
@@ -95,8 +101,8 @@ end
 def parcours(w)
   a="#{w}/terre"
   b="#{w}/mer"
-  %w[horde.dat horde.blc].each_with_index do |nom,i|
-    raise "Harbor column mismatch: #{nom}" unless ControleQuais.bloc_quai(5+i)==File.binread("out/port/#{nom}")
+  {5=>'horde.dat',6=>'horde.blc',8=>'chute.dat',9=>'chute.simple'}.each do |i,nom|
+    raise "Harbor block mismatch: #{nom}" unless ControleQuais.bloc_quai(i)==File.binread("out/port/#{nom}")
   end
   # Départ par V. Laisser revenir le pont au tour suivant puis choisir
   # le port. Le voyage complet de Bram est testé par campagne_st.rb.

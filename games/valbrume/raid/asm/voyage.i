@@ -292,17 +292,18 @@ FondEtape
     move.w d0,-(sp)
     lea 68*160(a1),a1
     suba.l a6,a6
-    moveq #59,d7
+    ; Rétablir les 54 lignes fixes. Les six suivantes sont le fond de
+    ; la crête et ne seront lues que si sa composition est périmée.
     tst.b HautIntact
-    beq.s .restaure
-    ; Y=138 est la première ligne masquée. Les douze lignes
-    ; précédentes appartiennent encore au panorama immobile.
+    bne.s .intact
+    moveq #53,d7
+    bsr CopieRoute
+    bra.s .crete
+.intact
     lea 54*160(a0),a0
     lea 54*160(a1),a1
-    moveq #5,d7
-.restaure
-    bsr CopieRoute
-    lea -6*160(a0),a0
+.crete
+    move.l a1,a3
     lea Paysages,a1
     adda.w (sp)+,a1
     ; La démo joue maintenant dans les mêmes conditions qu'une partie.
@@ -310,15 +311,19 @@ FondEtape
     beq.s .rapide
     clr.l PontManquant
     move.l a1,SourceCourse
+    move.w #-1,CleCrete
     lea PhaseMilieu,a4
     rept 6
     clr.l (a4)+
     endr
     move.l #-1,MilieuxManquants
     clr.w LigneCourse
+    clr.w ReculCamera
+    move.w Camera+2,DerniereCamera
 .rapide
     move.l MilieuxManquants,d1
     beq.s .dispo
+    bsr SuitCamera
     move.l a0,-(sp)
     move.l a1,-(sp)
     move.w Camera+2,d2
@@ -340,30 +345,63 @@ FondEtape
     move.l (sp)+,a1
     move.l (sp)+,a0
 .dispo
+    ; A3 pointe sur les six lignes immobiles. Les préparations des
+    ; phases opaques préservent A3. La période du dessin est de 256.
+    move.w Camera+2,d0
+    lsr.w #2,d0
+    and.w #255,d0
+    cmp.w CleCrete,d0
+    bne.s .compose
+    lea CacheCrete,a1
+    moveq #5,d7
+    bsr CopieRoute
+    bra.s .milieuPret
+.compose
+    move.w d0,CleCrete
+    move.l a3,a1
+    moveq #5,d7
+    bsr CopieRoute
+    lea -6*160(a0),a0
+    move.l SourceCourse,a1
     lea PhaseMilieu,a4
     lea CourseActive,a5
-    move.l Camera,d0
-    lsr.l #2,d0
+    move.w CleCrete,d0
     moveq #5,d7
     bsr MasqueLong
+    move.l a0,-(sp)
+    lea -6*160(a0),a1
+    lea CacheCrete,a0
+    moveq #5,d7
+    bsr CopieRoute
+    move.l (sp)+,a0
+.milieuPret
     move.w Camera+2,d0
     lsr.w #2,d0
     move.w d0,d2
     and.w #15,d2
     and.w #240,d0
     lsr.w #1,d0
-    move.l a1,-(sp)
-    move.l a4,-(sp)
-    move.l a5,-(sp)
     bsr AdresseMilieu
     adda.w d0,a1
+    ; Ne pas peindre les dernières lignes du talus entièrement cachées
+    ; par le premier plan. La rotation ne change pas leur opacité.
+    move.l SourceCourse,a4
     moveq #23,d7
+    move.b 7821(a4),d4
+.couvert
+    lsr.b #1,d4
+    bcc.s .copieMilieu
+    subq.w #1,d7
+    bra.s .couvert
+.copieMilieu
+    move.w d7,d4
+    sub.w #15,d4
+    mulu #160,d4
     bsr CopieTalus
-    move.l (sp)+,a5
-    move.l (sp)+,a4
-    move.l (sp)+,a1
-    lea 24*136(a1),a1
-    lea -8*160(a0),a0
+    suba.w d4,a0
+    lea 4284(a4),a1
+    lea PhaseMilieu+6,a4
+    lea CourseActive+960,a5
     move.l Camera,d0
     lsr.l #1,d0
     moveq #7,d7
@@ -558,7 +596,7 @@ QuitteBalade
     clr.w PlanDemo
     clr.w PlanEncres
     ifd CONTINENT
-    bsr FinBalade
+    jsr FinBalade
     endc
     clr.l CielDemo
     clr.l CielDemo+4
@@ -589,11 +627,11 @@ TourDemo
     cmp.w #3,d0
     bne.s .terre
 .port
-    bra VisitePort
+    jmp VisitePort
 .terre
     tst.w VueVisite
     beq.s .val
-    bsr FinBalade
+    jsr FinBalade
     move.w PlanDemo,d0
 .val
     endc

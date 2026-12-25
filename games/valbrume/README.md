@@ -1,8 +1,14 @@
 # Valbrume · The Goblin Raid
 
-**Released, from RC30 · 47 encounters** · [Controls](SERMENTS.md) · [Combat mechanics](RAID.md) · [Performance tests](raid/BANC.md)
+**Version 1.1 · 47 encounters** · [Controls](SERMENTS.md) · [Combat mechanics](RAID.md) · [Performance tests](raid/BANC.md)
 
 Run `make valbrume-i` to build the disk or `make run-valbrume-i` to play. The released disk is [`releases/Valbrume.st`](../../releases/Valbrume.st). The screenshots below show the forest, the bridges, the city gate and the new sailors captured in NeoST.
+
+Version 1.1 fits all 47 encounters and the complete ending on an 80-track disk (720 KiB). It leaves 36 KiB free before saving. Keep the launcher, `RAID.PRG`, `PORT.PAK` and `VAL.PAK` from the same build. The game expects `VBPC` for the harbor and `VBV2` for the valley. The version appears at the bottom right of the [loading screen](../../docs/releases/valbrume-loading.png).
+
+**Upgrading from 1.0**
+
+Copy any `VALBRM1.SAV` and `VALBRM2.SAV` files from your previous disk to the root of a fresh, writable copy of `Valbrume.st`. Choose **Quit** in the game to save before closing the emulator.
 
 ![Forest, bridges, gate and sailors](../../docs/valbrume-rc22.png)
 
@@ -32,7 +38,7 @@ The HUD is now a single bar over a frameless text line. Bram's life is a bar of 
 
 The idle demo lasts about six minutes and stays in the valley. Each of its sixteen sequences opens like the title screen, the two goblins panic and flee, then Bram fights and names the technique shown. Opening a chest plays a fanfare and throws gold sparks. The barrel is one still drawing with a turning yellow bung. The sentry interceptions are removed with the thief: on the coast you walk the obstacle route, then meet the patrol.
 
-The ending now cuts the departing ship with six three-second close-ups, Bram then Eira, from sorrow to collapse to resolve. Each pair falls in the silence between two of Eira's replies, so the three chimes of a reply are always heard whole, over the sea. The goblin ship is a clinker-built longship sitting in the water. The credits add a GPL-3 copyright line and thanks, and state that AI was used in the making process. The six portraits need room: the first disk is formatted with 82 tracks (738 KB). It boots on the emulated ST and STE and has not been tried on a real drive yet.
+The ending now cuts the departing ship with six three-second close-ups, Bram then Eira, from sorrow to collapse to resolve. Each pair falls in the silence between two of Eira's replies, so the three chimes of a reply are always heard whole, over the sea. The goblin ship is a clinker-built longship sitting in the water. The credits add a GPL-3 copyright line and thanks, and state that AI was used in the making process. The original RC30 disk used 82 tracks (738 KiB). Version 1.1 keeps all six portraits on 80 tracks. Tests used emulated ST and STE machines.
 
 A picture and its palette now always arrive together, at launch included. The ending close-ups fade in from black and back, and the demo moves from one sequence to the next through a tile wipe. Hooks, icicles and high coins no longer leave a block of misplaced boats and water on the far layer behind them. Harbor light now glitters across the whole water surface: the old columns of reflected light split in two when the near and far water scrolled at different speeds.
 
@@ -144,7 +150,7 @@ From the repository root, `make test-valbrume-story` builds the first disk, test
 
 From the repository root, `make valbrume-i` produces `games/valbrume/out/Continent.st`. `make run-valbrume-i` launches the GEMDOS build in NeoST and keeps saves under `games/valbrume/.local/raid/continent/`. `make test-valbrume-i` checks controls, wave starts, archers, grenadiers, fleeing enemies, retries, save recovery, the entire campaign, floppy boot and the demo. These targets build and test just the first episode.
 
-For the video tests, provide the NeoST headless binary and TOS 1.04 and 1.62 ROMs in UK and US versions. ImageMagick 7 converts the [opening art](raid/art/OUVERTURES.md) and [harbor scenes](raid/art/MAREES.md) to ST bitplanes. The build uses a C99 compiler on the host for the [compressed executable](../../sdk/tools/dense.rb). Set `HOSTCC` to change the compiler. Only the converted artwork and game data go on the disk.
+For the video tests, provide the NeoST headless binary and TOS 1.04 and 1.62 ROMs in UK and US versions. ImageMagick 7 converts the [opening art](raid/art/OUVERTURES.md) and [harbor scenes](raid/art/MAREES.md) to ST bitplanes. The build uses a C99 compiler on the host for the [compressed executable](../../sdk/tools/dense.rb) and the optimal RaidPack encoder. Set `HOSTCC` to change the compiler. The [SDK selector](../../sdk/tools/select.rb) compares the loading picture and its reader together. Run `ruby games/valbrume/raid/frises.rb` after building to compare the 68000 renderer with a pixel reference across all 256 scroll positions.
 
 With `NEOST_ROOT` set, run `ruby games/valbrume/raid/controle_moulin.rb` to compare all 424 opening frames from the disk against the original artwork. The older full-game joystick recordings in `campagne_i.rb` and `campagne_st.rb` still follow the earlier timings and cannot validate RC29. Use the reactive joystick test in `raid/traversee_test.rb` instead.
 
