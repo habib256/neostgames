@@ -1,13 +1,14 @@
 # Le ciel de cuivre. Outils de dessin hors ligne, indices de palette ST.
 require_relative '../../sdk/tools/strips'
 require_relative '../../sdk/tools/runs'
+require_relative '../../sdk/tools/toile'
 require 'stringio'
 srand(734)
-def toile(w,h,c=nil)
-  @p=Array.new(h){Array.new(w,c)}
+def toile(w,h,c=-1)
+  @toile=Toile.new(w,h,c)
 end
 def pt(x,y,c)
-  @p[y][x]=c if y.between?(0,@p.size-1) && x.between?(0,@p[0].size-1)
+  @toile.p(x,y,c) if x.between?(0,@toile.w-1)
 end
 def rect(x,y,w,h,c)
   h.times{|j|w.times{|i|pt(x+i,y+j,c)}}
@@ -20,16 +21,7 @@ def fil(x,y,u,v,c)
   (0..n).each{|i|pt(x+(u-x)*i/n,y+(v-y)*i/n,c)}
 end
 def sortie(f,masque=false)
-  phases=masque ? (0..15) : (0..0)
-  phases.each do |dx|
-    @p.each do |l|
-      (Array.new(dx)+l+Array.new(masque ? 16-dx : 0)).each_slice(16) do |bloc|
-        plans=4.times.map{|b|bloc.reduce(0){|v,c|2*v+(c||0)[b]}}
-        plans.unshift(bloc.reduce(0){|v,c|2*v+(c ? 0 : 1)}) if masque
-        f.write(plans.pack('n*'))
-      end
-    end
-  end
+  masque ? @toile.decalages(f) : @toile.export(f)
 end
 FONT={
  'A'=>%w[2 5 7 5 5],'B'=>%w[6 5 6 5 6],'C'=>%w[3 4 4 4 3],

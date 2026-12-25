@@ -1,23 +1,20 @@
 # Barreur des tests en mer. Il lit l'état du jeu, tient le manche comme un
 # joueur et relève toutes les sondes à chaque trame pendant qu'il pilote.
 # La trace est celle de la traversée elle-même, sans rejeu.
+require_relative '../../sdk/tools/headless'
+
 class Barreur
   attr_reader :trace,:gestes
 
   # sondes = arguments --probe de neost-headless.
   def initialize(cmd,etat,sondes)
-    @io=IO.popen([*cmd,'--load-state',etat,'--server','--probe','v=70:4',*sondes],'r+',err:File::NULL)
+    @io=NgHeadless.new([*cmd,'--load-state',etat,'--probe','v=70:4',*sondes])
     @trace=[]
     @gestes={}
     @manche=nil
   end
 
-  def envoie(ordre)
-    @io.puts(ordre)
-    reponse=@io.gets
-    raise "Command failed: #{ordre} #{reponse}" unless reponse&.start_with?('ok')
-    reponse
-  end
+  def envoie(ordre) = @io.command(ordre)
 
   def avance(n)
     n.times do

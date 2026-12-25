@@ -1,10 +1,8 @@
+require_relative '../../../sdk/tools/headless'
 # Démarrage par AUTO avec le lecteur A émulé, sans accélération FDC.
-require 'fileutils'
 require 'open3'
-require 'tmpdir'
 require_relative 'controle_quais'
 
-root = ENV.fetch('NEOST_ROOT')
 source = File.expand_path('../out/Raid.st', __dir__)
 
 # Le premier épisode se construit et se teste sans les banques du II.
@@ -44,16 +42,8 @@ end
 abort 'Wrong GEMDOS sea artwork' unless escales('VAL.PAK')==attendu
 
 def capture(prefix, frame)
-  data = File.binread(format('%s%05d.ppm', prefix, frame))
-  header = data[/\AP6\n416 (?:285|276)\n255\n/]
-  height = header&.split&.fetch(2).to_i
-  raise "Invalid capture at frame #{frame}" unless header &&
-    data.bytesize == header.bytesize + 416 * height * 3
-
-  # Écarter les bordures et conserver les triplets RVB alignés.
-  Array.new(200) do |y|
-    data.byteslice(header.bytesize + ((height-247+y)*416+48)*3,320*3)
-  end.join.scan(/.../mn)
+  rgb = NgHeadless.screen(format('%s%05d.ppm', prefix, frame),ntsc:true)
+  NgHeadless.region(rgb).scan(/.../mn)
 end
 
 # Entre l'arrivée des ravisseurs et leur sortie, chaque dessin dure
@@ -93,8 +83,9 @@ def check_loading(prefix, machine, t)
     image[i]==encres.fetch(0) || image[i]==suite[i]
   end
   bandes=(t-3300...t).step(100).any? do |n|
-    pixels=File.binread(format('%s%05d.ppm',prefix,n)).split("\n",4).last
-    (pixels.size/1248).times.map{|y|pixels.byteslice(y*1248,3)}.uniq.size>=5
+    pixels=NgHeadless.screen(format('%s%05d.ppm',prefix,n),ntsc:true)
+    pas=NgHeadless::STRIDE
+    (pixels.size/pas).times.map{|y|pixels.byteslice(y*pas,3)}.uniq.size>=5
   end
   raise "#{machine}: missing unpack rasters" unless bandes
   champs=capture(prefix,t+200)
@@ -118,16 +109,14 @@ def check_text(image,y,text)
   raise "Wrong caption #{text.inspect}" unless trouve
 end
 
-[['st',104,'uk',3600],['ste',162,'uk',4100],
- ['st',104,'us',4300],['ste',162,'us',4900]].each do |machine,rom,zone,t|
-  Dir.mktmpdir('valbrume-') do |dir|
-    disk = File.join(dir, 'game.st')
-    FileUtils.cp(source, disk)
+[['st','uk',3600],['ste','uk',4100],
+ ['st','us',4300],['ste','us',4900]].each do |machine,zone,t|
+  NgHeadless.with_disk(source) do |disk,dir|
     prefix = File.join(dir, machine)
     h=zone=='uk' ? 50 : 60
     debut=t+(h==50 ? 700 : 900)
-    trace,log,status = Open3.capture3("#{root}/build/neost-headless", "#{root}/roms/tos#{rom}#{zone}.img",
-           '--machine',machine,'--quartz','auto','--mem','1m','--disk',disk,'--disk-ro',
+    cmd = NgHeadless.command(machine,'--quartz','auto','--disk',disk,'--disk-ro',zone:zone)
+    trace,log,status = Open3.capture3(*cmd,
            '--frames',(debut+1450).to_s,'--shot-from',(t-3300).to_s,'--shot-every','100',prefix,
            '--joy-at', t.to_s, '80', '--joy-at', (t+8).to_s, '00',
            '--joy-at',(debut+220).to_s,'80','--joy-at',(debut+320).to_s,'00',

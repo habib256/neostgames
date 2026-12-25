@@ -1,14 +1,13 @@
 """Relecture PAL 1 Mo, avec volumes temporaires et contrôle vidéo et audio."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from shutil import copyfile
 from subprocess import run
 from array import array
-import os
 import wave
 
-neo = Path(os.environ["NEOST_ROOT"]).resolve()
-out = Path(__file__).resolve().parent / "out"
+here = Path(__file__).resolve().parent
+headless = here.parents[1] / 'sdk/tools/headless.rb'
+program = here / 'out/VIBE.PRG'
 
 def screen(file):
     header = b"P6\n416 285\n255\n"
@@ -17,11 +16,9 @@ def screen(file):
     buf = buf[len(header):]
     return [buf[(416*y+48)*3:(416*y+368)*3] for y in range(38,238)]
 
-def cadence(machine,rom,w,hdd,blank,start):
+def cadence(machine,w,start):
     # Une capture par VBL. Vérifier le trajet horizontal et la vague.
-    run([neo/'build/neost-headless', neo/f'roms/tos{rom}uk.img',
-         '--machine',machine,'--mem','1m','--disk',blank,'--disk-ro',
-         '--gemdos',hdd,'--gemdos-ro','--auto','VIBE.PRG',
+    run(['ruby',headless,machine,'prg',program,
          '--frames',str(start+119),'--shot-from',str(start),'--shot-every','1',w/'r'],check=True)
     # Suivre les colonnes d'encre dans le repère du texte. Leur dessin
     # reste identique après translation verticale, leur hauteur doit varier.
@@ -50,18 +47,10 @@ def cadence(machine,rom,w,hdd,blank,start):
         assert max(abs(a-b) for a,b in zip(ys,ys[1:]))<=1
     print(machine,'120 frames, 2 px/VBL, 20 px vertical travel, 64 VBL period OK')
 
-def check(machine,rom,first,end):
+def check(machine,first,end):
     with TemporaryDirectory() as work:
         w = Path(work)
-        hdd = w/'c'
-        hdd.mkdir()
-        copyfile(out/'VIBE.PRG', hdd/'VIBE.PRG')
-        blank = w/'empty.st'
-        blank.write_bytes(bytes(720*1024))
-        run(['mformat','-i',blank,'-a','-t','80','-h','2','-s','9','::'],check=True)
-        run([neo/'build/neost-headless', neo/f'roms/tos{rom}uk.img',
-             '--machine',machine,'--mem','1m','--disk',blank,'--disk-ro',
-             '--gemdos',hdd,'--gemdos-ro','--auto','VIBE.PRG',
+        run(['ruby',headless,machine,'prg',program,
              '--frames',str(end+110),'--shot-from',str(first),'--shot-every','50',w/'v',
              '--sound-dump',w/'music.wav','--scancode-at',str(end+10),'39'],check=True)
         shots=[screen(w/f'v{i:05}.ppm') for i in range(first,end+1,50)]
@@ -81,8 +70,8 @@ def check(machine,rom,first,end):
                 audio.setpos((frame-25)*audio.getframerate()//50)
                 levels.append(max(array('h',audio.readframes(audio.getframerate()//4))))
             assert min(levels[:-2])>500 and levels[-1]<100
-        cadence(machine,rom,w,hdd,blank,1160 if machine=='st' else 820)
+        cadence(machine,w,1160 if machine=='st' else 820)
         print(machine,'Vibe motion, scroll, music and desktop OK')
 
-check('st','104',300,1050)
-check('ste','162',800,1600)
+check('st',300,1050)
+check('ste',800,1600)

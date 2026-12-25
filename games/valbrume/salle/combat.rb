@@ -1,3 +1,4 @@
+require_relative '../../../sdk/tools/headless'
 require_relative 'pierre'
 require_relative 'garde_nain'
 require_relative 'assaut'
@@ -8,8 +9,8 @@ require_relative 'position'
 %w[st ste].each do |m|
   debut=m=='st' ? 250 : 750
   images=330.times.map do |n|
-    b=File.binread(format('%s/%s%05d.ppm',ARGV.fetch(0),m,debut+n))
-    200.times.map{|y|b.byteslice(15+((38+y)*416+48)*3,960)}.join
+    b=NgHeadless.screen(format('%s/%s%05d.ppm',ARGV.fetch(0),m,debut+n))
+    NgHeadless.region(b)
   end
   [[0..16,GARDE_NAIN[0],3],[23..44,ASSAUT[0],4],[41..62,ASSAUT[1],4],
    [56..88,NAIN[6],9],[102..122,GARDE_NAIN[2],4],[150..176,GARDE_NAIN[1],4],

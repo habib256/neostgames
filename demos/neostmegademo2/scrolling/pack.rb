@@ -1,5 +1,6 @@
 # Les PRG complets gardent leur en-tête et leur table de relogement.
 require_relative 'banques'
+require_relative '../../../sdk/tools/prg'
 require 'open3'
 collection = ARGV == ['--collection']
 repertoire = collection ? 'out/mega' : 'out'
@@ -16,27 +17,6 @@ if collection
   # Une copie de chaque routine dans AUTO pour les sept programmes.
   %w[lz4-fastest zx0].each do |codec|
     FileUtils.cp("#{Pack68::HOME}/#{codec}.bin",repertoire)
-  end
-end
-
-# La recherche ZX0 peut durer plusieurs minutes. Ne reprendre un bloc
-# que si source, compresseur, décodeur et flux comprimé sont inchangés.
-def bloc68(codec,data,base)
-  cle=Digest::SHA256.new.update(data).update(codec)
-  %W[lp/L-Packer #{codec}.bin].each { |n| cle.file("#{Pack68::HOME}/#{n}") }
-  bloc="#{base}.LZ"
-  cache="#{base}.sha256"
-  if File.file?(bloc) && File.file?(cache)
-    ancien=File.binread(bloc)
-    return ancien if cle.dup.update(ancien).hexdigest==File.read(cache)
-  end
-  Dir.mktmpdir do |tmp|
-    dossier="#{tmp}/bloc"
-    info=Pack68.pack(codec,data,dossier)
-    # La garde de huit octets est réservée en RAM par le chargeur.
-    flux=File.binread("#{dossier}/data.bin",info[:packed])
-    File.write(cache,cle.update(flux).hexdigest)
-    flux
   end
 end
 
@@ -57,13 +37,15 @@ File.open(collection ? 'out/collection.i' : 'out/catalogue.i','w') do |f|
       next
     end
     prg=File.binread("out/#{nom=='INSIDE' ? 'SHOW' : nom}.PRG")
-    entete=prg.unpack('nN4')
-    raise nom unless entete[0]==0x601a && entete[4]==0 && prg[28,2]=="\x48\x79".b
+    programme=NgPrg.new(prg)
+    raise nom unless programme.relocatable? && programme.symbols.zero? && prg[NgPrg::HEADER,2]=="\x48\x79".b
     if nom!='MENU'
-      entree=28+prg[30,4].unpack1('N')
+      entree=NgPrg::HEADER+prg.unpack1('N',offset:NgPrg::HEADER+2)
       raise "Missing launch slot: #{nom}" unless prg[entree-6,6]=="MDII\0\0"
     end
-    raise nom unless 28+entete[1,3].sum<=916000
+    # Le chargeur efface la BSS par mots dans une boucle sans prétest.
+    raise nom unless programme.bss.positive? && programme.bss.even?
+    raise nom unless NgPrg::HEADER+programme.ram<=916000
     if collection
       filtre=predictions(nom,prg)
       data=prg
@@ -78,7 +60,7 @@ File.open(collection ? 'out/collection.i' : 'out/catalogue.i','w') do |f|
       # Mesures en trames depuis une disquette ST, voir docs/COMPRESSION.md.
       codec=nom=='VIBE' ? 'zx0' : 'lz4-fastest'
       decodeurs[nom]=codec=='zx0' ? 'DeplieZX0' : 'DeplieLZ4'
-      flux=bloc68(codec,data,"#{repertoire}/#{nom}")
+      flux=Pack68.cached_stream(codec,data,"#{repertoire}/#{nom}.LZ")
       File.binwrite("#{repertoire}/#{nom}.tbl",filtre.table)
       File.write("#{repertoire}/#{nom}.codec",codec)
       puts "#{nom}: #{prg.size} bytes, #{codec} #{flux.size}, table #{filtre.table.size}"
@@ -86,7 +68,7 @@ File.open(collection ? 'out/collection.i' : 'out/catalogue.i','w') do |f|
       flux=lz4(prg)
     end
     raise "Overlapping buffers: #{nom}" unless prg.size+flux.size+flux.size%2<=916000
-    File.binwrite("#{repertoire}/#{nom}.LZ",flux)
+    File.binwrite("#{repertoire}/#{nom}.LZ",flux) unless collection
     f.puts "    dc.l Nom#{nom},#{flux.size}"
   end
   noms.each { |nom| f.puts "Nom#{nom} dc.b 92,'#{nom}.LZ',0" }

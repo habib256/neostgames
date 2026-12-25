@@ -6,16 +6,13 @@
 #  3. Espace pendant que la souris bouge : la démo rend la main.
 # Usage : sh sortie.sh <racine NeoST> [disquette] (défaut : out/NeoST Megademo.st)
 set -eu
-neo=$(cd "${1:-${NEOST_ROOT:?Set NEOST_ROOT}}" && pwd)
+NEOST_ROOT=$(cd "${1:-${NEOST_ROOT:?Set NEOST_ROOT}}" && pwd)
+export NEOST_ROOT
 cd "$(dirname "$0")"
 disk=${2:-out/NeoST Megademo.st}
-rom="$neo/roms/tos104uk.img"
-work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
-cp "$disk" "$work/d.st"
-run() { "$neo/build/neost-headless" "$rom" --machine st --mem 1m --disk "$work/d.st" --disk-ro "$@" 2>&1 | grep '^probe'; }
+run() { ruby ../../sdk/tools/headless.rb st disk "$disk" "$@" 2>&1 | grep '^probe'; }
 # Processus courant du TOS : variable dont l'adresse est à l'offset $28 de l'en-tête.
-actpd=$(od -An -tx1 -j40 -N4 "$rom" | tr -d ' \n' | sed 's/^0*//')
+actpd=$(ruby -r./../../sdk/tools/headless -e 'puts File.binread(NgHeadless.rom("st"),4,40).unpack1("N").to_s(16)')
 # Première lecture : la trame où $114 quitte la ROM.
 lit=$(run --frames 4000 --probe-every 1 --probe v=114:4 | awk '$4 ~ /^v=0x0000/ && $4 != "v=0x00000000" {sub("frame=","",$2); print $2; exit}')
 [ -n "$lit" ] || { echo "FAIL: no picture read before frame 4000"; exit 1; }

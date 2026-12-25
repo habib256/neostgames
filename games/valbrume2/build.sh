@@ -6,11 +6,10 @@ cd "$(dirname "$0")"
 mkdir -p out
 asm=${VASM:-../../tools/bin/vasmm68k_mot}
 export PACK68_HOME="${PACK68_HOME:-$HOME/.cache/pack68}"
-ruby art.rb
-ruby bram.rb
-ruby musique.rb
-"$asm" -m68000 -Ftos -nosym -no-opt -L out/mer.lst -o out/MER.PRG mer.s
+ruby fabrique.rb mer
+# La montée prépare aussi les poses et la musique communes aux deux actes.
 JEU=1 sh montee/build.sh
+"$asm" -m68000 -Ftos -nosym -no-opt -L out/mer.lst -o out/MER.PRG mer.s
 ruby colis.rb
 "$asm" -quiet -m68000 -Ftos -nosym -no-opt -o out/VALBRUM2.PRG lanceur.s
 mkdir -p out/HDD

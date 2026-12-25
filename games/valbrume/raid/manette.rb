@@ -1,7 +1,8 @@
 # Vérifier le port 1 sans clavier, sans modifier la RAM ni le binaire du jeu.
 # Lancer après raid/build.sh. Chaque scénario repart du même écran titre.
 require 'open3'
-require 'tmpdir'
+require_relative '../../../sdk/tools/headless'
+require_relative '../../../sdk/tools/prg'
 Dir.chdir(File.expand_path('..',__dir__))
 
 def execute(*args)
@@ -10,10 +11,10 @@ def execute(*args)
   trace
 end
 
-def parcours(cmd,sym,prog,t)
+def parcours(cmd,sym,t)
   trace=execute(*cmd,'--frames',t.to_s,'--probe','vector=70:4','--probe-every',t.to_s)
   vecteur=trace.scan(/vector=0x(\h+)/).last.fetch(0).hex
-  base=vecteur-sym.fetch('Vertical')+File.binread(prog,8,2).unpack('N2').sum
+  base=vecteur-sym.fetch('Vertical')
   raise 'Invalid VBL vector' unless base.between?(0,0xfffff)
   sondes=%w[Bilan Bande Coeurs X Etat Elan Hauteur Action Temps Pose Inactif Charge Puissance Canal Orbe Energie Manche Sens HauteurEcu DureeChoc TeinteChoc DureeReserve].flat_map do |nom|
     # Le mot de vie suit la position dans chaque fiche d'adversaire.
@@ -209,9 +210,7 @@ def parcours(cmd,sym,prog,t)
 end
 
 Dir.mktmpdir('valbrume-joy-') do |w|
-  disque="#{w}/empty.st"
-  File.open(disque,'wb'){|f|f.truncate(720*1024)}
-  system('mformat','-i',disque,'-a','-t','80','-h','2','-s','9','::',exception:true)
+  disque=NgHeadless.blank_disk(w)
   Dir.mkdir("#{w}/c")
   prog="#{w}/c/RAID.PRG"
   listing="#{w}/raid.lst"
@@ -219,11 +218,10 @@ Dir.mktmpdir('valbrume-joy-') do |w|
   asm='vasmm68k_mot' unless File.executable?(asm)
   system(asm,'-DROUTE=1','-DRAID=1','-m68000','-Ftos','-nosym','-no-opt',
          '-L',listing,'-o',prog,'salle/salle.s',out:File::NULL,exception:true)
-  sym=File.binread(listing).scan(/^(\w+) +0[02]:([0-9A-F]{8})$/).to_h.transform_values(&:hex)
-  [['st',104,250],['ste',162,750]].each do |machine,rom,t|
-    cmd=[File.join(ENV.fetch("NEOST_ROOT"),"build/neost-headless"),File.join(ENV.fetch("NEOST_ROOT"),"roms/tos#{rom}uk.img"),'--machine',machine,'--mem','1m',
-         '--disk',disque,'--disk-ro','--gemdos',"#{w}/c",'--gemdos-ro','--auto','RAID.PRG']
-    parcours(cmd,sym,prog,t)
+  sym=NgPrg.read(prog,listing).labels
+  [['st',250],['ste',750]].each do |machine,t|
+    cmd=NgHeadless.program_command(machine,disque,prog)
+    parcours(cmd,sym,t)
     puts "#{machine} joystick 1 OK: title, start, greeting, movement, walk, double tap, jump, air hammer, high, low, charge, shield shortcuts, combo, manual turns, four-tick buffer"
   end
 end

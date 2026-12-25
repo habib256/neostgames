@@ -1,12 +1,4 @@
-# Les mêmes cycles que la salle et la campagne. Leur générateur écrit
-# aussi les banques du premier épisode, les isoler du répertoire du jeu.
-require 'tmpdir'
-Dir.mktmpdir('valbrume-gestes') do |dir|
-  Dir.chdir(dir) do
-    Dir.mkdir('out')
-    require_relative '../valbrume/salle/banques'
-  end
-end
+require_relative '../valbrume/salle/poses'
 
 # Les indices de la salle restent stables. Ajouter le saut libre de
 # l'atlas (marteau au dos) après les 560 poses jouables du premier jeu.

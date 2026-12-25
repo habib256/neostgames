@@ -1,24 +1,4 @@
-# Mesure sur les captures 416 × 285 du mode headless de NeoST.
-def image(nom)
-  b=File.binread(nom)
-  puts 'Unexpected screen format' unless b.start_with?("P6\n416 285\n255\n")
-  b.byteslice(15..)
-end
-# La modulation des braises ne doit pas compter comme du mouvement. Comparer
-# le bleu des deux images aux positions fixe et décalée de 1 pixel.
-def avance(a,b,y,h)
-  fixe=mobile=0
-  (y...y+h).step(3) do |j|
-    p=((j+38)*416+60)*3+2
-    74.times do
-      c=a.getbyte(p)
-      fixe+=1 if c==b.getbyte(p)
-      mobile+=1 if c==b.getbyte(p-3)
-      p+=12
-    end
-  end
-  mobile>fixe
-end
+require_relative '../scrolling/mesure'
 %w[st ste].each do |m|
   d=File.join(ARGV.fetch(0),m)
   bandes=[[104,17,2],[130,20,2],[172,10,3],[185,13,1]]
@@ -29,9 +9,9 @@ end
   donjon=[]
   a=nil
   (2600..3392).each do |n|
-    b=image(format("%s/f%05d.ppm",d,n))
-    bandes.each_with_index{|(y,h,_),i|pas[i]<<n if a && avance(a,b,y,h)}
-    ligne=b.byteslice(((38+39)*416+48)*3,960)
+    b=NgHeadless.screen(format("%s/f%05d.ppm",d,n))
+    bandes.each_with_index{|(y,h,_),i|pas[i]<<n if a && MesureDefilement.avance?(a,b,y,h)}
+    ligne=NgHeadless.line(b,39)
     x=ligne.index(motif)
     donjon<<[n,x/3] if x && ligne.byteslice(x+18,9)==motif && ligne.byteslice(x+36,9)==motif
     debut=(38+45)*416*3

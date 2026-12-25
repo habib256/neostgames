@@ -1,17 +1,10 @@
 # Démarrage AUTO sur une copie de la disquette. La VBL retrouve la base du
 # programme décomprimé. Aucune adresse de chargement figée dans la sonde.
 require 'open3'
-require 'tmpdir'
-require 'fileutils'
 require_relative 'test_parcours'
 require_relative 'barreur'
 Dir.chdir(__dir__)
-
-ROOT=ENV.fetch('NEOST_ROOT')
-TAILLES=File.binread('out/MER.PRG',8,2).unpack('N2')
-SYM=File.read('out/mer.lst').scan(/^(\w+) +0([012]):(\h{8})$/).to_h do |nom,section,adresse|
-  [nom,adresse.hex+TAILLES.take(section.to_i).sum]
-end
+SYM=SondeMer::SYM
 
 def mesure(cmd,fin,*options)
   trace,log,rc=Open3.capture3(*cmd,'--frames',fin.to_s,'--probe-every','1','--probe','v=70:4',*options)
@@ -377,18 +370,14 @@ def verifie(trames,t,traversee)
   puts "Crossing #{trames[s-10]['Chrono']/50.0}s, #{durees.size} frames at 25 fps, buoyancy OK"
 end
 
-Dir.mktmpdir('beyond') do |dir|
-  image=File.join(dir,'game.st')
-  FileUtils.cp('out/Beyond.st',image)
+NgHeadless.with_disk('out/Beyond.st') do |image,dir|
   # MACHINES=st ou ste et PARTIES=mer, pilote, tardif, gestes ou terre : lancer les
   # morceaux en parallèle. mer démarre à froid. pilote et tardif barrent la
   # traversée entière, gestes rejoue des séquences courtes, terre enchaîne
   # les vingt salles.
   parties=ENV.fetch('PARTIES','mer pilote tardif gestes terre').split
   ENV.fetch('MACHINES','st ste').split.each do |m|
-    rom=m=='st' ? '104' : '162'
-    cmd=["#{ROOT}/build/neost-headless","#{ROOT}/roms/tos#{rom}uk.img",
-         '--machine',m,'--mem','1m','--disk',image,'--disk-ro']
+    cmd=NgHeadless.command(m,'--disk',image,'--disk-ro')
     etat=File.join(dir,"#{m}.state")
     boot=mesure(cmd,m=='st' ? 3800 : 4300,'--save-state',etat)
     vbl=boot.last['v']

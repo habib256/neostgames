@@ -1,7 +1,7 @@
 # Données du prototype de montée. Un pilier de 80 pixels de rayon tourne
 # devant la paroi du puits. Un tour complet vaut 512 crans, une cellule de
 # dalle seize crans, un étage 24 pixels.
-Dir.chdir(__dir__)
+Dir.chdir(ARGV.fetch(0,__dir__))
 require 'open3'
 require 'stringio'
 require_relative '../../../sdk/tools/toile'

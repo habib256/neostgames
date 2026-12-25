@@ -6,20 +6,17 @@ require_relative 'controle_quais'
 
 source=File.expand_path(ARGV.fetch(0,File.join(__dir__,'../out/Continent.st')))
 Dir.chdir(File.expand_path('..',__dir__))
-root=ENV.fetch('NEOST_ROOT')
 r=RouteValbrume
 # Les captures tombent sur les multiples de 50. Aligner la fenêtre
 # sur la capture précédant Feu, puis monter de Start Game à Quit.
 fin=r::FIN/50*50
 gestes=r.lecteur.merge(fin+190=>1,fin+198=>0,fin+240=>r::FEU,fin+250=>0)
-Dir.mktmpdir('valbrume-story-') do |dir|
-  disque=File.join(dir,'valbrume.st')
-  FileUtils.cp(source,disque)
+NgHeadless.with_disk(source) do |disque,dir|
   args=gestes.sort.flat_map{|t,v|['--joy-at',t.to_s,'%02x'%v]}
   images=File.join(dir,'depart')
-  trace,log,ok=Open3.capture3("#{root}/build/neost-headless","#{root}/roms/tos104uk.img",
-    '--machine','st','--quartz','auto','--mem','1m','--disk',disque,'--frames',(fin+990).to_s,
+  cmd=NgHeadless.command('st','--quartz','auto','--disk',disque,'--frames',(fin+990).to_s,
     '--probe-every','1','--probe','v=70:4','--shot-from',(fin-450).to_s,'--shot-every','50',images,*args)
+  trace,log,ok=Open3.capture3(*cmd)
   raise log unless ok.success? && log.include?('@ 50 Hz') && !log.include?('halted')
   legende(rendu(images,fin-100),184,'VALBRUME   -   THE END')
   # La grande voile passe devant le phare. Contrôler aussi les derniers

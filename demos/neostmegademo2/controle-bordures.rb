@@ -1,23 +1,18 @@
 # Rejouer l'entrée 17 depuis la disquette et contrôler chaque trame
 # entre les deux fondus. Un retard du timer B peut n'affecter que deux VBL.
-require 'tmpdir'
-require 'fileutils'
+require_relative '../../sdk/tools/headless'
 Dir.chdir(__dir__)
-root=ENV.fetch('NEOST_ROOT')
 # Le premier raster intervient à la trame 26 après le fondu.
 depart=File.read('spectacle.h')[/^#define DATES (.*)$/,1].split(',')[15].to_i+26
 notes=File.binread('out/notes')
 partition=File.binread('out/partition2')
-Dir.mktmpdir do |w|
-  disque="#{w}/test.st"
-  FileUtils.cp('out/NeoST Megademo II.st',disque)
-  [['st',104,500],['ste',162,1000]].each do |mode,rom,t|
-    system("#{root}/build/neost-headless","#{root}/roms/tos#{rom}uk.img",
-           '--machine',mode,'--mem','1m','--disk',disque,'--disk-ro',
+NgHeadless.with_disk('out/NeoST Megademo II.st') do |disque,w|
+  [['st',500],['ste',1000]].each do |mode,t|
+    cmd=NgHeadless.command(mode,'--disk',disque,'--disk-ro',
            '--frames',(t+3050).to_s,'--shot-from',(t+1000).to_s,'--shot-every','1',"#{w}/f",
            '--scancode-at',(t+50).to_s,'4d','--scancode-at',(t+100).to_s,'4d',
-           '--scancode-at',(t+150).to_s,'4d','--scancode-at',(t+250).to_s,'03',
-           err:"#{w}/log",exception:true)
+           '--scancode-at',(t+150).to_s,'4d','--scancode-at',(t+250).to_s,'03')
+    system(*cmd,err:"#{w}/log",exception:true)
     precedent=nil
     debut=nil
     vis=nil
@@ -27,10 +22,10 @@ Dir.mktmpdir do |w|
     total=0
     Dir["#{w}/f*.ppm"].sort.each do |f|
       n=File.basename(f)[1..5].to_i
-      entete,taille,max,rgb=File.binread(f).split("\n",4)
+      # Le chargeur peut encore être dans une autre résolution.
+      next if !debut && File.binread(f,NgHeadless::PAL.size)!=NgHeadless::PAL
+      rgb=NgHeadless.screen(f)
       File.unlink(f)
-      next if !debut && taille!='416 285'
-      raise "#{mode}: image #{n} #{entete} #{taille} #{max} #{rgb&.bytesize}" unless rgb && rgb.bytesize==416*285*3
       bandes=[8,408].map{|x| (12..252).map{|y| rgb.byteslice((y*416+x)*3,3)}}
       active=bandes.all?{|b| b.uniq.size>=8}
       next unless debut || active

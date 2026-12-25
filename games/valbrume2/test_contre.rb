@@ -2,36 +2,12 @@
 # MACHINES=st ou ste. VUES=dossier garde une capture de chaque retournement.
 # Les pokes ne servent qu'à la mise en place : salle, position et départ du
 # crabe. Tous les gestes passent par le manche ou par le clavier.
-require 'open3'
-require 'tmpdir'
-require 'fileutils'
+require_relative 'sonde'
 Dir.chdir(__dir__)
-ROOT=ENV.fetch('NEOST_ROOT')
-TAILLES=File.binread('out/MER.PRG',8,2).unpack('N2')
-SYM=File.read('out/mer.lst').scan(/^(\w+) +0([012]):(\h{8})$/).to_h do |nom,section,adresse|
-  [nom,adresse.hex+TAILLES.take(section.to_i).sum]
-end
 
-class Contre
+class Contre < EssaiSalle
   Y=8
   TEMPS=10
-  def initialize(cmd,base,etat,machine)
-    @base,@machine=base,machine
-    @io=IO.popen([*cmd,'--load-state',etat,'--server'],'r+',err:File::NULL)
-    @pages=[]
-  end
-
-  def envoie(ordre)
-    @io.puts(ordre)
-    reponse=@io.gets
-    raise "Command failed: #{ordre} #{reponse}" unless reponse&.start_with?('ok')
-    reponse.split.last
-  end
-
-  def adresse(nom,d=0)=(@base+SYM.fetch(nom)+d).to_s(16)
-  def mot(nom,d=0)=envoie("peek #{adresse(nom,d)} 2").hex
-  def signe(nom,d=0)=mot(nom,d).then{|n|n>32767 ? n-65536 : n}
-  def pose(nom,n,d=0)=envoie("poke #{adresse(nom,d)} #{'%04x'%(n&65535)}")
   def verifie(texte,vrai)
     return if vrai
     etat=%w[BramX BramY Sol Geste TempsGeste Garde EcuPrecis Protection Blessures FlecheX Tension].to_h{|k|[k,signe(k)]}
@@ -39,23 +15,7 @@ class Contre
   end
 
   # Une trame à la fois, en notant la page affichée pour la cadence.
-  def avance(n=1)
-    n.times do
-      envoie('run 1')
-      @pages << envoie("peek #{adresse('Face')} 4")
-    end
-  end
-
-  def attend(texte,max=400)
-    max.times{return if yield; avance}
-    verifie("timeout, #{texte}",false)
-  end
-
-  def cadence(texte)
-    durees=@pages.chunk_while{|a,b|a==b}.map(&:size)[1..-2]
-    verifie("frame pacing #{texte} #{durees.tally}",durees.all?{|d|d==2})
-    @pages.clear
-  end
+  def attend(texte,max=400,&bloc) = super(texte,max,&bloc)
 
   def salle(n)
     envoie('joy 00')
@@ -474,18 +434,4 @@ class Contre
   end
 end
 
-ENV.fetch('MACHINES','st ste').split.map do |m|
-  fork do
-    Dir.mktmpdir('contre') do |dir|
-      image=File.join(dir,'game.st')
-      FileUtils.cp('out/Beyond.st',image)
-      cmd=["#{ROOT}/build/neost-headless","#{ROOT}/roms/tos#{m=='st' ? 104 : 162}uk.img",
-           '--machine',m,'--mem','1m','--disk',image,'--disk-ro']
-      etat=File.join(dir,'boot')
-      trace,log,rc=Open3.capture3(*cmd,'--frames',m=='st' ? '3800' : '4300','--probe-every','100','--probe','v=70:4','--save-state',etat)
-      raise log unless rc.success?
-      base=trace.lines.grep(/^probe frame=/).last[/v=0x(\h+)/,1].hex-SYM.fetch('Vertical')
-      Contre.new(cmd,base,etat,m).joue
-    end
-  end
-end.each{|pid|Process.wait(pid);abort 'Counter test failed' unless $?.success?}
+Contre.teste if $PROGRAM_NAME==__FILE__

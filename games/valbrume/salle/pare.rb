@@ -1,3 +1,4 @@
+require_relative '../../../sdk/tools/headless'
 require_relative 'pierre'
 require_relative 'garde'
 dir=ARGV.fetch(0)
@@ -19,8 +20,8 @@ end
 vert=Regexp.union(couleurs[12..14])
 %w[st ste].each do |m|
   frames=(4500..4799).map do |n|
-    b=File.binread(format('%s/%s%05d.ppm',dir,m,n))
-    zone=48.times.map{|y|b.byteslice(15+((38+122+y)*416+48)*3,960)}.join
+    b=NgHeadless.screen(format('%s/%s%05d.ppm',dir,m,n))
+    zone=NgHeadless.region(b,0,122,320,48)
     points=[]
     zone.scan(/(?=(#{vert}))/) do |(rgb)|
       i=Regexp.last_match.begin(0)

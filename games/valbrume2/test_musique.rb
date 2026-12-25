@@ -5,16 +5,12 @@ Dir.chdir(__dir__)
 require 'tmpdir'
 require 'fileutils'
 require './musique'
-ROOT=ENV.fetch('NEOST_ROOT')
+require_relative '../../sdk/tools/headless'
 
 class Releve
   attr_reader :trames
   def initialize(fichier)
-    b=File.binread(fichier)
-    n=b[12,4].unpack1('N')
-    d=34
-    3.times{d=b.index("\0",d)+1}
-    @trames=Array.new(n){|i|b[d+16*i,16].bytes}
+    @trames=NgHeadless.ym_frames(fichier)
   end
   def periode(i,voix)=@trames[i][2*voix]+256*(@trames[i][2*voix+1]&15)
   def volume(i,voix)=@trames[i][8+voix]&31
@@ -69,8 +65,7 @@ Dir.mktmpdir('musique') do |dir|
       # Le menu arrive vers la trame 3 550 sur ST et 4 100 sur STE. Appuyer
       # avant la démonstration, qui s'ouvre douze secondes plus tard.
       instant=m=='st' ? 4050 : 4600
-      commande=["#{ROOT}/build/neost-headless","#{ROOT}/roms/tos#{m=='st' ? 104 : 162}uk.img",
-        '--machine',m,'--mem','1m','--disk',image,'--disk-ro','--frames',trames.to_s,'--ym-dump',"#{image}.ym"]
+      commande=NgHeadless.command(m,'--disk',image,'--disk-ro','--frames',trames.to_s,'--ym-dump',"#{image}.ym")
       commande+=['--key-hold','6','--scancode-at',instant.to_s,appui] if appui
       verifie('Emulator failed',system(*commande,out:File::NULL,err:File::NULL))
       r=Releve.new("#{image}.ym")

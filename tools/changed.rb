@@ -12,13 +12,18 @@ def affected_targets(paths, long: false)
     case path
     when %r{^games/valbrume2/} then 'test-valbrume-ii'
     when %r{^games/valbrume3/} then 'test-valbrume-iii'
-    when %r{^games/valbrume/(raid/generators/compagne\.rb$|mouvements/[^/]+\.rb$|animations/|salle/(banques|bond|coups|puissance|foulee|reprise|garde_nain|assaut|braise|exercices)\.rb$)}
+    when %r{^games/valbrume/(raid/generators/(compagne|marins)\.rb$|mouvements/[^/]+\.rb$|animations/|salle/(poses|bond|coups|puissance|foulee|reprise|garde_nain|assaut|braise|exercices)\.rb$)}
       %w[test-valbrume test-valbrume-ii]
     when %r{^games/valbrume/} then 'test-valbrume'
     when %r{^games/etincelle/} then %w[test-etincelle test-demos]
     when %r{^demos/} then 'test-demos'
-    when %r{^assets/valbrume/(nain|lettres)\.rb$} then %w[test-demos test-valbrume test-valbrume-ii]
+    when 'assets/valbrume/lettres.rb' then %w[test-demos test-valbrume test-valbrume-ii test-valbrume-iii]
+    when 'assets/valbrume/nain.rb' then %w[test-demos test-valbrume test-valbrume-ii]
     when %r{^assets/valbrume/} then %w[test-demos test-valbrume]
+    # La descente utilise ces fichiers directement, sans passer par neost.i.
+    when %r{^sdk/asm/common/(ikbd|ym|pal|systeme|pack|pack_move|interleave)\.i$},
+         %r{^sdk/tools/(toile\.rb|build_cache\.rb|font\.rb|pack\.rb|optimal\.c|prediction\.rb|prg\.rb|headless\.rb|disque\.sh|rig/.*\.js)$}
+      %w[test test-valbrume-iii]
     when %r{^docs/}, /\.md$/ then []
     else 'test'
     end
@@ -38,7 +43,7 @@ def affected_targets(paths, long: false)
     games/valbrume/raid/generators/renverse.rb
     games/valbrume/raid/generators/compagne.rb games/valbrume/raid/generators/vallee.rb
     games/valbrume/raid/generators/prologue.rb sdk/tools/disque.sh
-    sdk/tools/pack.rb sdk/tools/pack.s
+    sdk/tools/pack.rb sdk/tools/pack.s sdk/tools/prg.rb
   ]
   targets << 'test-valbrume-disk' unless (paths & disk_files).empty?
   targets=['test-long'] if !targets.empty? && long

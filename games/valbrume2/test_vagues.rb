@@ -1,39 +1,20 @@
 # Final de Deep Throne, joué par un pilote qui lit la salle en mémoire.
 # La seule écriture est le saut initial vers la salle, depuis la crique.
 # MACHINES=st ou ste. TRACE=1 affiche les entrées retenues par le pilote.
-require 'open3'
 require_relative 'test_parcours'
-require 'tmpdir'
-require 'fileutils'
 Dir.chdir(__dir__)
-ROOT=ENV.fetch('NEOST_ROOT')
-TAILLES=File.binread('out/MER.PRG',8,2).unpack('N2')
-SYM=File.read('out/mer.lst').scan(/^(\w+) +0([012]):(\h{8})$/).to_h do |nom,section,adresse|
-  [nom,adresse.hex+TAILLES.take(section.to_i).sum]
-end
 
-class Trone
+class Trone < SondeMer
   include Duel
   def commande_duel(j,n=2) = joue(j,n)
   attr_reader :base
   def initialize(cmd,base,etat)
-    @base,@journal,@images=base,[],[]
-    @io=IO.popen([*cmd,'--load-state',etat,'--server'],'r+',err:File::NULL)
+    super
+    @journal,@images=[],[]
   end
 
-  def envoie(ordre)
-    @io.puts(ordre)
-    reponse=@io.gets
-    raise "Command failed: #{ordre} #{reponse}" unless reponse&.start_with?('ok')
-    reponse.split.last
-  end
-
-  def mot(nom,i=0)
-    n=envoie("peek #{(@base+SYM.fetch(nom)+i).to_s(16)} 2").hex
-    n>32767 ? n-65536 : n
-  end
-
-  def poke(nom,v,i=0) = envoie("poke #{(@base+SYM.fetch(nom)+i).to_s(16)} #{'%04x'%(v&65535)}")
+  alias mot signe
+  alias poke pose
   def x = mot('BramX')/16
   def y = mot('BramY')/16
   def garde(i)
@@ -218,18 +199,16 @@ class Trone
 end
 
 if __FILE__==$0
-  Dir.mktmpdir('trone') do |dir|
-    image=File.join(dir,'game.st')
-    FileUtils.cp('out/Beyond.st',image)
-    ENV.fetch('MACHINES','st ste').split.each do |m|
-      cmd=["#{ROOT}/build/neost-headless","#{ROOT}/roms/tos#{m=='st' ? '104' : '162'}uk.img",
-           '--machine',m,'--mem','1m','--disk',image,'--disk-ro']
-      etat=File.join(dir,"#{m}.state")
-      trace,log,rc=Open3.capture3(*cmd,'--frames',m=='st' ? '3800':'4300','--save-state',etat,'--probe-every','100','--probe','v=70:4')
-      raise log unless rc.success?
-      base=trace.lines.grep(/^probe frame=/).last[/v=0x(\h+)/,1].hex-SYM.fetch('Vertical')
-      t=Trone.new(cmd,base,etat); t.victoire; t.ferme
-      t=Trone.new(cmd,base,etat); t.defaite; t.ferme
+  ENV.fetch('MACHINES','st ste').split.each do |m|
+    SondeMer.demarrage(m) do |cmd,base,etat|
+      %i[victoire defaite].each do |issue|
+        t=Trone.new(cmd,base,etat)
+        begin
+          t.public_send(issue)
+        ensure
+          t.ferme
+        end
+      end
       puts "#{m.upcase} OK"
     end
   end

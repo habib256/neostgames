@@ -955,10 +955,6 @@ Affiche
     ifd ROUTE
     tst.w d6
     bne.s .decale
-    ifnd RAID
-    tst.w Sens
-    bmi.s .decale
-    endc
     bsr Aligne
     bra .decor
 .decale
@@ -1320,9 +1316,15 @@ Mesure ds.w 1
 Registre ds.b 1
 Ports ds.b 1
     else
-BlocsActifs incbin "out/actifs.blc"
+Inverse incbin "out/inverse.dat"
+Reflets incbin "out/salle-reflets.blc"
+BlocsActifs incbin "out/salle-actifs.blc"
 Reserve incbin "out/reserve.dat"
-BlocsReserve incbin "out/reserve.blc"
+RefletsReserve incbin "out/reserve-reflets.blc"
+BlocsReserve incbin "out/salle-reserve.blc"
+    ifne (BlocsReserve-RefletsReserve)-(BlocsActifs-Reflets)
+    fail "Mismatched mirror tables"
+    endc
 Libelles incbin "out/gestes.dat"
 IndexG incbin "out/garde.idx"
 ImagesG incbin "out/garde.dat"
@@ -1393,6 +1395,10 @@ Victime ds.w 1
 RefletsRares ds.b 4*10
     else
 Courante ds.b 2880
+    ifd ROUTE
+    ; Aligne consomme chaque bloc miroir avant de lire le suivant.
+RefletsRares ds.b 10
+    endc
     endc
     ifnd ROUTE
 Cases ds.b 92160

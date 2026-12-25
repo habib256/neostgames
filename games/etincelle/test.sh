@@ -4,38 +4,30 @@ set -eu
 cd "$(dirname "$0")"
 : "${NEOST_ROOT:?Set NEOST_ROOT to the NeoST directory}"
 work=$(mktemp -d /tmp/spark.XXXXXX)
-trap 'rm -f "$work"/x*.ppm "$work/test.st" "$work/c/SPARK.PRG"; rmdir "$work/c" "$work"' EXIT
-mkdir "$work/c"
-cp out/SPARK.PRG "$work/c"
-cp out/Etincelle.st "$work/test.st"
-mtype -i "$work/test.st" ::/AUTO/SPARK.PRG | cmp - out/packed/SPARK.PRG
+trap 'rm -f "$work"/x*.ppm; rmdir "$work"' EXIT
+mtype -i out/Etincelle.st ::/AUTO/SPARK.PRG | cmp - out/packed/SPARK.PRG
 disk=${SPARK_DISK:-0}
-if [ "$disk" != 1 ]; then
-    mformat -i "$work/test.st" -a -t 80 -h 2 -s 9 ::
-fi
 for m in st ste; do
-    rom=104; t=250
-    if [ "$m" = ste ]; then rom=162; t=750; fi
+    t=250
+    if [ "$m" = ste ]; then t=750; fi
     if [ "$disk" = 1 ]; then
         # Revenir à la hauteur initiale, perdre les trois vies et repartir.
         t=$((t+150))
-        set -- --frames $((t+1160)) --shot-every 25 "$work/x" \
+        set -- disk out/Etincelle.st --frames $((t+1160)) --shot-every 25 "$work/x" \
           --joy-at $((t+100)) 06 --joy-at $((t+112)) 00 \
           --joy-at $((t+905)) 80 --joy-at $((t+909)) 00 --scancode-at $((t+980)) 01
     else
-        set -- --frames $((t+170)) --shot-every 50 "$work/x" \
-          --gemdos "$work/c" --gemdos-ro --auto SPARK.PRG
+        set -- prg out/SPARK.PRG --frames $((t+170)) --shot-every 50 "$work/x"
     fi
-    "$NEOST_ROOT/build/neost-headless" "$NEOST_ROOT/roms/tos${rom}uk.img" \
-      --machine "$m" --mem 1m --disk "$work/test.st" --disk-ro --shot-from "$t" \
-      --joy-at $((t+10)) 80 --joy-at $((t+14)) 00 --joy-at $((t+80)) 09 --joy-at $((t+92)) 00 "$@"
+    ruby ../../sdk/tools/headless.rb "$m" "$@" --shot-from "$t" \
+      --joy-at $((t+10)) 80 --joy-at $((t+14)) 00 --joy-at $((t+80)) 09 --joy-at $((t+92)) 00
     ruby - "$work" "$t" <<'RUBY'
+require_relative '../../sdk/tools/headless'
 dir,t=ARGV
 image=lambda{|n|File.binread(format('%s/x%05d.ppm',dir,t.to_i+n))}
 capture=lambda do |n|
-  f=image.call(n)
-  raise 'Invalid frame' unless f.start_with?("P6\n416 285\n255\n")
-  lambda{|x,y,w,h|h.times.map{|j|f[15+((38+y+j)*416+48+x)*3,w*3]}.join}
+  f=NgHeadless.screen(format('%s/x%05d.ppm',dir,t.to_i+n))
+  lambda{|x,y,w,h|NgHeadless.region(f,x,y,w,h)}
 end
 titre,vol,monte=[0,50,100].map(&capture)
 raise 'Fire ignored' if titre.call(0,184,320,16)==vol.call(0,184,320,16)

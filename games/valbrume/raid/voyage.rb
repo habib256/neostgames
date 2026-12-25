@@ -9,7 +9,6 @@ require 'tmpdir'
 Dir.chdir(File.expand_path('..',__dir__))
 
 def lance(prefix,disque,fin,*entrees)
-  root=ENV.fetch('NEOST_ROOT')
   copie="#{prefix}.st"
   FileUtils.cp("out/#{disque}.st",copie)
   if disque=='Continent'
@@ -17,9 +16,9 @@ def lance(prefix,disque,fin,*entrees)
     File.binwrite(profil,SondeValbrume.profil(5))
     system('mcopy','-i',copie,profil,'::VALBRM1.SAV',exception:true)
   end
-  trace,log,status=Open3.capture3("#{root}/build/neost-headless","#{root}/roms/tos104uk.img",
-    '--machine','st','--mem','1m','--disk',copie,'--disk-ro',
+  cmd=NgHeadless.command('st','--disk',copie,'--disk-ro',
     '--probe-every','1','--probe','v=70:4','--frames',fin.to_s,'--shot-from','3000','--shot-every','50',prefix,*entrees)
+  trace,log,status=Open3.capture3(*cmd)
   raise log unless status.success? && !log.include?('halted')
   frames=trace.scan(/^probe frame=(\d+) screen=(\h+)/).to_h
   # Laisser le rideau et le cache de la première page se terminer.

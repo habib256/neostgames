@@ -2,11 +2,7 @@
 # dans la même palette pour conserver les couleurs durant le défilement.
 ENCRES=%w[001 112 223 335 457 567 777 027 057 077 605 735 620 753 775 057]
 require_relative '../../../assets/valbrume/lettres'
-def ecrit(f,l)
-  l.each do |ligne|
-    ligne.each_slice(16){|bloc|f.write(4.times.map{|b|bloc.reduce(0){|m,c|m*2+c[b]}}.pack('n4'))}
-  end
-end
+require_relative '../../../sdk/tools/toile'
 srand(35)
 fond=Array.new(200){[0]*320}
 200.times{|n|fond[rand(43)][rand(320)]=[2,3,4].sample}
@@ -46,8 +42,8 @@ taille=(ruban.size*6+15)/16*16
 l=Array.new(7){[0]*taille}
 texte(l,0,0,ruban,1,[6,5,9,9,8,8,7])
 File.open('out/accueil.bin','wb') do |f|
-  ecrit(f,fond)
-  ecrit(f,(cartes.rotate(-1)*2).flatten(1))
-  16.times{|i|ecrit(f,l.map{|r|(r.rotate(i)*2).take(taille+320)})}
+  Toile.export(f,fond)
+  Toile.export(f,(cartes.rotate(-1)*2).flatten(1))
+  16.times{|i|Toile.export(f,l.map{|r|(r.rotate(i)*2).take(taille+320)})}
 end
 File.write('out/ruban.i',"Periode equ #{taille}\nPas equ #{(taille+320)/2}\n")

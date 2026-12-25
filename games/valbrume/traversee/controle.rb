@@ -1,3 +1,4 @@
+require_relative '../../../sdk/tools/headless'
 require_relative '../salle/bond'
 require_relative '../salle/position'
 require_relative '../salle/reference'
@@ -8,8 +9,8 @@ encres=[0,1,2,3,4,5,10,11,12,13,6,12,7,8,8,14].map{|i|palette[i]}
 %w[st ste].each do |m|
   debut=m=='st' ? 250 : 750
   images=490.times.map do |n|
-    b=File.binread(format('%s/%s%05d.ppm',ARGV.fetch(0),m,debut+n))
-    200.times.map{|y|b.byteslice(15+((38+y)*416+48)*3,960)}.join
+    b=NgHeadless.screen(format('%s/%s%05d.ppm',ARGV.fetch(0),m,debut+n))
+    NgHeadless.region(b)
   end
   raise 'Guard missing' unless garde.any?{|t|position(images[0],t,encres)==[160,-18]}
   raise 'Jump missing' unless (150..177).step(3).any?{|n|bond.any?{|t|(position(images[n],t,encres)||[0,0]).last>14}}

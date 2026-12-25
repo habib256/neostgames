@@ -47,15 +47,17 @@ end
 BRAISE=16.times.map{|k|Brasiers.new.sort(k)}
 
 # Trois groupes affichés, avec les mêmes décalages que pour le héros.
-orbes=Hybrid.render('orb',Array.new(8){Toile.new(32,16)})
-File.open('out/orbes.dat','wb') do |f|
-  2.times do |sens|
-    orbes.each do |t|
-      t.l.each do |l|
-        pixels=sens==1 ? l.reverse : l
-        (-1..3).each do |plan|
-          mots=pixels.each_slice(16).map{|b|b.reduce(0){|m,c|m*2+(c<0 ? 0 : (plan<0 ? 1 : c[plan]))}}
-          f.write([0,*mots,0,0,0].pack('n6'))
+def export_orbes
+  orbes=Hybrid.render('orb',Array.new(8){Toile.new(32,16)})
+  File.open('out/orbes.dat','wb') do |f|
+    2.times do |sens|
+      orbes.each do |t|
+        t.l.each do |l|
+          pixels=sens==1 ? l.reverse : l
+          (-1..3).each do |plan|
+            mots=pixels.each_slice(16).map{|b|b.reduce(0){|m,c|m*2+(c<0 ? 0 : (plan<0 ? 1 : c[plan]))}}
+            f.write([0,*mots,0,0,0].pack('n6'))
+          end
         end
       end
     end

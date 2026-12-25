@@ -7,8 +7,8 @@ const costumes=require('./bram.js')
 const costume=costumes[process.env.BRAM||'givre']
 if(!costume)throw Error('BRAM must be forge, givre or braise')
 const apercu=process.argv.includes('--apercu')
-process.chdir(__dirname)
-const palette=c=>execFileSync('ruby',['-r./encres','-e',`print encres(${c}).join(" ")`]).toString().split(' ').map(s=>[...s].map(c=>c*255/7))
+if(!process.argv.includes('--build'))process.chdir(__dirname)
+const palette=c=>execFileSync('ruby',['-r'+__dirname+'/encres','-e',`print encres(${c}).join(" ")`]).toString().split(' ').map(s=>[...s].map(c=>c*255/7))
 const RVB=palette(0),GLACE=palette(1)
 // Échelle des acteurs à l'écran. Le terrain est réduit au tiers ; les
 // personnages le sont un peu moins, pour rester lisibles de loin.

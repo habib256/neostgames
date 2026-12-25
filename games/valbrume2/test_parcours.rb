@@ -1,4 +1,5 @@
 require_relative 'etapes'
+require_relative 'sonde'
 
 # Observer le geste du gardien depuis la dernière plateforme. Le pilote
 # ne modifie aucun registre du jeu et n'utilise que le manche.
@@ -44,7 +45,7 @@ end
 # @>52 rejoint l'abscisse 52, tourné vers la droite, après un arrêt.
 # ~212 attend que le premier adversaire s'éloigne vers la gauche de 212.
 # On se recale sur les pas de la salle après chaque décompression.
-class Parcours
+class Parcours < SondeMer
   include Duel
   def commande_duel(j,n=2) = envoie("play #{j}*#{n}")
   TRAJETS=[
@@ -68,22 +69,6 @@ class Parcours
     [15, '.*16 R*12 [UR]*6 R*52 [UR]*6 R*44 [UR]*6 R*32 .*20 @>279 D*44 .*12 @>281 L*24 [UL]*6 L*48 F*6 .*26 L*20 [UL]*6 L*48 .*20 @<71 D*44 .*12 @<70 R*12 [UR]*6 R*48 [UR]*6 R*68 .*20'],
     [11, 'R*20 [UR]*6 R*52 .*10 [UR]*6 R*42 .*20 R*6 .*10 [UR]*6 R*32 .*10 U*44 .*8 L*6 .*38 [UL]*6 L*32 .*6 [DF]*8 .*28 L*18 .*10 [UL]*6 L*32 R*10 .*10 L*4 F*6 .*36 L*14 .*20 R*18 .*156 [UR]*6 R*32 [DF]*8 .*38 U*6 .*92 L*10 .*10 [UL]*6 L*56 .*10 [UL]*6 L*34 .*10 U*44 .*8 R*46 .*10 [UR]*6 R*32 [DF]*8 .*40 R*28 .*10 D*40 .*12 R*10 .*30 L*4 .*2 [DF]*8 .*28 @<191 ? [UL]*6 L*32 .*10 L*24 .*10 [UL]*6 L*34 .*10 U*44 .*8 R*4 .*2 [DF]*8 .*28 R*42 .*10 [UR]*6 R*58 .*10 @>205 ! [UR]*6 R*46']
   ]
-  def initialize(cmd,base,etat)
-    @base=base
-    @io=IO.popen([*cmd,'--load-state',etat,'--server'],'r+',err:File::NULL)
-  end
-
-  def envoie(ordre)
-    @io.puts(ordre)
-    reponse=@io.gets
-    raise "Command failed: #{ordre} #{reponse}" unless reponse&.start_with?('ok')
-    reponse.split.last
-  end
-
-  def mot(nom,decalage=0)
-    envoie("peek #{(@base+SYM.fetch(nom)+decalage).to_s(16)} 2").hex
-  end
-
   def attend
     100.times do
       return if yield

@@ -1,12 +1,8 @@
 # Le lecteur ne fait que recopier des lignes déjà doublées horizontalement.
 require 'json'
+require_relative '../../../../sdk/tools/toile'
 require_relative '../../../../assets/valbrume/lettres'
 FONT['5']=[31,16,30,1,1,17,14]
-def planar(line)
-  line.each_slice(16).flat_map do |chunk|
-    4.times.map { |plane| chunk.reduce(0){|m,p|m*2+p[plane]} }
-  end.pack('n*')
-end
 def label(canvas,y,center,text,size,col)
   texte(canvas,center-text.size*3*size,y,text,size,col)
 end
@@ -19,7 +15,7 @@ label(screen,26,240,'HYBRID',1,9)
 label(screen,187,160,'1-5 SELECT  F CHARGE  SPACE PAUSE  L/R STEP  ESC EXIT',1,5)
 [0,36,159,180,199].each{|y|screen[y].fill(7)}
 [13,146,173,306].each{|x| (38..158).each{|y|screen[y][x]=[7,9,8,6][y%4]}}
-File.binwrite('out/h-frame',screen.map{|r|planar(r)}.join)
+File.binwrite('out/h-frame',Toile.planar(screen))
 rows={}
 index=[]
 clips=[]
@@ -35,7 +31,7 @@ doc['clips'].each do |clip|
   clips.concat([ticks.size,n])
   title=Array.new(16){[1]*320}
   label(title,1,160,clip['action'].upcase,2,gold.flat_map{|v|[v,v]})
-  titles<<title.map{|r|planar(r)}.join
+  titles<<Toile.planar(title)
   frames.each_with_index do |pose,k|
     # Ralenti à demi-vitesse, durée cumulée arrondie au top PAL.
     ticks<<2*pose.fetch('ticks')
@@ -62,5 +58,5 @@ raise 'Row overflow' if rows.size>65535
 File.binwrite('out/h-meta',clips.pack('n*')+ticks.pack('n*'))
 File.binwrite('out/h-titles',titles.join)
 File.binwrite('out/h-index',index.pack('n*'))
-File.binwrite('out/h-rows',rows.keys.map{|r|planar(r.flat_map{|v|[v,v]})}.join)
+File.open('out/h-rows','wb'){|f|Toile.export(f,rows.each_key.lazy.map{|r|r.flat_map{|v|[v,v]}})}
 puts "Hybrid: #{ticks.size} frames, #{rows.size} unique rows"

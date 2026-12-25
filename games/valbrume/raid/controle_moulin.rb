@@ -1,7 +1,7 @@
 # Comparer tout le prologue à une composition pixel par pixel, sans
 # utiliser le dictionnaire, les listes de masques ni les décalages du ST.
 require 'open3'
-require 'tmpdir'
+require_relative '../../../sdk/tools/headless'
 require_relative 'generators/prologue'
 
 class MatinTemoin < Matin
@@ -32,21 +32,16 @@ class MatinTemoin < Matin
 end
 
 def ecran_pal(chemin)
-  fichier=File.binread(chemin)
-  entete="P6\n416 285\n255\n"
-  raise "Invalid PAL frame #{chemin}" unless fichier.start_with?(entete) &&
-    fichier.bytesize==entete.bytesize+416*285*3
-  Array.new(200){|y|fichier.byteslice(entete.bytesize+((38+y)*416+48)*3,960)}.join
+  NgHeadless.region(NgHeadless.screen(chemin))
 end
 
 disque=File.expand_path(ARGV.fetch(0,File.join(__dir__,'../out/Continent.st')))
 Dir.chdir(File.expand_path('..',__dir__))
-racine=ENV.fetch('NEOST_ROOT')
-Dir.mktmpdir('valbrume-mill-') do |dir|
+NgHeadless.with_disk(disque) do |copie,dir|
   prefixe=File.join(dir,'matin')
-  _,log,statut=Open3.capture3("#{racine}/build/neost-headless","#{racine}/roms/tos104uk.img",
-    '--machine','st','--quartz','auto','--mem','1m','--disk',disque,'--disk-ro',
+  cmd=NgHeadless.command('st','--quartz','auto','--disk',copie,'--disk-ro',
     '--frames','5100','--shot-from','2600','--shot-every','1',prefixe)
+  _,log,statut=Open3.capture3(*cmd)
   raise log unless statut.success? && log.include?('@ 50 Hz') && !log.include?('halted')
   vues=Dir["#{prefixe}*.ppm"].sort
   matin=MatinTemoin.new

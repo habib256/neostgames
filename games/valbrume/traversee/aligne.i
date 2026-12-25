@@ -66,18 +66,11 @@ sensbloc set \2
     rts
     endm
 Aligne
-    ifd RAID
     ; Sur les deux bords du suivi de caméra, l'ancre tombe sur un mot.
     ; Lire le dictionnaire à rebours dispense de décaler le retour.
+    ifd RAID
     adda.w d5,a0
     move.l a5,a2
-    lea LignesActives+32768,a6
-    tst.w Sens
-    bpl .droite
-    lea Reflets,a3
-    Peint 6,-2
-.droite
-    lea BlocsActifs,a3
     else
     move.w Pose,d0
     cmp.w #512,d0
@@ -91,7 +84,16 @@ Aligne
     lea Actifs,a2
     mulu #96,d0
     adda.l d0,a2
-    lea BlocsActifs,a3
-    lea LignesActives+32768,a6
     endc
+    lea LignesActives+32768,a6
+    tst.w Sens
+    bpl .droite
+    lea Reflets,a3
+    Peint 6,-2
+.droite
+    lea BlocsActifs,a3
     Peint 0,2
+
+    ifnd RAID
+    include "traversee/miroir.i"
+    endc

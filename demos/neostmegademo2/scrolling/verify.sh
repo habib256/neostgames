@@ -4,14 +4,12 @@ set -eu
 cd "$(dirname "$0")/.."
 work=$(mktemp -d)
 echo "Test captures and logs in $work"
-cp out/Scrolling.st "$work/Scrolling.st"
 
 controle() {
     model=$1
-    rom=$2
     prefix="$work/$model"
-    "$NEOST_ROOT/build/neost-headless" "$NEOST_ROOT/roms/tos${rom}uk.img" --machine "$model" --mem 1m \
-        --disk "$work/Scrolling.st" --disk-ro --frames 12500 --shot-every 500 "$prefix" \
+    ruby ../../sdk/tools/headless.rb "$model" disk out/Scrolling.st \
+        --frames 12500 --shot-every 500 "$prefix" \
         --scancode-at 1350 48 --scancode-at 1500 1c --scancode-at 3650 39 \
         --scancode-at 4600 02 --scancode-at 6150 39 \
         --scancode-at 7100 03 --scancode-at 9150 39 \
@@ -21,6 +19,7 @@ controle() {
     # Les signatures emploient trois encres fixes par tableau et excluent
     # les couleurs animées. L'image de chargement ne peut donc pas valider le test.
     ruby - "$prefix" <<'RUBY'
+require_relative '../../sdk/tools/headless'
 couleurs = {
   menu: %w[027 057 077],
   givre: %w[346 677 756],
@@ -33,24 +32,20 @@ parcours = {1000=>:menu, 3500=>:givre, 4500=>:menu,
             12000=>:forges, 12500=>:menu}
 parcours.each do |n,scene|
   f = format('%s%05d.ppm', ARGV.first, n)
-  img = File.binread(f)
-  raise "Unexpected image format in #{f}" unless img.start_with?("P6\n416 285\n255\n")
-  pixels = Hash.new(0)
-  200.times do |y|
-    img.byteslice(15+((38+y)*416+48)*3,960).bytes.each_slice(3) { |p| pixels[p] += 1 }
-  end
+  img = NgHeadless.region(NgHeadless.screen(f))
+  pixels = img.bytes.each_slice(3).tally
   couleurs.fetch(scene).each do |code|
     rgb = code.chars.map { |c| 34*c.to_i }
-    raise "Missing #{scene} color #{code} in #{f}" if pixels[rgb] < 10
+    raise "Missing #{scene} color #{code} in #{f}" if pixels.fetch(rgb,0) < 10
   end
   puts "#{File.basename(ARGV.first)} frame #{n} #{scene} OK"
 end
 RUBY
 }
 
-controle st 104 &
+controle st &
 st=$!
-controle ste 162 &
+controle ste &
 ste=$!
 status=0
 wait "$st" || status=1

@@ -11,25 +11,24 @@ raise 'Expected one continuous Vibe entry at 20' unless catalogue.size==24 &&
   catalogue[18]==[6,0] && catalogue.count{|id,_|id==6}==1
 RUBY
 work=$(mktemp -d)
-trap 'rm -f "$work"/x*.ppm "$work/test.st" "$work/menu.wav"; rmdir "$work"' EXIT
+trap 'rm -f "$work"/x*.ppm "$work/menu.wav"; rmdir "$work"' EXIT
 for model in st ste; do
-    rom=104; t=500
-    if [ "$model" = ste ]; then rom=162; t=1000; fi
-    cp 'out/NeoST Megademo II.st' "$work/test.st"
-    "$NEOST_ROOT/build/neost-headless" "$NEOST_ROOT/roms/tos${rom}uk.img" \
-      --machine "$model" --mem 1m --disk "$work/test.st" --disk-ro \
+    t=500
+    if [ "$model" = ste ]; then t=1000; fi
+    ruby ../../sdk/tools/headless.rb "$model" disk 'out/NeoST Megademo II.st' \
       --frames $((t+1500)) --shot-from "$t" --shot-every 100 "$work/x" \
       --sound-dump "$work/menu.wav" --scancode-at $((t+50)) 32 \
       --scancode-at $((t+100)) 48 --scancode-at $((t+250)) 1f \
       --scancode-at $((t+350)) 1c --scancode-at $((t+1000)) 01 \
       --scancode-at $((t+1350)) 01
     ruby - "$work" "$t" <<'RUBY'
+require_relative '../../sdk/tools/headless'
 dir,t=ARGV
-image=lambda { |n| File.binread(format('%s/x%05d.ppm',dir,t.to_i+n)).split("\n",4).last }
+image=lambda { |n| NgHeadless.screen(format('%s/x%05d.ppm',dir,t.to_i+n)) }
 # Échantillon au milieu de la pastille, avant le chiffre.
 selection=lambda do |n|
   pixels=image.call(n)
-  (0..4).select { |i| pixels.getbyte(((38+75+i*23)*416+48+31)*3+1)>210 }
+  (0..4).select { |i| NgHeadless.line(pixels,75+i*23).getbyte(31*3+1)>210 }
 end
 raise 'Initial selection' unless selection.call(0)==[0]
 raise 'Up did not wrap to Etincelle' unless selection.call(200)==[4]
@@ -37,8 +36,8 @@ raise 'Up did not wrap to Etincelle' unless selection.call(200)==[4]
 last=image.call(200)
 digit=lambda do |row,x|
   7.times.map do |y|
-    offset=((38+69+row*23+y*2)*416+48+x+1)*3
-    5.times.reduce(0) { |bits,i| bits*2+(last.getbyte(offset+i*6+1)==0 ? 1 : 0) }
+    ligne=NgHeadless.line(last,69+row*23+y*2)
+    5.times.reduce(0) { |bits,i| bits*2+(ligne.getbyte((x+1+2*i)*3+1)==0 ? 1 : 0) }
   end
 end
 units=[[4,12,4,4,4,4,14],[14,17,1,2,4,8,31],[30,1,1,14,1,1,30],
@@ -48,7 +47,8 @@ units.each_with_index do |unit,row|
 end
 # Le soulignement doit passer de la première vitesse à la deuxième.
 def vitesse(pixels)
-  (0..3).select { |i| pixels.getbyte(((38+176)*416+48+208+16*i)*3+1)>210 }
+  ligne=NgHeadless.line(pixels,176)
+  (0..3).select { |i| ligne.getbyte((208+16*i)*3+1)>210 }
 end
 raise 'Speed change failed' unless vitesse(image.call(200))==[0] && vitesse(image.call(300))==[1]
 raise 'Game did not start' unless image.call(900).bytes.each_slice(3).count{|r,g,b| r>170 && b<130}>500

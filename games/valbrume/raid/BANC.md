@@ -196,7 +196,7 @@ les ROM locales que le test du jeu. Il assemble dans un répertoire temporaire,
 y installe une disquette d'amorçage et un C isolé, et lit la trace au fil de l'eau.
 Aucun fichier de jeu existant n'est monté en écriture.
 
-Pour reproduire les fenêtres de 80 VBL, le banc du premier épisode utilise le niveau de difficulté initial du jeu, le dossier AUTO et les 14 000 octets de miroirs de la disquette. Depuis `games/valbrume`, avec `NEOST_ROOT` et `VASM` exportés, lancer
+Pour reproduire les fenêtres de 80 VBL, le banc du premier épisode utilise le niveau de difficulté initial du jeu, le dossier AUTO et la même table de miroirs que la disquette (13 600 octets). Depuis `games/valbrume`, avec `NEOST_ROOT` et `VASM` exportés, lancer
 
 ```sh
 VALBRUME_I=1 MACHINES=st SCENES="3 2 12 11 1" EXTRA=0 FRAMES=80 ruby raid/banc.rb
@@ -492,10 +492,29 @@ ATTACK=1 FRAMES=100 SHORT=1 SCENES=2 ruby raid/banc.rb
 EXTRA='0 1 2' FRAMES=100 SHORT=1 SCENES=1 ruby raid/banc.rb
 ```
 
-## Parcours complet après optimisation des chutes
+## Vérification du continent sur ST et STE
 
-`MESURE=1 ./raid/verify.sh` compile le jeu standard, identifie son adresse
-de chargement à partir du vecteur VBL installé et relève trois mots de RAM
+Depuis `games/valbrume`, `MESURE=1 sh raid/verify.sh` rejoue les gestes de
+`traverse_continent` en Facile. Le test lit le blason, les vingt numéros de
+vague, le nom du roi et le bilan dans les captures. Sur ST, Feu ouvre le
+port après la victoire. Sur STE, le joueur laisse le roi gagner et Feu
+relance la partie. Un essai ST séparé contrôle les rubans de parade et de
+riposte. Sans `MESURE=1`, les mêmes contrôles visuels tournent sans sonde.
+
+| Machine PAL 1 Mio | Du premier Feu au bilan visible | Pages préparées | Pages/s | Retard maximal |
+| --- | ---: | ---: | ---: | ---: |
+| ST, victoire | 260 à 8 720 | 7 384 | 43,64 | 3 pas |
+| STE, défaite | 760 à 9 880 | 8 051 | 44,14 | 3 pas |
+
+Les sondes relèvent chaque VBL. Le bilan correspond à la première capture
+qui le montre, avec un intervalle de 40 VBL entre deux captures. Ces débits
+incluent les trois récits à image fixe. Pour isoler le combat, utiliser
+`ruby raid/course.rb`.
+
+## Ancien parcours de cinq vagues après optimisation des chutes
+
+Le banc identifie l'adresse de chargement à partir du vecteur VBL
+installé et relève trois mots de RAM
 à chaque trame. Le compteur de pages mesure les images préparées, y
 compris quand la pose reste identique. Les deux horloges donnent le retard
 de la simulation au moment du prélèvement.
@@ -1243,9 +1262,11 @@ Les six points de vie valent 600 points. Les trois suites obtiennent l’interru
 
 ## RC24 — Le remontant et le duel du phare
 
-Le [squelette du remontant](../animations/hybrid/uppercut.js) reprend la garde aux deux extrémités de ses 16 poses. Les deux chevilles gardent leurs appuis et la distance du poing au fer reste de 13 pixels. Le centre du fer arrive en (52, 16) puis (52, 12) aux phases 9 et 10. Le [contrôle des banques](../animations/hybrid/check.rb) vérifie que les coordonnées utilisées par le 68000 correspondent aux poses de l’atlas. Le GIF du guide ralentit le geste pour faciliter sa lecture.
+Le [squelette du remontant](../animations/hybrid/uppercut.js) reprend la garde aux deux extrémités de ses 16 poses. Les deux chevilles gardent leurs appuis et la distance du poing au fer reste de 13 pixels. Le centre du fer arrive en (52, 16) puis (52, 12) aux phases 9 et 10. Après le contact, le coude passe sous le poing et le manche se redresse à la verticale. Le fer culmine en (42, 4) à la phase 12. Le [contrôle des banques](../animations/hybrid/check.rb) vérifie que les coordonnées utilisées par le 68000 correspondent aux poses de l’atlas. Le GIF du guide ralentit le geste pour faciliter sa lecture.
 
-Le [parcours GEMDOS](campagne_i.rb) termine les 55 vagues, les 54 départs à droite et les 148 objets avec les trois reprises et 94 650 points sur ST PAL 1 Mio. Il mesure 39,33 changements visibles par seconde en combat et 28,88 pendant les orages. La version de développement garde dix motifs en miroir et retourne les autres à la demande. Le lanceur sur disquette en garde 1 400.
+Avec ce mouvement, ramener la table de 1 400 à 1 360 miroirs libère 400 octets de BSS. La version disquette du premier épisode passe de 963 106 à 962 706 octets en RAM et conserve 2 328 octets sous le plafond de la machine de 1 Mio. Le programme comprimé passe de 395 744 à 395 714 octets. Pour le remontant vers la gauche, seuls les indices de pose 2 et 14 demandent chacun une inversion de bloc supplémentaire. Les deux contacts et le sommet gardent les mêmes accès.
+
+Le [parcours GEMDOS](campagne_i.rb) termine les 55 vagues, les 54 départs à droite et les 148 objets avec les trois reprises et 94 650 points sur ST PAL 1 Mio. Il mesure 39,33 changements visibles par seconde en combat et 28,88 pendant les orages. Ces mesures précèdent la retouche du remontant. La version de développement conserve le bloc vide en miroir (dix octets) et retourne les autres à la demande.
 
 ### Trois réponses au signal
 
