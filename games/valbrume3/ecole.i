@@ -4,6 +4,16 @@ LONGUEUR_ECOLE equ 400
 ; D1 = directions au titre. Une seule fiche par poussée horizontale.
 ; Le départ a déjà été traité.
 Choisit
+    tst.w Choix
+    bne.s .ecole
+    btst #1,d1
+    bne.s BasculeLibre
+    tst.w DepartLibre
+    bne ChoisitNiveau
+    move.b Touches+$23,d2
+    cmp.b AideMenu,d2
+    bne PanneauTitre
+.ecole
     and.w #12,d1
     cmp.w DirMenu,d1
     beq.s .fin
@@ -27,6 +37,96 @@ Choisit
 .fin
     rts
 
+; Bas au titre ouvre ou ferme le choix des 50 niveaux une fois par
+; pression, même si le manche reste incliné pendant le dessin.
+BasculeLibre
+    cmp.w #2,DirMenu
+    beq.s .fin
+    move.w #2,DirMenu
+    tst.w DepartLibre
+    beq.s .ouvre
+    clr.w DepartLibre
+    bra PanneauTitre
+.ouvre
+    move.w DernierNiveau,DepartLibre
+    bne PanneauTitre
+    move.w #1,DepartLibre
+    bra PanneauTitre
+.fin
+    rts
+
+; Une poussée brève saute un seul cran. Un appui long parcourt la liste.
+ChoisitNiveau
+    and.w #12,d1
+    cmp.w DirMenu,d1
+    bne.s .change
+    tst.w d1
+    beq.s .fin
+    subq.w #1,RepeteMenu
+    bne.s .fin
+    move.w #2,RepeteMenu
+    bra.s .avance
+.change
+    move.w #8,RepeteMenu
+    move.w d1,DirMenu
+    beq.s .fin
+.avance
+    move.w DepartLibre,d2
+    btst #3,d1
+    bne.s .droite
+    subq.w #1,d2
+    bne.s .choisi
+    moveq #NbNiveaux,d2
+    bra.s .choisi
+.droite
+    addq.w #1,d2
+    cmp.w #NbNiveaux,d2
+    bls.s .choisi
+    moveq #1,d2
+.choisi
+    move.w d2,DepartLibre
+    bra PanneauTitre
+.fin
+    rts
+
+; A5 reçoit le couple score, distance de la campagne ou du départ libre.
+; D0 libre. Le niveau courant peut avoir changé depuis le départ.
+Meilleurs
+    lea Record,a5
+    move.w DepartLibre,d0
+    beq.s .fin
+    subq.w #1,d0
+    lsl.w #3,d0
+    lea RecordsLibres,a5
+    adda.w d0,a5
+.fin
+    rts
+
+; Quatre lignes au bas du titre pour choisir une piste.
+PanLibre
+    bsr.s PanDepartLibre
+    move.w DepartLibre,d0
+    subq.w #1,d0
+    mulu #28,d0
+    lea NomsPistes,a0
+    adda.w d0,a0
+    st d5
+    bsr LigneEcole
+    lea ModChoisitNiveau,a0
+    bsr LigneEcole
+    lea ModLanceLibre,a0
+    bra LigneEcole
+PanDepartLibre
+    lea ModDepartLibre,a0
+    bsr Modele
+    moveq #0,d0
+    move.w DepartLibre,d0
+    moveq #1,d1
+    lea Ligne+22,a1
+    bsr Chiffre
+    moveq #0,d5
+    bra PanLigne
+
 BilanExercice
     btst #2,d1
     bne.s RetourMenu
@@ -44,7 +144,8 @@ LanceExercice
     rts
 RetourMenu
     clr.w EnPause
-    and.w #12,d1
+    clr.w DepartLibre
+    and.w #14,d1
     move.w d1,DirMenu
     clr.w Choix
     moveq #0,d6
@@ -83,6 +184,8 @@ SuitExercice
     blo.s .distance
     move.w 2(a4),Progres
     move.w #1,Reussis
+    lea BanMission,a0
+    bsr Message
     moveq #S_BUT,d0
     bsr Son
 .distance
@@ -151,8 +254,8 @@ PanPauseEcole
     moveq #0,d5
     bsr LigneEcole
     bsr PanExercice
-    lea ModRelanceEcole,a0
-    bsr LigneEcole
+    lea ModPauseEcole,a0
+    bra LigneEcole
 LigneMenu
     lea ModMenu,a0
 LigneEcole
@@ -188,7 +291,7 @@ PanExercice
     lea 68(a4),a0
     bsr LigneEcole
     tst.l Exercice
-    beq.s .record
+    beq.s .menu
     lea ModProgres,a0
     bsr Modele
     bsr RemplitJauge
@@ -196,7 +299,8 @@ PanExercice
     lea ModScore,a0
     move.l Score,d0
     bsr PanNombre
-.record
+    tst.w EnPause
+    bne.s .fin
     moveq #0,d5
     move.l (a5),d0
     beq.s .vierge
@@ -214,7 +318,7 @@ PanExercice
 .fin
     rts
 
-; 14 caractères à droite de la barre remplacent vie et avalanche.
+; 14 caractères à droite de la barre remplacent le casque et les cœurs.
 ; A4 = fiche, D0-D2, D4 et A1 libres. Même champ sur le panneau.
 RemplitJauge
     move.b Progres+1,d0
@@ -235,8 +339,6 @@ JaugeEcole
     bsr RemplitJauge
     lea Ligne+5,a0
     move.l Dos,a1
-    move.l #$ffff0000,160+120(a1)
-    clr.l 160+124(a1)
     lea 2*160+104(a1),a1
     move.w #160,d3
     tst.w Reussis
@@ -247,10 +349,13 @@ JaugeEcole
 ModEcole dc.b '   PRACTICE 00/00   400 M   '
 ModProgres dc.b '      GOAL 0/0 000M LEFT    '
 ModVierge dc.b '     CLEAR TO SET A BEST    '
-ModParcours dc.b '  LEFT / RIGHT  CHANGE MODE '
-ModEcoleTitre dc.b 'LEFT/RIGHT PRACTICE   D DEMO'
+ModParcours dc.b ' L/R CHANGE       FIRE START'
+ModEcoleTitre dc.b 'L/R LESSONS   DOWN FREE SKI '
+ModChoisitNiveau dc.b ' LEFT/RIGHT TO CHANGE LEVEL '
+ModLanceLibre dc.b ' DOWN BACK        FIRE START'
+ModRetourLibre dc.b ' LEFT & FIRE  BACK TO TITLE '
 ModRejoue dc.b '        FIRE  RETRY         '
 ModSuivant dc.b '     RIGHT & FIRE  NEXT     '
 ModMenu dc.b '     LEFT & FIRE  MENU      '
-ModRelanceEcole dc.b '    RIGHT & FIRE  RETRY     '
+ModPauseEcole dc.b ' L&FIRE MENU   R&FIRE RETRY '
     even

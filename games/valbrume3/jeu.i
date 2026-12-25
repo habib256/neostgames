@@ -519,12 +519,8 @@ ReprendNiveau
     move.w #100,Repit
     move.w #100,Abri
     move.w #2,RestaureBarre
-    clr.w Voile
-    ; Si la chute a coïncidé avec le fondu, finir les phases manquantes
-    ; pendant la glisse, comme pour le départ dans la forêt.
-    move.w Pays,d0
-    move.w d0,Zone
-    bsr Commence
+    move.w Pays,Zone
+    bsr OuvreVue
     move.l #-1,Sale
     lea Bordures,a0
     moveq #39,d0
@@ -579,6 +575,7 @@ Regles
     bsr Soigne
 .premier
     move.w d0,Niveau
+    move.w d0,DernierNiveau
     move.w Famille,d0
     move.w d0,Mult
     addq.w #1,Mult
@@ -782,12 +779,25 @@ PanNombre
     bra PanLigne
 PanneauTitre
     movem.l d0-d7/a0-a5,-(sp)
+    move.b Touches+$23,AideMenu
     bsr PanVide
+    tst.w DepartLibre
+    beq.s .ecole
+    bsr PanLibre
+    bra.s .fin
+.ecole
     tst.w Choix
     beq.s .normal
     bsr PanExercice
     bra.s .fin
 .normal
+    tst.b AideMenu
+    bne.s .aide
+    moveq #0,d5
+    lea ModLance,a0
+    bsr LigneEcole
+    bra.s .modes
+.aide
     lea ModAide,a0
     bsr Modele
     moveq #0,d5
@@ -799,9 +809,10 @@ PanneauTitre
     lea ModSaut,a0
     bsr Modele
     bsr PanLigne
+.modes
+    st d5
     lea ModEcoleTitre,a0
-    bsr Modele
-    bsr PanLigne
+    bsr LigneEcole
 .fin
     movem.l (sp)+,d0-d7/a0-a5
     rts
@@ -825,26 +836,23 @@ PanneauPause
     moveq #5,d7
     lea ModRunes,a0
     bsr PanPaire
-    lea ModDefis,a0
-    bsr Modele
-    moveq #0,d5
-    bsr PanLigne
     bsr PanDefis
-    lea ModRelance,a0
-    bsr Modele
-    moveq #0,d5
-    bsr PanLigne
+    tst.w DepartLibre
+    beq.s .conseils
+    lea ModRetourLibre,a0
+    bra LigneEcole
+.conseils
     lea ModBoost,a0
     bsr Modele
     bra PanLigne
 
-; La page visible reste immobile. Échanger son rectangle central avec
+; La page visible reste immobile. Échanger le haut de la vue avec
 ; le panneau une fois à la pause, puis à la reprise pour le rendre intact.
 ; Détruit D0-D2, A0-A1.
 EchangePause
     lea Panneau,a0
     move.l Face,a1
-    lea 52*160+24(a1),a1
+    lea 14*160+24(a1),a1
     move.w PanHaut,d1
     subq.w #1,d1
 .ligne
@@ -910,7 +918,8 @@ PanDistance
     lea Ligne+12,a1
     moveq #5,d1
     bsr Chiffre
-    move.l RecordMetres,d0
+    bsr Meilleurs
+    move.l 4(a5),d0
     lea Ligne+26,a1
     moveq #5,d1
     bsr Chiffre
@@ -938,24 +947,25 @@ PanPaire
     bra PanLigne
 PanneauFin
     movem.l d0-d7/a0-a5,-(sp)
+    bsr Meilleurs
     move.l Score,d0
-    cmp.l Record,d0
+    cmp.l (a5),d0
     bls.s .moins
-    move.l d0,Record
+    move.l d0,(a5)
 .moins
     bsr PanVide
     move.l Score,d0
     lea ModScore,a0
     moveq #0,d5
     bsr PanNombre
-    move.l Record,d0
+    move.l (a5),d0
     lea ModRecord,a0
     st d5
     bsr PanNombre
     move.l Metres,d0
-    cmp.l RecordMetres,d0
+    cmp.l 4(a5),d0
     bls.s .distance
-    move.l d0,RecordMetres
+    move.l d0,4(a5)
 .distance
     bsr PanDistance
     move.w Saltos,d0

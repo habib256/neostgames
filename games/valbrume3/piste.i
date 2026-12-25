@@ -12,15 +12,15 @@ T_ARBRE equ 3
 T_ARBUSTE equ 4
 T_BELIER equ 5
 T_CORBEAU equ 6
-T_HUTTE equ 7
+T_RAFALE equ 7
 T_YETI equ 9
 T_LOUP equ 10
 T_COFFRE equ 11
-T_BONHOMME equ 12
+T_POUDRE equ 12
 T_POTEAU equ 13
-T_STATUE equ 14
+T_SAPIN equ 14
 T_MORT equ 16
-T_LANTERNE equ 17
+T_GIVRE equ 17
 T_PONT equ 19
 T_CABLE equ 20
 ; Types visibles après les 18 motifs historiques. Les numéros 19 et 20
@@ -32,11 +32,11 @@ T_MUR equ 22
 T_PALIER equ 23
 T_RIDE equ 24
 T_BLOC equ 28
-; Décor : forêt, glacier, terres des nains, grotte.
-Contrees dc.b T_ARBRE,4,7,0, T_MORT,15,7,0, T_STATUE,18,7,0, T_LANTERNE,15,18,0
+; Objets des trois régions de jeu puis du col, indépendants du panorama.
+Contrees dc.b T_ARBRE,4,7,0, T_MORT,15,7,0, T_SAPIN,18,7,0, T_GIVRE,15,18,0
 Betes dc.b 5,6,9,10
 ; Durées en pas de 20 ms de jeu. Une descente de 96 secondes à ciel
-; ouvert, puis douze secondes sous terre. La pause arrête cette horloge.
+; ouvert, puis douze secondes au col. La pause arrête cette horloge.
 AIR_LIBRE equ 96*50
 FIN_PISTE equ AIR_LIBRE+12*50
 ; Les paramètres actifs sont contigus dans Variables, comme dans
@@ -86,7 +86,7 @@ PaysSuivant
     moveq #0,d0
 .fin
     rts
-; D0.W = 0 à 2 en plein air, 3 sous terre. La démo seule conserve son
+; D0.W = 0 à 2 sur la piste, 3 au col. La démo seule conserve son
 ; circuit condensé, D0.L en paliers de 1 024 pixels. Détruit D7.
 ZoneDe
     cmp.w #3,Etat
@@ -467,21 +467,21 @@ Pose
     sub.l #18*256,d5
     bra.s Place
 .decor
-    ; Arbre, arbuste et hutte changent avec la contrée.
-    cmp.w #T_HUTTE,d4
+    ; Arbre, arbuste et rafale changent avec la contrée.
+    cmp.w #T_RAFALE,d4
     bne.s .arbre
-    ; Les vagues douces ne contiennent aucun obstacle. Sous terre,
-    ; substituer une lanterne au chalet au lieu d'un cairn.
+    ; Les vagues douces ne contiennent aucun obstacle. Au col,
+    ; substituer un glaçon au souffle au lieu d'un cairn.
     cmp.w #16,Dernier
-    bne.s .hutte
+    bne.s .rafale
     move.l d1,d0
     lsr.l #6,d0
     bsr ZoneDe
     cmp.w #3,d0
     bne.s Place
-    moveq #T_LANTERNE,d4
+    moveq #T_GIVRE,d4
     bra.s Place
-.hutte
+.rafale
     moveq #T_ARBUSTE+1,d4
 .arbre
     cmp.w #T_ARBRE,d4
@@ -708,7 +708,7 @@ PoseCorde
     moveq #T_POTEAU,d4
     cmp.w #2,CordeType
     bne.s .piquet
-    moveq #T_LANTERNE,d4
+    moveq #T_GIVRE,d4
 .piquet
     bsr Place
     exg d3,d5
@@ -834,8 +834,8 @@ UnObjet
     jmp Contacts2(pc,d4.w)
 Contacts2
     dc.w Rune-Contacts2,Rocher-Contacts2,0,Rocher-Contacts2
-    dc.w Bete1-Contacts2,Vole-Contacts2,Chalet-Contacts2,0
-    dc.w Bete1-Contacts2,Bete1-Contacts2,Coffre-Contacts2,Bonhomme-Contacts2
+    dc.w Bete1-Contacts2,Vole-Contacts2,VentPortant-Contacts2,0
+    dc.w Bete1-Contacts2,Bete1-Contacts2,Coffre-Contacts2,Poudre-Contacts2
     dc.w 0,0,Rocher-Contacts2,0,0,Rocher-Contacts2
     dc.w Sommet-Contacts2,0,AbriBas-Contacts2,Mur-Contacts2
 Suivant
@@ -1038,8 +1038,8 @@ Ouvre
     moveq #S_COFFRE,d0
     bsr Son
     bra Suivant
-Bonhomme
-    ; Il éclate sous n'importe quelle glissade.
+Poudre
+    ; La congère éclate au contact du bouclier.
     bsr Touche2
     bne Suivant
     bra Fracas
@@ -1194,8 +1194,8 @@ FreinImpact
     lea 16(a0),a0
     dbra d2,.point
     rts
-; Traverser un chalet propulse Bram.
-Chalet
+; Traverser un souffle propulse Bram.
+VentPortant
     tst.w OVu(a5)
     bne Suivant
     add.l #24,d0

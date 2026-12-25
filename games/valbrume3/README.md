@@ -1,8 +1,10 @@
 # Valbrume III · The Long Descent (prototype)
 
-Bram rides his shield down the far side of the mountain with an avalanche behind him. This playable prototype for a colour PAL ST or STE with 1 MiB has a 50-level campaign and ten short lessons. Ski through painted landscapes and crystal caves, ride seven mounts, cross rope bridges and link flips and tricks.
+Bram rides his shield down the far side of the mountain with an avalanche behind him. This playable prototype for a colour PAL ST or STE with 1 MiB has a 50-level campaign and ten short lessons. Ski through 18 alpine landscapes, ride seven mounts, cross rope bridges and link flips and tricks.
 
 To try the frost dragon straight away, press **Left** once at the title, release it and press **Fire**. Hold Fire to climb, release it to glide and hold Down to dive.
+
+To start on any of the 50 slopes, press **Down** or **K** at the main title. Choose a level with **Left / Right** or **J / L** and press **Fire**.
 
 From the repository root, `make run-valbrume-iii` builds and plays the disk in NeoST. `make test-valbrume-iii` runs the emulated descents. Use `LONG=1 make test-valbrume-iii` to play the first four levels in full, jumping at the cues. Use `MACHINES=ste ENDURANCE=1 make test-valbrume-iii` for two hours of simulated play on the STE, or set `MACHINES=st` for the ST. The automated skier reads obstacle positions from the emulator and sends only joystick inputs. It uses spare lives and starts a new run at the end of a game. The build needs VASM, Ruby, a C99 host compiler (`HOSTCC`, default `cc`), Node.js, ImageMagick 7 and mtools.
 
@@ -10,13 +12,15 @@ From the repository root, `make run-valbrume-iii` builds and plays the disk in N
 
 Bram waits at the top until you start. In NeoST, give the game window focus and press **Fire**, **I**, **Up**, **Return** or **Space**. The first screen is the full descent. Left and Right at the title select short lessons.
 
-Use either joystick port, the arrow keys or **I J K L**. Any of **A Z Q S W X** or **Return** acts as Fire. The same key block works on AZERTY and QWERTY. Check the **IJKL FIRE** indicators at the title or in a practice course. They turn gold when the game receives a command, including stick directions. They stay hidden throughout the campaign. A quick tap of Fire jumps. Hold it for an assisted flip.
+Use either joystick port, the arrow keys or **I J K L**. Any of **A Z Q S W X** or **Return** acts as Fire. The same key block works on AZERTY and QWERTY. Hold **H** at the title for the controls and **IJKL FIRE** indicators. Release H to hide them. A quick tap of Fire jumps. Hold it for an assisted flip.
 
 For a first run, leave the stick centred to feel how the slope affects speed. Try **J** to brake, release it on a downhill stretch, then hold **K** to tuck. **L** pushes forward. Tap **I** to hop. In the air, a fresh press of **I** starts a trick.
 
 | Input | Action |
 | --- | --- |
 | Left or Right at the title | Cycle between the campaign and ten practice courses. Press Fire to start |
+| Down at the main title | Open Free Ski. Press Down again to go back |
+| Left or Right in Free Ski selection | Choose the starting level. Hold to scroll through the list. Fire starts the run |
 | Fire | Start or jump. At the results, continue the level with a spare life or start a new mountain after GAME OVER or ALL CLEAR. A press up to about 0.18 seconds before landing queues the next jump. After a hard landing the shield absorbs the impact for two steps before takeoff |
 | Up (I) on the snow | Jump without holding Fire |
 | P | Pause and check your goals. Press P or Fire to resume |
@@ -49,11 +53,21 @@ Tap Fire to jump. In the air, hold **Up** until the trick name turns gold, then 
 - White dots show how long you have held the current pose. A gold check marks a pose after 0.24 seconds. RELEASE UP appears when a high pose qualifies, or sooner if the snow is already close.
 - One high and one low pose in a single jump earn one extra combo step up to X9 and 150 points times the resulting combo and tier. The bonus pays once per jump. Two poses from the same direction still earn their individual points.
 - Once a pose qualifies, the combo timer waits for the landing. A crash loses the chain and the unclaimed tricks. Taking a mount in midair ends the shield trick attempt.
-- The number beside the combo shows the actual landing points, including flips, tricks and landing bonuses. LINK marks the extra bonus. REPEAT flags a reduced move value.
+- The landing readout shows the actual landing points, including flips, tricks and landing bonuses. LINK marks the extra bonus. REPEAT flags a reduced move value.
 
 For a **PERFECT PUSH**, press Down as Bram descends, within the last 0.24 seconds of a jump, and hold it through a perfect landing. Only the first tap during the descent counts. Bram starts the next stretch in a full tuck. This works on the shield, without a mount.
 
 **P** freezes the descent, including the avalanche, boost, combo timer and music. The pause panel shows your full score, distance, session best, rune target and progress towards the three goals. Resume with P or Fire. A Fire press used to resume does not queue a jump.
+
+## Free Ski
+
+Press **Down** on the campaign title to see the last level you reached this session. The selector shows the starting level, landscape and terrain. Stop scrolling for a moment to see the opening view behind the menu. The [first 14 levels](art/README.md) show all 14 starting views. From level 1, tap **Left** to wrap to level 50. Tap **Down** again to return to the title for a full campaign.
+
+Free Ski starts a new run at the selected level with three lives, full hearts and a fresh score. The slope starts gently, then uses that level's terrain, avalanche and obstacle spacing. The rest of the mountain follows in order. A spare life returns you to the start of the current level. **Left + Fire** at the results restarts from the level you originally selected. To leave early, press **P**, then **Left + Fire**.
+
+Each starting level has its own best score and distance for the session. These records and the distance pennant are separate from the full campaign. The game keeps them in RAM. After quitting, you can select the same starting level again, with a new course and score.
+
+To browse the scenery without the foreground slope, run `ruby games/valbrume3/atlas.rb` from the repository root after building the disk. Open `games/valbrume3/out/atlas.html` in a browser. Use the arrow keys to change levels and **1**, **2** or **3** to view the start, halfway point or pass. The atlas reads the ST bitplanes and lighting tables and works offline.
 
 ## Practice
 
@@ -86,7 +100,9 @@ Bram has **three lives** for the campaign. The number beside the gold helmet inc
 - With lives left, press **Fire** at the results to restart the current level with full hearts and two seconds of protection. The game restores the terrain, score, distance and goals from the start of the level. This checkpoint lasts only in memory.
 - Losing the third life ends the run with **GAME OVER**. Finish level 50 to see **ALL CLEAR**. Fire then starts a new mountain.
 
-Bram starts at rest. The first 15 seconds are free of damaging obstacles. The first slope has gentle rollers, with a small takeoff possible after 30 seconds. Each level gives you **96 seconds outdoors** in one region followed by **12 seconds in a crystal cave**. The clock stops during a pause. A clean run through all 50 levels takes at least 90 minutes. Speed lets you cover more ground and earn more points.
+Bram starts at rest. The first 15 seconds are free of damaging obstacles. The first slope has gentle rollers, with a small takeoff possible after 30 seconds. Each level gives you **96 seconds on the main slope** followed by **12 seconds at a high pass**. The clock stops during a pause. A clean run through all 50 levels takes at least 90 minutes. Speed lets you cover more ground and earn more points.
+
+At 48 seconds a thin mist reveals the second side of the mountain. Each of the 50 routes pairs two different views, and no pair repeats even in reverse. Four high passes finish the routes. In level 2, for example, the glacier gives way to an ice arch and then a ridge of snow cornices. Level 6 leads past a granite dome into a canyon and ends among spires.
 
 The game builds each course from track segments. The first four levels schedule 3, 4, 5 and 6 isolated jumps respectively. The ram has a separate opening section in levels 2–4. When a scheduled obstacle follows a ramp, a stretch of even snow gives Bram room to land before the next jump. From level 5, the generator checks both time and distance before placing ordinary hazards. The minimum interval between placements decreases from 12 seconds at level 5 to 2 seconds at level 50. Paired jumps and mounted sections have their own spacing. Avalanche surges start weak and grow with each level. The tier number multiplies the points.
 
@@ -105,14 +121,14 @@ The first fork in level 1 shows a hint once per run. At each fork, a chest sits 
 
 Through level 16, **JUMP** appears roughly three quarters of a second before a marked obstacle. The warning distance grows with speed. The cue disappears on takeoff and stays off during protection, super speed and rides on the ram or yeti. From level 17, use the red and white chevrons and rune arches.
 
-- Ski straight through fir trees, dead trees, statues and lanterns. They are scenery and have no effect on speed or health.
+- Ski straight through fir trees, bare trees, snowdrifts and frosted branches. They are scenery and have no effect on speed or health.
 - A marked obstacle knocks Bram down and breaks his combo. A bush costs half a heart, a rock or ice wall one, a cairn one and a half. The ram, yeti and super speed can break through them.
 - A bad landing costs one heart, a head-first landing one and a half. From level 24 each crash costs half a heart more. From level 5 a skewed manual landing can cost half a heart even without a crash. Watch for LEVEL THE BOARD.
 - A companion takes the hit first (ALLY SAVE), then the mount itself (MOUNT LOST). Both protect your hearts, current combo and clean distance. Opening a chest or reaching a new level restores up to one heart.
 
 ## Mounts and boost
 
-On the shield, the gold bar between the runes and level fills as you approach the next rune target. On a mount, it counts down the ride. Up to two red diamonds beside it show your companions. Each can take one hit. For the first four seconds of a regular ride, another animal joins as a companion while you keep your mount. After that, switching mounts lets the previous one follow you. The introductory ram lasts five seconds. Later regular rides last up to fourteen seconds.
+On a mount, a short gold bar beside the level counts down the ride. Up to two red diamonds beside it show your companions. Each can take one hit. For the first four seconds of a regular ride, another animal joins as a companion while you keep your mount. After that, switching mounts lets the previous one follow you. The introductory ram lasts five seconds. Later regular rides last up to fourteen seconds.
 
 Two giants come alongside on every level, starting their approach at **26 and 60 seconds**. The first pair is a polar bear and a frost dragon. The next level brings the dragon and a snow hare, then the hare and the bear. The sequence repeats. Look for **DOWN** and the animal's name above the slope. Tap **Down** or **K** while touching the snow to hop on. Keep skiing to let the visitor pass. Each giant stays for up to 15 seconds. Other mounts you meet during the ride join as companions.
 
@@ -122,13 +138,13 @@ Two giants come alongside on every level, starting their approach at **26 and 60
 
 From level 10, each level features one of four rides. The ram breaks ice walls, the raven follows a winding trail of runes, the yeti ploughs through a row of rocks and the wolf can double jump onto a high wooden platform with a chest. All four appear in rotation.
 
-Each landed flip lights one of the three flames in the bar. When all three blink, press Space or tap Down twice within 0.36 seconds on the ground. Super speed lasts six seconds, leaves a trail of fire, hurries the music and smashes obstacles.
+Each landed flip adds a flame. When you see three flames, press Space or tap Down twice within 0.36 seconds on the ground. Super speed lasts six seconds, leaves a trail of fire, hurries the music and smashes obstacles.
 
-The eight red segments show the gap to the avalanche. Watch for snow blowing in from the left during a surge. The view shakes slightly when the front gets close. A PERFECT on a deliberate jump or trick can drive it back while Bram still has health. Marked obstacles are harmless during scenery fades and for one second afterwards.
+Watch for snow blowing in from the left during a surge. The view shakes slightly when the front gets close. A PERFECT on a deliberate jump or trick can drive it back while Bram still has health. Marked obstacles are harmless during transitions into and out of a pass and for one second afterwards. Stay alert in the mist halfway down the slope. Obstacles and the avalanche remain active there.
 
 ## Getting back on the shield
 
-After a fall, the banner shows what happened. The change in hearts appears on the left. Follow the moving marker under GET UP and press **Fire** when it enters the gold strip. FIRE NOW marks a window from 0.40 to just under 0.88 seconds after impact. A fresh press gets Bram up immediately with extra speed and two seconds free of avalanche surges. The recovery press never queues a jump.
+After a fall, the banner shows what happened. Check the hearts in the top right. Follow the moving marker and press **Fire** when it enters the gold strip. FIRE NOW marks a window from 0.40 to just under 0.88 seconds after impact. A fresh press gets Bram up immediately with extra speed and two seconds free of avalanche surges. The recovery press never queues a jump.
 
 Each tap outside the window still cuts 0.24 seconds off the fall. Bram also gets up on his own. A normal recovery gives him a short lead and at least one second without surges. Neither recovery refunds lost hearts or restores a broken combo. With no hearts left there is no recovery window.
 
@@ -140,9 +156,9 @@ From level 2, when the avalanche is close and Bram is losing ground, watch for *
 - A simpler move keeps an existing higher multiplier. The gold line below it counts down three seconds. Runes and chests refresh the timer. A crash ends the combo.
 - Repeating a move in a combo earns half its base points the second time and a quarter thereafter. Switching moves restores full value. A PERFECT after a trick or flip adds 100 points times the combo and tier.
 - Reaching a rune goal pays a bonus and pushes the avalanche back. The next goal asks for more. Eight runes in a row pay a bonus and a push.
-- Crystal caves separate the forest, the glacier and the dwarf kingdom. They hold the most runes and chests.
+- High passes between slopes hold the most runes and chests.
 
-Each run has three extra goals. Press **P** to see all three and track your progress. A short **GOAL CLEAR** confirms each success during play. Clearing one pays 500 points times the current tier. The results keep the mountain visible. The top strip shows the remaining lives or final result, points and distance. The score and rune counters use K for thousands and M for millions when space runs out in play. Pause for exact totals. The bottom strip shows the controls. Hold **Up** or **I** to see your personal bests, flips, perfect landings, mounts, best combo, completed goals and a tip. Release to hide the details. This also works for all ten practice courses. A pennant with a gold trophy marks your best distance this session. After GAME OVER or ALL CLEAR, press **Fire** for a new course and the next of four goal sets. Press **Left + Fire** to repeat the previous course and goals from the start. Press **D** at the title to watch a one-minute demo. Fire starts a run from the demo.
+Each run has three extra goals. Press **P** to see all three and track your progress. A short **GOAL CLEAR** confirms each success during play. Clearing one pays 500 points times the current tier. The results keep the mountain visible. The top strip shows the remaining lives or final result, points and distance. The score uses K for thousands and M for millions when space runs out in play. Pause for the exact score, rune total and next target. The bottom strip shows the controls. Hold **Up** or **I** to see your personal bests, flips, perfect landings, mounts, best combo, completed goals and a tip. Release to hide the details. This also works for all ten practice courses. A pennant with a gold trophy marks your best distance this session. After GAME OVER or ALL CLEAR, press **Fire** for a new course and the next of four goal sets. Press **Left + Fire** to repeat the previous course and goals from the start. Press **D** at the title to watch a one-minute demo. Fire starts a run from the demo.
 
 ## Bram's animation
 
@@ -150,32 +166,41 @@ The disk uses **Givre** (B). To compare the three costumes after building the ga
 
 The shield follows the slope on the snow. During a flip, the camera follows the centre of mass of the three Verlet points. The sprite turns around a fixed point at Bram's belt. The rig interpolates the arm, knee and hip targets before solving the limbs for each angle. All 24 angles use this same anchor, including the instant the shield passes through horizontal. Across one full turn the greatest distance from the pivot to the centre of the painted pixels fell from 7.14 pixels to 0.55 pixels with Givre.
 
+## The view downhill
+
+The first six levels take Bram past high peaks, a glacier, an alpine lake, a valley of larches, an icefall and a fjord. This sequence repeats across the 50 levels. The last stretch of each level alternates between a sea of clouds and granite spires. Free Ski uses the same views as the campaign.
+
+The sky changes slowly with time on the slope. The peaks drift with the distance skied. A brief veil of snow softens the transition at the pass. Hold **H** at the title for help or press **P** during play to review progress. The two small displays in the upper corners leave the skyline open.
+
 ## How it works
 
 - [verlet.i](verlet.i) holds the physics. The shield and rider are three points and three rods, the scarf and the ropes are chains of points. New runs start with matching previous and current positions. Snow contact projects gravity along the slope. Drag grows with speed, a tuck reduces it and braking increases it. A small push helps a slow rider over flat or uphill ground. A bridge bends under the board and throws it back.
 - The world is drawn at one third of its physical scale. During a descent the renderer aims for a new picture every two PAL frames (25 pictures per second). A heavy picture can take three frames. The next update runs one 20 ms physics step per elapsed frame, capped at three to avoid a burst of movement after loading a landscape. Scoring and fades still update every three steps. The first part of the slope steepens gradually from 1.5 to 5.4 world pixels per 16-pixel section.
-- [pistes.rb](pistes.rb) defines the track and cave sections and the draw for each level. [piste.i](piste.i) chains them and keeps a minimum gap between obstacles. Snow particles have a separate random sequence. The terrain in each region depends on the seed and how far the rider gets before the next transition. The camera looks ten nodes ahead at speed. The record flag has its own slot so it cannot change the order of object contacts. Close calls use the interpolated clearance as Bram crosses the obstacle between two checks.
+- [pistes.rb](pistes.rb) defines the track and pass sections and the draw for each level. [piste.i](piste.i) chains them and keeps a minimum gap between obstacles. Snow particles have a separate random sequence. The terrain in each region depends on the seed and how far the rider gets before the next transition. The camera looks ten nodes ahead at speed. The record flag has its own slot so it cannot change the order of object contacts. Close calls use the interpolated clearance as Bram crosses the obstacle between two checks.
 - [ecole.i](ecole.i) runs the practice courses. Each entry in [pistes.rb](pistes.rb) ties the track segments to a level, a gameplay counter, a target and the on-screen instructions. Each retry starts on the same physics step.
+- The Free Ski selector in [ecole.i](ecole.i) reads names generated from the campaign table. The starting level selects a pair of 32-bit records. The current level controls terrain generation, checkpoints and animal visits.
 - [acrobaties.i](acrobaties.i) records the six poses in the order they qualify. That order determines the multiplier on each pose and the last trick for the next repetition penalty. The displayed gain is the score change during landing, excluding distance and run goal bonuses.
 - [secours.i](secours.i) times recovery from the impact using the physics clock. Tapping Fire changes the remaining fall time without moving the gold window. Pausing freezes both timers.
-- [fond.rb](fond.rb) stores 158 rows of each looping panorama at the native screen stride of 160 bytes per row. The panorama uses a softer palette so dark outlines, red flags and gold runes stand out on the slope. The raster draws the top 30 sky rows. The game builds three shifted copies, taking the last four pixels of each row from its start. The renderer copies five columns at a time and splits the read where a row wraps. The three open-air regions share one buffer, refilled a few lines at a time while Bram is underground.
+- [paysages.rb](paysages.rb) pairs the views and assigns a pass to each route. Changing the view halfway down leaves the terrain, avalanche and collision rules untouched.
+- [fond.rb](fond.rb) stores each looping panorama as 158 rows of 160 bytes. It packs independent strips of up to eight rows. The raster draws the top 30 sky rows. The renderer reads five aligned columns at once.
+- [vues.i](vues.i) shares three 25,280-byte buffers between all 18 views. The 68000 shifts the current panorama into the second buffer one row at a time, advancing one pixel for every 32 screen pixels of travel when time permits. It unpacks the next view into the third buffer one strip per picture. Only complete views appear on screen. At the results it prepares the starting view for a retry.
 - [rendu.i](rendu.i) draws the snow from the bottom up when the whole edge fits on screen. The surface and the three shadows share one 16-bit mask per row. Columns cut by the top or bottom of the screen use separate clipping for each layer.
 - [squelette.js](squelette.js) animates painted cut-out parts with the [SDK rig](../../sdk/tools/rig/engine.js) and bakes 389 poses. Each 16-pixel column stores only the rows between its first and last painted pixels. Bram, the scenery and the avalanche share this format.
 - [geants.js](geants.js) builds the three giants, with six strides or wing beats at three angles and seven riderless poses per species. The saddle carries Bram and his scarf through the same rotation. The `--apercu` command also writes `out/geants.gif`. [geants.i](geants.i) schedules the encounters and steers the dragon by adjusting vertical acceleration from the height above the slope and its rate of change.
 - [glisse.s](glisse.s) keeps short button presses from both joystick ports between pictures. If a joystick packet is already arriving at input time, interrupts stay enabled for a bounded wait of about one byte. Short taps on P and Space are also latched.
 - The two screen pages keep separate copies of the last values drawn on the status bar. Only changes require a redraw. Starting a run or restoring a checkpoint invalidates both copies.
-- [encres.rb](encres.rb) cycles through six lights, from morning to aurora, with a raster sky.
-- [air.rb](air.rb) writes the two original tunes, 96 seconds for the slopes and 13 for the caves, as YM registers played at 50 Hz from the VBL. Sound effects only borrow the third voice.
+- [encres.rb](encres.rb) uses four landscape palettes and 48 lighting steps from morning to late afternoon. The sky and distant ridges change colour while the snow, skier and flags keep their contrast.
+- [air.rb](air.rb) writes the two original tunes, 96 seconds for the slopes and 13 for the passes, as YM registers played at 50 Hz from the VBL. Sound effects only borrow the third voice.
 
 The [source paintings](art/README.md) were generated with OpenAI ImageGen. [bram.js](bram.js) adds indexed pixel art for the costumes, faces and shields.
 
 ## Measured in NeoST
 
-The descent targets 25 pictures per second on a PAL ST or STE with 1 MiB. The title and results stay at three frames per picture. The standard tests check that at least 95% of the pictures in each measured descent take two PAL frames and that the physics clock stays within three steps of elapsed time. After a game over in another region, the forest starts loading in the background during the fade. Only fully prepared shifts can reach the screen. These measurements come from NeoST. Testing on physical hardware is still needed.
+The descent targets 25 pictures per second on a PAL ST or STE with 1 MiB. The title and results stay at three frames per picture. The standard tests check that at least 95% of the pictures in each measured descent take two PAL frames and that the physics clock stays within three steps of elapsed time. The tests check the transitions on all 50 levels by moving the clock to just before each one. They compare the unpacked views with the original bitplanes and check the first pixel shift. These measurements come from NeoST. Testing on physical hardware is still needed.
 
-Across the standard skiing, stunt and demo sequences, 13,077 of 13,322 pictures on ST and 13,062 of 13,322 on STE took two PAL frames. The rest took three. That averages 24.77 and 24.76 pictures per second respectively, compared with 24.91 and 24.92 before the giants. Both neutral and full-tuck runs reached level 2 within two PAL frames of 108 seconds.
+Across the standard skiing, stunt and demo sequences, 13,341 of 13,363 pictures on ST and 13,372 of 13,394 on STE took two PAL frames. The rest took three. Both machines averaged 24.98 pictures per second. Both neutral and full-tuck runs reached level 2 within two PAL frames of 108 seconds.
 
-In a separate level 1 run, both machines rendered all 374 pictures on the polar bear and all 374 on the dragon in two PAL frames each. From the title snapshot used by [test.rb](test.rb), the joystick sent Fire on frames 20–23, Down on 1460–1469 and 3145–3152, then Fire on 3160–3799. Both rides ended with Bram back on his shield.
+In a separate level 1 run with the Giants build, both machines rendered all 374 pictures on the polar bear and all 374 on the dragon in two PAL frames each. From the title snapshot used by [test.rb](test.rb), the joystick sent Fire on frames 20–23, Down on 1460–1469 and 3145–3152, then Fire on 3160–3799. Both rides ended with Bram back on his shield.
 
 The build splits high and low bytes into separate streams before compression and reassembles them at startup. The Givre build saved 115,984 bytes of RAM by storing only painted column spans, removing panorama padding and simplifying the drawing routines. The three giants and their lessons add 121,496 bytes of RAM and 40,877 bytes on disk.
 
@@ -187,16 +212,27 @@ The build splits high and low bytes into separate streams before compression and
 | Packed bank | 249,504 | 249,080 | 204,098 | 194,510 | 188,970 | 228,078 |
 | Snow edge masks | 16,382 | 8,318 | 8,318 | 8,318 | 8,318 | 8,318 |
 
-The [boot benchmark](../../sdk/benchmarks/boot.rb) uses normal floppy timing and checks the full unpacked bank in memory. Installing the vertical blank handler takes 38.44 seconds on ST and 48.46 seconds on STE, up from 34.52 and 44.52 seconds before the giants.
+The first alpine build used two shared buffers and kept eight uncompressed views in RAM. The current build keeps the 18 landscapes compressed in memory, separate from the sprite bank. The additional scenery and third buffer cost 32,532 bytes of RAM. Skiing and level changes need no disk reads.
 
-Run `CYCLES=1 make test-valbrume-iii` to measure the current build. Each sample covers 24 complete pictures from input polling through drawing, including interrupt time and excluding the final wait for display. The table shows 68000 cycles on the emulated ST. The middle column isolates the code changes by keeping the previous schedule of three physics steps per picture. With the new schedule, a sample covers less time on the slope.
-
-| Scene | Previous mean / peak | Optimized, three steps | Current mean / peak |
+| Bytes | Free Ski | 8 views | 18 views |
 | --- | ---: | ---: | ---: |
-| Skiing | 311,569 / 328,964 | 276,761 / 288,764 | 255,158 / 264,944 |
-| Jump | 322,974 / 394,136 | 286,327 / 351,472 | 259,065 / 272,320 |
-| Demo | 343,091 / 362,856 | 309,399 / 333,492 | 287,988 / 310,884 |
+| Code, data and BSS | 865,110 | 847,872 | 880,404 |
+| SNOW.PRG on disk | 353,444 | 345,877 | 476,122 |
+| Unpacked bank | 507,820 | 592,420 | 390,180 |
+| Packed bank | 228,078 | 221,194 | 141,896 |
+| Separate panorama streams | — | — | 205,652 |
+| Panorama work buffers | 151,680 | 50,560 | 75,840 |
 
-Before changing the character and camera, all 124 sampled screen buffers matched byte for byte with the same three-step schedule, including jumps, falls, the avalanche, the cave transition, pause and results. The raster can still shift the left edge of a sky band by a few pixels depending on when the interrupt runs.
+The [boot benchmark](../../sdk/benchmarks/boot.rb) uses normal floppy timing and checks the full unpacked bank in memory. Time to install the vertical blank handler went from 38.06 to 48.46 seconds on ST and from 48.08 to 58.50 seconds on STE. The disk has 252,928 bytes free.
 
-On both machines, starting a new campaign after losing the last life in the dwarf kingdom advanced 157 physics steps in the first 160 PAL frames. The previous synchronous forest preparation advanced 144 steps over the same interval.
+Run `CYCLES=1 make test-valbrume-iii` to measure the current build. Each sample covers 24 complete pictures from input polling through drawing, including interrupt time and excluding the final wait for display. The table shows 68000 cycles on the emulated ST.
+
+| Scene | Free Ski mean / peak | 8 views mean / peak | 18 views mean / peak |
+| --- | ---: | ---: | ---: |
+| Skiing | 255,158 / 264,944 | 250,987 / 258,520 | 251,123 / 258,736 |
+| Jump | 259,065 / 272,320 | 247,600 / 259,152 | 247,736 / 259,368 |
+| Demo | 287,993 / 310,908 | 255,135 / 265,692 | 255,246 / 265,876 |
+
+The raster can still shift the left edge of a sky band by a few pixels depending on when the interrupt runs.
+
+The tests also check that the first 160 PAL frames after a game over in the lake region advance the new run by at least 154 physics steps on both machines.
